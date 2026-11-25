@@ -24,12 +24,21 @@ namespace cerberus
 			case GPUBufferUsage::UniformBufferUsage:
 				return VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
 			case GPUBufferUsage::StorageBufferUsage:
-				return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+				// Device address too: the T6 CullView buffer (Renderer/Culling/
+				// InstanceCulling) is a StorageBufferUsage buffer read via BDA
+				// from the instance-cull compute shader, same as
+				// InstanceBufferUsage below.
+				return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 			case GPUBufferUsage::InstanceBufferUsage:
 				return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 			case GPUBufferUsage::IndirectBufferUsage:
+				// TRANSFER_SRC too: the T6 Count buffer (also IndirectBufferUsage,
+				// since vkCmdDrawIndexedIndirectCount's countBuffer requires
+				// INDIRECT_BUFFER_BIT) is the source of a readback copy.
 				return VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-					VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+					VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+			case GPUBufferUsage::ReadbackBufferUsage:
+				return VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 			case GPUBufferUsage::ShaderBindingTableUsage:
 				return VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
 			default:

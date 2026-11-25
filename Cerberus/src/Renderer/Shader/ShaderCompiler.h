@@ -1,14 +1,8 @@
 #pragma once
 #include "Renderer/Descriptor/BindGroup.h"
+#include "Renderer/RHI/ShaderStage.h"
 namespace cerberus
 {
-	enum class ShaderStage : uint8_t
-	{
-		VERTEX,
-		FRAGMENT,
-		COMPUTE,
-	};
-
 	struct ShaderData
 	{
 		uint8_t ByteCode;

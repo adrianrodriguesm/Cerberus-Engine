@@ -12,6 +12,7 @@
 #include "Renderer/RHI/Swapchain.h"
 #include "Renderer/SceneRenderer/PathTracer/PathTracerSceneRenderer.h"
 #include "Renderer/SceneRenderer/Forward/ForwardSceneRenderer.h"
+#include "Renderer/SceneRenderer/Hybrid/HybridDeferredSceneRenderer.h"
 #include "Renderer/SceneRenderer/SceneRendererType.h"
 #include "Utils/FileSystem.h"
 #include "Utils/SerializationUtils.h"
@@ -260,11 +261,18 @@ namespace cerberus
 		m_SampleFrames = std::max(m_SampleFrames, 1u);
 		m_RunIndirectSubmission = false;
 		m_ActiveForwardRenderer = dynamic_cast<ForwardSceneRenderer*>(m_ActiveSceneRenderer);
+		m_ActiveHybridRenderer = dynamic_cast<HybridDeferredSceneRenderer*>(m_ActiveSceneRenderer);
 		if (m_ActiveForwardRenderer)
 		{
 			m_PreRunIndirectSubmission = m_ActiveForwardRenderer->UsesIndirectSubmission();
 			m_ActiveForwardRenderer->SetIndirectSubmission(false);
 			m_ActiveForwardRenderer->LockSubmissionForBenchmark(true);
+		}
+		else if (m_ActiveHybridRenderer)
+		{
+			m_PreRunIndirectSubmission = m_ActiveHybridRenderer->UsesIndirectSubmission();
+			m_ActiveHybridRenderer->SetIndirectSubmission(false);
+			m_ActiveHybridRenderer->LockSubmissionForBenchmark(true);
 		}
 
 		// Force the fixed benchmark resolution now; EditorLayer's per-frame
@@ -316,7 +324,7 @@ namespace cerberus
 
 	const char* BenchmarkPanel::CurrentModeName() const
 	{
-		return m_RunRendererType == SceneRendererType::Forward
+		return (m_RunRendererType == SceneRendererType::Forward || m_RunRendererType == SceneRendererType::Hybrid)
 			? (m_RunIndirectSubmission ? "Indirect" : "Direct") : "PathTracer";
 	}
 
@@ -393,7 +401,9 @@ namespace cerberus
 			return;
 
 		FlushCurrentCameraStats();
-		if (m_RunRendererType == SceneRendererType::Forward && !m_RunIndirectSubmission)
+		const bool sweepsSubmissionMode = m_RunRendererType == SceneRendererType::Forward
+			|| m_RunRendererType == SceneRendererType::Hybrid;
+		if (sweepsSubmissionMode && !m_RunIndirectSubmission)
 		{
 			m_RunIndirectSubmission = true;
 		}
@@ -410,6 +420,8 @@ namespace cerberus
 
 		if (m_ActiveForwardRenderer)
 			m_ActiveForwardRenderer->SetIndirectSubmission(m_RunIndirectSubmission);
+		else if (m_ActiveHybridRenderer)
+			m_ActiveHybridRenderer->SetIndirectSubmission(m_RunIndirectSubmission);
 		ApplyCurrentCamera();
 		m_RunState = RunState::WarmingUp;
 		m_FrameCounter = 0;
@@ -461,7 +473,13 @@ namespace cerberus
 			m_ActiveForwardRenderer->SetIndirectSubmission(m_PreRunIndirectSubmission);
 			m_ActiveForwardRenderer->LockSubmissionForBenchmark(false);
 		}
+		else if (m_ActiveHybridRenderer)
+		{
+			m_ActiveHybridRenderer->SetIndirectSubmission(m_PreRunIndirectSubmission);
+			m_ActiveHybridRenderer->LockSubmissionForBenchmark(false);
+		}
 		m_ActiveForwardRenderer = nullptr;
+		m_ActiveHybridRenderer = nullptr;
 
 		if (m_RunRendererType == SceneRendererType::PathTracer)
 		{
@@ -722,7 +740,7 @@ namespace cerberus
 		ImGui::InputScalar("Warm-up frames", ImGuiDataType_U32, &m_WarmupFrames);
 		ImGui::InputScalar("Sample frames", ImGuiDataType_U32, &m_SampleFrames);
 		m_SampleFrames = std::max(m_SampleFrames, 1u);
-		if (m_Scene->GetRendererType() == SceneRendererType::Forward)
+		if (m_Scene->GetRendererType() == SceneRendererType::Forward || m_Scene->GetRendererType() == SceneRendererType::Hybrid)
 			ImGui::TextUnformatted("Each camera: Direct, then Indirect (separate warm-up for each).");
 
 		ImGui::Separator();

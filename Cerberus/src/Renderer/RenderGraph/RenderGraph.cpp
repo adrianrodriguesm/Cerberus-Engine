@@ -3,6 +3,7 @@
 
 #include "Core/Profiler.h"
 #include "ImGui/ImGuiUI.h"
+#include "Renderer/RHI/Buffers/GPUBuffer.h"
 #include "Renderer/RHI/Command/CommandBuffer.h"
 #include "Renderer/RHI/Command/ComputeCommandList.h"
 #include "Renderer/RHI/Command/GraphicsCommandList.h"
@@ -70,6 +71,114 @@ namespace cerberus
 			return resolved;
 		}
 
+		// The only place a cerberus::ShaderStage becomes a Vulkan pipeline
+		// stage -- see Renderer/RHI/ShaderStage.h.
+		VkPipelineStageFlags ToVkPipelineStage(ShaderStage stage)
+		{
+			switch (stage)
+			{
+			case ShaderStage::Vertex:     return VK_PIPELINE_STAGE_VERTEX_SHADER_BIT;
+			case ShaderStage::Fragment:   return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+			case ShaderStage::Compute:    return VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+			case ShaderStage::RayTracing: return VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
+			}
+			CORE_ASSERT(false, "Unknown ShaderStage");
+			return VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+		}
+
+		bool IsBufferAccessKind(RGAccessKind kind)
+		{
+			switch (kind)
+			{
+			case RGAccessKind::ReadBuffer:
+			case RGAccessKind::WriteBuffer:
+			case RGAccessKind::ReadWriteBuffer:
+			case RGAccessKind::ReadIndirectArgs:
+			case RGAccessKind::WriteTransfer:
+			case RGAccessKind::ReadTransfer:
+				return true;
+			default:
+				return false;
+			}
+		}
+
+		// Mirrors how texture accesses classify a write for RAW/WAW/WAR
+		// dependency tracking (RGAccessKind::ReadTexture is the only non-write
+		// texture kind) -- ReadBuffer/ReadIndirectArgs are the only non-write
+		// buffer kinds.
+		bool IsBufferWriteAccess(RGAccessKind kind)
+		{
+			return kind == RGAccessKind::WriteBuffer
+				|| kind == RGAccessKind::ReadWriteBuffer
+				|| kind == RGAccessKind::WriteTransfer;
+		}
+
+		// What one buffer access resolves to -- no image layout, unlike
+		// ResolvedAccess above.
+		struct ResolvedBufferAccess
+		{
+			VkAccessFlags DstAccess = 0;
+			VkPipelineStageFlags DstStage = 0;
+			RGAccessState Produced{};
+		};
+
+		ResolvedBufferAccess ResolveBufferAccess(const RGResourceAccess& access)
+		{
+			ResolvedBufferAccess resolved;
+			switch (access.Kind)
+			{
+			case RGAccessKind::ReadBuffer:
+				resolved.DstAccess = VK_ACCESS_SHADER_READ_BIT;
+				resolved.DstStage = access.Stages;
+				break;
+
+			case RGAccessKind::WriteBuffer:
+				resolved.DstAccess = VK_ACCESS_SHADER_WRITE_BIT;
+				resolved.DstStage = access.Stages;
+				break;
+
+			case RGAccessKind::ReadWriteBuffer:
+				resolved.DstAccess = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+				resolved.DstStage = access.Stages;
+				break;
+
+			case RGAccessKind::ReadIndirectArgs:
+				resolved.DstAccess = VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
+				resolved.DstStage = VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
+				break;
+
+			case RGAccessKind::WriteTransfer:
+				resolved.DstAccess = VK_ACCESS_TRANSFER_WRITE_BIT;
+				resolved.DstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+				break;
+
+			case RGAccessKind::ReadTransfer:
+				resolved.DstAccess = VK_ACCESS_TRANSFER_READ_BIT;
+				resolved.DstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+				break;
+
+			default:
+				CORE_ASSERT(false, "ResolveBufferAccess received a non-buffer access kind");
+				break;
+			}
+			resolved.Produced = { resolved.DstAccess, resolved.DstStage };
+			return resolved;
+		}
+
+		void InsertBufferBarrier(
+			const RenderGraph::BufferResource& resource,
+			const RGResourceAccess& access,
+			const CommandListBase& commandList)
+		{
+			const ResolvedBufferAccess resolved = ResolveBufferAccess(access);
+			commandList.InsertBufferBarrier(
+				resource.Buffer,
+				access.Before.Access,
+				resolved.DstAccess,
+				access.Before.Stage,
+				resolved.DstStage);
+		}
+
 		Image* ResolveBackingImage(const RenderGraph::Resource& resource)
 		{
 			if (resource.IsImage)
@@ -118,6 +227,12 @@ namespace cerberus
 			case RGAccessKind::WriteColorAttachment:   return "WriteColor";
 			case RGAccessKind::WriteDepthAttachment:   return "WriteDepth";
 			case RGAccessKind::ReadWriteStorageImage:  return "ReadWriteStorage";
+			case RGAccessKind::ReadBuffer:             return "ReadBuffer";
+			case RGAccessKind::WriteBuffer:            return "WriteBuffer";
+			case RGAccessKind::ReadWriteBuffer:        return "ReadWriteBuffer";
+			case RGAccessKind::ReadIndirectArgs:       return "ReadIndirectArgs";
+			case RGAccessKind::WriteTransfer:          return "WriteTransfer";
+			case RGAccessKind::ReadTransfer:           return "ReadTransfer";
 			}
 			return "Unknown";
 		}
@@ -161,6 +276,8 @@ namespace cerberus
 				{ VK_ACCESS_SHADER_WRITE_BIT, "ShaderWrite" },
 				{ VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, "ColorAttachmentWrite" },
 				{ VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, "DepthStencilAttachmentWrite" },
+				{ VK_ACCESS_INDIRECT_COMMAND_READ_BIT, "IndirectCommandRead" },
+				{ VK_ACCESS_TRANSFER_WRITE_BIT, "TransferWrite" },
 			};
 			return DescribeFlags<VkAccessFlags>(flags, known);
 		}
@@ -175,17 +292,19 @@ namespace cerberus
 				{ VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT, "LateFragmentTests" },
 				{ VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR, "RayTracingShader" },
 				{ VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, "ComputeShader" },
+				{ VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT, "DrawIndirect" },
+				{ VK_PIPELINE_STAGE_TRANSFER_BIT, "Transfer" },
 			};
 			return DescribeFlags<VkPipelineStageFlags>(flags, known);
 		}
 	}
 
-	void RenderGraphBuilder::ReadTexture(RGTextureHandle handle, VkPipelineStageFlags stages)
+	void RenderGraphBuilder::ReadTexture(RGTextureHandle handle, ShaderStage stage)
 	{
 		RGResourceAccess access;
 		access.Resource = handle;
 		access.Kind = RGAccessKind::ReadTexture;
-		access.Stages = stages;
+		access.Stages = ToVkPipelineStage(stage);
 		m_Graph.RecordAccess(m_PassIndex, access);
 	}
 
@@ -211,12 +330,66 @@ namespace cerberus
 		m_Graph.RecordAccess(m_PassIndex, access);
 	}
 
-	void RenderGraphBuilder::ReadWriteStorageImage(RGTextureHandle handle, VkPipelineStageFlags stages)
+	void RenderGraphBuilder::ReadWriteStorageImage(RGTextureHandle handle, ShaderStage stage)
 	{
 		RGResourceAccess access;
 		access.Resource = handle;
 		access.Kind = RGAccessKind::ReadWriteStorageImage;
-		access.Stages = stages;
+		access.Stages = ToVkPipelineStage(stage);
+		m_Graph.RecordAccess(m_PassIndex, access);
+	}
+
+	void RenderGraphBuilder::ReadBuffer(RGBufferHandle handle, ShaderStage stage)
+	{
+		RGResourceAccess access;
+		access.BufferResource = handle;
+		access.Kind = RGAccessKind::ReadBuffer;
+		access.Stages = ToVkPipelineStage(stage);
+		m_Graph.RecordAccess(m_PassIndex, access);
+	}
+
+	void RenderGraphBuilder::WriteBuffer(RGBufferHandle handle, ShaderStage stage)
+	{
+		RGResourceAccess access;
+		access.BufferResource = handle;
+		access.Kind = RGAccessKind::WriteBuffer;
+		access.Stages = ToVkPipelineStage(stage);
+		m_Graph.RecordAccess(m_PassIndex, access);
+	}
+
+	void RenderGraphBuilder::ReadWriteBuffer(RGBufferHandle handle, ShaderStage stage)
+	{
+		RGResourceAccess access;
+		access.BufferResource = handle;
+		access.Kind = RGAccessKind::ReadWriteBuffer;
+		access.Stages = ToVkPipelineStage(stage);
+		m_Graph.RecordAccess(m_PassIndex, access);
+	}
+
+	void RenderGraphBuilder::ReadIndirectArgs(RGBufferHandle handle)
+	{
+		RGResourceAccess access;
+		access.BufferResource = handle;
+		access.Kind = RGAccessKind::ReadIndirectArgs;
+		access.Stages = VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
+		m_Graph.RecordAccess(m_PassIndex, access);
+	}
+
+	void RenderGraphBuilder::WriteTransfer(RGBufferHandle handle)
+	{
+		RGResourceAccess access;
+		access.BufferResource = handle;
+		access.Kind = RGAccessKind::WriteTransfer;
+		access.Stages = VK_PIPELINE_STAGE_TRANSFER_BIT;
+		m_Graph.RecordAccess(m_PassIndex, access);
+	}
+
+	void RenderGraphBuilder::ReadTransfer(RGBufferHandle handle)
+	{
+		RGResourceAccess access;
+		access.BufferResource = handle;
+		access.Kind = RGAccessKind::ReadTransfer;
+		access.Stages = VK_PIPELINE_STAGE_TRANSFER_BIT;
 		m_Graph.RecordAccess(m_PassIndex, access);
 	}
 
@@ -263,10 +436,32 @@ namespace cerberus
 		return handle;
 	}
 
+	RGBufferHandle RenderGraph::ImportBuffer(Handle<GPUBuffer> buffer, const char* name, RGAccessState initialAccess)
+	{
+		CORE_ASSERT(ResourceManager::GetBuffer(buffer), "RenderGraph::ImportBuffer received an invalid buffer");
+
+		BufferResource resource;
+		resource.Buffer = buffer;
+		resource.Name = name;
+		resource.InitialState = initialAccess;
+
+		RGBufferHandle handle{ static_cast<uint32_t>(m_BufferResources.size()) };
+		m_BufferResources.push_back(std::move(resource));
+		return handle;
+	}
+
 	void RenderGraph::RecordAccess(uint32_t passIndex, RGResourceAccess access)
 	{
-		CORE_ASSERT(access.Resource.IsValid() && access.Resource.Index < m_Resources.size(),
-			"RenderGraph pass declared an access on an invalid/foreign resource handle");
+		if (IsBufferAccessKind(access.Kind))
+		{
+			CORE_ASSERT(access.BufferResource.IsValid() && access.BufferResource.Index < m_BufferResources.size(),
+				"RenderGraph pass declared a buffer access on an invalid/foreign resource handle");
+		}
+		else
+		{
+			CORE_ASSERT(access.Resource.IsValid() && access.Resource.Index < m_Resources.size(),
+				"RenderGraph pass declared an access on an invalid/foreign resource handle");
+		}
 		m_Passes[passIndex].Accesses.push_back(access);
 	}
 
@@ -324,12 +519,36 @@ namespace cerberus
 		// is fine; there is no need for a resource-indexed interval structure.
 		std::vector<std::vector<uint32_t>> resourceWriters(m_Resources.size());
 		std::vector<std::vector<uint32_t>> resourceReaders(m_Resources.size());
+		std::vector<std::vector<uint32_t>> bufferWriters(m_BufferResources.size());
+		std::vector<std::vector<uint32_t>> bufferReaders(m_BufferResources.size());
 
 		for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
 		{
 			Pass& pass = m_Passes[passIndex];
 			for (const RGResourceAccess& access : pass.Accesses)
 			{
+				if (IsBufferAccessKind(access.Kind))
+				{
+					const uint32_t resourceIndex = access.BufferResource.Index;
+					const bool isWrite = IsBufferWriteAccess(access.Kind);
+
+					for (uint32_t writer : bufferWriters[resourceIndex])
+						if (writer != passIndex)
+							pass.DependsOnPasses.push_back(writer);
+					if (isWrite)
+					{
+						for (uint32_t reader : bufferReaders[resourceIndex])
+							if (reader != passIndex)
+								pass.DependsOnPasses.push_back(reader);
+					}
+
+					if (isWrite)
+						bufferWriters[resourceIndex].push_back(passIndex);
+					else
+						bufferReaders[resourceIndex].push_back(passIndex);
+					continue;
+				}
+
 				const uint32_t resourceIndex = access.Resource.Index;
 				const bool isWrite = access.Kind != RGAccessKind::ReadTexture;
 
@@ -364,7 +583,10 @@ namespace cerberus
 			{
 				for (const RGResourceAccess& access : m_Passes[passIndex].Accesses)
 				{
-					if (access.Kind != RGAccessKind::ReadTexture)
+					const bool isWrite = IsBufferAccessKind(access.Kind)
+						? IsBufferWriteAccess(access.Kind)
+						: access.Kind != RGAccessKind::ReadTexture;
+					if (isWrite)
 					{
 						kept[passIndex] = true;
 						toVisit.push_back(passIndex);
@@ -492,10 +714,26 @@ namespace cerberus
 		for (uint32_t resourceIndex = 0; resourceIndex < m_Resources.size(); ++resourceIndex)
 			state[resourceIndex].Access = m_Resources[resourceIndex].InitialState;
 
+		std::vector<RGAccessState> bufferState(m_BufferResources.size());
+		for (uint32_t bufferIndex = 0; bufferIndex < m_BufferResources.size(); ++bufferIndex)
+			bufferState[bufferIndex] = m_BufferResources[bufferIndex].InitialState;
+
 		for (uint32_t passIndex : m_ExecutionOrder)
 		{
 			for (RGResourceAccess& access : m_Passes[passIndex].Accesses)
 			{
+				if (IsBufferAccessKind(access.Kind))
+				{
+					const uint32_t resourceIndex = access.BufferResource.Index;
+					const ResolvedBufferAccess resolved = ResolveBufferAccess(access);
+
+					access.Before = bufferState[resourceIndex];
+					access.After = resolved.Produced;
+
+					bufferState[resourceIndex] = resolved.Produced;
+					continue;
+				}
+
 				const uint32_t resourceIndex = access.Resource.Index;
 				const ResolvedAccess resolved = ResolveAccess(access, m_Resources[resourceIndex].IsDepthFormat);
 
@@ -568,7 +806,12 @@ namespace cerberus
 			for (uint32_t member = orderIndex; member < groupEnd; ++member)
 			{
 				for (const RGResourceAccess& access : m_Passes[m_ExecutionOrder[member]].Accesses)
-					InsertBarrier(m_Resources[access.Resource.Index], access, graphics);
+				{
+					if (IsBufferAccessKind(access.Kind))
+						InsertBufferBarrier(m_BufferResources[access.BufferResource.Index], access, graphics);
+					else
+						InsertBarrier(m_Resources[access.Resource.Index], access, graphics);
+				}
 			}
 
 			if (m_Passes[m_ExecutionOrder[orderIndex]].Type == Pass::Type::Graphics)
@@ -584,9 +827,16 @@ namespace cerberus
 				{
 					for (const RGResourceAccess& access : m_Passes[m_ExecutionOrder[member]].Accesses)
 					{
-						const Resource& resource = m_Resources[access.Resource.Index];
+						// Only the two attachment-write kinds index into
+						// m_Resources here; a buffer access in this group
+						// (e.g. a pass reading another's output as indirect
+						// args) never sets access.Resource and must be
+						// skipped, not just left unhandled by the ifs below --
+						// access.Resource.Index would otherwise be
+						// RGTextureHandle::InvalidIndex.
 						if (access.Kind == RGAccessKind::WriteColorAttachment)
 						{
+							const Resource& resource = m_Resources[access.Resource.Index];
 							auto existing = std::find_if(renderingInfo.ColorAttachments.begin(), renderingInfo.ColorAttachments.end(),
 								[&](const RenderingAttachmentInfo& info) { return info.Target == resource.RenderTarget; });
 							if (existing == renderingInfo.ColorAttachments.end())
@@ -596,6 +846,7 @@ namespace cerberus
 						}
 						else if (access.Kind == RGAccessKind::WriteDepthAttachment)
 						{
+							const Resource& resource = m_Resources[access.Resource.Index];
 							if (!renderingInfo.DepthAttachment.has_value())
 								renderingInfo.DepthAttachment = RenderingAttachmentInfo{ resource.RenderTarget, access.LoadOp, access.StoreOp };
 							else
@@ -710,6 +961,7 @@ namespace cerberus
 	void RenderGraph::Reset()
 	{
 		m_Resources.clear();
+		m_BufferResources.clear();
 		m_Passes.clear();
 		m_ExecutionOrder.clear();
 		m_Compiled = false;
@@ -810,8 +1062,10 @@ namespace cerberus
 
 			for (const RGResourceAccess& access : pass.Accesses)
 			{
-				const Resource& resource = m_Resources[access.Resource.Index];
-				ImGui::BulletText("%s [%s]", resource.Name.c_str(), AccessKindName(access.Kind));
+				const char* resourceName = IsBufferAccessKind(access.Kind)
+					? m_BufferResources[access.BufferResource.Index].Name.c_str()
+					: m_Resources[access.Resource.Index].Name.c_str();
+				ImGui::BulletText("%s [%s]", resourceName, AccessKindName(access.Kind));
 				ImGui::Indent();
 				ImGui::TextDisabled("before: %s @ %s", DescribeAccessFlags(access.Before.Access).c_str(), DescribeStageFlags(access.Before.Stage).c_str());
 				ImGui::TextDisabled(" after: %s @ %s", DescribeAccessFlags(access.After.Access).c_str(), DescribeStageFlags(access.After.Stage).c_str());

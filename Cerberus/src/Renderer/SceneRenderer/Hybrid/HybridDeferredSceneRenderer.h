@@ -1,0 +1,194 @@
+#pragma once
+
+#include "Renderer/Culling/InstanceCulling.h"
+#include "Renderer/Descriptor/BindGroup.h"
+#include "Renderer/RenderGraph/RenderGraph.h"
+#include "Renderer/RHI/RenderingInfo.h"
+#include "Renderer/RHI/Pipeline/Pipeline.h"
+#include "Renderer/RHI/Buffers/StorageBufferSet.h"
+#include "Renderer/RHI/Buffers/UniformBufferSet.h"
+#include "Renderer/Scene/RenderScene.h"
+#include "Renderer/SceneRenderer/SceneRenderer.h"
+#include "Renderer/SceneRenderer/Forward/Passes/ForwardPass.h"
+#include "Renderer/SceneRenderer/Forward/Passes/SkyPass.h"
+#include "Renderer/SceneRenderer/Forward/Passes/PreDepthPass.h"
+#include "Renderer/SceneRenderer/Forward/Passes/ShadowPass.h"
+#include "Renderer/SceneRenderer/Forward/Passes/CompositePass.h"
+
+namespace cerberus
+{
+	// GPU-driven renderer: the renderer that evolves towards the hybrid deferred
+	// pipeline (RenderGraph buffer tracking, GPU instance culling, meshlets,
+	// eventually a deferred shading path) for the rest of the project -- see
+	// docs/tasks/T6-hybrid-gpu-instance-culling.md.
+	//
+	// Starts as a functional copy of ForwardSceneRenderer's frame (PreDepth ->
+	// Shadow CSM -> Sky/Forward -> Composite), reusing the same logical pass
+	// functions (RenderPreDepthPass/RenderShadowPass/RenderSkyPass/
+	// RenderForwardPass/RenderCompositePass) and the same Forward shaders --
+	// only this class's own resource ownership/orchestration is duplicated, not
+	// any pass body. ForwardSceneRenderer itself is left untouched and stays the
+	// frozen CPU-args baseline; GPU-driven work (starting with instance culling)
+	// is added only here.
+	class HybridDeferredSceneRenderer final : public SceneRenderer
+	{
+	public:
+		HybridDeferredSceneRenderer(Ref<Scene> scene, const SceneRendererSpecification& spec = {});
+		~HybridDeferredSceneRenderer() override;
+
+		void SetViewportSize(uint32_t width, uint32_t height) override;
+
+		bool IsRegistered(RenderObjectID renderObjectID) override;
+		bool RegisterMesh(RenderObjectID renderObjectID, const Ref<Mesh>& mesh, const Ref<MaterialTable>& materialTable, const glm::mat4& transform, int32_t submeshIndex = -1) override;
+		bool UnregisterMesh(RenderObjectID renderObjectID) override;
+		void UpdateMeshTransform(RenderObjectID renderObjectID, const glm::mat4& transform) override;
+		bool UpdateMeshMaterials(RenderObjectID renderObjectID, const Ref<MaterialTable>& materialTable) override;
+		void OnMaterialAssetChanged(const Ref<MaterialAsset>& materialAsset) override;
+		void SetSkyLight(const Ref<EnvironmentMap>& environment, float intensity, uint32_t sampleLOD) override;
+		void SetDirectionalLights(std::span<const DirectionalLight> directionalLights) override;
+
+		void Render(const SceneRendererCamera& sceneRendererCamera) override;
+		void OnImGuiRender() override;
+		Handle<ImageView> GetFinalPassImage() const override;
+		std::span<const RGPassTiming> GetLastFramePassTimings() const override;
+		uint32_t GetTotalTriangleCount() const override { return m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u; }
+		uint32_t GetMeshInstanceCount() const override { return m_RenderScene ? m_RenderScene->GetMeshInstanceCount() : 0u; }
+		GeometryPool::Stats GetGeometryPoolStats() const override { return m_RenderScene ? m_RenderScene->GetGeometryPool().GetStats() : GeometryPool::Stats{}; }
+		uint32_t GetTextureRegistryUsedCount() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetUsedCount() : 0u; }
+		uint32_t GetTextureRegistryCapacity() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetCapacity() : 0u; }
+		// Culling: Off uses this same T4 CPU-args/DrawStream toggle as the
+		// baseline; GPU instance culling (docs/tasks/T6-...) replaces it with its
+		// own path without removing this one.
+		bool UsesIndirectSubmission() const { return m_UseIndirectSubmission; }
+		void SetIndirectSubmission(bool enabled) { m_UseIndirectSubmission = enabled; }
+		void LockSubmissionForBenchmark(bool locked) { m_SubmissionLockedForBenchmark = locked; }
+
+	private:
+		void CreateRasterResources();
+		void DestroyRasterResources();
+		void UpdateCameraBuffer();
+		void UpdateLightingBuffer();
+		void UpdateShadowBuffer();
+		void UpdateMaterialBuffer();
+		void UpdateTextureTable();
+		void UpdateEnvironmentBindings();
+		void UpdateCompositeBindings();
+
+	private:
+		struct CameraUB
+		{
+			glm::mat4 ViewProjection = glm::mat4(1.0f);
+			glm::mat4 InverseViewProjection = glm::mat4(1.0f);
+			glm::vec4 CameraPosition = glm::vec4(0.0f);
+			// x = exposure, y/z/w = unused.
+			glm::vec4 Presentation = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f);
+		};
+		static_assert(sizeof(CameraUB) == 160, "CameraUB must match the shared Forward/Hybrid shaders");
+
+		struct DirectionalLightGPU
+		{
+			glm::vec4 DirectionAndIntensity = glm::vec4(0.0f);
+			glm::vec4 Radiance = glm::vec4(0.0f);
+		};
+
+		struct HybridLightingUB
+		{
+			// x = SkyLight intensity, y = display radiance LOD, z/w = unused.
+			glm::vec4 SkyLightParameters = glm::vec4(0.0f);
+			// x = active directional-light count, y/z/w = unused.
+			glm::uvec4 DirectionalLightParameters = glm::uvec4(0u);
+			std::array<DirectionalLightGPU, MaxDirectionalLightCount> DirectionalLights{};
+		};
+		static_assert(sizeof(HybridLightingUB) == 160, "HybridLightingUB must match the shared Forward/Hybrid shaders");
+
+		struct ShadowUB
+		{
+			std::array<glm::mat4, ShadowCascadeCount> CascadeViewProjection{};
+			// One component per cascade; distance-from-camera thresholds, not
+			// view-space Z, so the fragment shader doesn't need a view matrix.
+			glm::vec4 CascadeSplitDepths = glm::vec4(0.0f);
+		};
+		static_assert(sizeof(ShadowUB) == 272, "ShadowUB must match ForwardPBR.frag");
+
+		SceneRendererSpecification m_Specification;
+		glm::uvec2 m_ViewportResolution = glm::uvec2(1u);
+		Ref<Scene> m_Scene;
+		SceneRendererCamera m_SceneRendererCamera{};
+		Scope<RenderScene> m_RenderScene;
+
+		// Dynamic Rendering has no framebuffer object; the SceneRenderer owns its
+		// render targets directly so passes can reference the same target, e.g.
+		// PreDepth and Forward both target SceneDepth.
+		Handle<RenderTargetTexture> m_SceneColor;
+		Handle<RenderTargetTexture> m_SceneDepth;
+		Handle<RenderTargetTexture> m_CompositeOutput;
+		std::array<Handle<RenderTargetTexture>, ShadowCascadeCount> m_ShadowMaps;
+		std::array<ShadowCascadeData, ShadowCascadeCount> m_ShadowCascades;
+		Handle<GraphicsPipeline> m_PreDepthPipeline;
+		Handle<GraphicsPipeline> m_ShadowPipeline;
+		Handle<GraphicsPipeline> m_SkyPipeline;
+		Handle<GraphicsPipeline> m_GeometryPipeline;
+		Handle<GraphicsPipeline> m_CompositePipeline;
+		// Opaque back/none, Masked back/none; slot zero aliases the existing PSO.
+		std::array<Handle<GraphicsPipeline>, RasterBucketCount> m_PreDepthBucketPipelines;
+		std::array<Handle<GraphicsPipeline>, RasterBucketCount> m_ShadowBucketPipelines;
+		std::array<Handle<GraphicsPipeline>, RasterBucketCount> m_ForwardBucketPipelines;
+		Handle<BindGroupLayout> m_MaskedPreDepthLayout;
+		Handle<BindGroupLayout> m_MaskedShadowLayout;
+		Handle<BindGroup> m_MaskedPreDepthBindGroup;
+		Handle<BindGroup> m_MaskedShadowBindGroup;
+
+		Handle<BindGroupLayout> m_PreDepthBindGroupLayout;
+		Handle<BindGroup> m_PreDepthBindGroup;
+		Handle<BindGroupLayout> m_SkyBindGroupLayout;
+		Handle<BindGroup> m_SkyBindGroup;
+		Handle<BindGroupLayout> m_GeometryBindGroupLayout;
+		Handle<BindGroup> m_GeometryBindGroup;
+		Handle<BindGroupLayout> m_CompositeBindGroupLayout;
+		Handle<BindGroup> m_CompositeBindGroup;
+
+		Ref<UniformBufferSet> m_CameraBufferSet;
+		Ref<UniformBufferSet> m_LightingBufferSet;
+		Ref<UniformBufferSet> m_ShadowBufferSet;
+		Ref<StorageBufferSet> m_MaterialBufferSet;
+		uint64_t m_TextureRegistryRevision = 0;
+
+		// Pass ordering and barriers for this renderer's frame; rebuilt (Reset()
+		// then re-added) every Render() call rather than reconstructed.
+		RenderGraph m_RenderGraph;
+
+		// Direct (DrawStream replay, one vkCmdDrawIndexed per instance) vs
+		// Indirect (one vkCmdDrawIndexedIndirect per nonempty pipeline range, args
+		// filled by the CPU) -- same T4 toggle Forward exposes; GPU instance
+		// culling (T6) adds its own Culling mode alongside this one rather than
+		// replacing it. Both must produce the same image.
+		bool m_UseIndirectSubmission = false;
+		bool m_SubmissionLockedForBenchmark = false;
+
+		// T6 step 2 (docs/tasks/T6-hybrid-gpu-instance-culling.md): GPU instance
+		// frustum culling, ZeroInstance mode. Off leaves T4's CPU args
+		// (m_RenderScene->GetIndirectArgsBuffer) as the baseline; GPU replaces
+		// them with m_InstanceCulling's per-view culled args and forces
+		// indirect submission (the CPU can't skip individual instances in a
+		// DrawStream replay).
+		Scope<InstanceCulling> m_InstanceCulling;
+		bool m_UseGPUCulling = false;
+		// Freezes the main camera's cull view while the camera keeps moving,
+		// so geometry leaving the frozen frustum visibly disappears -- the
+		// acceptance check for this step.
+		bool m_FreezeCullingView = false;
+		CullView m_FrozenMainCullView{};
+
+		// T6 step 3: Compact mode allocates slots atomically (consumed with
+		// DrawIndexedIndirectCount); false keeps step 2's ZeroInstance mode,
+		// the deterministic reference (docs/tasks/T6-..., "Known risks").
+		bool m_UseCompactMode = false;
+		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
+		// returned, [view * RasterBucketCount + bucket] -- cached here so
+		// OnImGuiRender() can display them without re-reading GPU memory
+		// outside Render()'s frame-in-flight timing. Empty until GPU culling
+		// has run for FrameCount frames.
+		std::vector<uint32_t> m_CullStatsCache;
+		uint32_t m_CullStatsViewCount = 0;
+	};
+}

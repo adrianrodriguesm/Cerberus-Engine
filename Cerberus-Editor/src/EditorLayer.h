@@ -33,10 +33,11 @@ namespace cerberus
 
 	public:
 		// benchmarkScenePath/benchmarkOutputCSVPath come from the --benchmark
-		// <scene> <out.csv> CLI flag (see EditorApplication::CreateApplication);
-		// both empty means the normal interactive editor, which loads
-		// "First Scene.cscene" and never auto-starts a benchmark run.
-		EditorLayer(std::string benchmarkScenePath = {}, std::string benchmarkOutputCSVPath = {});
+		// <scene> <out.csv> CLI flag, openScenePath from --scene <scene> (see
+		// EditorApplication::CreateApplication); all empty means the normal
+		// interactive editor, which loads "First Scene.cscene" and never
+		// auto-starts a benchmark run.
+		EditorLayer(std::string benchmarkScenePath = {}, std::string benchmarkOutputCSVPath = {}, std::string openScenePath = {});
 		~EditorLayer() = default;
 		virtual void OnAttach() override;
 		virtual void OnDetach() override;
@@ -124,6 +125,9 @@ namespace cerberus
 		std::string m_BenchmarkScenePath;
 		std::string m_BenchmarkOutputCSVPath;
 		bool m_BenchmarkRunRequested = false;
+		// --scene <scene>: opens that scene interactively instead of "First
+		// Scene.cscene" (only consulted when a benchmark run wasn't requested).
+		std::string m_OpenScenePath;
 		bool m_BenchmarkRunStarted = false;
 		FlyingCamera m_Camera;
 		std::vector<Entity> m_Entities;

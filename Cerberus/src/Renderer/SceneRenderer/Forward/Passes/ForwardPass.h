@@ -35,6 +35,12 @@ namespace cerberus
 		uint32_t IndirectDrawCount = 0;
 		uint64_t IndirectByteOffset = 0;
 		uint32_t StreamOffset = 0;
+
+		// T6 GPU-culling Compact mode -- see PreDepthPassParameters' identical
+		// fields and GraphicsCommandList::ExecuteDrawIndirectCount.
+		bool UseIndirectCount = false;
+		Handle<GPUBuffer> IndirectCount;
+		uint64_t IndirectCountByteOffset = 0;
 	};
 
 	void RenderForwardPass(

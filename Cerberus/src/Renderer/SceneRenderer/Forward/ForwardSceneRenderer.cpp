@@ -869,7 +869,7 @@ namespace cerberus
 				if (hasShadowCastingLight)
 				{
 					for (RGTextureHandle shadowMap : shadowMapRG)
-						builder.ReadTexture(shadowMap, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+						builder.ReadTexture(shadowMap, ShaderStage::Fragment);
 				}
 			},
 			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges](GraphicsCommandList& graphics)
@@ -893,7 +893,7 @@ namespace cerberus
 			"Composite",
 			[sceneColorRG, compositeOutputRG](RenderGraphBuilder& builder)
 			{
-				builder.ReadTexture(sceneColorRG, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+				builder.ReadTexture(sceneColorRG, ShaderStage::Fragment);
 				builder.WriteColorAttachment(compositeOutputRG, LOAD_OP::DONT_CARE, STORE_OP::STORE);
 			},
 			[this](GraphicsCommandList& graphics)

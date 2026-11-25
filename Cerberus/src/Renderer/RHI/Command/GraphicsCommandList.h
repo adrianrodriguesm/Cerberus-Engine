@@ -114,6 +114,19 @@ namespace cerberus
 		// firstInstance -- see docs/tasks/T4-instances-indirect.md.
 		void ExecuteDrawIndirect(const DrawArea& drawArea, Handle<GPUBuffer> args, uint32_t drawCount, uint64_t byteOffset = 0);
 
+		// Same binding + push-constant setup as ExecuteDrawIndirect, but issues
+		// vkCmdDrawIndexedIndirectCount: the actual draw count is read from
+		// count (a GPU-written uint32 at countOffset), capped at maxDrawCount
+		// -- the T6 GPU-culling Compact mode's consumption path. args must
+		// still hold up to maxDrawCount IndirectDrawCommand entries.
+		void ExecuteDrawIndirectCount(
+			const DrawArea& drawArea,
+			Handle<GPUBuffer> args,
+			uint64_t byteOffset,
+			Handle<GPUBuffer> count,
+			uint64_t countOffset,
+			uint32_t maxDrawCount);
+
 		// Pushes against the currently bound pipeline's layout (set by the most
 		// recent BindGraphicsPipeline/ExecuteDrawStream call). Lets a pass push
 		// data beyond the shared DrawStream shape, e.g. ShadowPass pushing one

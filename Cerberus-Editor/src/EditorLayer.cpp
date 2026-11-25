@@ -76,11 +76,12 @@ namespace cerberus
 		}
 	}
 
-	EditorLayer::EditorLayer(std::string benchmarkScenePath, std::string benchmarkOutputCSVPath)
+	EditorLayer::EditorLayer(std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath)
 		: Layer("EditorLayer")
 		, m_BenchmarkScenePath(std::move(benchmarkScenePath))
 		, m_BenchmarkOutputCSVPath(std::move(benchmarkOutputCSVPath))
 		, m_BenchmarkRunRequested(!m_BenchmarkScenePath.empty())
+		, m_OpenScenePath(std::move(openScenePath))
 	{
 	}
 
@@ -90,7 +91,7 @@ namespace cerberus
 		auto resolution = Application::Get().GetWindow()->GetSize();
 		m_Scene = AssetManager::GetAsset<Scene>(m_BenchmarkRunRequested
 			? m_BenchmarkScenePath
-			: "Resources/Scenes/First Scene.cscene");
+			: (!m_OpenScenePath.empty() ? m_OpenScenePath : "Resources/Scenes/First Scene.cscene"));
 		m_RendererViewportSize = {
 			std::max(resolution.first, 1u),
 			std::max(resolution.second, 1u)
@@ -315,6 +316,9 @@ namespace cerberus
 			break;
 		case SceneRendererType::PathTracer:
 			m_SceneRenderer = CreateScope<PathTracerSceneRenderer>(m_Scene, specification);
+			break;
+		case SceneRendererType::Hybrid:
+			m_SceneRenderer = CreateScope<HybridDeferredSceneRenderer>(m_Scene, specification);
 			break;
 		}
 
@@ -1001,6 +1005,8 @@ namespace cerberus
 					: m_ActiveRendererType;
 				if (ImGui::MenuItem("Forward", nullptr, selectedRenderer == SceneRendererType::Forward))
 					RequestSceneRenderer(SceneRendererType::Forward);
+				if (ImGui::MenuItem("Hybrid (GPU-driven)", nullptr, selectedRenderer == SceneRendererType::Hybrid))
+					RequestSceneRenderer(SceneRendererType::Hybrid);
 				if (ImGui::MenuItem("Path Tracer", nullptr, selectedRenderer == SceneRendererType::PathTracer))
 					RequestSceneRenderer(SceneRendererType::PathTracer);
 				ImGui::EndMenu();

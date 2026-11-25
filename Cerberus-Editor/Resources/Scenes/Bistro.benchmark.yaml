@@ -1,0 +1,22 @@
+Cameras:
+  - Name: Street view
+    Position: [-25, 1.7, -45]
+    Yaw: 49
+    Pitch: -1
+    FOV: 55
+    Near: 0.100000001
+    Far: 1000
+  - Name: Wide view (square)
+    Position: [-20, 15, 35]
+    Yaw: -47
+    Pitch: -22
+    FOV: 55
+    Near: 0.100000001
+    Far: 1000
+  - Name: Close-up (foliage)
+    Position: [40, 1.6, -10]
+    Yaw: 164
+    Pitch: 3
+    FOV: 55
+    Near: 0.100000001
+    Far: 1000

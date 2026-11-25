@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "ComputeCommandList.h"
 
+#include "Renderer/RHI/Buffers/GPUBuffer.h"
 #include "Renderer/RHI/Pipeline/ComputePipeline.h"
 #include "Renderer/RHI/ResourceManager.h"
 
@@ -67,5 +68,30 @@ namespace cerberus
 		vkCmdDispatch(GetNative(), groupCountX, groupCountY, groupCountZ);
 		if (RendererFrameStatistics* statistics = GetStatistics())
 			++statistics->ComputeDispatchCount;
+	}
+
+	void ComputeCommandList::FillBuffer(Handle<GPUBuffer> buffer, VkDeviceSize offset, VkDeviceSize size, uint32_t value)
+	{
+		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(buffer);
+		CORE_ASSERT(gpuBuffer, "FillBuffer received an invalid buffer handle");
+		vkCmdFillBuffer(GetNative(), gpuBuffer->Buffer, offset, size, value);
+	}
+
+	void ComputeCommandList::CopyBuffer(
+		Handle<GPUBuffer> source,
+		Handle<GPUBuffer> destination,
+		VkDeviceSize size,
+		VkDeviceSize sourceOffset,
+		VkDeviceSize destinationOffset)
+	{
+		GPUBuffer* sourceBuffer = ResourceManager::GetBuffer(source);
+		GPUBuffer* destinationBuffer = ResourceManager::GetBuffer(destination);
+		CORE_ASSERT(sourceBuffer && destinationBuffer, "CopyBuffer received an invalid buffer handle");
+
+		VkBufferCopy region{};
+		region.srcOffset = sourceOffset;
+		region.dstOffset = destinationOffset;
+		region.size = size;
+		vkCmdCopyBuffer(GetNative(), sourceBuffer->Buffer, destinationBuffer->Buffer, 1, &region);
 	}
 }

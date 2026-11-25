@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "CommandList.h"
 
+#include "Renderer/RHI/Buffers/GPUBuffer.h"
 #include "Renderer/RHI/ResourceManager.h"
 
 namespace cerberus
@@ -102,6 +103,29 @@ namespace cerberus
 			bufferBarriers.data(),
 			static_cast<uint32_t>(imageBarriers.size()),
 			imageBarriers.data());
+	}
+
+	void CommandListBase::InsertBufferBarrier(
+		Handle<GPUBuffer> buffer,
+		VkAccessFlags srcAccessMask,
+		VkAccessFlags dstAccessMask,
+		VkPipelineStageFlags srcStageMask,
+		VkPipelineStageFlags dstStageMask) const
+	{
+		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(buffer);
+		CORE_ASSERT(gpuBuffer, "InsertBufferBarrier received an invalid buffer handle");
+
+		VkBufferMemoryBarrier barrier{};
+		barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+		barrier.srcAccessMask = srcAccessMask;
+		barrier.dstAccessMask = dstAccessMask;
+		barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+		barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+		barrier.buffer = gpuBuffer->Buffer;
+		barrier.offset = 0;
+		barrier.size = VK_WHOLE_SIZE;
+
+		PipelineBarrier(srcStageMask, dstStageMask, 0, {}, std::span<const VkBufferMemoryBarrier>(&barrier, 1), {});
 	}
 
 	void CommandListBase::PushConstants(

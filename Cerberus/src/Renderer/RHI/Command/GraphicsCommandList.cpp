@@ -581,4 +581,41 @@ namespace cerberus
 			"Indirect draw range exceeds argument buffer");
 		DrawIndexedIndirect(args, byteOffset, drawCount, sizeof(IndirectDrawCommand));
 	}
+
+	void GraphicsCommandList::ExecuteDrawIndirectCount(
+		const DrawArea& drawArea,
+		Handle<GPUBuffer> args,
+		uint64_t byteOffset,
+		Handle<GPUBuffer> count,
+		uint64_t countOffset,
+		uint32_t maxDrawCount)
+	{
+		if (maxDrawCount == 0)
+			return;
+
+		BindGraphicsPipeline(drawArea.GraphicsPipeline);
+		if (drawArea.BindGroup0.IsValid())
+			BindDescriptorSets(drawArea.BindGroup0, 0);
+		if (drawArea.BindGroup1.IsValid())
+			BindDescriptorSets(drawArea.BindGroup1, 1);
+
+		CORE_ASSERT(drawArea.IndexBuffer.IsValid(), "ExecuteDrawIndirectCount requires drawArea.IndexBuffer");
+		BindIndexBuffer(drawArea.IndexBuffer);
+
+		// Same push-constant shape as ExecuteDrawStream/ExecuteDrawIndirect --
+		// see ExecuteDrawStream's comment.
+		DrawStreamPushConstants pushConstants;
+		pushConstants.VertexBufferAddress = drawArea.VertexBufferAddress;
+		pushConstants.InstanceBufferAddress = drawArea.InstanceBufferAddress;
+		PushConstants(
+			m_BoundPipelineLayout,
+			VK_SHADER_STAGE_VERTEX_BIT,
+			AsBytes(pushConstants));
+
+		const GPUBuffer* argsBuffer = ResourceManager::GetBuffer(args);
+		CORE_ASSERT(argsBuffer && byteOffset % sizeof(uint32_t) == 0
+			&& byteOffset + uint64_t(maxDrawCount) * sizeof(IndirectDrawCommand) <= argsBuffer->Size,
+			"Indirect draw range exceeds argument buffer");
+		DrawIndexedIndirectCount(args, byteOffset, count, countOffset, maxDrawCount, sizeof(IndirectDrawCommand));
+	}
 }

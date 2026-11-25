@@ -1389,20 +1389,20 @@ namespace cerberus
 			 radianceDiffuseRG, radianceSpecularRG, radianceEmissiveRG, specularAlbedoRG, hitDistanceRG,
 			 motionSpecularRG, specReflRG, directLumaRG](RenderGraphBuilder& builder)
 			{
-				builder.ReadWriteStorageImage(radianceRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(normalDepthRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(positionMeshIDRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(albedoRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(motionRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(materialRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(radianceDiffuseRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(radianceSpecularRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(radianceEmissiveRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(specularAlbedoRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(hitDistanceRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(motionSpecularRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(specReflRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
-				builder.ReadWriteStorageImage(directLumaRG, VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR);
+				builder.ReadWriteStorageImage(radianceRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(normalDepthRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(positionMeshIDRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(albedoRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(motionRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(materialRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(radianceDiffuseRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(radianceSpecularRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(radianceEmissiveRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(specularAlbedoRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(hitDistanceRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(motionSpecularRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(specReflRG, ShaderStage::RayTracing);
+				builder.ReadWriteStorageImage(directLumaRG, ShaderStage::RayTracing);
 			},
 			[this, viewportResolution](RayTracingCommandList& rayTracing)
 			{
@@ -1427,12 +1427,12 @@ namespace cerberus
 				[radianceDiffuseRG, radianceSpecularRG, normalDepthRG, positionMeshIDRG,
 				 radianceDiffuseResolvedRG, radianceSpecularResolvedRG](RenderGraphBuilder& builder)
 				{
-					builder.ReadWriteStorageImage(radianceDiffuseRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(radianceSpecularRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(normalDepthRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(positionMeshIDRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(radianceDiffuseResolvedRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(radianceSpecularResolvedRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+					builder.ReadWriteStorageImage(radianceDiffuseRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(radianceSpecularRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(normalDepthRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(positionMeshIDRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(radianceDiffuseResolvedRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(radianceSpecularResolvedRG, ShaderStage::Compute);
 				},
 				[this, spatialPreResolvePush, groupsX, groupsY](ComputeCommandList& compute)
 				{
@@ -1455,31 +1455,31 @@ namespace cerberus
 				 historyGBufferPrevRG, splitTemporalDiffRG, splitMomentsDiffCurrRG, splitTemporalSpecRG,
 				 splitMomentsSpecCurrRG, historyGBufferCurrRG, splitColorHistDiffCurrRG, splitColorHistSpecCurrRG](RenderGraphBuilder& builder)
 				{
-					builder.ReadWriteStorageImage(radianceDiffuseResolvedRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(radianceSpecularResolvedRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(normalDepthRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(positionMeshIDRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(motionRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(motionSpecularRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(materialRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(specReflRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(specReflPPPrevRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(specReflPPCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(directLumaRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(directLumaPPPrevRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(directLumaPPCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitColorHistDiffPrevRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitMomentsDiffPrevRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitColorHistSpecPrevRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitMomentsSpecPrevRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(historyGBufferPrevRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitTemporalDiffRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitMomentsDiffCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitTemporalSpecRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitMomentsSpecCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(historyGBufferCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitColorHistDiffCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitColorHistSpecCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+					builder.ReadWriteStorageImage(radianceDiffuseResolvedRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(radianceSpecularResolvedRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(normalDepthRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(positionMeshIDRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(motionRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(motionSpecularRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(materialRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(specReflRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(specReflPPPrevRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(specReflPPCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(directLumaRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(directLumaPPPrevRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(directLumaPPCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitColorHistDiffPrevRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitMomentsDiffPrevRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitColorHistSpecPrevRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitMomentsSpecPrevRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(historyGBufferPrevRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitTemporalDiffRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitMomentsDiffCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitTemporalSpecRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitMomentsSpecCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(historyGBufferCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitColorHistDiffCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitColorHistSpecCurrRG, ShaderStage::Compute);
 				},
 				[this, curr, temporalPush, groupsX, groupsY](ComputeCommandList& compute)
 				{
@@ -1499,14 +1499,14 @@ namespace cerberus
 				[splitTemporalDiffRG, splitTemporalSpecRG, splitColorHistDiffCurrRG, splitColorHistSpecCurrRG,
 				 splitMomentsDiffCurrRG, splitMomentsSpecCurrRG, normalDepthRG, positionMeshIDRG](RenderGraphBuilder& builder)
 				{
-					builder.ReadWriteStorageImage(splitTemporalDiffRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitTemporalSpecRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitColorHistDiffCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitColorHistSpecCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitMomentsDiffCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(splitMomentsSpecCurrRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(normalDepthRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(positionMeshIDRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+					builder.ReadWriteStorageImage(splitTemporalDiffRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitTemporalSpecRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitColorHistDiffCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitColorHistSpecCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitMomentsDiffCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(splitMomentsSpecCurrRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(normalDepthRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(positionMeshIDRG, ShaderStage::Compute);
 				},
 				[this, curr, groupsX, groupsY](ComputeCommandList& compute)
 				{
@@ -1552,13 +1552,13 @@ namespace cerberus
 						passName.c_str(),
 						[inRG, outRG, normalDepthRG, positionMeshIDRG, momRG, materialRG, hitDistanceRG](RenderGraphBuilder& builder)
 						{
-							builder.ReadWriteStorageImage(inRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-							builder.ReadWriteStorageImage(outRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-							builder.ReadWriteStorageImage(normalDepthRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-							builder.ReadWriteStorageImage(positionMeshIDRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-							builder.ReadWriteStorageImage(momRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-							builder.ReadWriteStorageImage(materialRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-							builder.ReadWriteStorageImage(hitDistanceRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+							builder.ReadWriteStorageImage(inRG, ShaderStage::Compute);
+							builder.ReadWriteStorageImage(outRG, ShaderStage::Compute);
+							builder.ReadWriteStorageImage(normalDepthRG, ShaderStage::Compute);
+							builder.ReadWriteStorageImage(positionMeshIDRG, ShaderStage::Compute);
+							builder.ReadWriteStorageImage(momRG, ShaderStage::Compute);
+							builder.ReadWriteStorageImage(materialRG, ShaderStage::Compute);
+							builder.ReadWriteStorageImage(hitDistanceRG, ShaderStage::Compute);
 						},
 						[this, curr, channel, iteration, push, groupsX, groupsY](ComputeCommandList& compute)
 						{
@@ -1576,8 +1576,8 @@ namespace cerberus
 				"ReferenceAccumulate",
 				[radianceRG, accumulationRG](RenderGraphBuilder& builder)
 				{
-					builder.ReadWriteStorageImage(radianceRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-					builder.ReadWriteStorageImage(accumulationRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+					builder.ReadWriteStorageImage(radianceRG, ShaderStage::Compute);
+					builder.ReadWriteStorageImage(accumulationRG, ShaderStage::Compute);
 				},
 				[this, sampleIndex, groupsX, groupsY](ComputeCommandList& compute)
 				{
@@ -1595,24 +1595,24 @@ namespace cerberus
 			 splitTemporalSpecRG, splitAtrousFinalDiffRG, splitAtrousFinalSpecRG,
 			 splitMomentsSpec0RG, splitMomentsSpec1RG, splitMomentsDiff0RG, splitMomentsDiff1RG](RenderGraphBuilder& builder)
 			{
-				builder.ReadWriteStorageImage(finalizeSourceRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(outputRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(normalDepthRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(positionMeshIDRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(albedoRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(motionRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(materialRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(radianceDiffuseRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(radianceSpecularRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(radianceEmissiveRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(specularAlbedoRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(splitTemporalSpecRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(splitAtrousFinalDiffRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(splitAtrousFinalSpecRG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(splitMomentsSpec0RG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(splitMomentsSpec1RG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(splitMomentsDiff0RG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-				builder.ReadWriteStorageImage(splitMomentsDiff1RG, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+				builder.ReadWriteStorageImage(finalizeSourceRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(outputRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(normalDepthRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(positionMeshIDRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(albedoRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(motionRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(materialRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(radianceDiffuseRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(radianceSpecularRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(radianceEmissiveRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(specularAlbedoRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(splitTemporalSpecRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(splitAtrousFinalDiffRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(splitAtrousFinalSpecRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(splitMomentsSpec0RG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(splitMomentsSpec1RG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(splitMomentsDiff0RG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(splitMomentsDiff1RG, ShaderStage::Compute);
 			},
 			[this, finalizePush, groupsX, groupsY](ComputeCommandList& compute)
 			{

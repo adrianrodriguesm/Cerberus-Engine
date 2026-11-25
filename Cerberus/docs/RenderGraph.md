@@ -1,6 +1,6 @@
 # Cerberus RenderGraph
 
-Last updated: 2026-08-25 (increment 2)
+Last updated: 2026-11-24 (increment 3)
 
 This document explains `RenderGraph` (`Cerberus/src/Renderer/RenderGraph/RenderGraph.h`/`.cpp`):
 what problem it solves, how it's implemented, what it buys the engine today, and
@@ -37,14 +37,18 @@ them run, so it can order passes from real dependencies and compute the exact
 barrier each access needs — not a guess that happens to be safe.
 
 **Increment 1** was pass ordering and precise, per-resource barriers.
-**Increment 2** (this update) added automatic Dynamic Rendering scope merging,
-pass culling, and a debug/GPU-timing panel — three smaller pieces picked from
+**Increment 2** added automatic Dynamic Rendering scope merging, pass
+culling, and a debug/GPU-timing panel — three smaller pieces picked from
 increment 1's "What's missing" list because they had real value without
 needing anything the graph doesn't already have. Transient/aliased resource
 allocation was investigated for increment 2 and explicitly deferred instead:
 Cerberus's current resources have no real aliasing opportunity yet (see "What's
 missing" below), so that work waits until the deferred renderer's post-process
-chain gives it real candidates.
+chain gives it real candidates. **Increment 3** (this update, T6 step 1) added
+buffer tracking — the graph could previously only derive barriers for
+textures, but GPU-driven instance culling (the rest of T6) needs a compute
+pass writing an indirect-args/count buffer and a graphics pass consuming it,
+with the barrier between them derived the same way a texture's already is.
 
 ## How it works
 
@@ -76,14 +80,20 @@ follows a Setup → Compile → Execute lifecycle:
 // access-history table, not ResourceManager's generational pools.
 struct RGTextureHandle { uint32_t Index; bool IsValid() const; };
 
+// Same pattern, for buffers -- its own index space, into its own table
+// (m_BufferResources), never the same handle as a RGTextureHandle.
+struct RGBufferHandle { uint32_t Index; bool IsValid() const; };
+
 // What memory became visible, from which pipeline stage(s), after an access.
 // Image layout isn't tracked here — Image already tracks its own current
 // layout (m_CurrentImgLayout), the same way non-graph code relies on it.
+// A buffer access reuses this same struct; a buffer has no layout to track.
 struct RGAccessState { VkAccessFlags Access; VkPipelineStageFlags Stage; };
 
 enum class RGAccessKind
 {
-    ReadTexture, WriteColorAttachment, WriteDepthAttachment, ReadWriteStorageImage
+    ReadTexture, WriteColorAttachment, WriteDepthAttachment, ReadWriteStorageImage,
+    ReadBuffer, WriteBuffer, ReadWriteBuffer, ReadIndirectArgs, WriteTransfer
 };
 ```
 
@@ -110,7 +120,10 @@ accordingly (see "Barrier resolution" below). `ImportImage` is the same for a
 plain `Handle<Image>` (used by `PathTracerSceneRenderer`'s storage images),
 and additionally takes an explicit `initialAccess` — a storage image's
 first-touch state isn't inferable from an attachment kind, so the caller
-supplies it.
+supplies it. `ImportBuffer(Handle<GPUBuffer>, name, initialAccess)` is the
+same for buffers (see "Buffers" below) — always with an explicit
+`initialAccess`, since a buffer has no attachment kind to infer one from
+either.
 
 ### Registering passes
 
@@ -183,6 +196,56 @@ stage the previous pass actually recorded. Concretely, PreDepth writing
 "`DEPTH_STENCIL_ATTACHMENT_WRITE_BIT` at `LATE_FRAGMENT_TESTS`" instead of
 Forward re-deriving the old union of "could be a previous frame's read, could
 be same-frame reuse."
+
+### Buffers
+
+Everything above was texture-only through increment 2. GPU-driven instance
+culling (the rest of T6) needs a compute pass to write an indirect-args/count
+buffer and a graphics pass to consume it via
+`DrawIndexedIndirect(Count)` — a dependency the graph couldn't express at
+all until it could track buffers too. Increment 3 adds that tracking as a
+second path through the same machinery, deliberately kept parallel to the
+texture path rather than merged into it: a buffer has no image layout, so
+folding the two together would mean every texture-only call site now has to
+branch on whether its resource is secretly a buffer.
+
+Five access kinds cover what a buffer-consuming pass declares:
+`ReadBuffer`/`WriteBuffer`/`ReadWriteBuffer` for ordinary shader storage-buffer
+access, plus two kinds that exist on their own because they resolve to a
+different access/stage mask than a generic shader read or write:
+
+- **`ReadIndirectArgs`** resolves to `VK_ACCESS_INDIRECT_COMMAND_READ_BIT` at
+  `VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT` — what
+  `vkCmdDrawIndexedIndirect(Count)` actually consumes.
+- **`WriteTransfer`** resolves to `VK_ACCESS_TRANSFER_WRITE_BIT` at
+  `VK_PIPELINE_STAGE_TRANSFER_BIT` — what `vkCmdFillBuffer` actually
+  produces. The culling pass uses this every frame to zero its count buffer
+  before culling writes into it.
+
+`Compile()`'s dependency tracking, pass culling, and barrier resolution
+(`ResolveBufferAccess`) each gained their own buffer-indexed path alongside
+the existing texture one — same reasoning as above: a shared path would mean
+branching on resource kind at every step instead of once, where the kind is
+already known. `Execute()` follows the same split:
+`CommandListBase::InsertBufferBarrier` is `Image::InsertImageMemoryBarrier`'s
+buffer counterpart, built on the same `PipelineBarrier` primitive but with no
+`VkImageLayout` parameter — a buffer has nothing to transition. The one new
+command-list entry point this required, `ComputeCommandList::FillBuffer`
+(wrapping `vkCmdFillBuffer`), lives on `ComputeCommandList` only because
+that's where the culling pass that needs it already runs — the GPU still
+sees it as a transfer-class command (hence `WriteTransfer`, not a compute
+read/write) regardless of which typed command list recorded it.
+
+One invariant any code walking a pass's `Accesses` must respect: a buffer
+access only ever sets `RGResourceAccess::BufferResource`, never `Resource` —
+so a loop that indexes `m_Resources[access.Resource.Index]` without first
+checking `IsBufferAccessKind(access.Kind)` will read a default-constructed
+(`RGTextureHandle::InvalidIndex`) index the moment a buffer access shares a
+pass, or a merged scope, with a texture one. `Execute()`'s per-group
+`RenderingInfo` builder hit exactly this the first time a buffer access
+(`ReadIndirectArgs`) was added to a pass that also wrote color/depth
+attachments; it's guarded now, but it's the mistake this tracking makes easy
+to reintroduce in a new call site.
 
 ### Compile(): pass culling
 

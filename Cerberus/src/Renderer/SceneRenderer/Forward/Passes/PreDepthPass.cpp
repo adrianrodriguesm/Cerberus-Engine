@@ -23,7 +23,13 @@ namespace cerberus
 		drawArea.IndexBuffer = parameters.IndexBuffer;
 
 		if (parameters.UseIndirect)
-			commandList.ExecuteDrawIndirect(drawArea, parameters.IndirectArgs, parameters.IndirectDrawCount, parameters.IndirectByteOffset);
+		{
+			if (parameters.UseIndirectCount)
+				commandList.ExecuteDrawIndirectCount(drawArea, parameters.IndirectArgs, parameters.IndirectByteOffset,
+					parameters.IndirectCount, parameters.IndirectCountByteOffset, parameters.IndirectDrawCount);
+			else
+				commandList.ExecuteDrawIndirect(drawArea, parameters.IndirectArgs, parameters.IndirectDrawCount, parameters.IndirectByteOffset);
+		}
 		else
 			commandList.ExecuteDrawStream(drawArea, parameters.DrawStream);
 	}

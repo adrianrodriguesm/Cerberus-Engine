@@ -30,6 +30,7 @@
 #include "Renderer/Core/Renderer.h"
 #include "Renderer/SceneRenderer/Forward/ForwardSceneRenderer.h"
 #include "Renderer/SceneRenderer/PathTracer/PathTracerSceneRenderer.h"
+#include "Renderer/SceneRenderer/Hybrid/HybridDeferredSceneRenderer.h"
 #include "Renderer/SceneRenderer/SceneRendererType.h"
 /////////////////////////////////////////////
 //// Scene

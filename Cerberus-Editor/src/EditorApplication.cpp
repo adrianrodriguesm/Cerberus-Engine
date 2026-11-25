@@ -8,11 +8,11 @@ namespace cerberus
 	{
 	public:
 		EditorApplication(const ApplicationSpecification& specification,
-			std::string benchmarkScenePath, std::string benchmarkOutputCSVPath)
+			std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath)
 			: Application(specification)
 		{
 			//GetWindow()->Maximize();
-			PushLayer(new EditorLayer(std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath)));
+			PushLayer(new EditorLayer(std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath)));
 		}
 		~EditorApplication() {}
 
@@ -39,7 +39,25 @@ namespace cerberus
 			}
 		}
 
-		return new EditorApplication(specification, std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath));
+		// --scene <scene>: opens that scene interactively instead of the
+		// hardcoded "First Scene.cscene" default. No benchmark run, no
+		// auto-close -- just lets a scene other than First Scene be opened
+		// from the command line (e.g. for manual screenshotting).
+		std::string openScenePath;
+		if (benchmarkScenePath.empty())
+		{
+			for (int i = 1; i + 1 < argc; ++i)
+			{
+				if (std::string(argv[i]) == "--scene")
+				{
+					openScenePath = argv[i + 1];
+					break;
+				}
+			}
+		}
+
+		return new EditorApplication(specification,
+			std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath));
 	}
 }
 

@@ -40,6 +40,15 @@ namespace cerberus
 		uint32_t IndirectDrawCount = 0;
 		uint64_t IndirectByteOffset = 0;
 		uint32_t StreamOffset = 0;
+
+		// T6 GPU-culling Compact mode: when true (and UseIndirect is true),
+		// IndirectDrawCount becomes the upper bound and the actual draw count
+		// is read from IndirectCount/IndirectCountByteOffset instead -- see
+		// docs/tasks/T6-hybrid-gpu-instance-culling.md and
+		// GraphicsCommandList::ExecuteDrawIndirectCount.
+		bool UseIndirectCount = false;
+		Handle<GPUBuffer> IndirectCount;
+		uint64_t IndirectCountByteOffset = 0;
 	};
 
 	// Depth-only pass writing SceneDepth ahead of Forward, so Forward's shading

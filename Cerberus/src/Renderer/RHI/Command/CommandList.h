@@ -10,6 +10,7 @@
 namespace cerberus
 {
 	class BindGroup;
+	struct GPUBuffer;
 
 	struct RendererFrameStatistics
 	{
@@ -50,6 +51,20 @@ namespace cerberus
 			VkShaderStageFlags shaderStages,
 			std::span<const std::byte> data,
 			uint32_t offset = 0) const;
+
+		// Whole-range buffer memory barrier -- the buffer equivalent of
+		// Image::InsertImageMemoryBarrier, used by RenderGraph for its buffer
+		// accesses (RGAccessKind::ReadBuffer/WriteBuffer/ReadWriteBuffer/
+		// ReadIndirectArgs/WriteTransfer). Lives here rather than on GPUBuffer
+		// itself: unlike Image, a buffer has no current-layout state to track,
+		// so there is nothing for GPUBuffer to own -- this just resolves the
+		// handle and records a VkBufferMemoryBarrier.
+		void InsertBufferBarrier(
+			Handle<GPUBuffer> buffer,
+			VkAccessFlags srcAccessMask,
+			VkAccessFlags dstAccessMask,
+			VkPipelineStageFlags srcStageMask,
+			VkPipelineStageFlags dstStageMask) const;
 
 	protected:
 		VkCommandBuffer GetNative() const { return m_CommandBuffer.GetNative(); }

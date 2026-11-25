@@ -1,9 +1,9 @@
 Scene: First Scene
-Renderer: Forward
+Renderer: Hybrid
 EditorCamera:
   Position: [18.303978, 5.29320145, 3.05609727]
-  Yaw: -164.584152
-  Pitch: -17.396265
+  Yaw: -168.245514
+  Pitch: -18.2306633
 Entities:
   - Entity: 4837348124439365352
     RelationshipComponent:

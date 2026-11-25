@@ -5,6 +5,9 @@ Assets:
   - Handle: 63631053812916588
     FilePath: Resources/Scenes/Showcase Scene.cscene
     Type: Scene
+  - Handle: 69067568232879473
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_ToffeeJar_Toffee.cmaterial
+    Type: Material
   - Handle: 71403883670600138
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/curtainA_BaseColor.dds
     Type: Texture
@@ -59,6 +62,9 @@ Assets:
   - Handle: 345374222360059183
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Pink_Color_Emissive_Normal.dds
     Type: Texture
+  - Handle: 359328733920424351
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_CeilingFan.cmaterial
+    Type: Material
   - Handle: 382661451568469586
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Emissive_Normal.dds
     Type: Texture
@@ -76,6 +82,9 @@ Assets:
     Type: Material
   - Handle: 440019935431658176
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (17).cmaterial
+    Type: Material
+  - Handle: 443256542555609780
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Painting_Metal.cmaterial
     Type: Material
   - Handle: 462728809549236975
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Plaster_Specular.dds
@@ -122,6 +131,9 @@ Assets:
   - Handle: 636536732490567053
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Wine_Normal.dds
     Type: Texture
+  - Handle: 639540828934669933
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Glass_Exterior.cmaterial
+    Type: Material
   - Handle: 644584897841359093
     FilePath: Resources/Materials/Defaults/CerberusMaterials/CerberusMaterials_08 - Default.001.cmaterial
     Type: Material
@@ -239,6 +251,9 @@ Assets:
   - Handle: 1273234295718068308
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/WickerBasket_Normal.dds
     Type: Texture
+  - Handle: 1273352750399619032
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Grid1.cmaterial
+    Type: Material
   - Handle: 1274500927315096801
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Metal_BaseColor.dds
     Type: Texture
@@ -275,9 +290,15 @@ Assets:
   - Handle: 1462518897157314557
     FilePath: Resources/Meshes/Source/Dragon/dragon_recon/dragon_vrip_res2.ply
     Type: MeshSource
+  - Handle: 1465307331066436169
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Cutlery_chrome.cmaterial
+    Type: Material
   - Handle: 1498384022339752232
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_Striped_Normal.dds
     Type: Texture
+  - Handle: 1502958706336457837
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Metal_Worn_01.cmaterial
+    Type: Material
   - Handle: 1539516404338496980
     FilePath: Resources/Materials/Defaults/Torus/Torus_DefaultMaterial.cmaterial
     Type: Material
@@ -347,6 +368,9 @@ Assets:
   - Handle: 1883853971118702195
     FilePath: Resources/Meshes/Sponza.cmesh
     Type: Mesh
+  - Handle: 1902639660194970228
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Cloth.cmaterial
+    Type: Material
   - Handle: 1913338593967767691
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Orange_Leaves_Specular.dds
     Type: Texture
@@ -368,6 +392,9 @@ Assets:
   - Handle: 2090656784754826013
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (05).cmaterial
     Type: Material
+  - Handle: 2091341826592369996
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Wall_Bulb_Light.cmaterial
+    Type: Material
   - Handle: 2095824723130896520
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Book_Store_Normal.dds
     Type: Texture
@@ -383,6 +410,9 @@ Assets:
   - Handle: 2113106998358558245
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_4.cmaterial
     Type: Material
+  - Handle: 2122406957618465964
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Ceiling_Lamp.cmaterial
+    Type: Material
   - Handle: 2138890404886407910
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Chimneys_Metal.cmaterial
     Type: Material
@@ -395,6 +425,9 @@ Assets:
   - Handle: 2225503016923079354
     FilePath: Resources/Meshes/Source/Sponza/4910669866631290573.jpg
     Type: Texture
+  - Handle: 2237537643797156988
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Paris_Bartrim.cmaterial
+    Type: Material
   - Handle: 2248940878158156306
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Doors_Specular.dds
     Type: Texture
@@ -482,6 +515,9 @@ Assets:
   - Handle: 2758207603140435602
     FilePath: Resources/Meshes/Source/Sponza/15295713303328085182.jpg
     Type: Texture
+  - Handle: 2775098704522414210
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Wood.cmaterial
+    Type: Material
   - Handle: 2811673725591111529
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Brick_BLENDSHADER_BaseColor.dds
     Type: Texture
@@ -521,6 +557,9 @@ Assets:
   - Handle: 2948340289431861393
     FilePath: Resources/Meshes/Source/Sponza/715093869573992647.jpg
     Type: Texture
+  - Handle: 2953966955945057251
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Grid.cmaterial
+    Type: Material
   - Handle: 2967194821890482117
     FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroInterior_Wine.fbx
     Type: MeshSource
@@ -541,6 +580,9 @@ Assets:
     Type: Texture
   - Handle: 3046794969151540097
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Spotlight_Emissive.cmaterial
+    Type: Material
+  - Handle: 3059170469456296836
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Plates_Ceramic.cmaterial
     Type: Material
   - Handle: 3071851190771925151
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Balcony_Ornaments.cmaterial
@@ -647,6 +689,9 @@ Assets:
   - Handle: 3707227570519587810
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Concrete.cmaterial
     Type: Material
+  - Handle: 3709489270637482167
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Beertap.cmaterial
+    Type: Material
   - Handle: 3728525371668152158
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trolley_Plastic_BaseColor.dds
     Type: Texture
@@ -695,6 +740,9 @@ Assets:
   - Handle: 4002924038812353090
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_1 (01).cmaterial
     Type: Material
+  - Handle: 4018723208005173094
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Plastic_02.cmaterial
+    Type: Material
   - Handle: 4027489659124806607
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Pink_Color_Specular.dds
     Type: Texture
@@ -725,6 +773,9 @@ Assets:
   - Handle: 4217793201071580095
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Smooth_Normal.dds
     Type: Texture
+  - Handle: 4227159635688825521
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Table_03.cmaterial
+    Type: Material
   - Handle: 4235089986216083643
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Specular.dds
     Type: Texture
@@ -737,6 +788,9 @@ Assets:
   - Handle: 4310374493768006701
     FilePath: Resources/Meshes/Source/Bistro_v5_2/san_giuseppe_bridge_4k.hdr
     Type: EnvMap
+  - Handle: 4325359796457792718
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_CookieJar_Cookies.cmaterial
+    Type: Material
   - Handle: 4326164083677243852
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Metal.cmaterial
     Type: Material
@@ -989,12 +1043,18 @@ Assets:
   - Handle: 5625304549835766166
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster2_BaseColor.dds
     Type: Texture
+  - Handle: 5628951725188921050
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Wood_Painted3.cmaterial
+    Type: Material
   - Handle: 5682928195447583529
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/curtainA_Specular.dds
     Type: Texture
   - Handle: 5685720629999097641
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_01_BLENDSHADER_Normal.dds
     Type: Texture
+  - Handle: 5708939448823115531
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_TransparentGlass.DoubleSided.cmaterial
+    Type: Material
   - Handle: 5717082579392411871
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Ties_Shop_Specular.dds
     Type: Texture
@@ -1033,6 +1093,9 @@ Assets:
     Type: Texture
   - Handle: 5877467495342148702
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (14).cmaterial
+    Type: Material
+  - Handle: 5889969366245319758
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_LiquorBottle_02_Glass.cmaterial
     Type: Material
   - Handle: 5918832501848004140
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Awning_Fabric_Cyan_BaseColor.dds
@@ -1097,6 +1160,9 @@ Assets:
   - Handle: 6278314135870321445
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Grid_Specular.dds
     Type: Texture
+  - Handle: 6339010438642446083
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Plates_Details.cmaterial
+    Type: Material
   - Handle: 6349267903373387936
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_LiquorBottle_01_Glass_Wine.cmaterial
     Type: Material
@@ -1151,6 +1217,9 @@ Assets:
   - Handle: 6678828374766563580
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Plastic_Normal.dds
     Type: Texture
+  - Handle: 6679349142604682293
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Paintings_Glass.cmaterial
+    Type: Material
   - Handle: 6690153505931016035
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Metal_Chrome1_Normal.dds
     Type: Texture
@@ -1175,6 +1244,9 @@ Assets:
   - Handle: 6811118596010677353
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Paris_Bartrim_BaseColor.dds
     Type: Texture
+  - Handle: 6823391980586874180
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_curtainA.cmaterial
+    Type: Material
   - Handle: 6828002928480445236
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (11).cmaterial
     Type: Material
@@ -1190,6 +1262,9 @@ Assets:
   - Handle: 6871957030554032926
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_03_Glass_BaseColor.dds
     Type: Texture
+  - Handle: 6905280312155247872
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Plastic_01.cmaterial
+    Type: Material
   - Handle: 6910944279106346884
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Metal_Bronze_01_Normal.dds
     Type: Texture
@@ -1232,6 +1307,9 @@ Assets:
   - Handle: 7118303737358808468
     FilePath: Resources/Meshes/Default/Sphere.cmesh
     Type: Mesh
+  - Handle: 7134104891715770660
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Bistro_Main_Door.cmaterial
+    Type: Material
   - Handle: 7137344018141970692
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Lantern_Normal.dds
     Type: Texture
@@ -1316,6 +1394,9 @@ Assets:
   - Handle: 7669535472736973136
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_Headlight_Specular.dds
     Type: Texture
+  - Handle: 7669889190280955997
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Table_cloth_01.cmaterial
+    Type: Material
   - Handle: 7670811912135174544
     FilePath: Resources/Meshes/Source/Sponza/2969916736137545357.jpg
     Type: Texture
@@ -1336,6 +1417,9 @@ Assets:
     Type: Scene
   - Handle: 7757044013274103173
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Bistro_Sign_Main.cmaterial
+    Type: Material
+  - Handle: 7767922900772635857
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Plaster_Red.cmaterial
     Type: Material
   - Handle: 7777631915101296166
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Glass_Dirty_MASKED.cmaterial
@@ -1361,6 +1445,9 @@ Assets:
   - Handle: 7892102010671528686
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Ground_Wet.cmaterial
     Type: Material
+  - Handle: 7896095360377838734
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Wood.cmaterial
+    Type: Material
   - Handle: 7902817922619489086
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Grid1_Specular.dds
     Type: Texture
@@ -1378,6 +1465,9 @@ Assets:
     Type: Material
   - Handle: 7988068178838636372
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (01).cmaterial
+    Type: Material
+  - Handle: 7999231444043616764
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_LiquorBottle_01_Glass.cmaterial
     Type: Material
   - Handle: 8016661850085447379
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_20.cmaterial
@@ -1463,6 +1553,9 @@ Assets:
   - Handle: 8616484572685255215
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Book_Store_Specular.dds
     Type: Texture
+  - Handle: 8640172204304568439
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Plants_Metal_Base_01.cmaterial
+    Type: Material
   - Handle: 8643619860315848336
     FilePath: Resources/Materials/Defaults/Cylinder/Cylinder_DefaultMaterial.cmaterial
     Type: Material
@@ -1532,6 +1625,9 @@ Assets:
   - Handle: 8958780239974271240
     FilePath: Resources/Meshes/Source/Armadillo/Armadillo.ply
     Type: MeshSource
+  - Handle: 8965351174852116206
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_LiquorBottle_01_Caps.cmaterial
+    Type: Material
   - Handle: 8989028631017364859
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Frosted_Glass_BaseColor.dds
     Type: Texture
@@ -1613,6 +1709,9 @@ Assets:
   - Handle: 9330051152534258736
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Bistro_Main_Door_Specular.dds
     Type: Texture
+  - Handle: 9338232482839346773
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Trolley_Plastic.cmaterial
+    Type: Material
   - Handle: 9367382364840010038
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (06).cmaterial
     Type: Material
@@ -1631,9 +1730,15 @@ Assets:
   - Handle: 9475905944678985376
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_19 (01).cmaterial
     Type: Material
+  - Handle: 9491163926288171257
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Trolley_Wheels.cmaterial
+    Type: Material
   - Handle: 9523462579787962464
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Chimneys_Metal_Specular.dds
     Type: Texture
+  - Handle: 9567430991166521185
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Doormat.cmaterial
+    Type: Material
   - Handle: 9582291641234385343
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/LanternEmissive_Emissive.dds
     Type: Texture
@@ -1736,6 +1841,9 @@ Assets:
   - Handle: 10113450802526002140
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Pharmacy_Emissive_BaseColor.dds
     Type: Texture
+  - Handle: 10142127228782956902
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Cutlery_details.cmaterial
+    Type: Material
   - Handle: 10144822325048105203
     FilePath: Resources/Editor/File.png
     Type: Texture
@@ -1775,6 +1883,9 @@ Assets:
   - Handle: 10224174363963400636
     FilePath: Resources/Meshes/Source/Sponza/2185409758123873465.jpg
     Type: Texture
+  - Handle: 10231939548728399782
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Frozen_Glass.cmaterial
+    Type: Material
   - Handle: 10234829232367380359
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Trunk_Normal.dds
     Type: Texture
@@ -1793,6 +1904,9 @@ Assets:
   - Handle: 10292373164790286079
     FilePath: Resources/Meshes/Source/Sponza/7645212358685992005.jpg
     Type: Texture
+  - Handle: 10311025170661726867
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Plaster.cmaterial
+    Type: Material
   - Handle: 10321873234700707994
     FilePath: Resources/Scenes/Cornell_Box_Pathtracer_test.cscene
     Type: Scene
@@ -1802,6 +1916,9 @@ Assets:
   - Handle: 10355399366712098566
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Awnings_Beams_Specular.dds
     Type: Texture
+  - Handle: 10376531128042001370
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Cashregister_Glass.cmaterial
+    Type: Material
   - Handle: 10383587297726754410
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Emissive_StreetLight.cmaterial
     Type: Material
@@ -1895,6 +2012,9 @@ Assets:
   - Handle: 10637894691967761212
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_White_Color_Emissive_Normal.dds
     Type: Texture
+  - Handle: 10640735450018011668
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Paris_Lantern.cmaterial
+    Type: Material
   - Handle: 10669903256706017441
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Streetlight_Chains_Specular.dds
     Type: Texture
@@ -1916,12 +2036,21 @@ Assets:
   - Handle: 10722109600925519279
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (25).cmaterial
     Type: Material
+  - Handle: 10752250280432762213
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_WickerBasket.cmaterial
+    Type: Material
   - Handle: 10773713589634970541
     FilePath: Resources/Meshes/Source/Sponza/17556969131407844942.jpg
     Type: Texture
   - Handle: 10781109210093551295
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Glass_Dirty_MASKED_Normal.dds
     Type: Texture
+  - Handle: 10786045820399956738
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Concrete1.cmaterial
+    Type: Material
+  - Handle: 10800956992242680861
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Cashregister_Buttons.cmaterial
+    Type: Material
   - Handle: 10805859548803252423
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_Chair_01.cmaterial
     Type: Material
@@ -1982,11 +2111,17 @@ Assets:
   - Handle: 11072886555166685258
     FilePath: Resources/Meshes/Source/Sponza/2299742237651021498.jpg
     Type: Texture
+  - Handle: 11088131449145518964
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_BarStool.cmaterial
+    Type: Material
   - Handle: 11101782812618756700
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Toffee_BaseColor.dds
     Type: Texture
   - Handle: 11110831598222026192
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Antenna_Plastic.cmaterial
+    Type: Material
+  - Handle: 11119105740735986557
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Wooden_stuco.cmaterial
     Type: Material
   - Handle: 11139961829734066858
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plastic_02_Normal.dds
@@ -2036,6 +2171,12 @@ Assets:
   - Handle: 11368637905521148624
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Floor_Tile_Hexagonal_BLENDSHADER_Specular.dds
     Type: Texture
+  - Handle: 11369814013114754754
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_White_Plastic.cmaterial
+    Type: Material
+  - Handle: 11373235667901546378
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Wall_Light_Interior.cmaterial
+    Type: Material
   - Handle: 11402316493962702296
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plates_Details_BaseColor.dds
     Type: Texture
@@ -2087,6 +2228,9 @@ Assets:
   - Handle: 11617760022952882841
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Trims_Specular.dds
     Type: Texture
+  - Handle: 11661594034089276216
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Radiator.cmaterial
+    Type: Material
   - Handle: 11673924109621321377
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_17.cmaterial
     Type: Material
@@ -2192,6 +2336,9 @@ Assets:
   - Handle: 12246225455865574120
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plastic_02_BaseColor.dds
     Type: Texture
+  - Handle: 12310529080590597130
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Metal_Bronze_01.cmaterial
+    Type: Material
   - Handle: 12324987150528268749
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Bux_Hedges46_BaseColor.dds
     Type: Texture
@@ -2237,6 +2384,9 @@ Assets:
   - Handle: 12479730864122996732
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Emissive_StreetLight_BaseColor.dds
     Type: Texture
+  - Handle: 12516404933950348573
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_ToffeeJar_Metal.cmaterial
+    Type: Material
   - Handle: 12549618724733410122
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Shopsign_Ties_Shop.cmaterial
     Type: Material
@@ -2333,6 +2483,9 @@ Assets:
   - Handle: 12944441283846905627
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/CookieJar_Cookies_BaseColor.dds
     Type: Texture
+  - Handle: 12964367064122345772
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_ToffeeJar_Label.cmaterial
+    Type: Material
   - Handle: 12986368351476390918
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Paris_Bartrim_Specular.dds
     Type: Texture
@@ -2459,9 +2612,15 @@ Assets:
   - Handle: 13606974734408632622
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Polished_Specular.dds
     Type: Texture
+  - Handle: 13620551170959572841
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Plaster2.cmaterial
+    Type: Material
   - Handle: 13643459941181819162
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Bronze_BLENDSHADER_Specular.dds
     Type: Texture
+  - Handle: 13644052126443382467
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Concrete.cmaterial
+    Type: Material
   - Handle: 13653178803157763407
     FilePath: Resources/Meshes/Source/Cerberus/Textures/Cerberus_A.png
     Type: Texture
@@ -2552,6 +2711,9 @@ Assets:
   - Handle: 14004349265927932847
     FilePath: Resources/Meshes/Source/Sponza/8114461559286000061.jpg
     Type: Texture
+  - Handle: 14051107415607501820
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Cashregister.cmaterial
+    Type: Material
   - Handle: 14115993304464064573
     FilePath: Resources/Editor/FBX-Icon.png
     Type: Texture
@@ -2615,6 +2777,9 @@ Assets:
   - Handle: 14567347062665587292
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Floor_Tile_Hexagonal_BLENDSHADER_BaseColor.dds
     Type: Texture
+  - Handle: 14600871775314728302
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Material.cmaterial
+    Type: Material
   - Handle: 14616620772684837430
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Pharmacy_Normal.dds
     Type: Texture
@@ -2627,6 +2792,9 @@ Assets:
   - Handle: 14653518636952482266
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plants_plants_Normal.dds
     Type: Texture
+  - Handle: 14662748876700317332
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Concrete_Grooved.cmaterial
+    Type: Material
   - Handle: 14666322045811800626
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/curtainB1_Specular.dds
     Type: Texture
@@ -2663,6 +2831,9 @@ Assets:
   - Handle: 14844715360056455299
     FilePath: Resources/Meshes/Source/Sponza/5792855332885324923.jpg
     Type: Texture
+  - Handle: 14869819062393651035
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Concrete_Yellow.cmaterial
+    Type: Material
   - Handle: 14873842006190699227
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Focus_BaseColor.dds
     Type: Texture
@@ -2783,6 +2954,9 @@ Assets:
   - Handle: 15627679287357286384
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Wood_Normal.dds
     Type: Texture
+  - Handle: 15642093752984390904
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Floor_Tile_Hexagonal_BLENDSHADER.cmaterial
+    Type: Material
   - Handle: 15686737584590339245
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (29).cmaterial
     Type: Material
@@ -2798,6 +2972,9 @@ Assets:
   - Handle: 15727255485922599713
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plastic_01_Normal.dds
     Type: Texture
+  - Handle: 15727702858733997034
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Paintings.cmaterial
+    Type: Material
   - Handle: 15728021562125360624
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Awning_Fabric_Cyan.cmaterial
     Type: Material
@@ -2834,6 +3011,9 @@ Assets:
   - Handle: 15854164970650633103
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Green_Wood_BaseColor.dds
     Type: Texture
+  - Handle: 15883940219640904321
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Trolley_Wood_Painted.cmaterial
+    Type: Material
   - Handle: 15916022307767333053
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobble_Leaves_BLENDSHADER.cmaterial
     Type: Material
@@ -2915,6 +3095,9 @@ Assets:
   - Handle: 16324923908235608453
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_Material_MR (01).cmaterial
     Type: Material
+  - Handle: 16329336555083326140
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_LiquorBottle_01_Glass_Wine.cmaterial
+    Type: Material
   - Handle: 16335060020539620879
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Orange_Color_Normal.dds
     Type: Texture
@@ -2981,6 +3164,9 @@ Assets:
   - Handle: 16720858263543323936
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_Headlight_Normal.dds
     Type: Texture
+  - Handle: 16725144574073888221
+    FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroInterior.cmesh
+    Type: Mesh
   - Handle: 16725908152150666972
     FilePath: Resources/Editor/Cerberus-Icon.png
     Type: Texture
@@ -3007,6 +3193,9 @@ Assets:
     Type: Material
   - Handle: 16872354223213554039
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_17 (02).cmaterial
+    Type: Material
+  - Handle: 16902870155320147309
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_curtainB1.cmaterial
     Type: Material
   - Handle: 16906813355012514677
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Building_Details_Normal.dds
@@ -3035,6 +3224,9 @@ Assets:
   - Handle: 17112198359704938099
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip.cmesh
     Type: Mesh
+  - Handle: 17133703206322969290
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Wall_Lamp.cmaterial
+    Type: Material
   - Handle: 17150551078259290648
     FilePath: Resources/Meshes/Source/Cerberus/Textures/Cerberus_M.png
     Type: Texture
@@ -3089,6 +3281,9 @@ Assets:
   - Handle: 17360047631766180113
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_Beige_BLENDSHADER_Specular.dds
     Type: Texture
+  - Handle: 17410992264739657089
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Rubber_Bar_Mat_01.cmaterial
+    Type: Material
   - Handle: 17414123072925693176
     FilePath: Resources/Meshes/Source/Bunny/bunny/reconstruction/bun_zipper_res3.ply
     Type: MeshSource
@@ -3125,6 +3320,9 @@ Assets:
   - Handle: 17579122765110627176
     FilePath: Resources/Meshes/Source/Bunny/bunny/reconstruction/bun_zipper_res2.ply
     Type: MeshSource
+  - Handle: 17580463610419050519
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Coasters_01.cmaterial
+    Type: Material
   - Handle: 17608384745223364344
     FilePath: Resources/Meshes/Source/Sponza/3371964815757888145.jpg
     Type: Texture
@@ -3155,6 +3353,9 @@ Assets:
   - Handle: 17744570400132898785
     FilePath: Resources/Meshes/Source/Sponza/8503262930880235456.jpg
     Type: Texture
+  - Handle: 17747635387850260266
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Plants_plants.DoubleSided.cmaterial
+    Type: Material
   - Handle: 17758215532694466607
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_CeilingFan_Specular.dds
     Type: Texture
@@ -3239,6 +3440,9 @@ Assets:
   - Handle: 18117063428685635610
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Glass_Specular.dds
     Type: Texture
+  - Handle: 18117415293977367189
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_NapkinHolder_01.cmaterial
+    Type: Material
   - Handle: 18137361317722002620
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster_Red_Normal.dds
     Type: Texture
@@ -3269,11 +3473,17 @@ Assets:
   - Handle: 18261450745169360382
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Red_Color_BaseColor.dds
     Type: Texture
+  - Handle: 18268938450725627738
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_LiquorBottle_03_Glass.cmaterial
+    Type: Material
   - Handle: 18273347087262566835
     FilePath: Resources/Editor/OBJ-Icon.png
     Type: Texture
   - Handle: 18275600764260225253
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Grain_Metal.cmaterial
+    Type: Material
+  - Handle: 18299769679540698503
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Brushed_Metal.cmaterial
     Type: Material
   - Handle: 18349279486341593390
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_White_Specular.dds
@@ -3290,6 +3500,9 @@ Assets:
   - Handle: 18423767022202684114
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Banner_Metal_Normal.dds
     Type: Texture
+  - Handle: 18432021654157836346
+    FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Metal_Chrome1.cmaterial
+    Type: Material
   - Handle: 18439273408936326803
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Big_BLENDSHADER_BaseColor.dds
     Type: Texture

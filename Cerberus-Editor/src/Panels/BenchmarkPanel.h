@@ -152,7 +152,11 @@ namespace cerberus
 		bool m_RunIndirectSubmission = false;
 		// Non-owning; resolved once in StartRun() and reused for the run's
 		// duration instead of re-casting m_ActiveSceneRenderer at every site.
+		// Exactly one of these two is non-null for a Forward/Hybrid run (both
+		// expose the same Direct/Indirect submission toggle); neither is set
+		// for a PathTracer run.
 		class ForwardSceneRenderer* m_ActiveForwardRenderer = nullptr;
+		class HybridDeferredSceneRenderer* m_ActiveHybridRenderer = nullptr;
 		double m_FrameDrawCallSum = 0.0, m_FrameMaskedDrawCallSum = 0.0;
 		double m_FrameInstancesSubmittedSum = 0.0, m_FrameTrianglesSubmittedSum = 0.0;
 		SceneRendererType m_RunRendererType = SceneRendererType::Forward;

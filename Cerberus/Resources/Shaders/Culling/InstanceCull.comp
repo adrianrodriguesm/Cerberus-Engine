@@ -1,0 +1,98 @@
+#version 450
+
+#extension GL_EXT_buffer_reference2 : require
+
+#include "../Common/InstanceData.glsl"
+#include "../Common/CullView.glsl"
+#include "../Common/IndirectDrawCommand.glsl"
+
+// One instance per invocation.x, one view per invocation.y -- see
+// docs/tasks/T6-hybrid-gpu-instance-culling.md steps 2-3.
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+// Visible-instance counter, one uint per (view, bucket) -- RasterBucketCount
+// (4) is fixed engine-wide (RenderScene.h), not passed as a constant. Used
+// both as ZeroInstance/Compact's shared atomic (see main()) and, in Compact
+// mode, as the compacted write-slot allocator: atomicAdd's return value is
+// this thread's slot, and the buffer's final value after the dispatch is
+// exactly the count DrawIndexedIndirectCount and the stats readback need.
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
+{
+    uint Values[];
+};
+
+const uint RASTER_BUCKET_COUNT = 4u;
+
+layout(push_constant) uniform u_Cull
+{
+    InstanceDataBuffer Instances;
+    CullViewBuffer Views;
+    IndirectDrawCommandBuffer OutArgs;
+    CullCountBuffer OutCounts;
+    uint InstanceCount;
+    uint ViewCount;
+    // 0 = ZeroInstance (every instance writes its fixed slot, visible or
+    // not); 1 = Compact (only visible instances write, to an atomically
+    // allocated slot within their bucket's region).
+    uint CompactMode;
+    uint BucketFirstInstance[RASTER_BUCKET_COUNT];
+    uint BucketCount[RASTER_BUCKET_COUNT];
+    // Matches InstanceCulling.cpp's InstanceCullPushConstants::Padding --
+    // the C++ struct's leading uint64 members force 8-byte alignment,
+    // rounding its size up to 80 regardless; spelled out explicitly here too.
+    uint _Padding;
+} Cull;
+
+void main()
+{
+    uint instanceIndex = gl_GlobalInvocationID.x;
+    uint viewIndex = gl_GlobalInvocationID.y;
+    if (instanceIndex >= Cull.InstanceCount || viewIndex >= Cull.ViewCount)
+        return;
+
+    GPUInstanceData instance = Cull.Instances.Values[instanceIndex];
+    CullView view = Cull.Views.Values[viewIndex];
+    bool culled = IsSphereOutsideFrustum(instance.WorldBoundingSphere, view);
+
+    // Buckets are contiguous ranges of the instance order (RenderScene::
+    // BuildDrawStream), so the bucket an instance belongs to is found from
+    // its index alone -- no per-instance bucket buffer needed.
+    uint bucket = RASTER_BUCKET_COUNT - 1u;
+    for (uint b = 0u; b < RASTER_BUCKET_COUNT; ++b)
+    {
+        if (instanceIndex >= Cull.BucketFirstInstance[b] && instanceIndex < Cull.BucketFirstInstance[b] + Cull.BucketCount[b])
+        {
+            bucket = b;
+            break;
+        }
+    }
+
+    IndirectDrawCommand command;
+    command.IndexCount = instance.IndexCount;
+    command.InstanceCount = 1u;
+    command.FirstIndex = instance.FirstIndex;
+    command.VertexOffset = int(instance.VertexOffset);
+    command.FirstInstance = instanceIndex;
+
+    if (!culled)
+    {
+        // Pre-increment value: this thread's compaction slot in Compact
+        // mode, unused otherwise. Post-dispatch value: the visible count for
+        // this (view, bucket) either way -- what DrawIndexedIndirectCount and
+        // the stats readback read.
+        uint slot = atomicAdd(Cull.OutCounts.Values[viewIndex * RASTER_BUCKET_COUNT + bucket], 1u);
+        if (Cull.CompactMode != 0u)
+        {
+            uint writeIndex = Cull.BucketFirstInstance[bucket] + slot;
+            Cull.OutArgs.Values[viewIndex * Cull.InstanceCount + writeIndex] = command;
+        }
+    }
+
+    if (Cull.CompactMode == 0u)
+    {
+        // ZeroInstance: every instance (visible or not) writes its own fixed
+        // slot; InstanceCount above is already 1, so zero it out when culled.
+        command.InstanceCount = culled ? 0u : 1u;
+        Cull.OutArgs.Values[viewIndex * Cull.InstanceCount + instanceIndex] = command;
+    }
+}

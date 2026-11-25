@@ -3,6 +3,7 @@
 #include "Core/Handle.h"
 #include "Renderer/RHI/Command/CommandList.h"
 #include "Renderer/RHI/RenderingInfo.h"
+#include "Renderer/RHI/ShaderStage.h"
 
 #include <functional>
 #include <limits>
@@ -19,12 +20,25 @@ namespace cerberus
 	class Image;
 	class RayTracingCommandList;
 	class RenderTargetTexture;
+	struct GPUBuffer;
 
 	// Per-graph resource handle. Distinct from Handle<RenderTargetTexture>/
 	// Handle<Image>: the graph tracks its own per-frame access history keyed by
 	// these, separate from ResourceManager's generational pools. Only valid for
 	// the RenderGraph instance and frame that produced it.
 	struct RGTextureHandle
+	{
+		static constexpr uint32_t InvalidIndex = std::numeric_limits<uint32_t>::max();
+		uint32_t Index = InvalidIndex;
+		bool IsValid() const { return Index != InvalidIndex; }
+	};
+
+	// Same pattern as RGTextureHandle, for an imported Handle<GPUBuffer> --
+	// textures and buffers are tracked as separate resource/index spaces (see
+	// RenderGraph::m_Resources vs m_BufferResources), not a shared table, since
+	// a texture access always carries image-layout information a buffer access
+	// never has.
+	struct RGBufferHandle
 	{
 		static constexpr uint32_t InvalidIndex = std::numeric_limits<uint32_t>::max();
 		uint32_t Index = InvalidIndex;
@@ -46,7 +60,24 @@ namespace cerberus
 		ReadTexture,
 		WriteColorAttachment,
 		WriteDepthAttachment,
-		ReadWriteStorageImage
+		ReadWriteStorageImage,
+
+		// Buffer accesses. A texture access above always carries image-layout
+		// information (resolved through Image::InsertImageMemoryBarrier); a
+		// buffer has no layout, so these resolve through
+		// CommandListBase::InsertBufferBarrier instead -- see
+		// RenderGraph.cpp's IsBufferAccessKind.
+		ReadBuffer,
+		WriteBuffer,
+		ReadWriteBuffer,
+		// vkCmdDrawIndexedIndirect(Count)'s args/count buffer: stage
+		// DRAW_INDIRECT, access INDIRECT_COMMAND_READ.
+		ReadIndirectArgs,
+		// vkCmdFillBuffer's destination: stage TRANSFER, access TRANSFER_WRITE.
+		WriteTransfer,
+		// vkCmdCopyBuffer's source: stage TRANSFER, access TRANSFER_READ -- the
+		// T6 Count buffer being copied out to a host-visible readback buffer.
+		ReadTransfer
 	};
 
 	// Mirrors RenderGraph::Pass::Type, which stays private to the graph -- this
@@ -75,7 +106,8 @@ namespace cerberus
 	// the pass execution order and per-resource access history are known.
 	struct RGResourceAccess
 	{
-		RGTextureHandle Resource;
+		RGTextureHandle Resource; // valid for a texture-kind access
+		RGBufferHandle BufferResource; // valid for a buffer-kind access
 		RGAccessKind Kind = RGAccessKind::ReadTexture;
 		VkPipelineStageFlags Stages = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
 		LOAD_OP LoadOp = LOAD_OP::DONT_CARE;
@@ -99,10 +131,19 @@ namespace cerberus
 	class RenderGraphBuilder
 	{
 	public:
-		void ReadTexture(RGTextureHandle handle, VkPipelineStageFlags stages);
+		void ReadTexture(RGTextureHandle handle, ShaderStage stage);
 		void WriteColorAttachment(RGTextureHandle handle, LOAD_OP loadOp, STORE_OP storeOp);
 		void WriteDepthAttachment(RGTextureHandle handle, LOAD_OP loadOp, STORE_OP storeOp);
-		void ReadWriteStorageImage(RGTextureHandle handle, VkPipelineStageFlags stages);
+		void ReadWriteStorageImage(RGTextureHandle handle, ShaderStage stage);
+
+		// Buffers -- see RGAccessKind's buffer entries above for the exact
+		// access/stage each resolves to.
+		void ReadBuffer(RGBufferHandle handle, ShaderStage stage);
+		void WriteBuffer(RGBufferHandle handle, ShaderStage stage);
+		void ReadWriteBuffer(RGBufferHandle handle, ShaderStage stage);
+		void ReadIndirectArgs(RGBufferHandle handle);
+		void WriteTransfer(RGBufferHandle handle);
+		void ReadTransfer(RGBufferHandle handle);
 
 	private:
 		friend class RenderGraph;
@@ -140,6 +181,11 @@ namespace cerberus
 		// targets infer this from their attachment kind instead -- see
 		// ImportRenderTarget.
 		RGTextureHandle ImportImage(Handle<Image> image, const char* name, RGAccessState initialAccess);
+		// Same idea as ImportImage, for a Handle<GPUBuffer>: a buffer has no
+		// attachment kind to infer state from, so the caller always supplies
+		// initialAccess explicitly (e.g. {} for a buffer this frame's graph
+		// is about to overwrite with no prior content worth preserving).
+		RGBufferHandle ImportBuffer(Handle<GPUBuffer> buffer, const char* name, RGAccessState initialAccess);
 
 		void AddGraphicsPass(const char* name, RGSetupFn setup, RGGraphicsExecuteFn execute);
 		void AddComputePass(const char* name, RGSetupFn setup, RGComputeExecuteFn execute);
@@ -224,6 +270,16 @@ namespace cerberus
 			RGAccessState FinalState{};
 		};
 
+		// Same role as Resource, for an imported Handle<GPUBuffer>. No layout,
+		// no shader-resource export transition -- a buffer's access history is
+		// fully described by RGAccessState alone (see InsertBufferBarrier).
+		struct BufferResource
+		{
+			Handle<GPUBuffer> Buffer;
+			std::string Name;
+			RGAccessState InitialState{};
+		};
+
 	private:
 		friend class RenderGraphBuilder;
 
@@ -265,6 +321,7 @@ namespace cerberus
 		void RecordAccess(uint32_t passIndex, RGResourceAccess access);
 
 		std::vector<Resource> m_Resources;
+		std::vector<BufferResource> m_BufferResources;
 		std::vector<Pass> m_Passes;
 		std::vector<uint32_t> m_ExecutionOrder;
 		bool m_Compiled = false;
