@@ -17,7 +17,9 @@ namespace cerberus
 			uint32_t frames = (uint32_t)swapchain->GetSwapchainImages().size();
 			m_CommandBuffers.resize(frames);
 			for (uint32_t frame = 0; frame < frames; frame++)
+			{
 				m_CommandBuffers[frame] = swapchain->GetDrawCommandBuffer(frame);
+			}
 		}
 		else
 		{
@@ -40,7 +42,9 @@ namespace cerberus
 		RenderQueueManager::Submit([instance, count]() mutable
 		{
 			if (count == 0)
+			{
 				count = Renderer::GetRendererConfig().FramesInFlight;
+			}
 			instance->Invalidate(count);
 		});
 	}
@@ -53,7 +57,9 @@ namespace cerberus
 	CommandBuffer::~CommandBuffer()
 	{
 		if (m_OwnedBySwapchain)
+		{
 			return;
+		}
 
 		const VkCommandPool commandPool = m_CommandPool
 			? m_CommandPool->GetVulkanCommandPool()
@@ -63,13 +69,19 @@ namespace cerberus
 			VkDevice vulkanDevice = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 
 			for (auto& timestampQueryPool : timestampQueryPools)
+			{
 				vkDestroyQueryPool(vulkanDevice, timestampQueryPool, nullptr);
+			}
 			
 			for (auto& pipelineQueryPool : pipelineQueryPool)
+			{
 				vkDestroyQueryPool(vulkanDevice, pipelineQueryPool, nullptr);
+			}
 
 			for (auto& fence : waitFences)
+			{
 				vkDestroyFence(vulkanDevice, fence, nullptr);
+			}
 
 			if (commandPool != VK_NULL_HANDLE && !commandBuffers.empty())
 			{
@@ -116,7 +128,9 @@ namespace cerberus
 	void CommandBuffer::Submit()
 	{
 		if (m_OwnedBySwapchain)
+		{
 			return;
+		}
 
 		CommandBuffer* instance = this;
 		RenderQueueManager::Submit([instance]() mutable
@@ -152,7 +166,9 @@ namespace cerberus
 	void CommandBuffer::SubmitRenderThread()
 	{
 		if (m_OwnedBySwapchain)
+		{
 			return;
+		}
 
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
 		SubmitInternal(frameIndex, Profiler::IsEnabled());
@@ -203,7 +219,9 @@ namespace cerberus
 	float CommandBuffer::GetExecutionGPUTime(uint32_t frameIndex, uint32_t queryIndex) const
 	{
 		if (queryIndex / 2 >= m_TimestampNextAvailableQuery / 2)
+		{
 			return 0.0f;
+		}
 
 		return m_ExecutionGPUTimes[frameIndex][queryIndex / 2];
 	}
@@ -229,7 +247,9 @@ namespace cerberus
 		VK_CHECK_RESULT(vkBeginCommandBuffer(commandBuffer, &bufferBeginInfo));
 
 		if (!enableQueries)
+		{
 			return;
+		}
 
 		vkCmdResetQueryPool(commandBuffer, m_TimestampQueryPools[frameIndex], 0, m_TimestampQueryCount);
 		vkCmdWriteTimestamp(commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, m_TimestampQueryPools[frameIndex], 0);
@@ -336,7 +356,9 @@ namespace cerberus
 		fenceCreateInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 		m_WaitFences.resize(count);
 		for (auto& fence : m_WaitFences)
+		{
 			VK_CHECK_RESULT(vkCreateFence(device->GetVulkanDevice(), &fenceCreateInfo, nullptr, &fence));
+		}
 		///////////////////////////////////////////////////////
 		//// Create Query Timestamp Pool
 		///////////////////////////////////////////////////////
@@ -352,15 +374,21 @@ namespace cerberus
 
 		m_TimestampQueryResults.resize(count);
 		for (auto& timestampQueryResults : m_TimestampQueryResults)
+		{
 			timestampQueryResults.resize(m_TimestampQueryCount);
+		}
 
 		m_ExecutionGPUTimes.resize(count);
 		for (auto& executionGPUTimes : m_ExecutionGPUTimes)
+		{
 			executionGPUTimes.resize(m_TimestampQueryCount / 2);
+		}
 		m_SubmittedTimestampQueryCounts.assign(count, 0);
 
 		for (auto& timestampQueryPools : m_TimestampQueryPools)
+		{
 			VK_CHECK_RESULT(vkCreateQueryPool(device->GetVulkanDevice(), &queryPoolCreateInfo, nullptr, &timestampQueryPools));
+		}
 		///////////////////////////////////////////////////////
 		//// Create Pipeline statistics queries
 		///////////////////////////////////////////////////////
@@ -379,7 +407,9 @@ namespace cerberus
 
 		m_PipelineStatisticsQueryPools.resize(count);
 		for (auto& pipelineStatisticsQueryPools : m_PipelineStatisticsQueryPools)
+		{
 			VK_CHECK_RESULT(vkCreateQueryPool(device->GetVulkanDevice(), &queryPoolCreateInfo, nullptr, &pipelineStatisticsQueryPools));
+		}
 
 		m_PipelineStatisticsQueryResults.resize(count);
 	}

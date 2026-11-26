@@ -67,7 +67,9 @@ namespace cerberus
 
 		std::string filepath = fmt::format("Meshes/{0}.{1}", assetData.FilePath.stem().string(), "cmesh");
 		if (!m_FilepathBuffer[0])
+		{
 			strcpy_s(m_FilepathBuffer.data(), m_FilepathBuffer.size(), filepath.c_str());
+		}
 
 		ImGui::InputText("##meshPath", m_FilepathBuffer.data(), m_FilepathBuffer.size());
 		if (ImGui::Button("Create"))
@@ -76,7 +78,9 @@ namespace cerberus
 			serializePath = assetPath.string() + "/"+ serializePath;
 			std::filesystem::path path = serializePath;
 			if (!FileSystem::Exists(path.parent_path()))
+			{
 				FileSystem::CreateDirectory(path.parent_path());
+			}
 
 			Ref<Mesh> mesh = AssetManager::CreateNewAsset<Mesh>(path.filename().string(), path.parent_path().string(), m_MeshSource);
 		}
@@ -107,7 +111,9 @@ namespace cerberus
 	{
 		Ref<MaterialAsset> material = std::dynamic_pointer_cast<MaterialAsset>(asset);
 		if (material != m_Material)
+		{
 			CommitChanges();
+		}
 
 		m_Material = material;
 	}
@@ -115,14 +121,18 @@ namespace cerberus
 	Handle<Texture2D> MaterialPanel::GetTexturePreview(AssetHandle textureAsset, TextureColorSpace colorSpace)
 	{
 		if (textureAsset == 0)
+		{
 			return m_CheckerboardTex.IsValid() ? m_CheckerboardTex : RendererResources::GetWhiteTexture();
+		}
 
 		auto& previewCache = colorSpace == TextureColorSpace::SRGB
 			? m_SRGBTexturePreviews
 			: m_LinearTexturePreviews;
 
 		if (auto previewIt = previewCache.find(textureAsset); previewIt != previewCache.end())
+		{
 			return previewIt->second;
+		}
 
 		Ref<TextureAsset> texture = AssetManager::GetAsset<TextureAsset>(textureAsset);
 		if (!texture || !texture->Loaded())
@@ -204,7 +214,9 @@ namespace cerberus
 			{
 				(void)assetHandle;
 				if (preview.IsValid())
+				{
 					ResourceManager::DestroyTexture2D(preview);
+				}
 			}
 			previewCache.clear();
 		};
@@ -217,7 +229,9 @@ namespace cerberus
 	void MaterialPanel::CommitChanges()
 	{
 		if (!m_IsDirty || !m_Material)
+		{
 			return;
+		}
 
 		AssetImporter::Serialize(m_Material);
 		m_IsDirty = false;
@@ -401,7 +415,9 @@ namespace cerberus
 		}
 
 		if (commitChanges)
+		{
 			CommitChanges();
+		}
 	}
 	void MaterialPanel::OnClose()
 	{

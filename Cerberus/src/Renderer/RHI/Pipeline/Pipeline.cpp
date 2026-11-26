@@ -97,18 +97,26 @@ namespace cerberus
 		m_PipelineCache = VK_NULL_HANDLE;
 
 		if (!pipeline && !pipelineLayout && !pipelineCache)
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([pipeline, pipelineLayout, pipelineCache]() mutable
 		{
 			VkDevice vulkanDevice = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 
 			if (pipeline)
+			{
 				vkDestroyPipeline(vulkanDevice, pipeline, nullptr);
+			}
 			if (pipelineCache)
+			{
 				vkDestroyPipelineCache(vulkanDevice, pipelineCache, nullptr);
+			}
 			if (pipelineLayout)
+			{
 				vkDestroyPipelineLayout(vulkanDevice, pipelineLayout, nullptr);
+			}
 		});
 	}
 
@@ -128,11 +136,17 @@ namespace cerberus
 			{
 				VkDevice vulkanDevice = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 				if (pipeline)
+				{
 					vkDestroyPipeline(vulkanDevice, pipeline, nullptr);
+				}
 				if (pipelineCache)
+				{
 					vkDestroyPipelineCache(vulkanDevice, pipelineCache, nullptr);
+				}
 				if (pipelineLayout)
+				{
 					vkDestroyPipelineLayout(vulkanDevice, pipelineLayout, nullptr);
+				}
 			});
 		}
 		// CREATE PIPELINE
@@ -200,7 +214,9 @@ namespace cerberus
 		dynamicStateEnables.push_back(VK_DYNAMIC_STATE_VIEWPORT);			// Dynamic Viewport: Can resize in command buffer with vkCmdSetViewport(commandbuffer, 0, 1, &viewport)
 		dynamicStateEnables.push_back(VK_DYNAMIC_STATE_SCISSOR);			// Dynamic Scissor: Can resize in command buffer with vkCmdSetScisse(commandbuffer, 0, 1, &scissor)
 		if (m_Specification.Topology == PrimitiveTopology::Lines || m_Specification.Topology == PrimitiveTopology::LineStrip || m_Specification.Wireframe)
+		{
 			dynamicStateEnables.push_back(VK_DYNAMIC_STATE_LINE_WIDTH);
+		}
 
 		// Dynamic State creation info
 		VkPipelineDynamicStateCreateInfo dynamicStateCreationInfo = {};
@@ -313,7 +329,9 @@ namespace cerberus
 		std::vector<VkFormat> colorAttachmentFormats;
 		colorAttachmentFormats.reserve(m_Specification.ColorAttachments.size());
 		for (const PipelineColorAttachment& colorAttachment : m_Specification.ColorAttachments)
+		{
 			colorAttachmentFormats.push_back(utils::VulkanImageFormat(colorAttachment.Format));
+		}
 
 		const bool hasDepthAttachment = m_Specification.DepthAttachmentFormat != ImageFormat::None;
 		VkPipelineRenderingCreateInfo pipelineRenderingCreateInfo = {};
@@ -375,17 +393,25 @@ namespace cerberus
 		m_rtPipelineLayout = VK_NULL_HANDLE;
 
 		if (!pipeline && !pipelineCache && !pipelineLayout)
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([pipeline, pipelineCache, pipelineLayout]() mutable
 		{
 			VkDevice vulkanDevice = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 			if (pipeline)
+			{
 				vkDestroyPipeline(vulkanDevice, pipeline, nullptr);
+			}
 			if (pipelineCache)
+			{
 				vkDestroyPipelineCache(vulkanDevice, pipelineCache, nullptr);
+			}
 			if (pipelineLayout)
+			{
 				vkDestroyPipelineLayout(vulkanDevice, pipelineLayout, nullptr);
+			}
 		});
 	}
 
@@ -407,11 +433,17 @@ namespace cerberus
 			{
 				VkDevice vulkanDevice = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 				if (pipeline)
+				{
 					vkDestroyPipeline(vulkanDevice, pipeline, nullptr);
+				}
 				if (pipelineCache)
+				{
 					vkDestroyPipelineCache(vulkanDevice, pipelineCache, nullptr);
+				}
 				if (pipelineLayout)
+				{
 					vkDestroyPipelineLayout(vulkanDevice, pipelineLayout, nullptr);
+				}
 			});
 		}
 

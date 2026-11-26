@@ -16,7 +16,9 @@ namespace cerberus
 			const bool bc2 = format == ImageFormat::BC2_RGBA || format == ImageFormat::BC2_SRGBA;
 			const bool bc3 = format == ImageFormat::BC3_RGBA || format == ImageFormat::BC3_SRGBA;
 			if (!bc1 && !bc2 && !bc3)
+			{
 				return false;
+			}
 			const size_t stride = bc1 ? 8 : 16;
 			for (size_t offset = 0; offset + stride <= pixels.size(); offset += stride)
 			{
@@ -26,20 +28,33 @@ namespace cerberus
 					const uint16_t c0 = uint16_t(block[0]) | (uint16_t(block[1]) << 8);
 					const uint16_t c1 = uint16_t(block[2]) | (uint16_t(block[3]) << 8);
 					if (c0 <= c1)
+					{
 						for (uint32_t i = 0; i < 16; ++i)
+						{
 							if (((block[4 + i / 4] >> (2 * (i % 4))) & 3) == 3)
+							{
 								return true;
+							}
+						}
+					}
 				}
 				else if (bc2)
 				{
 					for (uint32_t i = 0; i < 8; ++i)
-						if (block[i] != 255) return true;
+					{
+						if (block[i] != 255)
+						{
+							return true;
+						}
+					}
 				}
 				else
 				{
 					uint64_t selectors = 0;
 					for (uint32_t i = 0; i < 6; ++i)
+					{
 						selectors |= uint64_t(block[2 + i]) << (8 * i);
+					}
 					for (uint32_t i = 0; i < 16; ++i)
 					{
 						const uint32_t selector = (selectors >> (3 * i)) & 7;
@@ -47,7 +62,10 @@ namespace cerberus
 							: selector == 1 ? block[1] == 255
 							: (block[0] <= block[1] && selector == 7)
 								|| (block[0] == 255 && block[1] == 255 && selector <= 5);
-						if (!opaque) return true;
+						if (!opaque)
+						{
+							return true;
+						}
 					}
 				}
 			}
@@ -105,7 +123,9 @@ namespace cerberus
 
 			uint64_t totalSize = 0;
 			for (const auto& mip : ddsImage.mipmaps)
+			{
 				totalSize += mip.size();
+			}
 			if (totalSize > std::numeric_limits<uint32_t>::max())
 			{
 				NV_CORE_ERROR("DDS texture exceeds Buffer capacity: {0}", m_Metadata.FilePath.string());
@@ -132,10 +152,14 @@ namespace cerberus
 			// BC1 RGB uses selector 3 as black, while BC1 RGBA uses it as
 			// transparent. The DDS alpha flag distinguishes authoring intent.
 			if ((m_Format == ImageFormat::BC1_RGBA || m_Format == ImageFormat::BC1_SRGBA) && !ddsImage.supportsAlpha)
+			{
 				m_HasAlphaContent = false;
+			}
 			// BC7 alpha intent is supplied by the DDS header; no BC7 CPU decoder.
 			if (m_Format == ImageFormat::BC7_RGBA || m_Format == ImageFormat::BC7_SRGBA)
+			{
 				m_HasAlphaContent = ddsImage.supportsAlpha;
+			}
 			NV_CORE_INFO("Loaded DDS {0}: {1}x{2}, {3} mips, VkFormat {4}",
 				m_Metadata.FilePath.string(), m_Width, m_Height, m_MipData.size(),
 				static_cast<int>(utils::VulkanImageFormat(m_Format)));
@@ -182,7 +206,13 @@ namespace cerberus
 		{
 			const auto* pixels = static_cast<const uint8_t*>(decodedPixels);
 			for (uint64_t i = 3; i < decodedSize; i += 4)
-				if (pixels[i] != 255) { m_HasAlphaContent = true; break; }
+			{
+				if (pixels[i] != 255)
+				{
+					m_HasAlphaContent = true;
+					break;
+				}
+			}
 		}
 		// stb_image owns the decode allocation. Copy into Cerberus Buffer storage so
 		// TextureAsset has one allocator/deallocator pair for both LDR and HDR data.
@@ -195,6 +225,8 @@ namespace cerberus
 	TextureAsset::~TextureAsset()
 	{
 		if (m_ImageData)
+		{
 			m_ImageData.Release();
+		}
 	}
 }

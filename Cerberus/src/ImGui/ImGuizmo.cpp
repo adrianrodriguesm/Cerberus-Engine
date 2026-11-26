@@ -895,11 +895,17 @@ namespace ImGuizmo
         ImGuiContext& g = *ImGui::GetCurrentContext();
         ImGuiWindow* window = ImGui::FindWindowByName(gContext.mDrawList->_OwnerName);
         if (g.HoveredWindow == window)   // Mouse hovering drawlist window
+        {
             return true;
+        }
         if (g.HoveredWindow != NULL)     // Any other window is hovered
+        {
             return false;
+        }
         if (ImGui::IsMouseHoveringRect(window->InnerRect.Min, window->InnerRect.Max, false))   // Hovering drawlist window rect, while no other window is hovered (for _NoInputs windows)
+        {
             return true;
+        }
         return false;
     }
 
@@ -2214,7 +2220,9 @@ namespace ImGuizmo
 
             // no 0 allowed
             for (int i = 0; i < 3; i++)
+            {
                 gContext.mScale[i] = max(gContext.mScale[i], 0.001f);
+            }
 
             if (gContext.mScaleLast != gContext.mScale)
             {

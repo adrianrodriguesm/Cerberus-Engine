@@ -55,13 +55,17 @@ namespace cerberus
 		auto destroyIcon = [](Handle<Texture2D>& icon)
 		{
 			if (icon.IsValid())
+			{
 				ResourceManager::DestroyTexture2D(icon);
+			}
 
 			icon = {};
 		};
 
 		for (auto& [extension, icon] : m_IconMap)
+		{
 			destroyIcon(icon);
+		}
 
 		m_IconMap.clear();
 		destroyIcon(m_DirectoryIcon);
@@ -74,7 +78,9 @@ namespace cerberus
 		m_Directories.clear();
 
 		if (s_Instance == this)
+		{
 			s_Instance = nullptr;
+		}
 	}
 
 	Handle<Texture2D> ContentBrowserPanel::LoadIcon(const std::filesystem::path& filepath)
@@ -88,7 +94,9 @@ namespace cerberus
 
 		Handle<Texture2D> texture = ResourceManager::CreateTexture2D(textureAsset, TextureColorSpace::SRGB);
 		if (!texture.IsValid())
+		{
 			NV_CORE_ERROR("[ContentBrowserPanel] Failed to create GPU texture for icon '{0}'", filepath);
+		}
 
 		return texture;
 	}
@@ -143,7 +151,9 @@ namespace cerberus
 						RenderItems();
 
 						if (ImGui::IsWindowFocused() && !ImGui::IsMouseDragging(ImGuiMouseButton_Left))
+						{
 							UpdateInput();
+						}
 
 						ImGui::PopStyleColor(2);
 						RenderDeletePopupMenu();
@@ -180,7 +190,9 @@ namespace cerberus
 		m_CurrentDirectory = GetDirectoryInfo(currentDirectoryPath);
 		// Our directory was removed
 		if (!m_CurrentDirectory)
+		{
 			m_CurrentDirectory = m_BaseDirectory;
+		}
 
 		ChangeDirectory(m_CurrentDirectory);
 	}
@@ -188,11 +200,15 @@ namespace cerberus
 	bool ContentBrowserPanel::FocusAsset(AssetHandle assetHandle)
 	{
 		if (!AssetManager::IsAssetHandleValid(assetHandle))
+		{
 			return false;
+		}
 
 		const AssetMetadata& metadata = AssetManager::GetMetadata(assetHandle);
 		if (!metadata.IsValid())
+		{
 			return false;
+		}
 
 		Ref<DirectoryInfo> assetDirectory = GetDirectoryInfo(metadata.FilePath.parent_path());
 		if (!assetDirectory)
@@ -210,7 +226,9 @@ namespace cerberus
 		ChangeDirectory(assetDirectory);
 		const size_t itemIndex = m_CurrentItemList.FindItem(assetHandle);
 		if (itemIndex == ContentBrowserItemList::InvalidItem)
+		{
 			return false;
+		}
 
 		ClearSelections();
 		m_CurrentItemList[itemIndex]->SetSelected(true);
@@ -221,13 +239,19 @@ namespace cerberus
 	void ContentBrowserPanel::UpdateInput()
 	{
 		if(!ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows))
+		{
 			return;
+		}
 
 		if ((!m_IsAnyItemHovered && ImGui::IsMouseDown(ImGuiMouseButton_Left)) || Input::IsKeyPressed(Key::Escape))
+		{
 			ClearSelections();
+		}
 
 		if (Input::IsKeyPressed(Key::F5))
+		{
 			Refresh();
+		}
 
 	}
 	void ContentBrowserPanel::RenderItems()
@@ -272,9 +296,13 @@ namespace cerberus
 				{
 					item->SetSelected(true);
 					if (item->GetType() == ContentBrowserItem::ItemType::Directory)
+					{
 						FileSystem::ShowFileInExplorer(m_CurrentDirectory->FilePath / item->GetName());
+					}
 					else
+					{
 						FileSystem::ShowFileInExplorer(AssetManager::GetMetadata(item->GetID()).FilePath);
+					}
 
 					continue;
 				}
@@ -309,7 +337,9 @@ namespace cerberus
 		}
 
 		if (deleteItem)
+		{
 			ImGui::OpenPopup("Delete");
+		}
 	}
 	void ContentBrowserPanel::RenderTopBar(float height)
 	{
@@ -375,27 +405,37 @@ namespace cerberus
 						const auto& directoryInfo = GetDirectoryInfo(m_CurrentDirectory->FilePath / "New Folder");
 						size_t index = m_CurrentItemList.FindItem(directoryInfo->Handle);
 						if (index != ContentBrowserItemList::InvalidItem)
+						{
 							m_CurrentItemList[index]->StartRenaming();
+						}
 					}
 				}
 				if (ImGui::MenuItem("Scene"))
+				{
 					CreateAsset<Scene>("New Scene.cscene");
+				}
 
 				if (ImGui::MenuItem("Material"))
+				{
 					CreateAsset<MaterialAsset>("New Material.cmaterial");
+				}
 
 				ImGui::EndMenu();
 			}
 
 			if (ImGui::MenuItem("Refresh"))
+			{
 				Refresh();
+			}
 
 			if (ImGui::MenuItem("Import Asset"))
 			{
 				std::string filepathString = FileDialogs::OpenFile();
 				std::filesystem::path filepath = filepathString;
 				if (!filepathString.empty())
+				{
 					FileSystem::MoveFile(filepath, m_CurrentDirectory->FilePath);
+				}
 
 				AssetManager::ImportAsset(filepath);
 				Refresh();
@@ -404,7 +444,9 @@ namespace cerberus
 			ImGui::Separator();
 
 			if (ImGui::MenuItem("Show in Explorer"))
+			{
 				FileSystem::OpenDirectoryInExplorer(m_CurrentDirectory->FilePath);
+			}
 
 			ImGui::EndPopup();
 		}
@@ -447,7 +489,9 @@ namespace cerberus
 			ImGui::NextColumn();
 			ImGui::SetItemDefaultFocus();
 			if (ImGui::Button("No", ImVec2(columnWidth, 0)))
+			{
 				ImGui::CloseCurrentPopup();
+			}
 
 			ImGui::NextColumn();
 
@@ -460,7 +504,9 @@ namespace cerberus
 		// Check if the directory already exists
 		const auto& directory = GetDirectoryInfo(directoryPath);
 		if (directory)
+		{
 			return directory->Handle;
+		}
 
 		// If thats no the case then process the filepath in order to create the directory
 		Ref<DirectoryInfo> directoryInfo = CreateRef<DirectoryInfo>();
@@ -485,12 +531,16 @@ namespace cerberus
 			{
 				AssetType type = AssetManager::GetAssetTypeFromPath(entry.path());
 				if (type == AssetType::None)
+				{
 					continue;
+				}
 
 				metadata.Handle = AssetManager::ImportAsset(entry.path());
 				// If the metadata still is invalid then continue to the next entry
 				if (!metadata.IsValid())
+				{
 					continue;
+				}
 			}
 			// Add the asset to the directory info
 			directoryInfo->Assets.push_back(metadata.Handle);
@@ -504,12 +554,16 @@ namespace cerberus
 	{
 		// If the filepath if empty then return the base directory (asset root directory)
 		if (directoryPath.string() == "")
+		{
 			return m_BaseDirectory;
+		}
 		// Otherwise iterate over all the directories and try to find the one that matches the filepath
 		for (const auto& [assetHandle, directoryInfo] : m_Directories)
 		{
 			if (directoryInfo->FilePath == directoryPath)
+			{
 				return directoryInfo;
+			}
 		}
 		// Return null if there are no matches
 		return nullptr;
@@ -519,7 +573,9 @@ namespace cerberus
 	{
 		// If the directory is invalid then return
 		if (!directory)
+		{
 			return;
+		}
 
 		m_PendingScrollToAsset = 0;
 		m_CurrentItemList.Items.clear();
@@ -537,9 +593,13 @@ namespace cerberus
 			{
 				std::string extension = metadata.FilePath.extension().string();
 				if(m_IconMap.find(extension) != m_IconMap.end())
+				{
 					m_CurrentItemList.Items.push_back(CreateRef<ContentBrowserAsset>(metadata, m_IconMap[extension]));
+				}
 				else
+				{
 					m_CurrentItemList.Items.push_back(CreateRef<ContentBrowserAsset>(metadata, m_FileIcon));
+				}
 			}
 		}
 
@@ -553,7 +613,9 @@ namespace cerberus
 		std::sort(m_CurrentItemList.begin(), m_CurrentItemList.end(), [](const Ref<ContentBrowserItem>& item1, const Ref<ContentBrowserItem>& item2)
 		{
 			if (item1->GetType() == item2->GetType())
+			{
 				return utils::ToLower(item1->GetName()) < utils::ToLower(item2->GetName());
+			}
 
 			return (uint16_t)item1->GetType() < (uint16_t)item2->GetType();
 		});
@@ -565,7 +627,9 @@ namespace cerberus
 			item->SetSelected(false);
 
 			if (item->IsRenaming())
+			{
 				item->StopRenaming();
+			}
 		}
 	}
 }

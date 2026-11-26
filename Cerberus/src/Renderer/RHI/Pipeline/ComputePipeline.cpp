@@ -14,17 +14,25 @@ namespace cerberus
 		if (m_ComputePipeline == VK_NULL_HANDLE &&
 			m_ComputePipelineLayout == VK_NULL_HANDLE &&
 			m_PipelineCache == VK_NULL_HANDLE)
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([computePipeline = m_ComputePipeline, pipelineLayout = m_ComputePipelineLayout, pipelineCache = m_PipelineCache]()
 		{
 			VkDevice device = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 			if (computePipeline != VK_NULL_HANDLE)
+			{
 				vkDestroyPipeline(device, computePipeline, nullptr);
+			}
 			if (pipelineCache != VK_NULL_HANDLE)
+			{
 				vkDestroyPipelineCache(device, pipelineCache, nullptr);
+			}
 			if (pipelineLayout != VK_NULL_HANDLE)
+			{
 				vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
+			}
 		});
 		m_ComputePipeline = VK_NULL_HANDLE;
 		m_ComputePipelineLayout = VK_NULL_HANDLE;

@@ -48,15 +48,25 @@ namespace cerberus
 		{
 			ImageFormat format = textureAsset.GetFormat();
 			if (format == ImageFormat::RGBA || format == ImageFormat::SRGBA)
+			{
 				return srgb ? ImageFormat::SRGBA : ImageFormat::RGBA;
+			}
 			if (format == ImageFormat::BC1_RGBA || format == ImageFormat::BC1_SRGBA)
+			{
 				return srgb ? ImageFormat::BC1_SRGBA : ImageFormat::BC1_RGBA;
+			}
 			if (format == ImageFormat::BC2_RGBA || format == ImageFormat::BC2_SRGBA)
+			{
 				return srgb ? ImageFormat::BC2_SRGBA : ImageFormat::BC2_RGBA;
+			}
 			if (format == ImageFormat::BC3_RGBA || format == ImageFormat::BC3_SRGBA)
+			{
 				return srgb ? ImageFormat::BC3_SRGBA : ImageFormat::BC3_RGBA;
+			}
 			if (format == ImageFormat::BC7_RGBA || format == ImageFormat::BC7_SRGBA)
+			{
 				return srgb ? ImageFormat::BC7_SRGBA : ImageFormat::BC7_RGBA;
+			}
 
 			return format;
 		}
@@ -117,7 +127,9 @@ namespace cerberus
 	{
 		uint32_t imageSize = dataSize != 0 ? dataSize : Image::GetImageMemorySize(format, width, height);
 		if (data && imageSize)
+		{
 			m_ImageData = Buffer::Copy(data, imageSize);
+		}
 		m_SourceMips.assign(sourceMips.begin(), sourceMips.end());
 
 		CORE_ASSERT(m_ImageData.Data || m_Properties.Storage, "Texture2D requires source data unless it is a storage texture");
@@ -152,7 +164,9 @@ namespace cerberus
 		ResourceManager::DestroyImage(m_Image);
 
 		if (m_ImageData)
+		{
 			m_ImageData.Release();
+		}
 	}
 
 	Texture2D::Texture2D(Texture2D&& other) noexcept
@@ -357,7 +371,9 @@ namespace cerberus
 		allocator.DestroyBuffer(stagingBuffer, stagingBufferAllocation);
 
 		if (m_Properties.GenerateMips && m_SourceMips.empty())
+		{
 			GenerateMips();
+		}
 
 		// TextureAsset owns persistent source pixels. Texture2D only keeps this
 		// temporary copy for the staging upload.
@@ -814,9 +830,13 @@ namespace cerberus
 
 			// check if temp < 10
 			if (temp < 10) 
+			{
 				hexaDeciNum[i] = temp + 48;
+			}
 			else
+			{
 				hexaDeciNum[i] = temp + 55;
+			}
 
 			i++;
 			n = n / 16;
@@ -832,7 +852,9 @@ namespace cerberus
 			hexCode.push_back(hexaDeciNum[0]);
 		}
 		else if (i == 0)
+		{
 			hexCode = "00";
+		}
 
 		// Return the equivalent
 		// hexadecimal color code

@@ -22,47 +22,73 @@ namespace cerberus
 		for (uint32_t i = 0; i < UniformBuffers.size(); i++)
 		{
 			if (other.UniformBuffers[i].BindingPoint != UniformBuffers[i].BindingPoint)
+			{
 				return false;
+			}
 			if (other.UniformBuffers[i].ShaderStage != UniformBuffers[i].ShaderStage)
+			{
 				return false;
+			}
 		}
 
 		for (uint32_t i = 0; i < StorageBuffers.size(); i++)
 		{
 			if (other.StorageBuffers[i].BindingPoint != StorageBuffers[i].BindingPoint)
+			{
 				return false;
+			}
 			if (other.StorageBuffers[i].ShaderStage != StorageBuffers[i].ShaderStage)
+			{
 				return false;
+			}
 		}
 
 		for (uint32_t i = 0; i < AccelerationStructures.size(); i++)
 		{
 			if (other.AccelerationStructures[i].BindingPoint != AccelerationStructures[i].BindingPoint)
+			{
 				return false;
+			}
 			if (other.AccelerationStructures[i].ShaderStage != AccelerationStructures[i].ShaderStage)
+			{
 				return false;
+			}
 		}
 
 		for (uint32_t i = 0; i < ImageSamplers.size(); i++)
 		{
 			if (other.ImageSamplers[i].BindingPoint != ImageSamplers[i].BindingPoint)
+			{
 				return false;
+			}
 			if (other.ImageSamplers[i].ShaderStage != ImageSamplers[i].ShaderStage)
+			{
 				return false;
+			}
 			if (other.ImageSamplers[i].ArraySize != ImageSamplers[i].ArraySize)
+			{
 				return false;
+			}
 			if (other.ImageSamplers[i].Bindless != ImageSamplers[i].Bindless)
+			{
 				return false;
+			}
 		}
 
 		for (uint32_t i = 0; i < ImageStorages.size(); i++)
 		{
 			if (other.ImageStorages[i].BindingPoint != ImageStorages[i].BindingPoint)
+			{
 				return false;
+			}
 			if (other.ImageStorages[i].ShaderStage != ImageStorages[i].ShaderStage)
+			{
 				return false;
+			}
 			if (other.ImageStorages[i].ArraySize != ImageStorages[i].ArraySize)
+			{
 				return false;
+			}
 		}
 
 		return true;
@@ -131,12 +157,16 @@ namespace cerberus
 		for (const auto& imageSampler : info.ImageSamplers)
 		{
 			if (!imageSampler.Bindless)
+			{
 				continue;
+			}
 
 			for (uint32_t bindingIndex = 0; bindingIndex < layoutBindings.size(); ++bindingIndex)
 			{
 				if (layoutBindings[bindingIndex].binding != imageSampler.BindingPoint)
+				{
 					continue;
+				}
 
 				bindingFlags[bindingIndex] =
 					VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT |
@@ -254,7 +284,9 @@ namespace cerberus
 		}
 
 		for (VkDescriptorSet descriptorSet : m_Descriptors)
+		{
 			DescriptorManager::FreeDescriptorSet(descriptorSet, m_Lifetime);
+		}
 	}
 
 	void BindGroup::Update()
@@ -402,7 +434,9 @@ namespace cerberus
 		for (const auto& imageBinding : layout->GetLayoutInfo().ImageSamplers)
 		{
 			if (imageBinding.BindingPoint != bindingPoint)
+			{
 				continue;
+			}
 			descriptorCapacity = imageBinding.ArraySize;
 			bindless = imageBinding.Bindless;
 			break;
@@ -429,7 +463,9 @@ namespace cerberus
 			{
 				VkWriteDescriptorSet& writeDescriptor = writeDescriptors[writeIndex];
 				if (writeDescriptor.dstBinding != bindingPoint)
+				{
 					continue;
+				}
 
 				CORE_ASSERT(
 					writeDescriptor.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE ||

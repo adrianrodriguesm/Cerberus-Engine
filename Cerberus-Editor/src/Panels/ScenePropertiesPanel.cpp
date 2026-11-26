@@ -41,13 +41,19 @@ namespace cerberus
 		{
 			Entity entity = { entityID , m_SceneContext.get() };
 			if (std::find(m_SelectionContext.begin(), m_SelectionContext.end(), entity) != m_SelectionContext.end())
+			{
 				liveSelection.push_back(entity);
+			}
 		});
 
 		if (liveSelection.size() == 1)
+		{
 			DrawEntityComponents(liveSelection[0]);
+		}
 		else if (liveSelection.size() > 1)
+		{
 			DrawMultiEntityTransform(liveSelection);
+		}
 
 		ImGui::End();
 	}
@@ -89,7 +95,9 @@ namespace cerberus
 					{
 						ImGui::PushFont(boldFont);
 						if (ImGui::Button("X", buttonSize))
+						{
 							values.x = resetValue;
+						}
 						ImGui::PopFont();
 						ImGui::SameLine();
 						ImGui::DragFloat("##X", &values.x, speed, 0.f, 0.f, "%.2f");
@@ -104,7 +112,9 @@ namespace cerberus
 					{
 						ImGui::PushFont(boldFont);
 						if (ImGui::Button("Y", buttonSize))
+						{
 							values.y = resetValue;
+						}
 						ImGui::PopFont();
 						ImGui::SameLine();
 						ImGui::DragFloat("##Y", &values.y, speed, 0.f, 0.f, "%.2f");
@@ -119,7 +129,9 @@ namespace cerberus
 					{
 						ImGui::PushFont(boldFont);
 						if (ImGui::Button("Z", buttonSize))
+						{
 							values.z = resetValue;
+						}
 						ImGui::PopFont();
 						ImGui::SameLine();
 						ImGui::DragFloat("##Z", &values.z, speed, 0.f, 0.f, "%.2f");
@@ -158,14 +170,18 @@ namespace cerberus
 
 		
 			if (ImGui::Button("+", ImVec2{ lineHeight, lineHeight }))
+			{
 				ImGui::OpenPopup("ComponentSettings");
+			}
 			
 
 			bool removedComponent = false;
 			if (ImGui::BeginPopup("ComponentSettings"))
 			{
 				if (ImGui::MenuItem("Remove Component"))
+				{
 					removedComponent = true;
+				}
 
 				ImGui::EndPopup();
 			}
@@ -178,7 +194,9 @@ namespace cerberus
 			}
 			/**/
 			if (removedComponent)
+			{
 				entity.RemovedComponent<T>();
+			}
 			/**/
 		}
 		/**/
@@ -212,7 +230,9 @@ namespace cerberus
 					ImGuiCol_ButtonActive, buttonAct);
 				// Add components
 				if (ImGui::Button("Add Component"))
+				{
 					ImGui::OpenPopup("AddComponent");
+				}
 			}
 
 
@@ -225,7 +245,9 @@ namespace cerberus
 						entity.AddComponent<MeshComponent>();
 					}
 					else
+					{
 						NV_CORE_WARN("Entity already have a Mesh Component!");
+					}
 					ImGui::CloseCurrentPopup();
 				}
 				if (ImGui::MenuItem("Sky Light"))
@@ -310,7 +332,9 @@ namespace cerberus
 				uint32_t materialCount = meshMaterialTable->GetMaterialCount();
 				// New mesh update the material table
 				if (succeeded || !component.MaterialTable)
+				{
 					component.MaterialTable = CreateRef<MaterialTable>(meshMaterialTable);
+				}
 
 				ui::PropertyAssetReferenceSettings settings;
 				settings.AdvanceToNextColumn = false;
@@ -318,7 +342,9 @@ namespace cerberus
 				settings.OnClick = [this](AssetHandle materialHandle)
 				{
 					if (m_AssetFocusedCallback)
+					{
 						m_AssetFocusedCallback(materialHandle);
+					}
 				};
 				for (size_t i = 0; i < materialCount; i++)
 				{
@@ -339,12 +365,16 @@ namespace cerberus
 					if (ImGui::Button(fmt::format("X##Material{}", i).c_str(), { prevItemHeight, prevItemHeight }))
 					{
 						if (component.MaterialTable->HasMaterial(static_cast<uint32_t>(i)))
+						{
 							component.MaterialTable->ClearMaterial(static_cast<uint32_t>(i));
+						}
 						materialCleared = true;
 					}
 
 					if ((materialChanged || materialCleared) && m_MaterialTableChangedCallback)
+					{
 						m_MaterialTableChangedCallback(renderObjectID, component.MaterialTable);
+					}
 
 					ImGui::NextColumn();
 					
@@ -369,7 +399,9 @@ namespace cerberus
 			{
 				const TextureCube* radianceMap = ResourceManager::GetTextureCube(envMap->RadianceMap);
 				if (radianceMap && radianceMap->GetMipLevelCount() > 0)
+				{
 					maxSampleLOD = radianceMap->GetMipLevelCount() - 1;
+				}
 			}
 
 			component.SampleLOD = glm::min(component.SampleLOD, maxSampleLOD);
@@ -391,7 +423,9 @@ namespace cerberus
 			ui::BeginPropertyGrid();
 			ui::Property("Intensity", component.Intensity, 0.05f, 0.f, 100.f);
 			if (ui::PropertySlider("Sample LOD", sampleLOD, 0, static_cast<int>(maxSampleLOD)))
+			{
 				component.SampleLOD = static_cast<uint32_t>(sampleLOD);
+			}
 			ui::EndPropertyGrid();
 		});
 
@@ -403,7 +437,9 @@ namespace cerberus
 		ImGui::Text("%zu entities selected", entities.size());
 
 		if (entities.empty())
+		{
 			return;
+		}
 
 		// "Active object" convention -- same entity the group gizmo in
 		// EditorLayer::UI_Viewport() uses as its pivot, so this panel and the
@@ -440,7 +476,9 @@ namespace cerberus
 		}
 
 		if (!ImGui::CollapsingHeader("TRANSFORM", ImGuiTreeNodeFlags_DefaultOpen))
+		{
 			return;
+		}
 
 		// Dragging/typing here is a relative (delta) edit applied to every
 		// selected entity, preserving each one's own current value/offset --

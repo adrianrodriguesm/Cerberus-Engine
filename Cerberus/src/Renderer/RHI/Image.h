@@ -183,7 +183,9 @@ namespace cerberus
 		static inline bool IsDepthFormat(ImageFormat format)
 		{
 			if (format == ImageFormat::DEPTH24STENCIL8 || format == ImageFormat::DEPTH32F)
+			{
 				return true;
+			}
 
 			return false;
 		}
@@ -270,8 +272,14 @@ namespace cerberus
 	{
 		inline SamplerWrap SamplerWrapFromString(const std::string& samplerWrap)
 		{
-			if (samplerWrap == "Clamp")        return SamplerWrap::Clamp;
-			if (samplerWrap == "Repeat")       return SamplerWrap::Repeat;
+			if (samplerWrap == "Clamp")
+			{
+				return SamplerWrap::Clamp;
+			}
+			if (samplerWrap == "Repeat")
+			{
+				return SamplerWrap::Repeat;
+			}
 
 			CORE_ASSERT(false, "Unknown Sampler Wrap Type");
 			return SamplerWrap::None;
@@ -291,8 +299,14 @@ namespace cerberus
 
 		inline SamplerFilter SamplerFilterFromString(const std::string& samplerFilter)
 		{
-			if (samplerFilter == "Linear")        return SamplerFilter::Linear;
-			if (samplerFilter == "Nearest")       return SamplerFilter::Nearest;
+			if (samplerFilter == "Linear")
+			{
+				return SamplerFilter::Linear;
+			}
+			if (samplerFilter == "Nearest")
+			{
+				return SamplerFilter::Nearest;
+			}
 
 			CORE_ASSERT(false, "Unknown Sampler Filter Type");
 			return SamplerFilter::None;

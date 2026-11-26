@@ -75,7 +75,9 @@ namespace cerberus
 			glm::vec4& plane = planes[planeIndex];
 			const float length = glm::length(glm::vec3(plane));
 			if (length > 0.000001f)
+			{
 				plane /= length;
+			}
 			view.FrustumPlanes[planeIndex] = plane;
 		}
 
@@ -102,27 +104,37 @@ namespace cerberus
 	InstanceCulling::~InstanceCulling()
 	{
 		if (m_Pipeline.IsValid())
+		{
 			ResourceManager::DestroyComputePipeline(m_Pipeline);
+		}
 
 		for (Handle<GPUBuffer>& buffer : m_CullViewBuffers)
 		{
 			if (buffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(buffer);
+			}
 		}
 		for (Handle<GPUBuffer>& buffer : m_ArgsBuffers)
 		{
 			if (buffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(buffer);
+			}
 		}
 		for (Handle<GPUBuffer>& buffer : m_CountBuffers)
 		{
 			if (buffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(buffer);
+			}
 		}
 		for (Handle<GPUBuffer>& buffer : m_ReadbackBuffers)
 		{
 			if (buffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(buffer);
+			}
 		}
 
 		RendererResources::GetShaderLibrary().Unload("InstanceCull");
@@ -137,7 +149,9 @@ namespace cerberus
 		{
 			Handle<GPUBuffer>& buffer = m_CullViewBuffers[frameIndex];
 			if (buffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(buffer);
+			}
 
 			GPUBufferSpecification spec;
 			spec.DebugName = "CullViews";
@@ -149,7 +163,9 @@ namespace cerberus
 		}
 
 		if (viewCount == 0)
+		{
 			return;
+		}
 
 		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(m_CullViewBuffers[frameIndex]);
 		CORE_ASSERT(gpuBuffer, "Invalid CullView buffer");
@@ -165,15 +181,21 @@ namespace cerberus
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the InstanceCull args buffer set");
 
 		if (viewCount == 0 || instanceCount == 0)
+		{
 			return;
+		}
 
 		const uint32_t neededSlots = viewCount * instanceCount;
 		if (neededSlots <= m_ArgsCapacity[frameIndex])
+		{
 			return;
+		}
 
 		Handle<GPUBuffer>& buffer = m_ArgsBuffers[frameIndex];
 		if (buffer.IsValid())
+		{
 			ResourceManager::DestroyBuffer(buffer);
+		}
 
 		GPUBufferSpecification spec;
 		spec.DebugName = "InstanceCullArgs";
@@ -199,13 +221,17 @@ namespace cerberus
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the InstanceCull count buffer set");
 
 		if (viewCount == 0 || viewCount <= m_CountCapacity[frameIndex])
+		{
 			return;
+		}
 
 		const uint32_t byteSize = viewCount * RasterBucketCount * static_cast<uint32_t>(sizeof(uint32_t));
 
 		Handle<GPUBuffer>& countBuffer = m_CountBuffers[frameIndex];
 		if (countBuffer.IsValid())
+		{
 			ResourceManager::DestroyBuffer(countBuffer);
+		}
 
 		GPUBufferSpecification countSpec;
 		countSpec.DebugName = "InstanceCullCount";
@@ -221,7 +247,9 @@ namespace cerberus
 
 		Handle<GPUBuffer>& readbackBuffer = m_ReadbackBuffers[frameIndex];
 		if (readbackBuffer.IsValid())
+		{
 			ResourceManager::DestroyBuffer(readbackBuffer);
+		}
 
 		GPUBufferSpecification readbackSpec;
 		readbackSpec.DebugName = "InstanceCullCountReadback";
@@ -241,7 +269,9 @@ namespace cerberus
 	void InstanceCulling::ClearCounts(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const
 	{
 		if (viewCount == 0)
+		{
 			return;
+		}
 
 		const uint32_t byteSize = viewCount * RasterBucketCount * static_cast<uint32_t>(sizeof(uint32_t));
 		compute.FillBuffer(m_CountBuffers[frameIndex], 0, byteSize, 0u);
@@ -257,7 +287,9 @@ namespace cerberus
 		const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges) const
 	{
 		if (instanceCount == 0 || viewCount == 0)
+		{
 			return;
+		}
 
 		GPUBuffer* cullViewBuffer = ResourceManager::GetBuffer(m_CullViewBuffers[frameIndex]);
 		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(m_ArgsBuffers[frameIndex]);
@@ -288,7 +320,9 @@ namespace cerberus
 	void InstanceCulling::CopyCountsToReadback(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const
 	{
 		if (viewCount == 0)
+		{
 			return;
+		}
 
 		const uint32_t byteSize = viewCount * RasterBucketCount * static_cast<uint32_t>(sizeof(uint32_t));
 		compute.CopyBuffer(m_CountBuffers[frameIndex], m_ReadbackBuffers[frameIndex], byteSize);
@@ -297,7 +331,9 @@ namespace cerberus
 	std::span<const uint32_t> InstanceCulling::ReadVisibleCounts(uint32_t frameIndex, uint32_t viewCount) const
 	{
 		if (viewCount == 0 || viewCount > m_CountCapacity[frameIndex] || !m_ReadbackBuffers[frameIndex].IsValid())
+		{
 			return {};
+		}
 
 		GPUBuffer* readbackBuffer = ResourceManager::GetBuffer(m_ReadbackBuffers[frameIndex]);
 		CORE_ASSERT(readbackBuffer, "Invalid InstanceCull readback buffer");

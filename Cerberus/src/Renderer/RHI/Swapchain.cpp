@@ -55,9 +55,13 @@ namespace cerberus
 			result = vkAcquireNextImageKHR(vulkanDevice, m_Swapchain, UINT64_MAX, m_Semaphores.PresentComplete, VK_NULL_HANDLE, &m_CurrentImageIndex);
 		}
 		if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+		{
 			RecreateSwapchain();
+		}
 		else if (result != VK_SUCCESS)
+		{
 			VK_CHECK_RESULT(result);
+		}
 	}
 
 
@@ -98,9 +102,13 @@ namespace cerberus
 		// Present image
 		VkResult result = vkQueuePresentKHR(m_Device->GetGraphicsQueue(), &presentInfo);
 		if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+		{
 			RecreateSwapchain();
+		}
 		else if (result != VK_SUCCESS)
+		{
 			VK_CHECK_RESULT(result);
+		}
 		
 		// Update current buffer index
 		const auto& config = Renderer::GetRendererConfig();
@@ -118,7 +126,9 @@ namespace cerberus
 		auto vulkanDevice = m_Device->GetVulkanDevice();
 
 		for (auto& fence : m_WaitFences)
+		{
 			vkDestroyFence(vulkanDevice, fence, nullptr);
+		}
 
 		m_WaitFences.clear();
 		vkDestroySemaphore(vulkanDevice, m_Semaphores.PresentComplete, nullptr);
@@ -127,14 +137,18 @@ namespace cerberus
 		vkDestroyCommandPool(vulkanDevice, m_CommandPool, nullptr);
 
 		for (auto& framebuffer : m_SwapchainFrambuffers)
+		{
 			vkDestroyFramebuffer(vulkanDevice, framebuffer, nullptr);
+		}
 
 		m_SwapchainFrambuffers.clear();
 		vkDestroyRenderPass(vulkanDevice, m_MainRenderPass, nullptr);
 
 		
 		for (auto& image : m_SwapchainImages)
+		{
 			vkDestroyImageView(vulkanDevice, image.ImageView, nullptr);
+		}
 
 		m_SwapchainImages.clear();
 		vkDestroySwapchainKHR(vulkanDevice, m_Swapchain, nullptr);
@@ -146,7 +160,9 @@ namespace cerberus
 	void Swapchain::RecreateSwapchain()
 	{
 		if (m_Swapchain == VK_NULL_HANDLE)
+		{
 			return;
+		}
 
 		NV_CORE_WARN("VulkanContext::OnResize");
 		auto device = m_Device->GetVulkanDevice();
@@ -222,7 +238,9 @@ namespace cerberus
 			for (const auto& presentationMode : presentationModes)
 			{
 				if (presentationMode == VK_PRESENT_MODE_IMMEDIATE_KHR)
+				{
 					return presentationMode;
+				}
 			}
 			// Not supported on this surface -- fall through to the normal choice.
 		}
@@ -368,11 +386,15 @@ namespace cerberus
 		swapChainCreateInfo.surface = m_Surface;													// Set surface for the swapchain
 		// Enable transfer source on swap chain images if supported
 		if (swapChainDetails.SurfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
+		{
 			swapChainCreateInfo.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+		}
 
 		// Enable transfer destination on swap chain images if supported
 		if (swapChainDetails.SurfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT)
+		{
 			swapChainCreateInfo.imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+		}
 		swapChainCreateInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;		// Image not share handling
 		swapChainCreateInfo.queueFamilyIndexCount = 0;							// Number of queues to share images between (e.g PrensentationQueue and GraphicQueue)
 		swapChainCreateInfo.pQueueFamilyIndices = nullptr;						// Array of queue to share between
@@ -385,11 +407,15 @@ namespace cerberus
 		{
 
 			for (auto& framebuffer : m_SwapchainFrambuffers)
+			{
 				vkDestroyFramebuffer(vulkanDevice, framebuffer, nullptr);
+			}
 
 			m_SwapchainFrambuffers.clear();
 			for (auto& image : m_SwapchainImages)
+			{
 				vkDestroyImageView(vulkanDevice, image.ImageView, nullptr);
+			}
 
 			m_SwapchainImages.clear();
 			// Crate SwapChain
@@ -568,7 +594,9 @@ namespace cerberus
 		fenceCreateInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 		m_WaitFences.resize(Renderer::GetRendererConfig().FramesInFlight);
 		for (auto& fence : m_WaitFences)
+		{
 			VK_CHECK_RESULT(vkCreateFence(m_Device->GetVulkanDevice(), &fenceCreateInfo, nullptr, &fence));
+		}
 	}
 	
 }

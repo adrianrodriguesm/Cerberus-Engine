@@ -29,7 +29,9 @@ namespace cerberus
 	const MaterialProxy* RenderScene::GetMaterialProxy(uint32_t materialProxyIndex) const
 	{
 		if (materialProxyIndex == InvalidMaterialProxyIndex || materialProxyIndex >= m_MeshRegister.MaterialProxies.size())
+		{
 			return nullptr;
+		}
 
 		return &m_MeshRegister.MaterialProxies[materialProxyIndex];
 	}
@@ -41,11 +43,15 @@ namespace cerberus
 		{
 			const MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
 			if (!meshInstance)
+			{
 				continue;
+			}
 
 			const MeshSourceProxy* meshSourceProxy = ResourceManager::GetMeshSourceProxy(meshInstance->MeshSource);
 			if (!meshSourceProxy || meshInstance->SubmeshIndex >= meshSourceProxy->Submeshes.size())
+			{
 				continue;
+			}
 
 			triangleCount += meshSourceProxy->Submeshes[meshInstance->SubmeshIndex].IndexCount / 3;
 		}
@@ -145,7 +151,9 @@ namespace cerberus
 		{
 			Handle<GPUBuffer>& buffer = m_InstanceBuffers[frameIndex];
 			if (buffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(buffer);
+			}
 
 			GPUBufferSpecification spec;
 			spec.DebugName = "GPUInstanceData";
@@ -157,7 +165,9 @@ namespace cerberus
 		}
 
 		if (instanceCount == 0)
+		{
 			return;
+		}
 
 		std::vector<GPUInstanceData> instances;
 		instances.reserve(instanceCount);
@@ -227,7 +237,9 @@ namespace cerberus
 		{
 			Handle<GPUBuffer>& buffer = m_IndirectArgsBuffers[frameIndex];
 			if (buffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(buffer);
+			}
 
 			GPUBufferSpecification spec;
 			spec.DebugName = "IndirectDrawArgs";
@@ -239,7 +251,9 @@ namespace cerberus
 		}
 
 		if (instanceCount == 0)
+		{
 			return;
+		}
 
 		std::vector<IndirectDrawCommand> commands;
 		commands.reserve(instanceCount);
@@ -344,7 +358,9 @@ namespace cerberus
 			{
 				Ref<MaterialAsset> overrideMaterial = AssetManager::GetAsset<MaterialAsset>(materialHandle);
 				if (overrideMaterial)
+				{
 					return overrideMaterial;
+				}
 
 				NV_CORE_WARN("Mesh material override for slot {0} is invalid; using source/default material", materialSlot);
 			}
@@ -354,7 +370,9 @@ namespace cerberus
 		{
 			const auto& sourceMaterials = meshSource->GetMaterialsAsset();
 			if (materialSlot < sourceMaterials.size() && sourceMaterials[materialSlot])
+			{
 				return sourceMaterials[materialSlot];
+			}
 		}
 
 		return RendererResources::GetDefaultPBRMaterial();
@@ -387,7 +405,9 @@ namespace cerberus
 
 		const AssetHandle materialHandle = resolvedMaterial->Handle;
 		if (auto it = m_MeshRegister.MaterialRegistered.find(materialHandle); it != m_MeshRegister.MaterialRegistered.end())
+		{
 			return it->second;
+		}
 
 		const uint32_t materialProxyIndex = static_cast<uint32_t>(m_MeshRegister.MaterialProxies.size());
 
@@ -429,7 +449,9 @@ namespace cerberus
 	bool RenderScene::UpdateMaterialProxy(const Ref<MaterialAsset>& materialAsset)
 	{
 		if (!materialAsset)
+		{
 			return false;
+		}
 
 		uint32_t materialProxyIndex = InvalidMaterialProxyIndex;
 		const Ref<MaterialAsset> defaultMaterial = RendererResources::GetDefaultPBRMaterial();
@@ -441,13 +463,17 @@ namespace cerberus
 		{
 			auto materialIt = m_MeshRegister.MaterialRegistered.find(materialAsset->Handle);
 			if (materialIt == m_MeshRegister.MaterialRegistered.end())
+			{
 				return false;
+			}
 
 			materialProxyIndex = materialIt->second;
 		}
 
 		if (materialProxyIndex == InvalidMaterialProxyIndex || materialProxyIndex >= m_MeshRegister.MaterialProxies.size())
+		{
 			return false;
+		}
 
 		m_MeshRegister.MaterialProxies[materialProxyIndex].GPUData = BuildMaterialGPUData(materialAsset);
 		return true;
@@ -474,16 +500,22 @@ namespace cerberus
 		int32_t submeshFilter)
 	{
 		if (!renderObjectID || !mesh)
+		{
 			return false;
+		}
 
 		// Scene-object identity, rather than MeshHandle, owns instance state. This
 		// allows many entities to share one mesh asset and its BLAS.
 		if (m_MeshRegister.RegisteredMeshInstances.find(renderObjectID) != m_MeshRegister.RegisteredMeshInstances.end())
+		{
 			return false;
+		}
 
 		Ref<MeshSource> meshSource = mesh->GetMeshSource();
 		if (!meshSource)
+		{
 			return false;
+		}
 
 		MeshSourceHandle meshSourceAssetHandle = meshSource->Handle;
 		Handle<MeshSourceProxy> meshProxyHandle;
@@ -512,7 +544,9 @@ namespace cerberus
 			std::unordered_map<uint32_t, std::vector<Handle<MeshInstanceProxy>>> submeshInstances;
 			submeshInstances.reserve(meshSourceProxy->Submeshes.size());
 			for (uint32_t i = 0; i < meshSourceProxy->Submeshes.size(); i++)
+			{
 				submeshInstances[i] = std::vector<Handle<MeshInstanceProxy>>();
+			}
 
 			m_MeshRegister.MeshInstanceMap[meshProxyHandle] = submeshInstances;
 		}
@@ -547,7 +581,9 @@ namespace cerberus
 		for (uint32_t submeshIndex = 0; submeshIndex < submeshesProxy.size(); submeshIndex++)
 		{
 			if (submeshFilter >= 0 && submeshIndex != (uint32_t)submeshFilter)
+			{
 				continue;
+			}
 
 			const uint32_t materialSlot = submeshesProxy[submeshIndex].MaterialIndex;
 			Ref<MaterialAsset> materialAsset = ResolveMaterialAsset(meshSource, effectiveMaterialTable, materialSlot);
@@ -583,30 +619,42 @@ namespace cerberus
 	bool RenderScene::UpdateMeshMaterials(RenderObjectID renderObjectID, const Ref<MaterialTable>& materialTable)
 	{
 		if (!renderObjectID)
+		{
 			return false;
+		}
 
 		auto registeredMesh = m_MeshRegister.RegisteredMeshInstances.find(renderObjectID);
 		if (registeredMesh == m_MeshRegister.RegisteredMeshInstances.end())
+		{
 			return false;
+		}
 
 		Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(registeredMesh->second.MeshAssetHandle);
 		if (!mesh)
+		{
 			return false;
+		}
 
 		const Ref<MeshSource> meshSource = mesh->GetMeshSource();
 		if (!meshSource)
+		{
 			return false;
+		}
 
 		const Ref<MaterialTable> effectiveMaterialTable = materialTable ? materialTable : mesh->GetMaterialTable();
 		for (Handle<MeshInstanceProxy> meshInstanceHandle : registeredMesh->second.SubmeshInstances)
 		{
 			MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
 			if (!meshInstance)
+			{
 				continue;
+			}
 
 			MeshSourceProxy* meshSourceProxy = ResourceManager::GetMeshSourceProxy(meshInstance->MeshSource);
 			if (!meshSourceProxy || meshInstance->SubmeshIndex >= meshSourceProxy->Submeshes.size())
+			{
 				continue;
+			}
 
 			const uint32_t materialSlot = meshSourceProxy->Submeshes[meshInstance->SubmeshIndex].MaterialIndex;
 			const Ref<MaterialAsset> materialAsset = ResolveMaterialAsset(meshSource, effectiveMaterialTable, materialSlot);
@@ -628,11 +676,15 @@ namespace cerberus
 	bool RenderScene::UnregisterMesh(RenderObjectID renderObjectID)
 	{
 		if (!renderObjectID)
+		{
 			return false;
+		}
 
 		auto registeredIt = m_MeshRegister.RegisteredMeshInstances.find(renderObjectID);
 		if (registeredIt == m_MeshRegister.RegisteredMeshInstances.end())
+		{
 			return false;
+		}
 
 		m_MeshRegister.ASRegisterInfo.UpdateTLAS = true;
 		m_MeshRegister.ASRegisterInfo.TLASNeedsSafeUpdate = true;
@@ -651,7 +703,9 @@ namespace cerberus
 				m_MeshRegister.RasterMeshInstances.end(),
 				meshInstanceHandle);
 			if (rasterInstanceIt != m_MeshRegister.RasterMeshInstances.end())
+			{
 				m_MeshRegister.RasterMeshInstances.erase(rasterInstanceIt);
+			}
 
 			MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
 			if (meshInstance)
@@ -706,7 +760,9 @@ namespace cerberus
 	{
 		auto registeredIt = m_MeshRegister.RegisteredMeshInstances.find(renderObjectID);
 		if (registeredIt == m_MeshRegister.RegisteredMeshInstances.end())
+		{
 			return;
+		}
 
 		m_MeshRegister.ASRegisterInfo.UpdateTLAS = true;
 		m_MeshRegister.ASRegisterInfo.TLASNeedsSafeUpdate = true;
@@ -732,7 +788,9 @@ namespace cerberus
 	bool RenderScene::IsRegistered(RenderObjectID renderObjectID) const
 	{
 		if (!renderObjectID)
+		{
 			return false;
+		}
 
 		return m_MeshRegister.RegisteredMeshInstances.find(renderObjectID) != m_MeshRegister.RegisteredMeshInstances.end();
 	}
@@ -750,7 +808,9 @@ namespace cerberus
 	{
 		auto& asInfo = m_MeshRegister.ASRegisterInfo;
 		if (asInfo.BLASToBuild.empty())
+		{
 			return;
+		}
 
 		NV_CORE_INFO("RT BLASToBuild: {}", asInfo.BLASToBuild.size());
 
@@ -761,7 +821,9 @@ namespace cerberus
 			VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR);
 
 		for (uint32_t i = 0; i < asInfo.BLASToBuild.size(); i++)
+		{
 			asBuilder.SummitMesh(asInfo.BLASToBuild[i]);
+		}
 
 		asBuilder.EndBLASBuild();
 		asInfo.BLASToBuild.clear();
@@ -772,7 +834,9 @@ namespace cerberus
 		auto& asInfo = m_MeshRegister.ASRegisterInfo;
 
 		if (asInfo.TLAS.IsValid() && !asInfo.UpdateTLAS)
+		{
 			return;
+		}
 
 		NV_CORE_INFO("RT MeshInstanceCount: {}", m_MeshRegister.MeshInstanceCount);
 		NV_CORE_INFO("RT RegisteredMeshInstances: {}", m_MeshRegister.RegisteredMeshInstances.size());
@@ -887,13 +951,17 @@ namespace cerberus
 		for (auto& blas : asInfo.PendingBLASToDestroy)
 		{
 			if (blas.IsValid())
+			{
 				ResourceManager::DestroyAccelerationStructure(blas);
+			}
 		}
 
 		for (auto& meshSource : asInfo.PendingMeshSourcesToDestroy)
 		{
 			if (meshSource.IsValid())
+			{
 				ResourceManager::DestroyMeshSourceProxy(meshSource);
+			}
 		}
 
 		asInfo.PendingBLASToDestroy.clear();
@@ -910,7 +978,9 @@ namespace cerberus
 			for (Handle<MeshInstanceProxy> meshInstance : registeredInstance.SubmeshInstances)
 			{
 				if (meshInstance.IsValid())
+				{
 					ResourceManager::DestroyMeshInstanceProxy(meshInstance);
+				}
 			}
 		}
 
@@ -931,7 +1001,9 @@ namespace cerberus
 			}
 
 			if (meshSourceProxyHandle.IsValid())
+			{
 				ResourceManager::DestroyMeshSourceProxy(meshSourceProxyHandle);
+			}
 		}
 
 		m_MeshRegister.RegisteredMeshInstances.clear();
@@ -962,13 +1034,17 @@ namespace cerberus
 		for (Handle<GPUBuffer>& instanceBuffer : m_InstanceBuffers)
 		{
 			if (instanceBuffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(instanceBuffer);
+			}
 			instanceBuffer = {};
 		}
 		for (Handle<GPUBuffer>& indirectArgsBuffer : m_IndirectArgsBuffers)
 		{
 			if (indirectArgsBuffer.IsValid())
+			{
 				ResourceManager::DestroyBuffer(indirectArgsBuffer);
+			}
 			indirectArgsBuffer = {};
 		}
 
@@ -1004,14 +1080,18 @@ namespace cerberus
 		for (auto& blas : asInfo.PendingBLASToDestroy)
 		{
 			if (blas.IsValid())
+			{
 				ResourceManager::DestroyAccelerationStructure(blas);
+			}
 		}
 		asInfo.PendingBLASToDestroy.clear();
 
 		for (auto& meshSource : asInfo.PendingMeshSourcesToDestroy)
 		{
 			if (meshSource.IsValid())
+			{
 				ResourceManager::DestroyMeshSourceProxy(meshSource);
+			}
 		}
 		asInfo.PendingMeshSourcesToDestroy.clear();
 

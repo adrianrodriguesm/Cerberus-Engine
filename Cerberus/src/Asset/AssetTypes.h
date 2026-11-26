@@ -24,13 +24,34 @@ namespace cerberus
 
 		inline AssetType AssetTypeFromString(const std::string& assetType)
 		{
-			if (assetType == "None")        return AssetType::None;
-			if (assetType == "Scene")       return AssetType::Scene;
-			if (assetType == "Mesh")        return AssetType::Mesh;
-			if (assetType == "MeshSource")  return AssetType::MeshSource;
-			if (assetType == "Material")    return AssetType::Material;
-			if (assetType == "Texture")     return AssetType::Texture;
-			if (assetType == "EnvMap")      return AssetType::EnvMap;
+			if (assetType == "None")
+			{
+				return AssetType::None;
+			}
+			if (assetType == "Scene")
+			{
+				return AssetType::Scene;
+			}
+			if (assetType == "Mesh")
+			{
+				return AssetType::Mesh;
+			}
+			if (assetType == "MeshSource")
+			{
+				return AssetType::MeshSource;
+			}
+			if (assetType == "Material")
+			{
+				return AssetType::Material;
+			}
+			if (assetType == "Texture")
+			{
+				return AssetType::Texture;
+			}
+			if (assetType == "EnvMap")
+			{
+				return AssetType::EnvMap;
+			}
 
 			CORE_ASSERT(false, "Unknown Asset Type");
 			return AssetType::None;

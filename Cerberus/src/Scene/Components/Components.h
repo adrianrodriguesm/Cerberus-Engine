@@ -147,7 +147,9 @@ namespace cerberus
 		MeshComponent& operator=(const MeshComponent& other)
 		{
 			if (this == &other)
+			{
 				return *this;
+			}
 
 			MeshHandle = other.MeshHandle;
 			MaterialTable = other.MaterialTable
@@ -163,9 +165,13 @@ namespace cerberus
 		{
 			Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(MeshHandle);
 			if (mesh)
+			{
 				MaterialTable = CreateRef<cerberus::MaterialTable>(mesh->GetMaterialTable());
+			}
 			else
+			{
 				MaterialTable = CreateRef<cerberus::MaterialTable>();
+			}
 		}
 
 	protected:

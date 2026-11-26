@@ -67,7 +67,9 @@ namespace cerberus
 		CORE_ASSERT(m_BoundPipelineLayout != VK_NULL_HANDLE, "Bind a compute pipeline before dispatch");
 		vkCmdDispatch(GetNative(), groupCountX, groupCountY, groupCountZ);
 		if (RendererFrameStatistics* statistics = GetStatistics())
+		{
 			++statistics->ComputeDispatchCount;
+		}
 	}
 
 	void ComputeCommandList::FillBuffer(Handle<GPUBuffer> buffer, VkDeviceSize offset, VkDeviceSize size, uint32_t value)

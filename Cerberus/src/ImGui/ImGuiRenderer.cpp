@@ -108,13 +108,17 @@ namespace cerberus
 		uint32_t framesInFlight = Renderer::GetRendererConfig().FramesInFlight;
 		s_ImGuiData->SecondaryCommandBuffers.resize(framesInFlight);
 		for (uint32_t i = 0; i < framesInFlight; i++)
+		{
 			s_ImGuiData->SecondaryCommandBuffers[i] = graphicsCommandPool.AllocateCommandBuffer(VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+		}
 	}
 
 	void ImGuiRenderer::Shutdown()
 	{
 		if (!s_ImGuiData)
+		{
 			return;
+		}
 
 		auto device = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 

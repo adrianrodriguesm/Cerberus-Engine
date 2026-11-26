@@ -41,7 +41,9 @@ namespace cerberus
 	void DescriptorManager::Shutdown()
 	{
 		if (!s_DescriptorManagerData)
+		{
 			return;
+		}
 
 		delete s_DescriptorManagerData->TransientAllocator;
 		s_DescriptorManagerData->TransientAllocator = nullptr;
@@ -63,7 +65,9 @@ namespace cerberus
 	void DescriptorManager::ResetTransientFramePools()
 	{
 		if (!s_DescriptorManagerData || !s_DescriptorManagerData->TransientAllocator)
+		{
 			return;
+		}
 
 		s_DescriptorManagerData->TransientAllocator->ResetPool();
 	}

@@ -80,12 +80,16 @@ namespace cerberus
 
 			glm::vec3 frustumCenter(0.0f);
 			for (const glm::vec3& corner : cascadeCorners)
+			{
 				frustumCenter += corner;
+			}
 			frustumCenter /= 8.0f;
 
 			float radius = 0.0f;
 			for (const glm::vec3& corner : cascadeCorners)
+			{
 				radius = glm::max(radius, glm::length(corner - frustumCenter));
+			}
 
 			// Quantize so tiny frame-to-frame float differences (camera
 			// micro-movement, matrix-math noise) don't change the ortho scale.
@@ -133,7 +137,9 @@ namespace cerberus
 		const ShadowCascadeData& cascade)
 	{
 		if ((parameters.UseIndirect ? parameters.IndirectDrawCount : parameters.DrawCount) == 0)
+		{
 			return;
+		}
 
 		// Bind explicitly (rather than relying on ExecuteDrawStream/
 		// ExecuteDrawIndirect's internal bind) so the cascade's light matrix
@@ -157,12 +163,18 @@ namespace cerberus
 		if (parameters.UseIndirect)
 		{
 			if (parameters.UseIndirectCount)
+			{
 				commandList.ExecuteDrawIndirectCount(drawArea, parameters.IndirectArgs, parameters.IndirectByteOffset,
 					parameters.IndirectCount, parameters.IndirectCountByteOffset, parameters.IndirectDrawCount);
+			}
 			else
+			{
 				commandList.ExecuteDrawIndirect(drawArea, parameters.IndirectArgs, parameters.IndirectDrawCount, parameters.IndirectByteOffset);
+			}
 		}
 		else
+		{
 			commandList.ExecuteDrawStream(drawArea, parameters.DrawStream);
+		}
 	}
 }

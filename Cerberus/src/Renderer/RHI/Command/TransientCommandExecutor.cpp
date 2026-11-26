@@ -26,13 +26,17 @@ namespace cerberus
 			"TransientCommandExecutor destroyed with active command-buffer leases");
 
 		if (!m_AvailableCommandBuffers.empty())
+		{
 			m_ImmediateCommandPool->FreeCommandBuffers(m_AvailableCommandBuffers);
+		}
 
 		m_AvailableCommandBuffers.clear();
 
 		VkDevice device = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 		if (m_SubmissionFence != VK_NULL_HANDLE)
+		{
 			vkDestroyFence(device, m_SubmissionFence, nullptr);
+		}
 
 		m_SubmissionFence = VK_NULL_HANDLE;
 	}
@@ -86,7 +90,9 @@ namespace cerberus
 	void TransientCommandExecutor::Recycle(TransientCommandBuffer& commandBuffer)
 	{
 		if (commandBuffer.m_CommandBuffer == VK_NULL_HANDLE)
+		{
 			return;
+		}
 
 		CORE_ASSERT(commandBuffer.m_CommandPool, "Transient command buffer has no command pool");
 		CORE_ASSERT(commandBuffer.m_Executor == this, "Transient command buffer belongs to another executor");

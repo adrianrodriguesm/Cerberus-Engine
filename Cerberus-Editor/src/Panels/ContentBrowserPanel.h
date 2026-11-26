@@ -27,7 +27,9 @@ namespace cerberus
 		{
 			size_t index = FindItem(handle);
 			if (index == InvalidItem)
+			{
 				return;
+			}
 
 			auto it = Items.begin() + index;
 			Items.erase(it);
@@ -38,7 +40,9 @@ namespace cerberus
 			for (size_t i = 0; i < Items.size(); i++)
 			{
 				if (Items[i]->GetID() == handle)
+				{
 					return i;
+				}
 			}
 
 			return InvalidItem;
@@ -49,7 +53,9 @@ namespace cerberus
 			for (size_t i = 0; i < Items.size(); i++)
 			{
 				if (Items[i]->IsSelected())
+				{
 					return Items[i];
+				}
 			}
 			return nullptr;
 		}
@@ -92,7 +98,9 @@ namespace cerberus
 		{
 			Ref<T> asset = AssetManager::CreateNewAsset<T>(filename, m_CurrentDirectory->FilePath.string(), std::forward<Args>(args)...);
 			if (!asset)
+			{
 				return nullptr;
+			}
 
 			m_CurrentDirectory->Assets.push_back(asset->Handle);
 			ChangeDirectory(m_CurrentDirectory);

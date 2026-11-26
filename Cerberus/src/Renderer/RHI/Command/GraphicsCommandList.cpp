@@ -265,7 +265,9 @@ namespace cerberus
 		{
 			RenderTargetTexture* target = ResourceManager::GetRenderTarget(colorAttachment);
 			if (!target || !target->IsShaderResource())
+			{
 				continue;
+			}
 
 			Image* image = ResourceManager::GetImage(target->GetImage());
 			CORE_ASSERT(image, "Color attachment render target has no image");
@@ -308,12 +310,16 @@ namespace cerberus
 		std::vector<VkRenderingAttachmentInfo> colorAttachments;
 		colorAttachments.reserve(renderingInfo.ColorAttachments.size());
 		for (const RenderingAttachmentInfo& colorAttachmentInfo : renderingInfo.ColorAttachments)
+		{
 			colorAttachments.push_back(BuildColorAttachmentInfo(colorAttachmentInfo));
+		}
 
 		VkRenderingAttachmentInfo depthAttachment{};
 		const bool hasDepthAttachment = renderingInfo.DepthAttachment.has_value();
 		if (hasDepthAttachment)
+		{
 			depthAttachment = BuildDepthAttachmentInfo(*renderingInfo.DepthAttachment);
+		}
 
 		VkRenderingInfo vulkanRenderingInfo{};
 		vulkanRenderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
@@ -418,7 +424,9 @@ namespace cerberus
 		{
 			++statistics->DrawCallCount;
 			if (m_MaskedDrawStatistics)
+			{
 				++statistics->MaskedDrawCallCount;
+			}
 		}
 	}
 
@@ -486,7 +494,9 @@ namespace cerberus
 	{
 		BindGraphicsPipeline(pipeline);
 		if (bindGroup.IsValid())
+		{
 			BindDescriptorSets(bindGroup, 0);
+		}
 		Draw(3);
 	}
 
@@ -497,9 +507,13 @@ namespace cerberus
 		CORE_ASSERT(drawArea.DrawOffset <= drawStream.size(), "Draw stream offset is out of bounds");
 		BindGraphicsPipeline(drawArea.GraphicsPipeline);
 		if (drawArea.BindGroup0.IsValid())
+		{
 			BindDescriptorSets(drawArea.BindGroup0, 0);
+		}
 		if (drawArea.BindGroup1.IsValid())
+		{
 			BindDescriptorSets(drawArea.BindGroup1, 1);
+		}
 
 		DrawStreamReader stream(drawStream.subspan(drawArea.DrawOffset));
 		DrawCallInfo draw{};
@@ -513,13 +527,21 @@ namespace cerberus
 			}
 
 			if (dirtyFlags & DrawStreamFlags::VERTEX_OFFSET)
+			{
 				draw.VertexOffset = stream.Read<uint32_t>();
+			}
 			if (dirtyFlags & DrawStreamFlags::INDEX_OFFSET)
+			{
 				draw.IndexOffset = stream.Read<uint32_t>();
+			}
 			if (dirtyFlags & DrawStreamFlags::INDEX_COUNT)
+			{
 				draw.IndexCount = stream.Read<uint32_t>();
+			}
 			if (dirtyFlags & DrawStreamFlags::FIRST_INSTANCE)
+			{
 				draw.FirstInstance = stream.Read<uint32_t>();
+			}
 
 			CORE_ASSERT(draw.IndexBuffer.IsValid(), "Draw stream has no index-buffer state");
 			CORE_ASSERT(draw.IndexCount > 0, "Draw stream has no index-count state");
@@ -552,13 +574,19 @@ namespace cerberus
 		uint64_t byteOffset)
 	{
 		if (drawCount == 0)
+		{
 			return;
+		}
 
 		BindGraphicsPipeline(drawArea.GraphicsPipeline);
 		if (drawArea.BindGroup0.IsValid())
+		{
 			BindDescriptorSets(drawArea.BindGroup0, 0);
+		}
 		if (drawArea.BindGroup1.IsValid())
+		{
 			BindDescriptorSets(drawArea.BindGroup1, 1);
+		}
 
 		CORE_ASSERT(drawArea.IndexBuffer.IsValid(), "ExecuteDrawIndirect requires drawArea.IndexBuffer");
 		BindIndexBuffer(drawArea.IndexBuffer);
@@ -591,13 +619,19 @@ namespace cerberus
 		uint32_t maxDrawCount)
 	{
 		if (maxDrawCount == 0)
+		{
 			return;
+		}
 
 		BindGraphicsPipeline(drawArea.GraphicsPipeline);
 		if (drawArea.BindGroup0.IsValid())
+		{
 			BindDescriptorSets(drawArea.BindGroup0, 0);
+		}
 		if (drawArea.BindGroup1.IsValid())
+		{
 			BindDescriptorSets(drawArea.BindGroup1, 1);
+		}
 
 		CORE_ASSERT(drawArea.IndexBuffer.IsValid(), "ExecuteDrawIndirectCount requires drawArea.IndexBuffer");
 		BindIndexBuffer(drawArea.IndexBuffer);

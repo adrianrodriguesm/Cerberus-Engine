@@ -12,13 +12,21 @@ namespace cerberus::utils
 		char buffer[16];
 
 		if (bytes > GB)
+		{
 			sprintf_s(buffer, "%.2f GB", (float)bytes / (float)GB);
+		}
 		else if (bytes > MB)
+		{
 			sprintf_s(buffer, "%.2f MB", (float)bytes / (float)MB);
+		}
 		else if (bytes > KB)
+		{
 			sprintf_s(buffer, "%.2f KB", (float)bytes / (float)KB);
+		}
 		else
+		{
 			sprintf_s(buffer, "%.2f bytes", (float)bytes);
+		}
 
 		return std::string(buffer);
 	}
@@ -34,10 +42,14 @@ namespace cerberus::utils
 		{
 			std::string token = string.substr(start, end - start);
 			if (!token.empty())
+			{
 				result.push_back(token);
+			}
 
 			if (end == std::string::npos)
+			{
 				break;
+			}
 
 			start = end + 1;
 			end = string.find_first_of(delimiters, start);
@@ -78,7 +90,9 @@ namespace cerberus::utils
 		std::vector<std::string> parts = SplitString(filepath, "/\\");
 
 		if (parts.size() > 0)
+		{
 			return parts[parts.size() - 1];
+		}
 
 		return "";
 	}
@@ -88,7 +102,9 @@ namespace cerberus::utils
 		std::vector<std::string> parts = SplitString(filename, '.');
 
 		if (parts.size() > 1)
+		{
 			return parts[parts.size() - 1];
+		}
 
 		return "";
 	}

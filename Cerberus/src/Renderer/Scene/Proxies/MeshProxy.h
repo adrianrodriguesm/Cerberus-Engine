@@ -99,7 +99,9 @@ namespace cerberus
 		~MeshSourceProxy()
 		{
 			if (Pool)
+			{
 				Pool->Free(Allocation);
+			}
 		}
 
 		uint32_t GlobalVertexOffset(const SubmeshSourceProxy& submesh) const { return Allocation.VertexOffset + submesh.BaseVertex; }

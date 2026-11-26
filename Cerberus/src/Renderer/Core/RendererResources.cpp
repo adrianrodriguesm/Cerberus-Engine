@@ -57,7 +57,9 @@ namespace cerberus
 	void RendererResources::Shutdown()
 	{
 		if (!s_ResourcesData)
+		{
 			return;
+		}
 
 		// Release high-level fallbacks before their renderer-owned GPU textures.
 		// MaterialAsset itself is renderer-agnostic, while EnvironmentMap borrows the
@@ -71,7 +73,9 @@ namespace cerberus
 		ResourceManager::DestroyTexture2D(s_ResourcesData->BrdfLutTexture);
 
 		if (s_ResourcesData->ShaderLibrary)
+		{
 			s_ResourcesData->ShaderLibrary->ReleaseAllShaders();
+		}
 		s_ResourcesData->ShaderLibrary = nullptr;
 
 		delete s_ResourcesData;

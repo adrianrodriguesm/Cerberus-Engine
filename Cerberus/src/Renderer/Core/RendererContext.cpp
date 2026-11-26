@@ -18,7 +18,9 @@ namespace cerberus
 		
 		// Check validation layer
 		if (ValidationLayer::s_EnableValidationLayers && !ValidationLayer::CheckValidationLayerSupport())
+		{
 			CORE_ASSERT(false, "Required Validation Layers not supported!");
+		}
 		
 		NV_CORE_INFO("...");
 		CreateInstance();
@@ -157,7 +159,9 @@ namespace cerberus
 			}
 
 			if (!hasExtension)
+			{
 				return false;
+			}
 		}
 
 		return true;
@@ -171,7 +175,9 @@ namespace cerberus
 		std::vector<const char*> extensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
 
 		if (ValidationLayer::s_EnableValidationLayers)
+		{
 			extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+		}
 
 		return extensions;
 	}

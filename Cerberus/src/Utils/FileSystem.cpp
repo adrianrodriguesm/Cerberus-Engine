@@ -16,13 +16,19 @@ namespace cerberus
 		bool HasCerberusProjectShape(const std::filesystem::path& candidate, const char* folderName)
 		{
 			if (!std::filesystem::exists(candidate) || !std::filesystem::is_directory(candidate))
+			{
 				return false;
+			}
 
 			// Prefer strong validation, but keep it flexible for copied/dist folders.
 			if (std::filesystem::exists(candidate / "Resources"))
+			{
 				return true;
+			}
 			if (std::filesystem::exists(candidate / "src"))
+			{
 				return true;
+			}
 			return candidate.filename().string() == folderName;
 		}
 
@@ -44,7 +50,9 @@ namespace cerberus
 				candidates.push_back(search / ".." / folderName);
 
 				if (!search.has_parent_path() || search.parent_path() == search)
+				{
 					break;
+				}
 				search = search.parent_path();
 			}
 
@@ -53,10 +61,14 @@ namespace cerberus
 				std::error_code ec;
 				std::filesystem::path absolute = std::filesystem::weakly_canonical(std::filesystem::absolute(candidate), ec);
 				if (ec)
+				{
 					absolute = std::filesystem::absolute(candidate);
+				}
 
 				if (HasCerberusProjectShape(absolute, folderName))
+				{
 					return absolute;
+				}
 			}
 
 			return std::filesystem::absolute(requestedPath.empty() ? std::filesystem::path(folderName) : requestedPath);
@@ -73,7 +85,9 @@ namespace cerberus
 			std::string normalized = NormalizeSlashes(relative.string());
 			const std::string resourcesPrefix = "Resources/";
 			if (normalized.rfind(resourcesPrefix, 0) == 0)
+			{
 				normalized = normalized.substr(resourcesPrefix.size());
+			}
 			return std::filesystem::path(normalized);
 		}
 	}
@@ -90,14 +104,18 @@ namespace cerberus
 	const std::filesystem::path& FileSystem::GetEngineRoot()
 	{
 		if (s_EngineRoot.empty())
+		{
 			FileSystem::Init("Cerberus", "Cerberus-Editor");
+		}
 		return s_EngineRoot;
 	}
 
 	const std::filesystem::path& FileSystem::GetProjectRoot()
 	{
 		if (s_ProjectRoot.empty())
+		{
 			FileSystem::Init("Cerberus", "Cerberus-Editor");
+		}
 		return s_ProjectRoot;
 	}
 
@@ -140,7 +158,9 @@ namespace cerberus
 
 		// Absolute paths do not need remapping.
 		if (path.is_absolute())
+		{
 			return path;
+		}
 
 		// Legacy support: keep paths such as "Resources/Shaders/PBR.glsl" working.
 		// The editor/project resources are searched first to preserve existing behavior,
@@ -155,7 +175,9 @@ namespace cerberus
 		for (const std::filesystem::path& candidate : candidates)
 		{
 			if (std::filesystem::exists(candidate))
+			{
 				return candidate;
+			}
 		}
 
 		return path;
@@ -166,7 +188,9 @@ namespace cerberus
 		std::filesystem::path path(filepath);
 
 		if (path.is_absolute())
+		{
 			return path;
+		}
 
 		return std::filesystem::absolute(std::filesystem::current_path() / path);
 	}
@@ -174,15 +198,21 @@ namespace cerberus
 	std::filesystem::path FileSystem::ResolveProjectPath(const std::filesystem::path& filepath)
 	{
 		if (filepath.empty())
+		{
 			return {};
+		}
 
 		const std::string normalized = NormalizeSlashes(filepath.string());
 		if (IsVirtualPath(normalized))
+		{
 			return ResolvePath(normalized);
+		}
 
 		const std::filesystem::path path(normalized);
 		if (path.is_absolute())
+		{
 			return path.lexically_normal();
+		}
 
 		return (GetProjectRoot() / path).lexically_normal();
 	}
@@ -209,7 +239,9 @@ namespace cerberus
 		{
 			const auto firstComponent = projectRelative.begin();
 			if (firstComponent == projectRelative.end() || *firstComponent != std::filesystem::path(".."))
+			{
 				return projectRelative.lexically_normal();
+			}
 		}
 
 		error.clear();
@@ -250,7 +282,9 @@ namespace cerberus
 	bool FileSystem::Move(const std::filesystem::path& oldFilepath, const std::filesystem::path& newFilepath)
 	{
 		if (FileSystem::Exists(newFilepath) || oldFilepath == newFilepath)
+		{
 			return false;
+		}
 
 		std::filesystem::rename(oldFilepath, newFilepath);
 		return true;
@@ -259,7 +293,9 @@ namespace cerberus
 	bool FileSystem::Copy(const std::filesystem::path& oldFilepath, const std::filesystem::path& newFilepath)
 	{
 		if (FileSystem::Exists(newFilepath) || oldFilepath == newFilepath)
+		{
 			return false;
+		}
 
 		std::filesystem::copy(oldFilepath, newFilepath);
 		return true;
@@ -289,10 +325,14 @@ namespace cerberus
 	bool FileSystem::DeleteFile(const std::filesystem::path& filepath)
 	{
 		if (!FileSystem::Exists(filepath))
+		{
 			return false;
+		}
 
 		if (std::filesystem::is_directory(filepath))
+		{
 			return std::filesystem::remove_all(filepath) > 0;
+		}
 		return std::filesystem::remove(filepath);
 	}
 
@@ -305,7 +345,9 @@ namespace cerberus
 	{
 		auto absolutePath = std::filesystem::canonical(path);
 		if (!Exists(absolutePath))
+		{
 			return false;
+		}
 
 		std::string cmd = fmt::format("explorer.exe /select,\"{0}\"", absolutePath.string());
 		system(cmd.c_str());
@@ -316,7 +358,9 @@ namespace cerberus
 	{
 		auto absolutePath = std::filesystem::canonical(path);
 		if (!Exists(absolutePath))
+		{
 			return false;
+		}
 
 		ShellExecute(NULL, L"explore", absolutePath.c_str(), NULL, NULL, SW_SHOWNORMAL);
 		return true;
@@ -326,7 +370,9 @@ namespace cerberus
 	{
 		auto absolutePath = std::filesystem::canonical(path);
 		if (!Exists(absolutePath))
+		{
 			return false;
+		}
 
 		ShellExecute(NULL, L"open", absolutePath.c_str(), NULL, NULL, SW_SHOWNORMAL);
 		return true;

@@ -20,7 +20,9 @@ namespace cerberus
 			const std::vector<SBTEntry>& entries)
 		{
 			if (entries.empty())
+			{
 				return 0;
+			}
 
 			// Find the maximum number of inline parameters used by a single entry.
 			size_t maxArgs = 0;
@@ -44,7 +46,9 @@ namespace cerberus
 			const uint8_t* const shaderHandleStorage)
 		{
 			if (entries.empty())
+			{
 				return 0;
+			}
 
 			const auto handleSize = rayTracingProperties.shaderGroupHandleSize;
 
@@ -222,7 +226,9 @@ namespace cerberus
 	void ShaderBindingTable::Release()
 	{
 		if (!m_Buffer.IsValid())
+		{
 			return;
+		}
 
 		Handle<GPUBuffer> bufferToDestroy = m_Buffer;
 		m_Buffer = Handle<GPUBuffer>{};

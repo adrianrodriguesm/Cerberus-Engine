@@ -96,7 +96,9 @@ namespace cerberus
 	Image::~Image()
 	{
 		if (!m_Image || !m_MemoryAlloc)
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([image = m_Image, memoryAlloc = m_MemoryAlloc]()
 		{
@@ -130,9 +132,13 @@ namespace cerberus
 		if (m_Specification.Usage == ImageUsage::Attachment)
 		{
 			if (Image::IsDepthFormat(m_Specification.Format))
+			{
 				usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+			}
 			else
+			{
 				usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+			}
 		}
 		else if (m_Specification.Usage == ImageUsage::Sampler)
 		{
@@ -185,7 +191,9 @@ namespace cerberus
 	void Image::Release()
 	{
 		if (!m_Image || !m_MemoryAlloc)
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([image = m_Image, allocation = m_MemoryAlloc]() mutable
 		{
@@ -222,7 +230,9 @@ namespace cerberus
 		VkImageSubresourceRange subresourceRange)
 	{
 		if (newImageLayout == m_CurrentImgLayout)
+		{
 			return;
+		}
 
 		commandList.TransitionImageLayout(
 			m_Image,
@@ -314,7 +324,9 @@ namespace cerberus
 	ImageView::~ImageView()
 	{
 		if (!m_ImageView)
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([imageView = m_ImageView, sampler = m_Sampler]()
 		{
@@ -323,7 +335,9 @@ namespace cerberus
 			vkDestroyImageView(vulkanDevice, imageView, nullptr);
 
 			if (sampler)
+			{
 				vkDestroySampler(vulkanDevice, sampler, nullptr);
+			}
 		});
 		m_ImageView = VK_NULL_HANDLE;
 		m_Sampler = VK_NULL_HANDLE;
@@ -335,13 +349,21 @@ namespace cerberus
 		const ImageSpecification& imgSpec = image->GetSpecification();
 		// Image Layout when use
 		if (imgSpec.Usage == ImageUsage::Storage)
+		{
 			m_DescriptorImageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+		}
 		else if (imgSpec.Format == ImageFormat::DEPTH24STENCIL8 || imgSpec.Format == ImageFormat::DEPTH32F)
+		{
 			m_DescriptorImageInfo.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+		}
 		else if(m_Properties.SamplerSpec.ShaderResource)
+		{
 			m_DescriptorImageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+		}
 		else
+		{
 			m_DescriptorImageInfo.imageLayout = image->GetImageLayout();
+		}
 		// Image to bind to set
 		m_DescriptorImageInfo.imageView = m_ImageView;
 		// Sampler to use for set
@@ -351,7 +373,9 @@ namespace cerberus
 	void ImageView::Release()
 	{
 		if (!m_ImageView)
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([imageView = m_ImageView, sampler = m_Sampler]() mutable
 		{
@@ -360,7 +384,9 @@ namespace cerberus
 			vkDestroyImageView(vulkanDevice, imageView, nullptr);
 
 			if (sampler)
+			{
 				vkDestroySampler(vulkanDevice, sampler, nullptr);
+			}
 		});
 		m_ImageView = nullptr;
 

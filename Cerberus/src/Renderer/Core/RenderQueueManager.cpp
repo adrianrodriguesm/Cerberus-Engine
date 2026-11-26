@@ -20,7 +20,9 @@ namespace cerberus
 	void RenderQueueManager::Shutdown()
 	{
 		if (!s_RenderCoreData)
+		{
 			return;
+		}
 
 		// Renderer::Shutdown() must already have drained the command queue.
 		// Do not Execute() here: render commands may submit deferred deletions,
@@ -35,7 +37,9 @@ namespace cerberus
 	void RenderQueueManager::ExecuteRenderQueue()
 	{
 		if (!s_RenderCoreData || !s_RenderCoreData->CommandQueue)
+		{
 			return;
+		}
 
 		s_RenderCoreData->CommandQueue->Execute();
 	}

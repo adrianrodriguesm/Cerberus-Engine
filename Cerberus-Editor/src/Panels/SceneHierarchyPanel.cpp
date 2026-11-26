@@ -128,7 +128,9 @@ namespace cerberus
 				{
 					Entity entity = { entityID , m_SceneContext.get() };
 					if (!entity.GetComponent<RelationshipComponent>().Parent)
+					{
 						DrawEntityNode(entity);
+					}
 				});
 
 				// Registry mutations are deferred until iteration is complete so EnTT
@@ -156,7 +158,9 @@ namespace cerberus
 					m_AssetDropHandle = 0;
 					m_AssetDropTarget = {};
 					if (m_AssetDroppedOnEntityCallback)
+					{
 						m_AssetDroppedOnEntityCallback(handle, target);
+					}
 				}
 
 				if (!m_EntitiesToDuplicate.empty())
@@ -168,14 +172,18 @@ namespace cerberus
 					{
 						Entity duplicateEntity = m_SceneContext->DuplicateEntity(sourceEntity);
 						if (duplicateEntity)
+						{
 							duplicates.push_back(duplicateEntity);
+						}
 					}
 					if (!duplicates.empty())
 					{
 						m_SelectionContext = duplicates;
 						m_ShiftAnchorEntity = duplicates.back();
 						if (m_SelectionChangedCallback)
+						{
 							m_SelectionChangedCallback(m_SelectionContext);
+						}
 					}
 				}
 
@@ -184,13 +192,17 @@ namespace cerberus
 					std::vector<Entity> entitiesToDelete = m_EntitiesToDelete;
 					m_EntitiesToDelete.clear();
 					for (Entity entityToDelete : entitiesToDelete)
+					{
 						m_SceneContext->DestroyEntity(entityToDelete);
+					}
 					// A batch delete invalidates any leftover selection; clear it
 					// outright rather than reasoning about a partial remainder.
 					m_SelectionContext.clear();
 					m_ShiftAnchorEntity = {};
 					if (m_SelectionChangedCallback)
+					{
 						m_SelectionChangedCallback(m_SelectionContext);
+					}
 				}
 			}
 		}
@@ -202,7 +214,9 @@ namespace cerberus
 		m_SelectionContext = { entity };
 		m_ShiftAnchorEntity = entity;
 		if (m_SelectionChangedCallback)
+		{
 			m_SelectionChangedCallback(m_SelectionContext);
+		}
 	}
 
 	void SceneHierarchyPanel::HandleEntityClicked(const Entity& entity)
@@ -230,9 +244,13 @@ namespace cerberus
 		{
 			auto it = std::find(m_SelectionContext.begin(), m_SelectionContext.end(), entity);
 			if (it != m_SelectionContext.end())
+			{
 				m_SelectionContext.erase(it);
+			}
 			else
+			{
 				m_SelectionContext.push_back(entity);
+			}
 			m_ShiftAnchorEntity = entity;
 		}
 		else
@@ -242,7 +260,9 @@ namespace cerberus
 		}
 
 		if (m_SelectionChangedCallback)
+		{
 			m_SelectionChangedCallback(m_SelectionContext);
+		}
 	}
 
 	void SceneHierarchyPanel::DrawEntityNode(Entity& entity)
@@ -255,21 +275,27 @@ namespace cerberus
 
 		ImGuiTreeNodeFlags flags = (IsSelected(entity) ? ImGuiTreeNodeFlags_Selected : 0) | ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
 		if (!hasChildren)
+		{
 			flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+		}
 
 		bool opened = ImGui::TreeNodeEx((void*)((uint64_t)(uint32_t)entity), flags, tag.c_str());
 		if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
 		{
 			HandleEntityClicked(entity);
 			if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && m_EntityActivatedCallback)
+			{
 				m_EntityActivatedCallback(entity);
+			}
 		}
 		// Right-click on an entity outside the current selection replaces the
 		// selection with just it first, so the context menu below always acts
 		// on a selection that includes the entity you right-clicked -- matching
 		// the left-click-to-select-then-act convention used elsewhere.
 		if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !IsSelected(entity))
+		{
 			SetSelected(entity);
+		}
 
 		if (ImGui::BeginDragDropSource())
 		{
@@ -306,15 +332,21 @@ namespace cerberus
 		if (ImGui::BeginPopupContextItem())
 		{
 			if (ImGui::MenuItem("Duplicate Entity", "Ctrl+D"))
+			{
 				entityDuplicated = true;
+			}
 
 			ImGui::Separator();
 			if (ImGui::MenuItem("Unparent", nullptr, false, relationship.Parent != 0))
+			{
 				m_EntityToUnparent = entity;
+			}
 
 			ImGui::Separator();
 			if (ImGui::MenuItem("Delete Entity"))
+			{
 				entityDeleted = true;
+			}
 
 			ImGui::EndPopup();
 		}
@@ -325,7 +357,9 @@ namespace cerberus
 			{
 				Entity child = m_SceneContext->GetEntityByUUID(childID);
 				if (child)
+				{
 					DrawEntityNode(child);
+				}
 			}
 			ImGui::TreePop();
 		}
@@ -334,9 +368,13 @@ namespace cerberus
 		// m_SelectionContext by this point, so these bulk-apply to the whole
 		// current selection rather than just entity.
 		if (entityDuplicated)
+		{
 			m_EntitiesToDuplicate = m_SelectionContext;
+		}
 
 		if (entityDeleted)
+		{
 			m_EntitiesToDelete = m_SelectionContext;
+		}
 	}
 }

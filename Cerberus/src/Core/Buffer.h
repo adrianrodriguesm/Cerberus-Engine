@@ -31,7 +31,9 @@ namespace cerberus
 			Data = nullptr;
 
 			if (size == 0)
+			{
 				return;
+			}
 
 			Data = new byte[size];
 			Size = size;
@@ -47,7 +49,9 @@ namespace cerberus
 		void ZeroInitialize()
 		{
 			if (Data)
+			{
 				memset(Data, 0, Size);
+			}
 		}
 
 		template<typename T>

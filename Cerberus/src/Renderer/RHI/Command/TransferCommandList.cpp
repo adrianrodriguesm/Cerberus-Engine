@@ -65,7 +65,9 @@ namespace cerberus
 		CORE_ASSERT(source != VK_NULL_HANDLE, "CopyBuffer requires a valid source buffer");
 		CORE_ASSERT(destination != VK_NULL_HANDLE, "CopyBuffer requires a valid destination buffer");
 		if (regions.empty())
+		{
 			return;
+		}
 
 		vkCmdCopyBuffer(
 			GetNative(),
@@ -84,7 +86,9 @@ namespace cerberus
 		CORE_ASSERT(source != VK_NULL_HANDLE, "CopyBufferToImage requires a valid source buffer");
 		CORE_ASSERT(destination != VK_NULL_HANDLE, "CopyBufferToImage requires a valid destination image");
 		if (regions.empty())
+		{
 			return;
+		}
 
 		vkCmdCopyBufferToImage(
 			GetNative(),
@@ -106,7 +110,9 @@ namespace cerberus
 		CORE_ASSERT(source != VK_NULL_HANDLE, "BlitImage requires a valid source image");
 		CORE_ASSERT(destination != VK_NULL_HANDLE, "BlitImage requires a valid destination image");
 		if (regions.empty())
+		{
 			return;
+		}
 
 		vkCmdBlitImage(
 			GetNative(),

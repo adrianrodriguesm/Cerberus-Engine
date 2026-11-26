@@ -147,7 +147,9 @@ namespace cerberus
 		m_Specification = spec;
 		m_ViewportResolution = spec.Resolution;
 		if (m_ViewportResolution.x <= 0 || m_ViewportResolution.y <= 0)
+		{
 			m_ViewportResolution = { 1920, 1080 };
+		}
 
 		m_RenderScene = CreateScope<RenderScene>();
 
@@ -174,7 +176,9 @@ namespace cerberus
 			for (auto& imageSampler : layoutInfoRT.ImageSamplers)
 			{
 				if (imageSampler.BindingPoint != RT_TEXTURES_BINDING)
+				{
 					continue;
+				}
 				imageSampler.ArraySize = m_RenderScene->GetTextureRegistry().GetCapacity();
 				imageSampler.Bindless = true;
 				foundBindlessTextures = true;
@@ -339,9 +343,13 @@ namespace cerberus
 		// The SBT references the RT pipeline and must be released first.
 		m_ShaderBindingTable.reset();
 		if (m_RT_BindGroup.IsValid())
+		{
 			ResourceManager::DestroyBindGroup(m_RT_BindGroup);
+		}
 		if (m_RT_Pipeline.IsValid())
+		{
 			ResourceManager::DestroyRayTracingPipeline(m_RT_Pipeline);
+		}
 
 		if (m_RenderScene)
 		{
@@ -350,7 +358,9 @@ namespace cerberus
 		}
 
 		if (m_RT_BindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_RT_BindGroupLayout);
+		}
 
 		ReleasePostProcessPipelines();
 		ReleaseRTImages();
@@ -374,7 +384,9 @@ namespace cerberus
 	bool PathTracerSceneRenderer::HasCameraChanged(const SceneRendererCamera& sceneRendererCamera) const
 	{
 		if (!m_HasPreviousCamera)
+		{
 			return true;
+		}
 
 		const glm::mat4 projection = sceneRendererCamera.Camera.GetProjection();
 		constexpr float epsilon = 0.000001f;
@@ -456,9 +468,15 @@ namespace cerberus
 			// iteration). Channel is a push-constant field.
 			Ref<Shader> shader = reflectLayout("SVGFAtrousSplit", m_SVGFAtrousSplitBindGroupLayout);
 			for (uint32_t parity = 0; parity < 2; ++parity)
+			{
 				for (uint32_t channel = 0; channel < 2; ++channel)
+				{
 					for (uint32_t iteration = 0; iteration < SVGF_ATROUS_MAX_ITERATIONS; ++iteration)
+					{
 						m_SVGFAtrousSplitBindGroup[parity][channel][iteration] = makeBindGroup(m_SVGFAtrousSplitBindGroupLayout);
+					}
+				}
+			}
 			m_SVGFAtrousSplitPipeline = ResourceManager::CreateComputePipeline(shader);
 		}
 
@@ -468,55 +486,95 @@ namespace cerberus
 	void PathTracerSceneRenderer::ReleasePostProcessPipelines()
 	{
 		if (m_ReferenceAccumulatePipeline.IsValid())
+		{
 			ResourceManager::DestroyComputePipeline(m_ReferenceAccumulatePipeline);
+		}
 		if (m_ReferenceAccumulateBindGroup.IsValid())
+		{
 			ResourceManager::DestroyBindGroup(m_ReferenceAccumulateBindGroup);
+		}
 		if (m_ReferenceAccumulateBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_ReferenceAccumulateBindGroupLayout);
+		}
 		if (m_FinalizePipeline.IsValid())
+		{
 			ResourceManager::DestroyComputePipeline(m_FinalizePipeline);
+		}
 		if (m_FinalizeBindGroup.IsValid())
+		{
 			ResourceManager::DestroyBindGroup(m_FinalizeBindGroup);
+		}
 		if (m_FinalizeBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_FinalizeBindGroupLayout);
+		}
 		if (m_SVGFSpatialPreResolvePipeline.IsValid())
+		{
 			ResourceManager::DestroyComputePipeline(m_SVGFSpatialPreResolvePipeline);
+		}
 		if (m_SVGFSpatialPreResolveBindGroup.IsValid())
+		{
 			ResourceManager::DestroyBindGroup(m_SVGFSpatialPreResolveBindGroup);
+		}
 		if (m_SVGFSpatialPreResolveBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_SVGFSpatialPreResolveBindGroupLayout);
+		}
 		if (m_SVGFTemporalSplitPipeline.IsValid())
+		{
 			ResourceManager::DestroyComputePipeline(m_SVGFTemporalSplitPipeline);
+		}
 		for (Handle<BindGroup>& bindGroup : m_SVGFTemporalSplitBindGroup)
 		{
 			if (bindGroup.IsValid())
+			{
 				ResourceManager::DestroyBindGroup(bindGroup);
+			}
 			bindGroup = {};
 		}
 		if (m_SVGFTemporalSplitBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_SVGFTemporalSplitBindGroupLayout);
+		}
 		if (m_SVGFHistoryFixPipeline.IsValid())
+		{
 			ResourceManager::DestroyComputePipeline(m_SVGFHistoryFixPipeline);
+		}
 		for (Handle<BindGroup>& bindGroup : m_SVGFHistoryFixBindGroup)
 		{
 			if (bindGroup.IsValid())
+			{
 				ResourceManager::DestroyBindGroup(bindGroup);
+			}
 			bindGroup = {};
 		}
 		if (m_SVGFHistoryFixBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_SVGFHistoryFixBindGroupLayout);
+		}
 		if (m_SVGFAtrousSplitPipeline.IsValid())
+		{
 			ResourceManager::DestroyComputePipeline(m_SVGFAtrousSplitPipeline);
+		}
 		for (auto& parityRow : m_SVGFAtrousSplitBindGroup)
+		{
 			for (auto& channelRow : parityRow)
+			{
 				for (Handle<BindGroup>& bindGroup : channelRow)
 				{
 					if (bindGroup.IsValid())
+					{
 						ResourceManager::DestroyBindGroup(bindGroup);
+					}
 					bindGroup = {};
 				}
+			}
+		}
 		if (m_SVGFAtrousSplitBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_SVGFAtrousSplitBindGroupLayout);
+		}
 
 		m_ReferenceAccumulatePipeline = {};
 		m_ReferenceAccumulateBindGroup = {};
@@ -675,21 +733,27 @@ namespace cerberus
 		createGBufferImage("RT Motion Vector Specular", ImageFormat::RG16F, m_RT_MotionVectorSpecularImage, m_RT_MotionVectorSpecularImageView);
 		createGBufferImage("RT SpecReflHistory", ImageFormat::RG16F, m_RT_SpecReflHistoryImage, m_RT_SpecReflHistoryImageView);
 		for (uint32_t slot = 0; slot < 2; ++slot)
+		{
 			createGBufferImage(slot == 0 ? "RT SpecReflHistory PP A" : "RT SpecReflHistory PP B", ImageFormat::RG16F,
 				m_RT_SpecReflHistoryPPImage[slot], m_RT_SpecReflHistoryPPImageView[slot]);
+		}
 		createGBufferImage("RT DirectLuma", ImageFormat::RED32F, m_RT_DirectLumaImage, m_RT_DirectLumaImageView);
 		// The ping-pong carries the temporally accumulated direct-luma mean (the
 		// low-noise reference for the A-SVGF gradient; its band is spatial).
 		for (uint32_t slot = 0; slot < 2; ++slot)
+		{
 			createGBufferImage(slot == 0 ? "RT DirectLuma PP A" : "RT DirectLuma PP B", ImageFormat::RED32F,
 				m_RT_DirectLumaPPImage[slot], m_RT_DirectLumaPPImageView[slot]);
+		}
 
 		// Packed prev-frame G-buffer (oct normal, linear depth, mesh id) for the
 		// reprojection consistency test; shared by both split channels, ping-pong
 		// by frame parity.
 		for (uint32_t slot = 0; slot < 2; ++slot)
+		{
 			createGBufferImage(slot == 0 ? "RT HistoryGBuffer A" : "RT HistoryGBuffer B", ImageFormat::RGBA32F,
 				m_RT_HistoryGBufferImage[slot], m_RT_HistoryGBufferImageView[slot]);
+		}
 
 		// Diffuse/specular split denoiser chains (Step 3): one full set of
 		// ColorHistory[2] / Moments[2] / TemporalColor / ATrous[2] per signal.
@@ -889,45 +953,79 @@ namespace cerberus
 	void PathTracerSceneRenderer::ReleaseRTImages()
 	{
 		if (m_RT_OutputImageView.IsValid())
+		{
 			ResourceManager::DestroyImageView(m_RT_OutputImageView);
+		}
 		if (m_RT_AccumulationImageView.IsValid())
+		{
 			ResourceManager::DestroyImageView(m_RT_AccumulationImageView);
+		}
 		if (m_RT_RadianceImageView.IsValid())
+		{
 			ResourceManager::DestroyImageView(m_RT_RadianceImageView);
+		}
 		if (m_RT_GBufferNormalDepthImageView.IsValid())
+		{
 			ResourceManager::DestroyImageView(m_RT_GBufferNormalDepthImageView);
+		}
 		if (m_RT_GBufferPositionMeshIDImageView.IsValid())
+		{
 			ResourceManager::DestroyImageView(m_RT_GBufferPositionMeshIDImageView);
+		}
 		if (m_RT_GBufferAlbedoImageView.IsValid())
+		{
 			ResourceManager::DestroyImageView(m_RT_GBufferAlbedoImageView);
+		}
 		if (m_RT_MotionVectorImageView.IsValid())
+		{
 			ResourceManager::DestroyImageView(m_RT_MotionVectorImageView);
+		}
 		if (m_RT_OutputImage.IsValid())
+		{
 			ResourceManager::DestroyImage(m_RT_OutputImage);
+		}
 		if (m_RT_AccumulationImage.IsValid())
+		{
 			ResourceManager::DestroyImage(m_RT_AccumulationImage);
+		}
 		if (m_RT_RadianceImage.IsValid())
+		{
 			ResourceManager::DestroyImage(m_RT_RadianceImage);
+		}
 		if (m_RT_GBufferNormalDepthImage.IsValid())
+		{
 			ResourceManager::DestroyImage(m_RT_GBufferNormalDepthImage);
+		}
 		if (m_RT_GBufferPositionMeshIDImage.IsValid())
+		{
 			ResourceManager::DestroyImage(m_RT_GBufferPositionMeshIDImage);
+		}
 		if (m_RT_GBufferAlbedoImage.IsValid())
+		{
 			ResourceManager::DestroyImage(m_RT_GBufferAlbedoImage);
+		}
 		if (m_RT_MotionVectorImage.IsValid())
+		{
 			ResourceManager::DestroyImage(m_RT_MotionVectorImage);
+		}
 		auto destroyImagePair = [](Handle<Image>& image, Handle<ImageView>& view)
 		{
 			if (view.IsValid())
+			{
 				ResourceManager::DestroyImageView(view);
+			}
 			if (image.IsValid())
+			{
 				ResourceManager::DestroyImage(image);
+			}
 			image = {};
 			view = {};
 		};
 
 		for (uint32_t slot = 0; slot < 2; ++slot)
+		{
 			destroyImagePair(m_RT_HistoryGBufferImage[slot], m_RT_HistoryGBufferImageView[slot]);
+		}
 		destroyImagePair(m_RT_GBufferMaterialImage, m_RT_GBufferMaterialImageView);
 		destroyImagePair(m_RT_RadianceDiffuseImage, m_RT_RadianceDiffuseImageView);
 		destroyImagePair(m_RT_RadianceSpecularImage, m_RT_RadianceSpecularImageView);
@@ -939,10 +1037,14 @@ namespace cerberus
 		destroyImagePair(m_RT_MotionVectorSpecularImage, m_RT_MotionVectorSpecularImageView);
 		destroyImagePair(m_RT_SpecReflHistoryImage, m_RT_SpecReflHistoryImageView);
 		for (uint32_t slot = 0; slot < 2; ++slot)
+		{
 			destroyImagePair(m_RT_SpecReflHistoryPPImage[slot], m_RT_SpecReflHistoryPPImageView[slot]);
+		}
 		destroyImagePair(m_RT_DirectLumaImage, m_RT_DirectLumaImageView);
 		for (uint32_t slot = 0; slot < 2; ++slot)
+		{
 			destroyImagePair(m_RT_DirectLumaPPImage[slot], m_RT_DirectLumaPPImageView[slot]);
+		}
 		for (uint32_t signal = 0; signal < 2; ++signal)
 		{
 			for (uint32_t slot = 0; slot < 2; ++slot)
@@ -1028,7 +1130,9 @@ namespace cerberus
 		CORE_ASSERT(m_RenderScene, "RenderScene is not initialized");
 		const GlobalTextureRegistry& textureRegistry = m_RenderScene->GetTextureRegistry();
 		if (m_TextureRegistryRevision == textureRegistry.GetRevision())
+		{
 			return;
+		}
 
 		std::vector<Handle<ImageView>> textureImageViews;
 		const std::span<const Handle<Texture2D>> textures = textureRegistry.GetTextureHandles();
@@ -1631,7 +1735,9 @@ namespace cerberus
 
 		// Keep sampleIndex + 1 representable in the shader.
 		if (m_AccumulatedFrames < std::numeric_limits<uint32_t>::max() - 1u)
+		{
 			++m_AccumulatedFrames;
+		}
 
 		// Advances every rendered frame. Reset only on resize, structural scene
 		// edits, and denoiser toggle -- NOT on camera motion (reprojection
@@ -1643,10 +1749,14 @@ namespace cerberus
 	void PathTracerSceneRenderer::SetViewportSize(uint32_t width, uint32_t height)
 	{
 		if (width == 0 || height == 0)
+		{
 			return;
+		}
 
 		if (m_ViewportResolution.x == width && m_ViewportResolution.y == height)
+		{
 			return;
+		}
 
 		m_ViewportResolution.x = width;
 		m_ViewportResolution.y = height;
@@ -1709,7 +1819,9 @@ namespace cerberus
 
 			// Nothing left to trace. Do not bind/trace an invalid TLAS.
 			if (!m_RenderScene->HasValidTLAS())
+			{
 				return;
+			}
 
 			UpdateRTMaterialBuffer();
 			UpdateRTInstanceBuffer();
@@ -1750,7 +1862,9 @@ namespace cerberus
 	{
 		CORE_ASSERT(m_RenderScene, "RenderScene is not initialized");
 		if (!m_RenderScene->IsRegistered(renderObjectID))
+		{
 			return;
+		}
 
 		m_RenderScene->UpdateMeshTransform(renderObjectID, transform);
 		ResetAccumulation();
@@ -1761,7 +1875,9 @@ namespace cerberus
 		CORE_ASSERT(m_RenderScene, "RenderScene is not initialized");
 		const bool updated = m_RenderScene->UpdateMeshMaterials(renderObjectID, materialTable);
 		if (updated)
+		{
 			ResetAccumulation();
+		}
 		return updated;
 	}
 
@@ -1769,7 +1885,9 @@ namespace cerberus
 	{
 		CORE_ASSERT(m_RenderScene, "RenderScene is not initialized");
 		if (m_RenderScene->UpdateMaterialProxy(materialAsset))
+		{
 			ResetAccumulation();
+		}
 	}
 
 	void PathTracerSceneRenderer::SetSkyLight(const Ref<EnvironmentMap>& environment, float intensity, uint32_t sampleLOD)
@@ -1787,14 +1905,18 @@ namespace cerberus
 			std::abs(previousSkyLight.SampleLOD - currentSkyLight.SampleLOD) > epsilon;
 
 		if (skyLightChanged)
+		{
 			ResetAccumulation();
+		}
 	}
 
 	void PathTracerSceneRenderer::SetDirectionalLights(std::span<const DirectionalLight> directionalLights)
 	{
 		CORE_ASSERT(m_RenderScene, "RenderScene is not initialized");
 		if (m_RenderScene->SetDirectionalLights(directionalLights))
+		{
 			ResetAccumulation();
+		}
 	}
 
 	// Hover tooltip for the control immediately preceding the call. Each RT
@@ -1802,7 +1924,9 @@ namespace cerberus
 	static void SettingHelp(const char* text)
 	{
 		if (ImGui::IsItemHovered())
+		{
 			ImGui::SetTooltip("%s", text);
+		}
 	}
 
 	void PathTracerSceneRenderer::OnImGuiRender()
@@ -1855,7 +1979,9 @@ namespace cerberus
 					ImGui::Text("SkyLight radiance LOD: %.0f", skyLight.SampleLOD);
 					ImGui::Text("Directional lights: %u", m_RenderScene->GetDirectionalLightCount());
 					if (m_RenderScene->GetDirectionalLightCount() > 0)
+					{
 						ImGui::Text("Directional light 0 intensity: %.3f", m_RenderScene->GetDirectionalLights()[0].Intensity);
+					}
 				}
 				ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
 				GPUMemoryStats memoryStats = ResourceAllocator::GetStats();
@@ -1954,7 +2080,9 @@ namespace cerberus
 			}
 
 			if (CommandBuffer* commandBuffer = Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget))
+			{
 				m_RenderGraph.OnImGuiRender(*commandBuffer);
+			}
 		}
 		ImGui::End();
 	}

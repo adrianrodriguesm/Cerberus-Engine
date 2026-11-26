@@ -44,7 +44,9 @@ namespace cerberus
 	void TransientCommandBuffer::Free()
 	{
 		if (m_CommandBuffer == VK_NULL_HANDLE)
+		{
 			return;
+		}
 
 		CORE_ASSERT(m_CommandPool, "Transient command buffer is missing its owning CommandPool");
 		CORE_ASSERT(m_Executor, "Transient command buffer is missing its executor");

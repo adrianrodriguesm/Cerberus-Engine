@@ -31,7 +31,9 @@ namespace cerberus
 		{
 			const Handle<Texture2D> texture = m_TextureSlots[slot];
 			if (texture.IsValid() && texture != m_FallbackTexture)
+			{
 				ResourceManager::DestroyTexture2D(texture);
+			}
 		}
 
 		m_Entries.clear();
@@ -45,7 +47,9 @@ namespace cerberus
 	uint32_t GlobalTextureRegistry::RegisterTexture(AssetHandle textureAssetHandle, bool srgb)
 	{
 		if (textureAssetHandle == 0)
+		{
 			return InvalidMaterialTextureIndex;
+		}
 
 		const TextureKey key{ textureAssetHandle, srgb };
 		if (auto existing = m_Entries.find(key); existing != m_Entries.end())
@@ -92,16 +96,22 @@ namespace cerberus
 		const TextureKey key{ textureAssetHandle, srgb };
 		auto entryIt = m_Entries.find(key);
 		if (entryIt == m_Entries.end())
+		{
 			return;
+		}
 
 		Entry& entry = entryIt->second;
 		if (--entry.ReferenceCount > 0)
+		{
 			return;
+		}
 
 		CORE_ASSERT(entry.Slot > 0 && entry.Slot < m_TextureSlots.size(), "Invalid bindless texture slot");
 		const Handle<Texture2D> texture = m_TextureSlots[entry.Slot];
 		if (texture.IsValid() && texture != m_FallbackTexture)
+		{
 			ResourceManager::DestroyTexture2D(texture);
+		}
 
 		m_TextureSlots[entry.Slot] = m_FallbackTexture;
 		m_FreeSlots.push_back(entry.Slot);

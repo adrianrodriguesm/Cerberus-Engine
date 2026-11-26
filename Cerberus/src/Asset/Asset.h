@@ -44,9 +44,13 @@ namespace cerberus
 		void SetFlag(AssetFlag flag, bool value = true)
 		{
 			if (value)
+			{
 				Flags |= (uint16_t)flag;
+			}
 			else
+			{
 				Flags &= ~(uint16_t)flag;
+			}
 		}
 	};
 

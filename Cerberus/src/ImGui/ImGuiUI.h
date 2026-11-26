@@ -30,9 +30,13 @@ namespace cerberus::ui
 	static void SetMouseEnabled(const bool enable)
 	{
 		if (enable)
+		{
 			ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+		}
 		else
+		{
 			ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse;
+		}
 	}
 
 	static void PushID()
@@ -76,7 +80,9 @@ namespace cerberus::ui
 			| ImGuiTreeNodeFlags_FramePadding;
 
 		if (openByDefault)
+		{
 			treeNodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
+		}
 
 		bool open = false;
 		const float framePaddingX = 6.0f;
@@ -96,7 +102,9 @@ namespace cerberus::ui
 	{
 		ImGuiTreeNodeFlags treeNodeFlags = ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
 		if (defaultOpen)
+		{
 			treeNodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
+		}
 
 		return ImGui::TreeNodeEx(name, treeNodeFlags);
 	}
@@ -111,7 +119,9 @@ namespace cerberus::ui
 	{
 		ImGuiWindow* window = ImGui::GetCurrentWindow();
 		if (window->SkipItems)
+		{
 			return false;
+		}
 		/*if (!(window->Flags & ImGuiWindowFlags_MenuBar))
 			return false;*/
 
@@ -143,7 +153,9 @@ namespace cerberus::ui
 	{
 		ImGuiWindow* window = ImGui::GetCurrentWindow();
 		if (window->SkipItems)
+		{
 			return;
+		}
 		ImGuiContext& g = *GImGui;
 
 		// Nav: When a move request within one of our child menu failed, capture the request to navigate among our siblings.
@@ -151,7 +163,9 @@ namespace cerberus::ui
 		{
 			ImGuiWindow* nav_earliest_child = g.NavWindow;
 			while (nav_earliest_child->ParentWindow && (nav_earliest_child->ParentWindow->Flags & ImGuiWindowFlags_ChildMenu))
+			{
 				nav_earliest_child = nav_earliest_child->ParentWindow;
+			}
 			if (nav_earliest_child->ParentWindow == window && nav_earliest_child->DC.ParentLayoutType == ImGuiLayoutType_Horizontal && g.NavMoveRequestForward == ImGuiNavForward_None)
 			{
 				// To do so we claim focus back, restore NavId and then process the movement request for yet another frame.
@@ -213,16 +227,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::SliderInt(s_IDBuffer, &value, min, max))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -247,16 +269,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::SliderFloat(s_IDBuffer, &value, min, max))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -281,16 +311,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::SliderFloat2(s_IDBuffer, glm::value_ptr(value), min, max))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -315,16 +353,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::SliderFloat3(s_IDBuffer, glm::value_ptr(value), min, max))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -349,16 +395,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::SliderFloat4(s_IDBuffer, glm::value_ptr(value), min, max))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -383,16 +437,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::Checkbox(s_IDBuffer, &value))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -418,16 +480,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::DragFloat(s_IDBuffer, &value, delta, min, max))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -452,16 +522,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::DragFloat2(s_IDBuffer, glm::value_ptr(value), delta))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -486,16 +564,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::ColorEdit3(s_IDBuffer, glm::value_ptr(value)))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -520,16 +606,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::ColorEdit4(s_IDBuffer, glm::value_ptr(value)))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -554,16 +648,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::DragFloat3(s_IDBuffer, glm::value_ptr(value), delta))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -588,16 +690,24 @@ namespace cerberus::ui
 		sprintf_s(s_IDBuffer + 2, 14, "%o", s_Counter++);
 
 		if (IsItemDisabled())
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+		}
 
 		if (ImGui::DragFloat4(s_IDBuffer, glm::value_ptr(value), delta))
+		{
 			modified = true;
+		}
 
 		if (IsItemDisabled())
+		{
 			ImGui::PopStyleVar();
+		}
 
 		if (!IsItemDisabled())
+		{
 			draw::DrawItemActivityOutline(2.0f, true, colors::theme::accent);
+		}
 
 		ImGui::PopItemWidth();
 		ImGui::NextColumn();
@@ -636,12 +746,18 @@ namespace cerberus::ui
 			{
 				auto object = AssetManager::GetAsset<TAssetType>(outHandle);
 				if (object && !object->IsFlagSet(AssetFlag::Missing))
+				{
 					buttonText = AssetManager::GetMetadata(outHandle).FilePath.stem().string();
+				}
 				else
+				{
 					buttonText = "Missing";
+				}
 			}
 			if (ImGui::Button(fmt::format("{}##{}", buttonText, s_Counter++).c_str(), { width, itemHeight }))
+			{
 				ImGui::OpenPopup("AssetSearchPopup");
+			}
 
 			ImGui::GetStyle().ButtonTextAlign = originalButtonTextAlign;
 			
@@ -695,7 +811,9 @@ namespace cerberus::ui
 		ShiftCursorY(4.0f);
 		ImGui::PushItemWidth(-1);
 		if (settings.NoItemSpacing)
+		{
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, { 0.0f, 0.0f });
+		}
 
 		ImVec2 originalButtonTextAlign = ImGui::GetStyle().ButtonTextAlign;
 		ImGui::GetStyle().ButtonTextAlign = { 0.0f, 0.5f };
@@ -709,16 +827,24 @@ namespace cerberus::ui
 			{
 				auto object = AssetManager::GetAsset<TAssetType>(outHandle);
 				if (object && !object->IsFlagSet(AssetFlag::Missing))
+				{
 					buttonText = AssetManager::GetMetadata(outHandle).FilePath.stem().string();
+				}
 				else
+				{
 					buttonText = "Missing";
+				}
 			}
 			if (ImGui::Button(fmt::format("{}##{}", buttonText, s_Counter++).c_str(), { width, itemHeight }))
 			{
 				if (settings.OnClick && AssetManager::IsAssetHandleValid(outHandle))
+				{
 					settings.OnClick(outHandle);
+				}
 				else
+				{
 					ImGui::OpenPopup("AssetSearchPopup");
+				}
 			}
 
 			ImGui::GetStyle().ButtonTextAlign = originalButtonTextAlign;
@@ -743,9 +869,13 @@ namespace cerberus::ui
 
 		ImGui::PopItemWidth();
 		if (settings.AdvanceToNextColumn)
+		{
 			ImGui::NextColumn();
+		}
 		if (settings.NoItemSpacing)
+		{
 			ImGui::PopStyleVar();
+		}
 		return succeeded;
 	}
 	///////////////////////////////////////////

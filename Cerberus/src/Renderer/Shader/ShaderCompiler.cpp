@@ -15,7 +15,9 @@ namespace cerberus
 		layoutInfo.Set = set;
 
 		for (const auto& [stage, data] : shaderData)
+		{
 			ReflectLayoutInfoPerShaderStage(stage, data, layoutInfo);
+		}
 		
 		
 		return layoutInfo;
@@ -35,7 +37,9 @@ namespace cerberus
 			uint32_t descriptorSet = compiler.get_decoration(resource.id, spv::DecorationDescriptorSet);
 			
 			if (descriptorSet != outLayoutInfo.Set)
+			{
 				continue;
+			}
 
 			BindGroupLayout::BufferBinding bufferBiding;
 			bufferBiding.Name = resource.name;
@@ -61,7 +65,9 @@ namespace cerberus
 			uint32_t descriptorSet = compiler.get_decoration(resource.id, spv::DecorationDescriptorSet);
 
 			if (descriptorSet != outLayoutInfo.Set)
+			{
 				continue;
+			}
 
 			BindGroupLayout::BufferBinding bufferBiding;
 			bufferBiding.Name = resource.name;
@@ -87,7 +93,9 @@ namespace cerberus
 
 			uint32_t descriptorSet = compiler.get_decoration(resource.id, spv::DecorationDescriptorSet);
 			if (descriptorSet != outLayoutInfo.Set)
+			{
 				continue;
+			}
 
 			auto& type = compiler.get_type(resource.type_id);
 				const bool bindless = !type.array.empty() && type.array[0] == 0;
@@ -112,7 +120,9 @@ namespace cerberus
 		{
 			uint32_t descriptorSet = compiler.get_decoration(resource.id, spv::DecorationDescriptorSet);
 			if (descriptorSet != outLayoutInfo.Set)
+			{
 				continue;
+			}
 
 			BindGroupLayout::ImageBinding imgBinding;
 			imgBinding.Name = resource.name;
@@ -130,7 +140,9 @@ namespace cerberus
 		{
 			uint32_t descriptorSet = compiler.get_decoration(resource.id, spv::DecorationDescriptorSet);
 			if (descriptorSet != outLayoutInfo.Set)
+			{
 				continue;
+			}
 
 			BindGroupLayout::ASBinding asBinding;
 			asBinding.Name = resource.name;

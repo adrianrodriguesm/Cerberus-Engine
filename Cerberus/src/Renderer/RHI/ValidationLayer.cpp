@@ -44,7 +44,10 @@ namespace cerberus
     {
         auto vulkanInstance = RendererContext::GetInstance();
         // Only create callback if validation enabled
-        if (!s_EnableValidationLayers) return;
+        if (!s_EnableValidationLayers)
+        {
+        	return;
+        }
 
         // Fill a structure with details about the messengerand its callback
         VkDebugUtilsMessengerCreateInfoEXT callbackCreateInfo = {};
@@ -62,7 +65,9 @@ namespace cerberus
     {
         auto vulkanIntance = RendererContext::GetInstance();
         if (s_EnableValidationLayers)
+        {
             DestroyDebugUtilsMessengerEXT(vulkanIntance, m_Callback, nullptr);
+        }
         
     }
 

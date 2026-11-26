@@ -20,7 +20,9 @@ namespace cerberus
 	{
 		commandList.BindGraphicsPipeline(resources.Pipeline);
 		if (resources.BindGroup.IsValid())
+		{
 			commandList.BindDescriptorSets(resources.BindGroup, 0);
+		}
 
 		CompositePushConstants pushConstants;
 		pushConstants.Exposure = parameters.Exposure;

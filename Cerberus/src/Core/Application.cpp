@@ -60,7 +60,9 @@ namespace cerberus
 	void Application::OnImGuiRender()
 	{
 		for (Layer* layer : m_LayerStack)
+		{
 			layer->OnImGuiRender();
+		}
 	}
 
 	void Application::Run()
@@ -73,7 +75,9 @@ namespace cerberus
 			m_Window->ProcessEvents();
 
 			if (m_Minimized)
+			{
 				continue;
+			}
 
 			m_TimeStep = timer.ElapsedAndReset();
 			Renderer::BeginFrame();
@@ -85,7 +89,9 @@ namespace cerberus
 
 				CORE_PROFILE_SCOPE("LayerUpdate");
 				for (Layer* layer : m_LayerStack)
+				{
 					layer->OnUpdate(m_TimeStep);
+				}
 
 			}
 			Renderer::EndFrame();
@@ -105,7 +111,9 @@ namespace cerberus
 			// The replacement path performs an explicit device wait before releasing
 			// resources, so recorded ImGui descriptors cannot outlive their images.
 			for (Layer* layer : m_LayerStack)
+			{
 				layer->OnFrameEnd();
+			}
 		}
 		
 	}
@@ -127,7 +135,9 @@ namespace cerberus
 		for (auto it = m_LayerStack.rbegin(); it != m_LayerStack.rend(); ++it)
 		{
 			if (event.m_IsHandled)
+			{
 				break;
+			}
 			(*it)->OnEvent(event);
 		}
 	}

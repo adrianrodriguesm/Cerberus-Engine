@@ -12,7 +12,9 @@ namespace cerberus
 		sizes.reserve(m_Specification.PoolSizes.size());
 
 		for (auto& [type, multiplier] : m_Specification.PoolSizes)
+		{
 			sizes.push_back({ type, uint32_t(multiplier * m_Specification.MaxSets) });
+		}
 
 		VkDescriptorPoolCreateInfo pool_info = {};
 		pool_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -28,7 +30,9 @@ namespace cerberus
 		VkDevice device = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 		m_DescriptorPools.resize(m_Specification.NumberOfFrames);
 		for (size_t i = 0; i < m_Specification.NumberOfFrames; i++)
+		{
 			vkCreateDescriptorPool(device, &pool_info, nullptr, &m_DescriptorPools[i]);
+		}
 	}
 
 	DescriptorAllocator::~DescriptorAllocator()
@@ -39,7 +43,9 @@ namespace cerberus
 	void DescriptorAllocator::Release()
 	{
 		if (m_DescriptorPools.empty())
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([descriptorPools = m_DescriptorPools]() mutable
 		{
@@ -48,7 +54,9 @@ namespace cerberus
 			for (VkDescriptorPool descriptorPool : descriptorPools)
 			{
 				if (descriptorPool != VK_NULL_HANDLE)
+				{
 					vkDestroyDescriptorPool(device, descriptorPool, nullptr);
+				}
 			}
 		});
 
@@ -86,7 +94,9 @@ namespace cerberus
 
 		++m_AllocationCount[bufferIndex];
 		if (m_Specification.IsPersistent)
+		{
 			m_PersistentAllocations[descriptorSet] = { m_DescriptorPools[bufferIndex], bufferIndex };
+		}
 
 		return descriptorSet;
 	}
@@ -94,17 +104,23 @@ namespace cerberus
 	void DescriptorAllocator::Free(VkDescriptorSet descriptorSet)
 	{
 		if (descriptorSet == VK_NULL_HANDLE || !m_Specification.IsPersistent)
+		{
 			return;
+		}
 
 		auto allocation = m_PersistentAllocations.find(descriptorSet);
 		if (allocation == m_PersistentAllocations.end())
+		{
 			return;
+		}
 
 		const VkDescriptorPool pool = allocation->second.Pool;
 		const uint32_t poolIndex = allocation->second.PoolIndex;
 		m_PersistentAllocations.erase(allocation);
 		if (poolIndex < m_AllocationCount.size() && m_AllocationCount[poolIndex] > 0)
+		{
 			--m_AllocationCount[poolIndex];
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([pool, descriptorSet]()
 		{
@@ -119,7 +135,9 @@ namespace cerberus
 	DescriptorLayoutCache::~DescriptorLayoutCache()
 	{
 		if (m_DescriptoLayoutCache.empty())
+		{
 			return;
+		}
 
 		std::vector<VkDescriptorSetLayout> layouts;
 		layouts.reserve(m_DescriptoLayoutCache.size());
@@ -127,7 +145,9 @@ namespace cerberus
 		for (auto& [info, layout] : m_DescriptoLayoutCache)
 		{
 			if (layout != VK_NULL_HANDLE)
+			{
 				layouts.push_back(layout);
+			}
 		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([layouts = std::move(layouts)]() mutable
@@ -137,7 +157,9 @@ namespace cerberus
 			for (VkDescriptorSetLayout layout : layouts)
 			{
 				if (layout != VK_NULL_HANDLE)
+				{
 					vkDestroyDescriptorSetLayout(device, layout, nullptr);
+				}
 			}
 		});
 
@@ -178,9 +200,13 @@ namespace cerberus
 			layoutinfo.Bindings.push_back(info->pBindings[i]);
 			// Check that the bindings are in strict increasing order
 			if (static_cast<int64_t>(info->pBindings[i].binding) > lastBinding)
+			{
 				lastBinding = info->pBindings[i].binding;
+			}
 			else
+			{
 				isSorted = false;
+			}
 		}
 		// Sort the bindings if they aren't in order
 		// NOTE: We want the bindings ordered because it  
@@ -205,7 +231,9 @@ namespace cerberus
 
 		// Try to grab from cache
 		if (m_DescriptoLayoutCache.find(layoutinfo) != m_DescriptoLayoutCache.end())
+		{
 			return m_DescriptoLayoutCache[layoutinfo];
+		}
 		
 		// Otherwise create a new one (not found)
 		VkDevice device = RendererContext::GetCurrentDevice()->GetVulkanDevice();
@@ -221,19 +249,29 @@ namespace cerberus
 	{
 		if (other.Bindings.size() != Bindings.size() ||
 			other.BindingFlags != BindingFlags || other.Flags != Flags)
+		{
 			return false;
+		}
 		
 		// Compare each of the bindings is the same. Bindings are sorted so they will match
 		for (int i = 0; i < Bindings.size(); i++)
 		{
 			if (other.Bindings[i].binding != Bindings[i].binding)
+			{
 				return false;
+			}
 			if (other.Bindings[i].descriptorType != Bindings[i].descriptorType)
+			{
 				return false;
+			}
 			if (other.Bindings[i].descriptorCount != Bindings[i].descriptorCount)
+			{
 				return false;
+			}
 			if (other.Bindings[i].stageFlags != Bindings[i].stageFlags)
+			{
 				return false;
+			}
 		}
 		return true;
 	}

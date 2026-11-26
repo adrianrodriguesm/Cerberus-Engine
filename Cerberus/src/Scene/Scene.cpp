@@ -24,7 +24,9 @@ namespace cerberus
 		if (m_MeshToRemoved.size() > 0)
 		{
 			for (RenderObjectID renderObjectID : m_MeshToRemoved)
+			{
 				sceneRenderer.UnregisterMesh(renderObjectID);
+			}
 			m_MeshToRemoved.clear();
 		}
 		m_LightEnvironment = {};
@@ -57,7 +59,9 @@ namespace cerberus
 				for (auto& entity : view)
 				{
 					if (directionalLightCount >= m_LightEnvironment.DirectionalLights.size())
+					{
 						break;
+					}
 
 					Entity cerberusEnt{ entity, this };
 					auto& directionLight = cerberusEnt.GetComponent<DirectionalLightComponent>();
@@ -112,7 +116,9 @@ namespace cerberus
 		{
 			auto view = m_Registry.view<TransformComponent>();
 			for (auto entity : view)
+			{
 				view.get<TransformComponent>(entity).m_TransformStateDirty = false;
+			}
 		}
 		// EditorLayer owns the only SceneRenderer and processes renderer changes at
 		// the post-present lifecycle boundary, after this queue has executed. Capturing
@@ -129,7 +135,9 @@ namespace cerberus
 		m_MeshToRemoved.clear();
 		auto meshView = m_Registry.view<MeshComponent>();
 		for (const entt::entity entity : meshView)
+		{
 			meshView.get<MeshComponent>(entity).m_Registered = false;
+		}
 	}
 
 	Entity Scene::CreateEntity(const std::string& tagName)
@@ -156,7 +164,9 @@ namespace cerberus
 	Entity Scene::DuplicateEntity(Entity sourceEntity)
 	{
 		if (!sourceEntity)
+		{
 			return {};
+		}
 
 		// A Scene currently supports a single SkyLight. Refuse the operation
 		// instead of creating a duplicate that would fail during Scene::OnUpdate.
@@ -183,10 +193,14 @@ namespace cerberus
 		// the duplicate tag above, and an empty RelationshipComponent -- children
 		// are re-parented onto it below instead.
 		if (sourceEntity.HasComponent<MeshComponent>())
+		{
 			duplicateEntity.AddComponent<MeshComponent>(sourceEntity.GetComponent<MeshComponent>());
+		}
 
 		if (sourceEntity.HasComponent<DirectionalLightComponent>())
+		{
 			duplicateEntity.AddComponent<DirectionalLightComponent>(sourceEntity.GetComponent<DirectionalLightComponent>());
+		}
 
 		// Recursively duplicate the whole subtree so duplicating a parent
 		// duplicates its children too, re-parented onto the new entity.
@@ -194,10 +208,14 @@ namespace cerberus
 		{
 			Entity sourceChild = GetEntityByUUID(childID);
 			if (!sourceChild)
+			{
 				continue;
+			}
 			Entity duplicateChild = DuplicateEntity(sourceChild);
 			if (duplicateChild)
+			{
 				ParentEntity(duplicateChild, duplicateEntity);
+			}
 		}
 
 		return duplicateEntity;
@@ -213,7 +231,9 @@ namespace cerberus
 		{
 			Entity child = GetEntityByUUID(childID);
 			if (child)
+			{
 				DestroyEntity(child);
+			}
 		}
 
 		UnparentEntity(entity);
@@ -232,14 +252,18 @@ namespace cerberus
 	{
 		auto it = m_EntityMap.find(uuid);
 		if (it == m_EntityMap.end())
+		{
 			return {};
+		}
 		return { it->second, this };
 	}
 
 	void Scene::ParentEntity(Entity child, Entity parent)
 	{
 		if (!child || !parent || child == parent)
+		{
 			return;
+		}
 
 		const UUID childID = child.GetComponent<IDComponent>().ID;
 
@@ -249,7 +273,9 @@ namespace cerberus
 		{
 			UUID ancestorParentID = ancestor.GetComponent<RelationshipComponent>().Parent;
 			if (ancestorParentID == childID)
+			{
 				return;
+			}
 			ancestor = ancestorParentID ? GetEntityByUUID(ancestorParentID) : Entity{};
 		}
 
@@ -263,7 +289,9 @@ namespace cerberus
 	{
 		auto& childRelationship = child.GetComponent<RelationshipComponent>();
 		if (!childRelationship.Parent)
+		{
 			return;
+		}
 
 		Entity parent = GetEntityByUUID(childRelationship.Parent);
 		if (parent)
@@ -278,7 +306,9 @@ namespace cerberus
 	void Scene::ReparentEntityPreservingWorldTransform(Entity child, Entity parent)
 	{
 		if (!child || !parent || child == parent)
+		{
 			return;
+		}
 
 		const glm::mat4 childWorldTransform = GetWorldSpaceTransform(child);
 		const UUID childID = child.GetComponent<IDComponent>().ID;
@@ -287,7 +317,9 @@ namespace cerberus
 		// ParentEntity silently no-ops on a cycle; only fix up the local
 		// transform if the reparent actually happened.
 		if (child.GetComponent<RelationshipComponent>().Parent != parent.GetComponent<IDComponent>().ID)
+		{
 			return;
+		}
 
 		const glm::mat4 newParentWorldTransform = GetWorldSpaceTransform(parent);
 		const glm::mat4 newLocalTransform = glm::inverse(newParentWorldTransform) * childWorldTransform;
@@ -303,7 +335,9 @@ namespace cerberus
 	void Scene::UnparentEntityPreservingWorldTransform(Entity child)
 	{
 		if (!child || !child.GetComponent<RelationshipComponent>().Parent)
+		{
 			return;
+		}
 
 		const glm::mat4 childWorldTransform = GetWorldSpaceTransform(child);
 		UnparentEntity(child);
@@ -322,7 +356,9 @@ namespace cerberus
 		glm::mat4 transform = entity.GetComponent<TransformComponent>().GetTransform();
 		UUID parentID = entity.GetComponent<RelationshipComponent>().Parent;
 		if (!parentID)
+		{
 			return transform;
+		}
 
 		Entity parent = GetEntityByUUID(parentID);
 		return parent ? GetWorldSpaceTransform(parent) * transform : transform;
@@ -331,11 +367,15 @@ namespace cerberus
 	bool Scene::IsWorldTransformDirty(Entity entity)
 	{
 		if (entity.GetComponent<TransformComponent>().IsTransformDirty())
+		{
 			return true;
+		}
 
 		UUID parentID = entity.GetComponent<RelationshipComponent>().Parent;
 		if (!parentID)
+		{
 			return false;
+		}
 
 		Entity parent = GetEntityByUUID(parentID);
 		return parent && IsWorldTransformDirty(parent);

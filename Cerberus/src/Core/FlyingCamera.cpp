@@ -50,7 +50,9 @@ namespace cerberus
 	void FlyingCamera::UpdateProjection()
 	{
 		if (m_ViewportHeight <= 0)
+		{
 			return;
+		}
 
 		m_AspectRatio = m_ViewportWidth / m_ViewportHeight;
 		m_Projection = math::MatFactory::CreatePerspectiveProjectionMatrix(glm::radians(m_FOV), m_ViewportWidth, m_ViewportHeight, m_NearClip, m_FarClip);
@@ -69,21 +71,33 @@ namespace cerberus
 		glm::vec3 view = m_Target - m_Position;
 		// Forward/Back
 		if (Input::IsKeyPressed(Key::W))
+		{
 			movement += view;
+		}
 		else if (Input::IsKeyPressed(Key::S))
+		{
 			movement -= view;
+		}
 
 		// Left/Rigth
 		if (Input::IsKeyPressed(Key::D))
+		{
 			movement += glm::cross(view, m_Up);
+		}
 		else if (Input::IsKeyPressed(Key::A))
+		{
 			movement -= glm::cross(view, m_Up);
+		}
 
 		// Up/Down
 		if (Input::IsKeyPressed(Key::E))
+		{
 			movement += glm::vec3(0,1.f,0);
+		}
 		else if (Input::IsKeyPressed(Key::Q))
+		{
 			movement += glm::vec3(0, -1.f, 0);
+		}
 
 		float speed = Input::IsKeyPressed(Key::LeftShift) ? m_Speed * m_SprintMultiplier : m_Speed;
 		speed *= powf(2.f, m_Boost);
@@ -226,9 +240,13 @@ namespace cerberus
 			Timestep ts = Application::Get().GetTimestep();
 			glm::vec3 movement = {};
 			if (event.GetYOffset() > 0)
+			{
 				movement += GetViewDir() * (float)ts;
+			}
 			else
+			{
 				movement -= GetViewDir() * (float)ts;
+			}
 
 			movement *= Input::IsKeyPressed(Key::LeftShift) ? m_SprintMultiplier * m_ScrollSpeed : m_ScrollSpeed;
 			// Calculate the lerp amount, such that we get 99% of the way to our target in the specified time	

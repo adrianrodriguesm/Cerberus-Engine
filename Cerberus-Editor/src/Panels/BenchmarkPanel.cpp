@@ -37,7 +37,9 @@ namespace cerberus
 			for (char ch : value)
 			{
 				if (ch == '"')
+				{
 					escaped += '"';
+				}
 				escaped += ch;
 			}
 			return escaped + '"';
@@ -107,7 +109,9 @@ namespace cerberus
 
 			double sum = 0.0;
 			for (float value : samples)
+			{
 				sum += value;
+			}
 			mean = static_cast<float>(sum / static_cast<double>(samples.size()));
 
 			const size_t mid = samples.size() / 2;
@@ -130,9 +134,13 @@ namespace cerberus
 			for (uint32_t i = 0; i < 8; ++i)
 			{
 				if (std::filesystem::exists(search / ".git"))
+				{
 					return search;
+				}
 				if (!search.has_parent_path() || search.parent_path() == search)
+				{
 					break;
+				}
 				search = search.parent_path();
 			}
 			return FileSystem::GetProjectRoot().parent_path();
@@ -142,18 +150,24 @@ namespace cerberus
 		{
 			std::ifstream headFile(repoRoot / ".git" / "HEAD");
 			if (!headFile)
+			{
 				return "unknown";
+			}
 
 			std::string headContents;
 			std::getline(headFile, headContents);
 
 			const std::string refPrefix = "ref: ";
 			if (headContents.rfind(refPrefix, 0) != 0)
+			{
 				return headContents.empty() ? "unknown" : headContents; // detached HEAD: already a hash
+			}
 
 			std::ifstream refFile(repoRoot / ".git" / headContents.substr(refPrefix.size()));
 			if (!refFile)
+			{
 				return "unknown";
+			}
 
 			std::string hash;
 			std::getline(refFile, hash);
@@ -164,7 +178,9 @@ namespace cerberus
 	std::filesystem::path BenchmarkPanel::GetSidecarPath() const
 	{
 		if (!m_Scene)
+		{
 			return {};
+		}
 
 		const AssetMetadata& metadata = AssetManager::GetMetadata(m_Scene);
 		const std::filesystem::path scenePath = FileSystem::ResolvePath(metadata.FilePath.string());
@@ -180,7 +196,9 @@ namespace cerberus
 
 		const std::filesystem::path sidecar = GetSidecarPath();
 		if (sidecar.empty() || !std::filesystem::exists(sidecar))
+		{
 			return;
+		}
 
 		YAML::Node root;
 		try
@@ -195,7 +213,9 @@ namespace cerberus
 
 		const YAML::Node cameras = root["Cameras"];
 		if (!cameras || !cameras.IsSequence())
+		{
 			return;
+		}
 
 		for (const YAML::Node& node : cameras)
 		{
@@ -215,7 +235,9 @@ namespace cerberus
 	{
 		const std::filesystem::path sidecar = GetSidecarPath();
 		if (sidecar.empty())
+		{
 			return;
+		}
 
 		YAML::Emitter out;
 		out << YAML::BeginMap;
@@ -249,7 +271,9 @@ namespace cerberus
 	void BenchmarkPanel::StartRun(std::filesystem::path outputCSVOverride)
 	{
 		if (!m_Scene || !m_ActiveSceneRenderer || m_Cameras.empty() || IsRunning())
+		{
 			return;
+		}
 
 		m_OutputCSVOverride = std::move(outputCSVOverride);
 		m_RunRendererType = m_Scene->GetRendererType();
@@ -299,7 +323,9 @@ namespace cerberus
 
 		Swapchain::SetUncappedPresentModeOverride(true);
 		if (const Ref<Swapchain> swapchain = Application::Get().GetWindow()->GetSwapchain())
+		{
 			swapchain->RecreateSwapchain();
+		}
 
 		m_PendingRows.clear();
 		m_CurrentCameraIndex = 0;
@@ -331,7 +357,9 @@ namespace cerberus
 	const FlyingCamera* BenchmarkPanel::BeginFrame()
 	{
 		if (m_RunState == RunState::Idle)
+		{
 			return nullptr;
+		}
 
 		m_FrameCountsForSampling = false;
 		if (m_RunState == RunState::WarmingUp)
@@ -354,7 +382,9 @@ namespace cerberus
 	void BenchmarkPanel::EndFrame(SceneRenderer& sceneRenderer)
 	{
 		if (!m_FrameCountsForSampling)
+		{
 			return;
+		}
 
 		// FrameTotal is derived as the sum of this frame's named passes rather
 		// than a second, separate CommandBuffer query -- it is exactly the
@@ -388,17 +418,23 @@ namespace cerberus
 		}
 
 		if (m_FrameTotalMs.capacity() == 0)
+		{
 			m_FrameTotalMs.reserve(m_SampleFrames);
+		}
 		m_FrameTotalMs.push_back(frameTotalMs);
 
 		if (m_CpuFrameMs.capacity() == 0)
+		{
 			m_CpuFrameMs.reserve(m_SampleFrames);
+		}
 		static constexpr const char* kCpuRecordSubmitScopes[] = { "LayerUpdate", "FrameSubmit" };
 		m_CpuFrameMs.push_back(SumCPUProfileScopes(kCpuRecordSubmitScopes));
 
 		++m_FrameCounter;
 		if (m_FrameCounter < m_SampleFrames)
+		{
 			return;
+		}
 
 		FlushCurrentCameraStats();
 		const bool sweepsSubmissionMode = m_RunRendererType == SceneRendererType::Forward
@@ -419,9 +455,13 @@ namespace cerberus
 		}
 
 		if (m_ActiveForwardRenderer)
+		{
 			m_ActiveForwardRenderer->SetIndirectSubmission(m_RunIndirectSubmission);
+		}
 		else if (m_ActiveHybridRenderer)
+		{
 			m_ActiveHybridRenderer->SetIndirectSubmission(m_RunIndirectSubmission);
+		}
 		ApplyCurrentCamera();
 		m_RunState = RunState::WarmingUp;
 		m_FrameCounter = 0;
@@ -456,9 +496,11 @@ namespace cerberus
 		};
 
 		for (auto& [passName, accumulator] : m_PassAccumulators)
+		{
 			appendRow(passName, PassTypeToString(accumulator.Type), accumulator.GpuTimesMs,
 				true, accumulator.DrawCallSum, accumulator.MaskedDrawCallSum,
 				accumulator.InstancesSubmittedSum, accumulator.TrianglesSubmittedSum);
+		}
 
 		appendRow("FrameTotal", "Frame", m_FrameTotalMs, true, m_FrameDrawCallSum, m_FrameMaskedDrawCallSum,
 			m_FrameInstancesSubmittedSum, m_FrameTrianglesSubmittedSum);
@@ -484,12 +526,16 @@ namespace cerberus
 		if (m_RunRendererType == SceneRendererType::PathTracer)
 		{
 			if (auto* pathTracer = dynamic_cast<PathTracerSceneRenderer*>(m_ActiveSceneRenderer))
+			{
 				pathTracer->SetDenoiserEnabled(m_PreRunDenoiserEnabled);
+			}
 		}
 
 		Swapchain::SetUncappedPresentModeOverride(false);
 		if (const Ref<Swapchain> swapchain = Application::Get().GetWindow()->GetSwapchain())
+		{
 			swapchain->RecreateSwapchain();
+		}
 
 		m_RunState = RunState::Idle;
 		m_FrameCounter = 0;
@@ -500,7 +546,9 @@ namespace cerberus
 	void BenchmarkPanel::Shutdown()
 	{
 		if (IsRunning())
+		{
 			RestoreRunSettings();
+		}
 	}
 
 	void BenchmarkPanel::FinishRun()
@@ -569,7 +617,9 @@ namespace cerberus
 		out << "# scene: " << sceneName << "\n";
 		out << "# renderer: " << rendererName << "\n";
 		if (m_RunRendererType == SceneRendererType::PathTracer)
+		{
 			out << "# path_tracer_mode: denoised\n";
+		}
 		out << "# resolution: " << m_Resolution.x << "x" << m_Resolution.y << "\n";
 		out << "# total_triangle_count: " << totalTriangleCount << "\n";
 		out << "# mesh_instance_count: " << meshInstanceCount << "\n";
@@ -620,14 +670,22 @@ namespace cerberus
 				<< row.MeanMs << "," << row.MedianMs << "," << row.MinMs << ","
 				<< row.MaxMs << "," << row.P95Ms << "," << row.Samples << "," << row.Mode << ",";
 			if (row.HasDrawCounts)
+			{
 				out << row.DrawCalls << "," << row.DefaultDrawCalls << "," << row.MaskedDrawCalls;
+			}
 			else
+			{
 				out << ",,";
+			}
 			out << "," << row.SceneInstances << "," << row.SceneTriangles << ",";
 			if (row.HasDrawCounts)
+			{
 				out << row.SubmittedInstances << "," << row.SubmittedTriangles;
+			}
 			else
+			{
 				out << ",";
+			}
 			out << "\n";
 		}
 
@@ -660,13 +718,17 @@ namespace cerberus
 			ImGui::TextDisabled("Resolution forced to %ux%u; viewport resumes when the run ends.",
 				m_Resolution.x, m_Resolution.y);
 			if (ImGui::Button("Cancel benchmark"))
+			{
 				Shutdown();
+			}
 			ImGui::End();
 			return;
 		}
 
 		if (!m_LastWrittenCSVPath.empty())
+		{
 			ImGui::TextWrapped("Last run: %s", m_LastWrittenCSVPath.string().c_str());
+		}
 
 		ImGui::Separator();
 		ImGui::TextUnformatted("Benchmark cameras");
@@ -676,7 +738,9 @@ namespace cerberus
 			ImGui::PushID(i);
 			const bool selected = (m_SelectedCameraIndex == i);
 			if (ImGui::Selectable(m_Cameras[i].Name.c_str(), selected))
+			{
 				m_SelectedCameraIndex = i;
+			}
 			// Selectable defaults to filling the rest of the row, which would
 			// otherwise sit on top of (and swallow clicks meant for) the Go
 			// to/Delete buttons placed on the same line below -- this imgui
@@ -686,13 +750,17 @@ namespace cerberus
 
 			ImGui::SameLine(ImGui::GetWindowWidth() - 110.0f);
 			if (ImGui::SmallButton("Go to") && m_LiveCamera)
+			{
 				m_LiveCamera->SetPose(m_Cameras[i].Position, m_Cameras[i].Yaw, m_Cameras[i].Pitch);
+			}
 			ImGui::SameLine();
 			if (ImGui::SmallButton("Delete"))
 			{
 				m_Cameras.erase(m_Cameras.begin() + i);
 				if (m_SelectedCameraIndex == i)
+				{
 					m_SelectedCameraIndex = -1;
+				}
 				SaveCameras();
 				ImGui::PopID();
 				break;
@@ -729,7 +797,9 @@ namespace cerberus
 				}
 			}
 			if (ImGui::Combo("Preset", &presetIndex, presetLabels, 4) && presetIndex < 3)
+			{
 				m_Resolution = presetResolutions[presetIndex];
+			}
 		}
 		ImGui::InputScalar("Width", ImGuiDataType_U32, &m_Resolution.x);
 		ImGui::InputScalar("Height", ImGuiDataType_U32, &m_Resolution.y);
@@ -741,13 +811,19 @@ namespace cerberus
 		ImGui::InputScalar("Sample frames", ImGuiDataType_U32, &m_SampleFrames);
 		m_SampleFrames = std::max(m_SampleFrames, 1u);
 		if (m_Scene->GetRendererType() == SceneRendererType::Forward || m_Scene->GetRendererType() == SceneRendererType::Hybrid)
+		{
 			ImGui::TextUnformatted("Each camera: Direct, then Indirect (separate warm-up for each).");
+		}
 
 		ImGui::Separator();
 		if (ImGui::Button("Run benchmark") && !m_Cameras.empty() && m_ActiveSceneRenderer)
+		{
 			StartRun();
+		}
 		if (m_Cameras.empty())
+		{
 			ImGui::TextDisabled("Save at least one camera first.");
+		}
 
 		ImGui::End();
 	}

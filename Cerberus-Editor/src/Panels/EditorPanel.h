@@ -32,7 +32,9 @@ namespace cerberus
 		void Shutdown()
 		{
 			for (auto& [id, panelData] : m_Panels)
+			{
 				panelData.Panel->Shutdown();
+			}
 
 			m_Panels.clear();
 		}
@@ -42,21 +44,27 @@ namespace cerberus
 			for (auto& [id, panelData] : m_Panels)
 			{
 				if (panelData.IsOpen)
+				{
 					panelData.Panel->OnImGuiRender(panelData.IsOpen);
+				}
 			}
 		}
 
 		void SetSceneContext(const Ref<Scene>& context)
 		{
 			for (auto& [id, panelData] : m_Panels)
+			{
 				panelData.Panel->SetSceneContext(context);
+			}
 		}
 
 
 		void SetSelectionContext(const std::vector<Entity>& context)
 		{
 			for (auto& [id, panelData] : m_Panels)
+			{
 				panelData.Panel->SetSelectionContext(context);
+			}
 		}
 
 

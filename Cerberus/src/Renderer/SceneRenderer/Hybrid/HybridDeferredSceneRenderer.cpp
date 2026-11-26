@@ -349,7 +349,9 @@ namespace cerberus
 
 		GPUMaterialData fallbackMaterial{};
 		for (uint32_t frameIndex = 0; frameIndex < ResourceManager::GetFramesInFlight(); ++frameIndex)
+		{
 			m_MaterialBufferSet->Get(frameIndex)->SetData(&fallbackMaterial, sizeof(fallbackMaterial), 0);
+		}
 
 		BindGroupLayout::BindGroupLayoutInfo preDepthLayout;
 		preDepthLayout.Set = 0;
@@ -455,42 +457,76 @@ namespace cerberus
 		ResourceManager::DestroyBindGroupLayout(m_MaskedPreDepthLayout);
 		ResourceManager::DestroyBindGroupLayout(m_MaskedShadowLayout);
 		if (m_GeometryBindGroup.IsValid())
+		{
 			ResourceManager::DestroyBindGroup(m_GeometryBindGroup);
+		}
 		if (m_SkyBindGroup.IsValid())
+		{
 			ResourceManager::DestroyBindGroup(m_SkyBindGroup);
+		}
 		if (m_PreDepthBindGroup.IsValid())
+		{
 			ResourceManager::DestroyBindGroup(m_PreDepthBindGroup);
+		}
 		if (m_CompositeBindGroup.IsValid())
+		{
 			ResourceManager::DestroyBindGroup(m_CompositeBindGroup);
+		}
 		if (m_GeometryBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_GeometryBindGroupLayout);
+		}
 		if (m_SkyBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_SkyBindGroupLayout);
+		}
 		if (m_PreDepthBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_PreDepthBindGroupLayout);
+		}
 		if (m_CompositeBindGroupLayout.IsValid())
+		{
 			ResourceManager::DestroyBindGroupLayout(m_CompositeBindGroupLayout);
+		}
 
 		if (m_GeometryPipeline.IsValid())
+		{
 			ResourceManager::DestroyGraphicsPipeline(m_GeometryPipeline);
+		}
 		if (m_SkyPipeline.IsValid())
+		{
 			ResourceManager::DestroyGraphicsPipeline(m_SkyPipeline);
+		}
 		if (m_PreDepthPipeline.IsValid())
+		{
 			ResourceManager::DestroyGraphicsPipeline(m_PreDepthPipeline);
+		}
 		if (m_ShadowPipeline.IsValid())
+		{
 			ResourceManager::DestroyGraphicsPipeline(m_ShadowPipeline);
+		}
 		if (m_CompositePipeline.IsValid())
+		{
 			ResourceManager::DestroyGraphicsPipeline(m_CompositePipeline);
+		}
 		if (m_SceneColor.IsValid())
+		{
 			ResourceManager::DestroyRenderTarget(m_SceneColor);
+		}
 		if (m_SceneDepth.IsValid())
+		{
 			ResourceManager::DestroyRenderTarget(m_SceneDepth);
+		}
 		if (m_CompositeOutput.IsValid())
+		{
 			ResourceManager::DestroyRenderTarget(m_CompositeOutput);
+		}
 		for (Handle<RenderTargetTexture> shadowMap : m_ShadowMaps)
 		{
 			if (shadowMap.IsValid())
+			{
 				ResourceManager::DestroyRenderTarget(shadowMap);
+			}
 		}
 
 		m_CameraBufferSet.reset();
@@ -530,7 +566,9 @@ namespace cerberus
 	void HybridDeferredSceneRenderer::SetViewportSize(uint32_t width, uint32_t height)
 	{
 		if (width == 0 || height == 0 || m_ViewportResolution == glm::uvec2(width, height))
+		{
 			return;
+		}
 
 		m_ViewportResolution = { width, height };
 
@@ -654,20 +692,28 @@ namespace cerberus
 		std::vector<GPUMaterialData> materialData;
 		materialData.reserve(std::max(materialProxies.size(), size_t{ 1 }));
 		for (const MaterialProxy& materialProxy : materialProxies)
+		{
 			materialData.push_back(materialProxy.GPUData);
+		}
 		if (materialData.empty())
+		{
 			materialData.emplace_back();
+		}
 
 		const uint32_t uploadSize = static_cast<uint32_t>(materialData.size() * sizeof(GPUMaterialData));
 		for (uint32_t frameIndex = 0; frameIndex < ResourceManager::GetFramesInFlight(); ++frameIndex)
+		{
 			m_MaterialBufferSet->Get(frameIndex)->SetData(materialData.data(), uploadSize, 0);
+		}
 	}
 
 	void HybridDeferredSceneRenderer::UpdateTextureTable()
 	{
 		const GlobalTextureRegistry& textureRegistry = m_RenderScene->GetTextureRegistry();
 		if (m_TextureRegistryRevision == textureRegistry.GetRevision())
+		{
 			return;
+		}
 
 		std::vector<Handle<ImageView>> imageViews;
 		const std::span<const Handle<Texture2D>> textures = textureRegistry.GetTextureHandles();
@@ -781,7 +827,9 @@ namespace cerberus
 		if (hasShadowCastingLight)
 		{
 			for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
+			{
 				shadowMapRG[cascadeIndex] = m_RenderGraph.ImportRenderTarget(m_ShadowMaps[cascadeIndex], "ShadowMap");
+			}
 		}
 
 		const std::span<const uint32_t> drawStream = m_RenderScene->GetDrawStream();
@@ -816,13 +864,17 @@ namespace cerberus
 
 			const glm::mat4 mainViewProjection = m_SceneRendererCamera.Camera.GetProjection() * m_SceneRendererCamera.ViewMatrix;
 			if (!m_FreezeCullingView)
+			{
 				m_FrozenMainCullView = BuildCullView(mainViewProjection);
+			}
 			cullViews[cullViewCount++] = m_FrozenMainCullView;
 
 			if (hasShadowCastingLight)
 			{
 				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
+				{
 					cullViews[cullViewCount++] = BuildCullView(m_ShadowCascades[cascadeIndex].ViewProjection, CullView_SkipNearPlane);
+				}
 			}
 
 			// Stats InstanceCullReadback copied out FrameCount frames ago for
@@ -896,7 +948,9 @@ namespace cerberus
 				{
 					builder.ReadIndirectArgs(cullArgsRG);
 					if (useCompactMode)
+					{
 						builder.ReadIndirectArgs(cullCountRG);
+					}
 				}
 			},
 			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, preDepthBindings, mainViewByteBase, useCompactMode, cullCountBuffer](GraphicsCommandList& graphics)
@@ -940,7 +994,9 @@ namespace cerberus
 						{
 							builder.ReadIndirectArgs(cullArgsRG);
 							if (useCompactMode)
+							{
 								builder.ReadIndirectArgs(cullCountRG);
+							}
 						}
 					},
 					[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, cascade, shadowBindings, cascadeViewByteBase, cascadeIndex, useCompactMode, cullCountBuffer](GraphicsCommandList& graphics)
@@ -996,7 +1052,9 @@ namespace cerberus
 				{
 					builder.ReadIndirectArgs(cullArgsRG);
 					if (useCompactMode)
+					{
 						builder.ReadIndirectArgs(cullCountRG);
+					}
 				}
 			},
 			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, mainViewByteBase, useCompactMode, cullCountBuffer](GraphicsCommandList& graphics)
@@ -1070,7 +1128,9 @@ namespace cerberus
 				static const char* compactionModes[] = { "ZeroInstance", "Compact" };
 				int compactionMode = m_UseCompactMode ? 1 : 0;
 				if (ImGui::Combo("Compaction", &compactionMode, compactionModes, 2))
+				{
 					m_UseCompactMode = (compactionMode == 1);
+				}
 				ImGui::Text("Submission: Indirect (GPU culling)");
 
 				// Visible-instance counts from InstanceCulling::ReadVisibleCounts
@@ -1096,9 +1156,13 @@ namespace cerberus
 				static const char* submissionModes[] = { "Direct (DrawStream)", "Indirect" };
 				int submissionMode = m_UseIndirectSubmission ? 1 : 0;
 				if (m_SubmissionLockedForBenchmark)
+				{
 					ImGui::Text("Submission: %s (benchmark)", submissionModes[submissionMode]);
+				}
 				else if (ImGui::Combo("Submission", &submissionMode, submissionModes, 2))
+				{
 					m_UseIndirectSubmission = (submissionMode == 1);
+				}
 			}
 		}
 		if (ui::PropertyGridHeader("Statistics", true))
@@ -1131,7 +1195,9 @@ namespace cerberus
 		}
 
 		if (CommandBuffer* commandBuffer = Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget))
+		{
 			m_RenderGraph.OnImGuiRender(*commandBuffer);
+		}
 
 		ImGui::End();
 	}

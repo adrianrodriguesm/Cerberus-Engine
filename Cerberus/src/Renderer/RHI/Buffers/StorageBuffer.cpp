@@ -27,7 +27,9 @@ namespace cerberus
 			resizedData.ZeroInitialize();
 
 			if (m_LocalData.Data && m_LocalData.Size > 0)
+			{
 				memcpy(resizedData.Data, m_LocalData.Data, std::min(m_LocalData.Size, requiredSize));
+			}
 
 			m_LocalData.Release();
 			m_LocalData = resizedData;

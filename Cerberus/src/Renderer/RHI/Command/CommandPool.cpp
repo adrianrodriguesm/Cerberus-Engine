@@ -26,7 +26,9 @@ namespace cerberus
 	CommandPool::~CommandPool()
 	{
 		if (m_CommandPool == VK_NULL_HANDLE)
+		{
 			return;
+		}
 
 		VkDevice vulkanDevice = RendererContext::GetCurrentDevice()->GetVulkanDevice();
 		vkDestroyCommandPool(vulkanDevice, m_CommandPool, nullptr);
@@ -58,7 +60,9 @@ namespace cerberus
 	void CommandPool::FreeCommandBuffer(VkCommandBuffer commandBuffer) const
 	{
 		if (commandBuffer == VK_NULL_HANDLE)
+		{
 			return;
+		}
 
 		FreeCommandBuffers(1, &commandBuffer);
 	}
@@ -66,7 +70,9 @@ namespace cerberus
 	void CommandPool::FreeCommandBuffers(std::span<const VkCommandBuffer> commandBuffers) const
 	{
 		if (commandBuffers.empty())
+		{
 			return;
+		}
 
 		FreeCommandBuffers(static_cast<uint32_t>(commandBuffers.size()), commandBuffers.data());
 	}
@@ -74,7 +80,9 @@ namespace cerberus
 	void CommandPool::FreeCommandBuffers(uint32_t count, const VkCommandBuffer* commandBuffers) const
 	{
 		if (count == 0 || !commandBuffers)
+		{
 			return;
+		}
 
 		CORE_ASSERT(m_CommandPool != VK_NULL_HANDLE, "Cannot free command buffers from a null CommandPool");
 		vkFreeCommandBuffers(RendererContext::GetCurrentDevice()->GetVulkanDevice(), m_CommandPool, count, commandBuffers);

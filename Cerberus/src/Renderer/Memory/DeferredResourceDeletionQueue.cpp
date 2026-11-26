@@ -22,13 +22,17 @@ namespace cerberus
 		s_DeferredResourceDeletionQueueData->Queues.resize(framesInFlight);
 
 		for (uint32_t i = 0; i < framesInFlight; i++)
+		{
 			s_DeferredResourceDeletionQueueData->Queues[i] = new RenderQueue();
+		}
 	}
 
 	void DeferredResourceDeletionQueue::Shutdown()
 	{
 		if (!s_DeferredResourceDeletionQueueData)
+		{
 			return;
+		}
 
 		// Renderer::Shutdown() is responsible for calling FlushAll() while Vulkan,
 		// ResourceManager and ResourceAllocator are still alive. Do not Execute()
@@ -48,7 +52,9 @@ namespace cerberus
 	void DeferredResourceDeletionQueue::FlushFrame(uint32_t frameIndex)
 	{
 		if (!s_DeferredResourceDeletionQueueData)
+		{
 			return;
+		}
 
 		GetQueue(frameIndex).Execute();
 	}
@@ -56,12 +62,16 @@ namespace cerberus
 	void DeferredResourceDeletionQueue::FlushAll()
 	{
 		if (!s_DeferredResourceDeletionQueueData)
+		{
 			return;
+		}
 
 		for (RenderQueue* queue : s_DeferredResourceDeletionQueueData->Queues)
 		{
 			if (queue)
+			{
 				queue->Execute();
+			}
 		}
 	}
 

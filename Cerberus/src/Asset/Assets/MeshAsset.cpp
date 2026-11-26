@@ -51,7 +51,9 @@ namespace cerberus
 		// scenes (e.g. Bistro) that care about that granularity more than draw count
 		// at import time; see docs/tasks/T5-bistro-baseline.md.
 		if (optimizeMeshes)
+		{
 			flags |= aiProcess_OptimizeMeshes;
+		}
 
 		return flags;
 	}
@@ -109,7 +111,9 @@ namespace cerberus
 		if (scene->mMetaData && scene->mMetaData->Get("UnitScaleFactor", unitScaleFactor) && unitScaleFactor > 0.0f)
 		{
 			if (unitScaleFactor != 1.0f)
+			{
 				NV_MESH_LOG("{0}: FBX UnitScaleFactor = {1}, scaling geometry by 1/{1}", m_Properties.Filepath.string(), unitScaleFactor);
+			}
 		}
 		else
 		{
@@ -171,7 +175,9 @@ namespace cerberus
 				// Set tex coords (if they exist)
 				// The zero represent the first set of texture coords (a mesh can have multiple tex coords)
 				if (mesh->HasTextureCoords(0))
+				{
 					vertex.Texcoord = { mesh->mTextureCoords[0][i].x, mesh->mTextureCoords[0][i].y };
+				}
 
 				m_Vertices.push_back(vertex);
 			}
@@ -201,7 +207,9 @@ namespace cerberus
 		}
 		// Traverse Child Nodes
 		for (uint32_t i = 0; i < node->mNumChildren; i++)
+		{
 			TraverseNodes(node->mChildren[i], transform, level + 1);
+		}
 	}
 
 	void MeshSource::LoadMaterials()
@@ -214,7 +222,9 @@ namespace cerberus
 			textureScanError), end; it != end && !textureScanError; it.increment(textureScanError))
 		{
 			if (!it->is_regular_file())
+			{
 				continue;
+			}
 			std::string filename = it->path().filename().string();
 			std::transform(filename.begin(), filename.end(), filename.begin(),
 				[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -226,7 +236,9 @@ namespace cerberus
 			uint32_t materialSlotCount = m_Scene && m_Scene->HasMaterials() ? m_Scene->mNumMaterials : 0;
 
 			for (const Submesh& submesh : m_Submeshes)
+			{
 				materialSlotCount = std::max(materialSlotCount, submesh.MaterialIndex + 1);
+			}
 
 			return std::max(materialSlotCount, 1u);
 		};
@@ -234,17 +246,23 @@ namespace cerberus
 		auto importMaterialTexture = [this, &textureFilesByName](aiMaterial* sourceMaterial, aiTextureType textureType, uint32_t textureIndex = 0) -> AssetHandle
 		{
 			if (!sourceMaterial || sourceMaterial->GetTextureCount(textureType) <= textureIndex)
+			{
 				return 0;
+			}
 
 			aiString importedTexturePath;
 			if (sourceMaterial->GetTexture(textureType, textureIndex, &importedTexturePath) != AI_SUCCESS)
+			{
 				return 0;
+			}
 
 			std::string importedPathString = importedTexturePath.C_Str();
 			std::replace(importedPathString.begin(), importedPathString.end(), '\\', static_cast<char>(std::filesystem::path::preferred_separator));
 			std::filesystem::path texturePath = importedPathString;
 			if (texturePath.empty())
+			{
 				return 0;
+			}
 
 			// Assimp uses *N for textures embedded in the source file. TextureAsset is
 			// currently file-backed, so do not register an unloadable handle.
@@ -256,7 +274,9 @@ namespace cerberus
 
 			const std::filesystem::path originalPath = texturePath;
 			if (texturePath.is_relative())
+			{
 				texturePath = (m_Properties.Filepath.parent_path() / texturePath).lexically_normal();
+			}
 
 			if (!std::filesystem::exists(texturePath))
 			{
@@ -279,7 +299,9 @@ namespace cerberus
 		auto importSourceMaterialTextures = [&importMaterialTexture](const Ref<MaterialAsset>& materialAsset, aiMaterial* sourceMaterial) -> bool
 		{
 			if (!materialAsset || !sourceMaterial)
+			{
 				return false;
+			}
 
 			bool changed = false;
 			if (!materialAsset->HasImportedAlphaProperties())
@@ -297,7 +319,9 @@ namespace cerberus
 				materialAsset->SetOpacityMap(importMaterialTexture(sourceMaterial, aiTextureType_OPACITY));
 				if (!blend && (mode == "MASK" || name.find("masked") != std::string::npos
 					|| materialAsset->GetOpacityMapHandle() != 0))
+				{
 					materialAsset->SetAlphaMode(AlphaMode::Masked);
+				}
 				float cutoff = 0.5f;
 				sourceMaterial->Get("$mat.gltf.alphaCutoff", 0, 0, cutoff);
 				materialAsset->SetAlphaCutoff(cutoff);
@@ -318,7 +342,9 @@ namespace cerberus
 			{
 				AssetHandle normalMap = importMaterialTexture(sourceMaterial, aiTextureType_NORMALS);
 				if (normalMap == 0)
+				{
 					normalMap = importMaterialTexture(sourceMaterial, aiTextureType_HEIGHT);
+				}
 
 				if (normalMap != 0)
 				{
@@ -338,7 +364,9 @@ namespace cerberus
 				{
 					aiString sourcePath;
 					if (sourceMaterial->GetTexture(type, textureIndex, &sourcePath) != AI_SUCCESS)
+					{
 						continue;
+					}
 
 					std::string normalizedSourcePath = sourcePath.C_Str();
 					std::replace(normalizedSourcePath.begin(), normalizedSourcePath.end(), '\\', '/');
@@ -348,7 +376,9 @@ namespace cerberus
 					const auto contains = [&name](const char* token) { return name.find(token) != std::string::npos; };
 					const AssetHandle texture = importMaterialTexture(sourceMaterial, type, textureIndex);
 					if (!texture)
+					{
 						continue;
+					}
 
 					if (!materialAsset->HasImportedAlphaProperties() && materialAsset->GetOpacityMapHandle() == 0
 						&& (contains("opacity") || contains("alpha_mask")))
@@ -435,10 +465,14 @@ namespace cerberus
 				{
 					const auto albedo = AssetManager::GetAsset<TextureAsset>(materialAsset->GetAlbedoMapHandle());
 					if (albedo && albedo->HasAlphaContent())
+					{
 						materialAsset->SetAlphaMode(AlphaMode::Masked);
+					}
 				}
 				if (mode == "OPAQUE" || mode == "BLEND" || name.find("blendshader") != std::string::npos)
+				{
 					materialAsset->SetAlphaMode(AlphaMode::Opaque);
+				}
 				materialAsset->SetAlphaPropertiesImported(true);
 			}
 			return changed;
@@ -464,10 +498,14 @@ namespace cerberus
 			// The deterministic material file may predate its registry entry. Import it
 			// instead of calling CreateNewAsset, which would generate "(01)", "(02)", ...
 			if (!materialHandle && std::filesystem::exists(materialPath))
+			{
 				materialHandle = AssetManager::ImportAsset(materialPath);
+			}
 
 			if (!materialHandle)
+			{
 				return nullptr;
+			}
 
 			Ref<MaterialAsset> materialAsset = AssetManager::GetAsset<MaterialAsset>(materialHandle);
 			if (!materialAsset)
@@ -477,7 +515,9 @@ namespace cerberus
 			}
 
 			if (importSourceMaterialTextures(materialAsset, sourceMaterial))
+			{
 				AssetImporter::Serialize(materialAsset);
+			}
 
 			NV_MESH_LOG("  Reused material asset {0} (Slot = {1})", materialPath.string(), materialIndex);
 			return materialAsset;
@@ -499,19 +539,25 @@ namespace cerberus
 			{
 				aiColor3D aiColor;
 				if (sourceMaterial->Get(AI_MATKEY_COLOR_DIFFUSE, aiColor) == AI_SUCCESS)
+				{
 					albedoColor = { aiColor.r, aiColor.g, aiColor.b };
+				}
 			}
 
 			float shininess = 80.0f;
 			if (sourceMaterial)
+			{
 				sourceMaterial->Get(AI_MATKEY_SHININESS, shininess);
+			}
 
 			float roughness = 1.0f - glm::sqrt(shininess / 100.0f);
 			roughness = glm::clamp(roughness, 0.0f, 1.0f);
 
 			float metalness = 0.0f;
 			if (sourceMaterial)
+			{
 				sourceMaterial->Get(AI_MATKEY_REFLECTIVITY, metalness);
+			}
 
 			materialAsset->SetAlbedoColor(albedoColor);
 			materialAsset->SetUseNormalMap(false);
@@ -540,9 +586,13 @@ namespace cerberus
 
 			Ref<MaterialAsset> materialAsset = AssetManager::GetAsset<MaterialAsset>(materialHandle);
 			if (materialAsset)
+			{
 				m_MaterialsAsset[materialSlot] = materialAsset;
+			}
 			else
+			{
 				NV_CORE_WARN("Invalid material handle for material slot {0}; using imported/default material", materialSlot);
+			}
 		}
 
 		if (!m_Properties.SubmeshMaterials.empty())
@@ -557,15 +607,23 @@ namespace cerberus
 
 				const uint32_t materialIndex = m_Submeshes[submeshIndex].MaterialIndex;
 				if (materialIndex >= m_MaterialsAsset.size())
+				{
 					m_MaterialsAsset.resize(materialIndex + 1);
+				}
 				if (m_MaterialsAsset[materialIndex])
+				{
 					continue;
+				}
 
 				Ref<MaterialAsset> materialAsset = AssetManager::GetAsset<MaterialAsset>(materialHandle);
 				if (materialAsset)
+				{
 					m_MaterialsAsset[materialIndex] = materialAsset;
+				}
 				else
+				{
 					NV_CORE_WARN("Invalid material override handle for submesh {0}; using imported/default material", submeshIndex);
+				}
 			}
 		}
 
@@ -573,18 +631,24 @@ namespace cerberus
 		{
 			aiMaterial* aiMaterial = nullptr;
 			if (m_Scene && m_Scene->HasMaterials() && materialIndex < m_Scene->mNumMaterials)
+			{
 				aiMaterial = m_Scene->mMaterials[materialIndex];
+			}
 
 			if (m_MaterialsAsset[materialIndex])
 			{
 				if (importSourceMaterialTextures(m_MaterialsAsset[materialIndex], aiMaterial))
+				{
 					AssetImporter::Serialize(m_MaterialsAsset[materialIndex]);
+				}
 				continue;
 			}
 
 			m_MaterialsAsset[materialIndex] = loadExistingMaterialAsset(materialIndex, aiMaterial);
 			if (!m_MaterialsAsset[materialIndex])
+			{
 				m_MaterialsAsset[materialIndex] = createMaterialAsset(materialIndex, aiMaterial);
+			}
 		}
 
 		for (Submesh& submesh : m_Submeshes)
@@ -607,7 +671,9 @@ namespace cerberus
 
 		uint32_t materialSlotCount = (uint32_t)meshMaterials.size();
 		for (const Submesh& submesh : meshSource->GetSubmeshes())
+		{
 			materialSlotCount = std::max(materialSlotCount, submesh.MaterialIndex + 1);
+		}
 
 		materialSlotCount = std::max(materialSlotCount, 1u);
 		m_Materials = CreateRef<MaterialTable>(materialSlotCount);
@@ -615,7 +681,9 @@ namespace cerberus
 		for (uint32_t i = 0; i < meshMaterials.size(); i++)
 		{
 			if (!meshMaterials[i])
+			{
 				continue;
+			}
 
 			m_Materials->SetMaterial(i, meshMaterials[i]->Handle);
 		}

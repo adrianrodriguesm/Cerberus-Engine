@@ -86,7 +86,9 @@ namespace cerberus
 			depth);
 
 		if (RendererFrameStatistics* statistics = GetStatistics())
+		{
 			++statistics->RayTracingDispatchCount;
+		}
 	}
 
 	void RayTracingCommandList::BuildAccelerationStructure(

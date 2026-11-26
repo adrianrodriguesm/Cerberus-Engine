@@ -155,7 +155,9 @@ namespace cerberus
 		{
 			VkQueueFlags requiredFlags = VK_QUEUE_GRAPHICS_BIT;
 			if (flags & VK_QUEUE_COMPUTE_BIT)
+			{
 				requiredFlags |= VK_QUEUE_COMPUTE_BIT;
+			}
 
 			for (uint32_t i = 0; i < m_QueueFamilyProperties.size(); i++)
 			{
@@ -203,19 +205,25 @@ namespace cerberus
 			if ((flags & VK_QUEUE_TRANSFER_BIT) && indices.Transfer == -1)
 			{
 				if (m_QueueFamilyProperties[i].queueFlags & VK_QUEUE_TRANSFER_BIT)
+				{
 					indices.Transfer = i;
+				}
 			}
 
 			if ((flags & VK_QUEUE_COMPUTE_BIT) && indices.Compute == -1)
 			{
 				if (m_QueueFamilyProperties[i].queueFlags & VK_QUEUE_COMPUTE_BIT)
+				{
 					indices.Compute = i;
+				}
 			}
 
 			if ((flags & VK_QUEUE_GRAPHICS_BIT) && indices.Graphics == -1)
 			{
 				if (m_QueueFamilyProperties[i].queueFlags & VK_QUEUE_GRAPHICS_BIT)
+				{
 					indices.Graphics = i;
+				}
 			}
 		}
 
@@ -239,7 +247,9 @@ namespace cerberus
 			vkGetPhysicalDeviceFormatProperties(m_PhysicalDevice, format, &formatProps);
 			// Format must support depth stencil attachment for optimal tiling
 			if (formatProps.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
+			{
 				return format;
+			}
 		}
 		return VK_FORMAT_UNDEFINED;
 	}

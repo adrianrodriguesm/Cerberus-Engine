@@ -76,7 +76,9 @@ namespace cerberus
 		~Pool()
 		{
 			if (m_LiveCount > 0)
+			{
 				DestroyLiveObjects();
+			}
 		}
 
 		Pool(const Pool&) = delete;
@@ -89,7 +91,9 @@ namespace cerberus
 			// End the lifetime of every live object exactly once and invalidate all
 			// handles that referred to one of them.
 			if (m_LiveCount > 0)
+			{
 				DestroyLiveObjects();
+			}
 
 			// Retain the pages, but rebuild a canonical free list containing every
 			// slot. The next allocation starts at index zero.
@@ -116,7 +120,9 @@ namespace cerberus
 				for (Slot& slot : page->Slots)
 				{
 					if (!slot.Alive)
+					{
 						continue;
+					}
 
 					std::destroy_at(slot.Object());
 					slot.Alive = false;
@@ -132,7 +138,9 @@ namespace cerberus
 		HandleType Emplace(Args&&... args)
 		{
 			if (m_FreeHead == InvalidIndex)
+			{
 				AddPage();
+			}
 
 			const IndexType index = m_FreeHead;
 			Slot& slot = GetSlot(index);
@@ -153,7 +161,9 @@ namespace cerberus
 		[[nodiscard]] T* Get(const HandleType handle) noexcept
 		{
 			if (!IsHandleLive(handle))
+			{
 				return nullptr;
+			}
 
 			return GetSlot(handle.m_Index).Object();
 		}
@@ -161,7 +171,9 @@ namespace cerberus
 		[[nodiscard]] const T* Get(const HandleType handle) const noexcept
 		{
 			if (!IsHandleLive(handle))
+			{
 				return nullptr;
+			}
 
 			return GetSlot(handle.m_Index).Object();
 		}
@@ -169,7 +181,9 @@ namespace cerberus
 		void Remove(const HandleType handle) noexcept
 		{
 			if (!IsHandleLive(handle))
+			{
 				return;
+			}
 
 			Slot& slot = GetSlot(handle.m_Index);
 			std::destroy_at(slot.Object());
@@ -200,7 +214,9 @@ namespace cerberus
 		[[nodiscard]] bool IsHandleLive(const HandleType handle) const noexcept
 		{
 			if (!handle.IsValid() || static_cast<std::size_t>(handle.m_Index) >= Capacity())
+			{
 				return false;
+			}
 
 			const Slot& slot = GetSlot(handle.m_Index);
 			return slot.Alive && slot.Generation == handle.m_Generation;
@@ -222,7 +238,9 @@ namespace cerberus
 			const uint64_t firstIndex = static_cast<uint64_t>(m_Pages.size()) * SlotsPerPage;
 
 			if (firstIndex + SlotsPerPage > MaximumSlotCount)
+			{
 				throw std::length_error("Pool<T> exhausted its 32-bit handle index space");
+			}
 
 			// std::make_unique<Page> uses aligned new when Page/T requires extended
 			// alignment. Moving this unique_ptr later never moves the Page itself.

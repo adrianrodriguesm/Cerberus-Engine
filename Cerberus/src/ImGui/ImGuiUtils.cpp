@@ -17,12 +17,16 @@ namespace cerberus::ui
 		{
 			ImageView* imageView = ResourceManager::GetImageView(imageViewHandle);
 			if (!imageView)
+			{
 				return nullptr;
+			}
 
 			imageView->UpdateDescriptor();
 			const VkDescriptorImageInfo& imageInfo = imageView->GetImageDescriptorInfo();
 			if (!imageInfo.sampler || !imageInfo.imageView || imageInfo.imageLayout == VK_IMAGE_LAYOUT_UNDEFINED)
+			{
 				return nullptr;
+			}
 
 			static TextureIDCache cache;
 			const int currentImGuiFrame = ImGui::GetFrameCount();
@@ -34,14 +38,18 @@ namespace cerberus::ui
 
 			auto cachedTexture = cache.TextureIDs.find(imageViewHandle);
 			if (cachedTexture != cache.TextureIDs.end())
+			{
 				return cachedTexture->second;
+			}
 
 			const ImTextureID textureID = ImGui_ImplVulkan_AddTexture(
 				imageInfo.sampler,
 				imageInfo.imageView,
 				imageInfo.imageLayout);
 			if (textureID)
+			{
 				cache.TextureIDs.emplace(imageViewHandle, textureID);
+			}
 
 			return textureID;
 		}
@@ -56,7 +64,9 @@ namespace cerberus::ui
 	{
 		Texture2D* texture = ResourceManager::GetTexture2D(textureHandle);
 		if (!texture)
+		{
 			return nullptr;
+		}
 
 		return GetImageViewTextureID(texture->GetImageView());
 	}
@@ -64,7 +74,9 @@ namespace cerberus::ui
 	ImTextureID GetTextureID(const Ref<Texture2D>& texture)
 	{
 		if (!texture)
+		{
 			return nullptr;
+		}
 
 		return GetImageViewTextureID(texture->GetImageView());
 	}

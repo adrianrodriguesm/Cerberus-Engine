@@ -30,11 +30,15 @@ namespace cerberus
 		for (size_t i = 0; i < Regions.size(); ++i)
 		{
 			if (Regions[i].Count < count)
+			{
 				continue;
+			}
 
 			outOffset = Regions[i].Offset;
 			if (Regions[i].Count == count)
+			{
 				Regions.erase(Regions.begin() + i);
+			}
 			else
 			{
 				Regions[i].Offset += count;
@@ -51,7 +55,9 @@ namespace cerberus
 	void GeometryPool::FreeList::Free(uint32_t offset, uint32_t count)
 	{
 		if (count == 0)
+		{
 			return;
+		}
 
 		CORE_ASSERT(UsedElements >= count, "GeometryPool free list underflow");
 		UsedElements -= count;
@@ -182,7 +188,9 @@ namespace cerberus
 	void GeometryPool::Free(const GeometryAllocation& allocation)
 	{
 		if (!allocation.IsValid())
+		{
 			return;
+		}
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([this, allocation]()
 		{

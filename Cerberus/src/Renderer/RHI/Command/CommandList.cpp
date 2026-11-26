@@ -39,7 +39,9 @@ namespace cerberus
 		uint32_t firstSet) const
 	{
 		if (bindGroups.empty())
+		{
 			return;
+		}
 
 		if (bindGroups.size() == 1)
 		{
@@ -69,7 +71,9 @@ namespace cerberus
 	{
 		CORE_ASSERT(pipelineLayout != VK_NULL_HANDLE, "Bind a pipeline before descriptor sets");
 		if (descriptorSets.empty())
+		{
 			return;
+		}
 
 		vkCmdBindDescriptorSets(
 			GetNative(),
@@ -137,7 +141,9 @@ namespace cerberus
 		CORE_ASSERT(IsValid(), "Cannot push constants into an invalid command list");
 		CORE_ASSERT(pipelineLayout != VK_NULL_HANDLE, "PushConstants requires a pipeline layout");
 		if (data.empty())
+		{
 			return;
+		}
 
 		vkCmdPushConstants(
 			GetNative(),

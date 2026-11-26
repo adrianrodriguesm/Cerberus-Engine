@@ -37,18 +37,24 @@ namespace cerberus
 	const AssetMetadata& AssetManager::GetMetadata(const std::filesystem::path& filepath)
 	{
 		if (s_AssetRegistry.Contains(filepath))
+		{
 			return s_AssetRegistry[filepath];
+		}
 
 		return s_NullMetadata;
 	}
 	AssetHandle AssetManager::ImportAsset(const std::filesystem::path& filepath)
 	{
 		if (s_AssetRegistry.Contains(filepath))
+		{
 			return s_AssetRegistry[filepath].Handle;
+		}
 
 		AssetType type = GetAssetTypeFromPath(filepath);
 		if (type == AssetType::None)
+		{
 			return 0;
+		}
 
 		AssetMetadata metadata;
 		metadata.Handle = AssetHandle();
@@ -61,7 +67,9 @@ namespace cerberus
 	AssetHandle AssetManager::GetAssetHandleFromFilePath(const std::filesystem::path& filepath)
 	{
 		if (s_AssetRegistry.Contains(filepath))
+		{
 			return s_AssetRegistry[filepath].Handle;
+		}
 
 		return AssetHandle();
 	}
@@ -70,29 +78,41 @@ namespace cerberus
 		for (auto entry : std::filesystem::directory_iterator(directoryPath))
 		{
 			if (entry.is_directory())
+			{
 				ProcessDirectory(entry.path());
+			}
 			else
+			{
 				ImportAsset(entry.path());
+			}
 		}
 	}
 
 	AssetHandle AssetManager::ImportAsset(const std::filesystem::path& srcAssetFilepath, const std::filesystem::path& dstFilepath)
 	{
 		if (dstFilepath.root_path() != FileSystem::GetProjectConfig().AssetDirectory)
+		{
 			return 0;
+		}
 
 		bool copied = FileSystem::CopyFile(srcAssetFilepath, dstFilepath);
 		if (copied)
+		{
 			return ImportAsset(dstFilepath / srcAssetFilepath.filename());
+		}
 		else
+		{
 			return 0;
+		}
 	}
 	AssetMetadata& AssetManager::GetMetadataInternal(AssetHandle handle)
 	{
 		for (auto& [filepath, metadata] : s_AssetRegistry)
 		{
 			if (metadata.Handle == handle)
+			{
 				return metadata;
+			}
 		}
 
 		return s_NullMetadata;
@@ -111,7 +131,9 @@ namespace cerberus
 		{
 			/**/
 			if (!FileSystem::Exists(metadata.FilePath))
+			{
 				continue;
+			}
 			/**/
 			std::string pathToSerialize = metadata.FilePath.string();
 			std::replace(pathToSerialize.begin(), pathToSerialize.end(), '\\', '/');
@@ -146,7 +168,9 @@ namespace cerberus
 
 		const auto& assetRegistryPath = FileSystem::GetProjectConfig().AssetRegistryPath;
 		if (!FileSystem::Exists(assetRegistryPath))
+		{
 			return;
+		}
 
 		std::ifstream stream(assetRegistryPath);
 		CORE_ASSERT(stream, "Invalid asset registry path");
@@ -172,7 +196,9 @@ namespace cerberus
 			metadata.Type = (AssetType)utils::AssetTypeFromString(entry["Type"].as<std::string>());
 			// Invalid AssetType
 			if (metadata.Type == AssetType::None)
+			{
 				continue;
+			}
 
 			// TODO: Handle these two cases
 			if (!FileSystem::Exists(metadata.FilePath.string()))
@@ -194,7 +220,9 @@ namespace cerberus
 	{
 		std::string ext = utils::ToLower(extension);
 		if (s_AssetExtensionMap.find(ext) == s_AssetExtensionMap.end())
+		{
 			return AssetType::None;
+		}
 
 		return s_AssetExtensionMap.at(ext.c_str());
 	}
@@ -207,7 +235,9 @@ namespace cerberus
 	{
 		AssetMetadata metadata = GetMetadata(assetHandle);
 		if (!metadata.IsValid())
+		{
 			return;
+		}
 
 		s_AssetRegistry.Remove(metadata.FilePath);
 		metadata.FilePath = newFilePath;
@@ -219,7 +249,9 @@ namespace cerberus
 	{
 		AssetMetadata metadata = GetMetadata(assetHandle);
 		if (!metadata.IsValid())
+		{
 			return;
+		}
 
 		s_AssetRegistry.Remove(metadata.FilePath);
 		metadata.FilePath = destinationPath / metadata.FilePath.filename();
@@ -232,7 +264,9 @@ namespace cerberus
 	{
 		AssetMetadata metadata = GetMetadata(assetHandle);
 		if (!metadata.IsValid())
+		{
 			return;
+		}
 
 		s_AssetRegistry.Remove(metadata.FilePath);
 		s_LoadedAssets.erase(assetHandle);

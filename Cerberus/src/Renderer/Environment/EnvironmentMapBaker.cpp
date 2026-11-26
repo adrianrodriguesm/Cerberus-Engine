@@ -24,7 +24,9 @@ namespace cerberus
 			for (const BindGroupLayout::ImageBinding& binding : bindings)
 			{
 				if (binding.Name == name)
+				{
 					return binding.BindingPoint;
+				}
 			}
 
 			CORE_ASSERT(false, "Environment compute shader binding was not reflected");
@@ -247,9 +249,13 @@ namespace cerberus
 
 			ResourceManager::DestroyComputePipeline(pipeline);
 			for (Handle<BindGroup> bindGroup : bindGroups)
+			{
 				ResourceManager::DestroyBindGroup(bindGroup);
+			}
 			for (Handle<ImageView> mipView : mipViews)
+			{
 				ResourceManager::DestroyImageView(mipView);
+			}
 			ResourceManager::DestroyBindGroupLayout(layout);
 		}
 

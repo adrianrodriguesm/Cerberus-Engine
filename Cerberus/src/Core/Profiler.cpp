@@ -76,15 +76,21 @@ namespace cerberus
 				ImGui::TableNextRow();
 				ImGui::TableNextColumn();
 				if (indent > 0.0f)
+				{
 					ImGui::Indent(indent);
+				}
 				ImGui::TextUnformatted(entry.Name);
 				if (indent > 0.0f)
+				{
 					ImGui::Unindent(indent);
+				}
 				ImGui::TableNextColumn();
 				ImGui::Text("%.3f ms", entry.Milliseconds);
 
 				if (!entry.Children.empty())
+				{
 					DrawCPUEntries(entry.Children, indent + 12.0f);
+				}
 			}
 		}
 	}
@@ -104,7 +110,9 @@ namespace cerberus
 
 		ImGui::Spacing();
 		if (mainCommandBuffer)
+		{
 			ImGui::Text("Frame Total (GPU): %.3f ms", mainCommandBuffer->GetExecutionGPUTime(0));
+		}
 
 		if (ImGui::BeginTable("ProfilerCPUEntries", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
 		{
@@ -124,13 +132,17 @@ namespace cerberus
 		: m_Name(name), m_Active(Profiler::IsEnabled())
 	{
 		if (m_Active)
+		{
 			Profiler::PushScope();
+		}
 	}
 
 	ProfileScope::~ProfileScope()
 	{
 		if (!m_Active)
+		{
 			return;
+		}
 
 		Profiler::PopScope(m_Name, m_Timer.ElapsedMilliseconds());
 	}

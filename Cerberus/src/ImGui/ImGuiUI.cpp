@@ -8,7 +8,9 @@ namespace cerberus::ui
 	{
 		const ImTextureID textureID = GetTextureID(textureHandle);
 		if (!textureID)
+		{
 			return;
+		}
 
 		ImGui::ImageButton(textureID, size, uv0, uv1, 0, background_col, tint_col);
 	}
@@ -16,7 +18,9 @@ namespace cerberus::ui
 	{
 		const ImTextureID textureID = GetTextureID(textureHandle);
 		if (!textureID)
+		{
 			return;
+		}
 
 		ImGui::Image(textureID, size, uv0, uv1, tint_col, border_col);
 
@@ -25,7 +29,9 @@ namespace cerberus::ui
 	{
 		const ImTextureID textureID = GetTextureID(texture);
 		if (!textureID)
+		{
 			return;
+		}
 
 		ImGui::ImageButton(textureID, size, uv0, uv1, 0, background_col, tint_col);
 	}
@@ -33,7 +39,9 @@ namespace cerberus::ui
 	{
 		const ImTextureID textureID = GetTextureID(texture);
 		if (!textureID)
+		{
 			return;
+		}
 
 		ImGui::Image(textureID, size, uv0, uv1, tint_col, border_col);
 	}
@@ -41,7 +49,9 @@ namespace cerberus::ui
 	{
 		const ImTextureID textureID = GetTextureID(image);
 		if (!textureID)
+		{
 			return;
+		}
 
 		ImGui::Image(textureID, size, uv0, uv1, tint_col, border_col);
 	}

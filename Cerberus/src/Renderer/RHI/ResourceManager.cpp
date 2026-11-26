@@ -39,7 +39,9 @@ namespace cerberus
 	void ResourceManager::Shutdown()
 	{
 		if (!s_RMData)
+		{
 			return;
+		}
 
 		NV_CORE_WARN("ResourceManager shutdown: clearing live resources");
 
@@ -182,7 +184,9 @@ namespace cerberus
 	{
 		BindGroupLayout* bindGroupLayout = ResourceManager::GetBindGroupLayout(handle);
 		if (!bindGroupLayout)
+		{
 			return VK_NULL_HANDLE;
+		}
 
 		VkDescriptorSetLayout vkLayout = bindGroupLayout->GetVulkanDescriptorSetLayout();
 		return DescriptorManager::AllocateDescriptorSet(vkLayout, lifetime);
@@ -286,7 +290,9 @@ namespace cerberus
 			// The generational lookup makes queued creation safe if the caller destroys
 			// the resource before this command reaches the render queue.
 			if (ComputePipeline* pipeline = ResourceManager::GetComputePipeline(handle))
+			{
 				pipeline->Invalidate();
+			}
 		});
 
 		return handle;

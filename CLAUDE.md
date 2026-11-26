@@ -388,6 +388,23 @@ General rules:
 - Avoid clever template/meta-programming unless it clearly reduces complexity.
 - Avoid inheritance when composition, plain data, or free functions express the relationship better.
 - Keep functions focused; do not create trivial wrappers with no semantic value merely to increase abstraction layers.
+- **Always brace `if`/`else`/`for`/`while` bodies, even a single statement, even same-line.** Never write:
+
+  ```cpp
+  if (viewCount == 0)
+      return;
+  ```
+
+  Always write:
+
+  ```cpp
+  if (viewCount == 0)
+  {
+      return;
+  }
+  ```
+
+  This applies to every single-statement body, including the common one-line lookup-chain style (`if (x == "A") return Y;`) and `else`/`else if`. No exceptions for brevity.
 
 ## 16. Performance Expectations
 

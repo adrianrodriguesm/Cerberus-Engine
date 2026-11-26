@@ -60,7 +60,9 @@ namespace cerberus
 		if (!m_IsRenaming)
 		{
 			if (Input::IsKeyPressed(Key::F2) && m_IsSelected)
+			{
 				StartRenaming();
+			}
 		}
 
 		ImGui::PopStyleVar(); // ItemSpacing
@@ -83,7 +85,9 @@ namespace cerberus
 			result.Set(ContentBrowserAction::Hovered, true);
 
 			if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+			{
 				Activate(result);
+			}
 		}
 
 		// Popup Menu Item
@@ -109,7 +113,9 @@ namespace cerberus
 	void ContentBrowserItem::StartRenaming()
 	{
 		if (m_IsRenaming)
+		{
 			return;
+		}
 
 		memset(s_RenameBuffer, 0, MAX_INPUT_BUFFER_LENGTH);
 		memcpy(s_RenameBuffer, m_Name.c_str(), m_Name.size());
@@ -141,14 +147,20 @@ namespace cerberus
 	void ContentBrowserItem::OnContextMenuOpen(CBItemActionResult& actionResult)
 	{
 		if (ImGui::MenuItem("Rename"))
+		{
 			actionResult.Set(ContentBrowserAction::StartRenaming, true);
+		}
 		if (ImGui::MenuItem("Delete"))
+		{
 			actionResult.Set(ContentBrowserAction::OpenDeleteDialogue, true);
+		}
 
 		ImGui::Separator();
 
 		if (ImGui::MenuItem("Show In Explorer"))
+		{
 			actionResult.Set(ContentBrowserAction::ShowInExplorer, true);
+		}
 	}
 
 	void ContentBrowserItem::RenderShadow(const ImVec2& topLeft, const ImVec2& bottomRight, bool directory)
@@ -177,14 +189,18 @@ namespace cerberus
 		}
 
 		for (auto asset : m_DirectoryInfo->Assets)
+		{
 			AssetManager::OnAssetDeleted(asset);
+		}
 	}
 
 	bool ContentBrowserDirectory::Move(const std::filesystem::path& destination)
 	{
 		bool wasMoved = FileSystem::MoveFile(FileSystem::GetProjectConfig().AssetDirectory / m_DirectoryInfo->FilePath, FileSystem::GetProjectConfig().AssetDirectory / destination);
 		if (!wasMoved)
+		{
 			return false;
+		}
 
 		return true;
 	}
@@ -250,7 +266,9 @@ namespace cerberus
 	void ContentBrowserDirectory::UpdateDrop(CBItemActionResult& actionResult)
 	{
 		if (IsSelected())
+		{
 			return;
+		}
 
 		if (ImGui::BeginDragDropTarget())
 		{

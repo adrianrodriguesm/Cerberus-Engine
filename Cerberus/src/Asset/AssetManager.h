@@ -38,7 +38,9 @@ namespace cerberus
 
 			auto& metadata = GetMetadataInternal(assetHandle);
 			if (!metadata.IsValid())
+			{
 				return nullptr;
+			}
 
 			Ref<T> asset = CreateRef<T>(std::forward<Args>(args)...);
 			asset->Handle = metadata.Handle;
@@ -57,9 +59,13 @@ namespace cerberus
 			AssetMetadata metadata;
 			metadata.Handle = AssetHandle();
 			if (directoryPath.empty() || directoryPath == ".")
+			{
 				metadata.FilePath = filename;
+			}
 			else
+			{
 				metadata.FilePath = directoryPath + "/" + filename;
+			}
 
 			metadata.IsDataLoaded = true;
 			metadata.Type = T::GetStaticType();
@@ -73,9 +79,13 @@ namespace cerberus
 				{
 					std::string nextFilePath = directoryPath + "/" + metadata.FilePath.stem().string();
 					if (current < 10)
+					{
 						nextFilePath += " (0" + std::to_string(current) + ")";
+					}
 					else
+					{
 						nextFilePath += " (" + std::to_string(current) + ")";
+					}
 					nextFilePath += metadata.FilePath.extension().string();
 
 					if (!std::filesystem::exists(nextFilePath))
@@ -112,7 +122,9 @@ namespace cerberus
 		{
 			auto& metadata = GetMetadataInternal(assetHandle);
 			if (!metadata.IsValid())
+			{
 				return nullptr;
+			}
 
 			Ref<Asset> asset = nullptr;
 			if (!metadata.IsDataLoaded)
@@ -120,7 +132,9 @@ namespace cerberus
 				// If the asset is no loaded try to load the data
 				metadata.IsDataLoaded = AssetImporter::TryLoadData(metadata, asset);
 				if (!metadata.IsDataLoaded)
+				{
 					return nullptr;
+				}
 
 				s_LoadedAssets[assetHandle] = asset;
 			}
@@ -146,9 +160,13 @@ namespace cerberus
 			AssetMetadata metadata;
 			metadata.Handle = AssetHandle();
 			if (directoryPath.empty() || directoryPath == ".")
+			{
 				metadata.FilePath = filename;
+			}
 			else
+			{
 				metadata.FilePath = directoryPath + "/" + filename;
+			}
 
 			metadata.IsDataLoaded = true;
 			metadata.Type = T::GetStaticType();
@@ -162,9 +180,13 @@ namespace cerberus
 				{
 					std::string nextFilePath = directoryPath + "/" + metadata.FilePath.stem().string();
 					if (current < 10)
+					{
 						nextFilePath += " (0" + std::to_string(current) + ")";
+					}
 					else
+					{
 						nextFilePath += " (" + std::to_string(current) + ")";
+					}
 					nextFilePath += metadata.FilePath.extension().string();
 
 					if (!std::filesystem::exists(nextFilePath))

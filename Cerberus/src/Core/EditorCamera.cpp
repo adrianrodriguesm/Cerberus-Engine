@@ -51,9 +51,13 @@ namespace cerberus
 		}
 
 		if (m_CameraState == CameraState::FreeMovement)
+		{
 			m_Position += m_PositionDelta;
+		}
 		else
+		{
 			m_Position = CalculatePosition();
+		}
 
 		m_InitialMousePosition = mouse;
 
@@ -77,7 +81,9 @@ namespace cerberus
 		// Extra step to handle the problem when the camera direction is the same as the up vector
 		const float cosAngle = glm::dot(GetForwardDirection(), GetUpDirection());
 		if (cosAngle * yawSign > 0.99f)
+		{
 			m_Pitch = 0.f;
+		}
 
 		const glm::vec3 lookAt = m_Position + GetForwardDirection();
 		m_ViewDirection = glm::normalize(m_FocalPoint - m_Position);
@@ -97,21 +103,33 @@ namespace cerberus
 
 		// Forward/Back
 		if (Input::IsKeyPressed(Key::W))
+		{
 			movement += m_ViewDirection;
+		}
 		else if (Input::IsKeyPressed(Key::S))
+		{
 			movement -= m_ViewDirection;
+		}
 
 		// Left/Rigth
 		if (Input::IsKeyPressed(Key::D))
+		{
 			movement += m_RightDirection;
+		}
 		else if (Input::IsKeyPressed(Key::A))
+		{
 			movement -= m_RightDirection;
+		}
 
 		// Up/Down
 		if (Input::IsKeyPressed(Key::E))
+		{
 			movement += glm::vec3(0.f, 1.f, 0.f);
+		}
 		else if (Input::IsKeyPressed(Key::Q))
+		{
 			movement += glm::vec3(0.f, -1.f, 0.f);
+		}
 
 		m_RightDirection = glm::cross(m_ViewDirection, glm::vec3{ 0.f, yawSign, 0.f });
 
@@ -254,9 +272,13 @@ namespace cerberus
 	bool EditorCamera::OnMouseScroll(MouseScrolledEvent& event)
 	{
 		if (m_CameraState == CameraState::FreeMovement)
+		{
 			m_Boost = std::clamp(m_Boost + event.GetYOffset() * 0.07f, 0.f, 3.5f);
+		}
 		else
+		{
 			MouseZoom(event.GetYOffset() * 0.1f);
+		}
 
 		return false;
 	}

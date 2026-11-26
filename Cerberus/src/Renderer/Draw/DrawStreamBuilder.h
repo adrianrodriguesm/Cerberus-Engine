@@ -184,13 +184,21 @@ namespace cerberus
 		{
 			m_DirtyFlags = 0;
 			if (m_Draw.IndexBuffer.IsValid())
+			{
 				m_DirtyFlags |= DrawStreamFlags::INDEX_BUFFER;
+			}
 			if (m_Draw.VertexOffset != 0)
+			{
 				m_DirtyFlags |= DrawStreamFlags::VERTEX_OFFSET;
+			}
 			if (m_Draw.IndexOffset != 0)
+			{
 				m_DirtyFlags |= DrawStreamFlags::INDEX_OFFSET;
+			}
 			if (m_Draw.IndexCount != 0)
+			{
 				m_DirtyFlags |= DrawStreamFlags::INDEX_COUNT;
+			}
 			m_DirtyFlags |= DrawStreamFlags::FIRST_INSTANCE;
 
 			return static_cast<uint32_t>(m_Stream.size());
@@ -207,11 +215,26 @@ namespace cerberus
 		inline void Draw()
 		{
 			Append(m_DirtyFlags);
-			if (m_DirtyFlags & DrawStreamFlags::INDEX_BUFFER)    Append(m_Draw.IndexBuffer);
-			if (m_DirtyFlags & DrawStreamFlags::VERTEX_OFFSET)   Append(m_Draw.VertexOffset);
-			if (m_DirtyFlags & DrawStreamFlags::INDEX_OFFSET)    Append(m_Draw.IndexOffset);
-			if (m_DirtyFlags & DrawStreamFlags::INDEX_COUNT)     Append(m_Draw.IndexCount);
-			if (m_DirtyFlags & DrawStreamFlags::FIRST_INSTANCE)  Append(m_Draw.FirstInstance);
+			if (m_DirtyFlags & DrawStreamFlags::INDEX_BUFFER)
+			{
+				Append(m_Draw.IndexBuffer);
+			}
+			if (m_DirtyFlags & DrawStreamFlags::VERTEX_OFFSET)
+			{
+				Append(m_Draw.VertexOffset);
+			}
+			if (m_DirtyFlags & DrawStreamFlags::INDEX_OFFSET)
+			{
+				Append(m_Draw.IndexOffset);
+			}
+			if (m_DirtyFlags & DrawStreamFlags::INDEX_COUNT)
+			{
+				Append(m_Draw.IndexCount);
+			}
+			if (m_DirtyFlags & DrawStreamFlags::FIRST_INSTANCE)
+			{
+				Append(m_Draw.FirstInstance);
+			}
 
 			m_DirtyFlags = 0;
 			m_DrawCount++;

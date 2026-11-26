@@ -228,7 +228,9 @@ namespace cerberus
 	{
 		const auto& materials = other->GetMaterials();
 		for (auto [index, materialAsset] : materials)
+		{
 			SetMaterial(index, materialAsset);
+		}
 	}
 
 	MaterialTable::~MaterialTable()
@@ -240,7 +242,9 @@ namespace cerberus
 	{
 		m_Materials[index] = material;
 		if (index >= m_MaterialCount)
+		{
 			m_MaterialCount = index + 1;
+		}
 	}
 
 	void MaterialTable::ClearMaterial(uint32_t index)

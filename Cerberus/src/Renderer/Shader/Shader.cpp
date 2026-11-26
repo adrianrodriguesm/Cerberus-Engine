@@ -32,7 +32,9 @@ namespace cerberus
 		{
 			std::filesystem::path cacheDirectory = GetCacheDirectory();
 			if (!std::filesystem::exists(cacheDirectory))
+			{
 				std::filesystem::create_directories(cacheDirectory);
+			}
 		}
 
 		static ShaderUniformType SPIRTypeToShaderUniformType(spirv_cross::SPIRType type)
@@ -41,10 +43,22 @@ namespace cerberus
 			{
 			case spirv_cross::SPIRType::Boolean:  return ShaderUniformType::Bool;
 			case spirv_cross::SPIRType::Int:
-				if (type.vecsize == 1)            return ShaderUniformType::Int;
-				if (type.vecsize == 2)            return ShaderUniformType::IVec2;
-				if (type.vecsize == 3)            return ShaderUniformType::IVec3;
-				if (type.vecsize == 4)            return ShaderUniformType::IVec4;
+				if (type.vecsize == 1)
+				{
+					return ShaderUniformType::Int;
+				}
+				if (type.vecsize == 2)
+				{
+					return ShaderUniformType::IVec2;
+				}
+				if (type.vecsize == 3)
+				{
+					return ShaderUniformType::IVec3;
+				}
+				if (type.vecsize == 4)
+				{
+					return ShaderUniformType::IVec4;
+				}
 
 			case spirv_cross::SPIRType::UInt:     return ShaderUniformType::UInt;
 			// GL_EXT_buffer_reference2 pointers (e.g. VertexFloatBuffer, see
@@ -57,13 +71,31 @@ namespace cerberus
 			case spirv_cross::SPIRType::UInt64:
 			case spirv_cross::SPIRType::Int64:    return ShaderUniformType::UInt;
 			case spirv_cross::SPIRType::Float:
-				if (type.columns == 3)            return ShaderUniformType::Mat3;
-				if (type.columns == 4)            return ShaderUniformType::Mat4;
+				if (type.columns == 3)
+				{
+					return ShaderUniformType::Mat3;
+				}
+				if (type.columns == 4)
+				{
+					return ShaderUniformType::Mat4;
+				}
 
-				if (type.vecsize == 1)            return ShaderUniformType::Float;
-				if (type.vecsize == 2)            return ShaderUniformType::Vec2;
-				if (type.vecsize == 3)            return ShaderUniformType::Vec3;
-				if (type.vecsize == 4)            return ShaderUniformType::Vec4;
+				if (type.vecsize == 1)
+				{
+					return ShaderUniformType::Float;
+				}
+				if (type.vecsize == 2)
+				{
+					return ShaderUniformType::Vec2;
+				}
+				if (type.vecsize == 3)
+				{
+					return ShaderUniformType::Vec3;
+				}
+				if (type.vecsize == 4)
+				{
+					return ShaderUniformType::Vec4;
+				}
 				break;
 			}
 			CORE_ASSERT(false, "Unknown type!");
@@ -72,14 +104,38 @@ namespace cerberus
 
 		static VkShaderStageFlagBits ShaderTypeFromString(const std::string& type)
 		{
-			if (type == "vertex" || type == "vert")                      return VK_SHADER_STAGE_VERTEX_BIT;
-			if (type == "fragment" || type == "pixel" || type == "frag")  return VK_SHADER_STAGE_FRAGMENT_BIT;
-			if (type == "compute" || type == "comp")                     return VK_SHADER_STAGE_COMPUTE_BIT;
-			if (type == "rayGen" || type == "raygen" || type == "rgen")  return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
-			if (type == "closestHit" || type == "closesthit" || type == "rchit") return VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
-			if (type == "anyHit" || type == "anyhit" || type == "rahit") return VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
-			if (type == "missHit" || type == "miss" || type == "rmiss")   return VK_SHADER_STAGE_MISS_BIT_KHR;
-			if (type == "intersection" || type == "rint")                return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
+			if (type == "vertex" || type == "vert")
+			{
+				return VK_SHADER_STAGE_VERTEX_BIT;
+			}
+			if (type == "fragment" || type == "pixel" || type == "frag")
+			{
+				return VK_SHADER_STAGE_FRAGMENT_BIT;
+			}
+			if (type == "compute" || type == "comp")
+			{
+				return VK_SHADER_STAGE_COMPUTE_BIT;
+			}
+			if (type == "rayGen" || type == "raygen" || type == "rgen")
+			{
+				return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+			}
+			if (type == "closestHit" || type == "closesthit" || type == "rchit")
+			{
+				return VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+			}
+			if (type == "anyHit" || type == "anyhit" || type == "rahit")
+			{
+				return VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
+			}
+			if (type == "missHit" || type == "miss" || type == "rmiss")
+			{
+				return VK_SHADER_STAGE_MISS_BIT_KHR;
+			}
+			if (type == "intersection" || type == "rint")
+			{
+				return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
+			}
 
 			return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
 		}
@@ -90,14 +146,38 @@ namespace cerberus
 			std::string extension = path.extension().string();
 			std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return (char)std::tolower(c); });
 
-			if (extension == ".vert")  return VK_SHADER_STAGE_VERTEX_BIT;
-			if (extension == ".frag")  return VK_SHADER_STAGE_FRAGMENT_BIT;
-			if (extension == ".comp")  return VK_SHADER_STAGE_COMPUTE_BIT;
-			if (extension == ".rgen")  return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
-			if (extension == ".rmiss") return VK_SHADER_STAGE_MISS_BIT_KHR;
-			if (extension == ".rchit") return VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
-			if (extension == ".rahit") return VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
-			if (extension == ".rint")  return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
+			if (extension == ".vert")
+			{
+				return VK_SHADER_STAGE_VERTEX_BIT;
+			}
+			if (extension == ".frag")
+			{
+				return VK_SHADER_STAGE_FRAGMENT_BIT;
+			}
+			if (extension == ".comp")
+			{
+				return VK_SHADER_STAGE_COMPUTE_BIT;
+			}
+			if (extension == ".rgen")
+			{
+				return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+			}
+			if (extension == ".rmiss")
+			{
+				return VK_SHADER_STAGE_MISS_BIT_KHR;
+			}
+			if (extension == ".rchit")
+			{
+				return VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+			}
+			if (extension == ".rahit")
+			{
+				return VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
+			}
+			if (extension == ".rint")
+			{
+				return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
+			}
 
 			return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
 		}
@@ -247,7 +327,9 @@ namespace cerberus
 			for (VkPipelineShaderStageCreateInfo pipelineStage : pipelineStages)
 			{
 				if (pipelineStage.module != VK_NULL_HANDLE)
+				{
 					vkDestroyShaderModule(vulkanDevice, pipelineStage.module, nullptr);
+				}
 			}
 		});
 	}
@@ -375,7 +457,9 @@ namespace cerberus
 
 				const bool optimize = false;
 				if (optimize)
+				{
 					options.SetOptimizationLevel(shaderc_optimization_level_performance);
+				}
 
 				// Compile shader
 				{
@@ -412,7 +496,9 @@ namespace cerberus
 	void Shader::ReflectAllShaderStages(const std::unordered_map<VkShaderStageFlagBits, std::vector<uint32_t>>& shaderData)
 	{
 		for (auto [stage, data] : shaderData)
+		{
 			Reflect(stage, data);
+		}
 	}
 
 	void Shader::Reflect(VkShaderStageFlagBits shaderStage, const std::vector<uint32_t>& shaderData)
@@ -438,7 +524,9 @@ namespace cerberus
 			uint32_t size = (uint32_t)compiler.get_declared_struct_size(bufferType);
 
 			if (descriptorSet >= m_ShaderDescriptorSets.size())
+			{
 				m_ShaderDescriptorSets.resize(descriptorSet + 1);
+			}
 
 			auto& shaderDescriptorSet = m_ShaderDescriptorSets[descriptorSet];
 			// If the buffer does not exit add it to the static list
@@ -457,7 +545,9 @@ namespace cerberus
 			{
 				UniformBuffer* uniformBuffer = s_UniformBuffers.at(descriptorSet).at(binding);
 				if (size > uniformBuffer->Size)
+				{
 					uniformBuffer->Size = size;
+				}
 
 			}
 
@@ -479,7 +569,9 @@ namespace cerberus
 			uint32_t size = (uint32_t)compiler.get_declared_struct_size(bufferType);
 
 			if (descriptorSet >= m_ShaderDescriptorSets.size())
+			{
 				m_ShaderDescriptorSets.resize(descriptorSet + 1);
+			}
 
 			ShaderDescriptorSet& shaderDescriptorSet = m_ShaderDescriptorSets[descriptorSet];
 			if (s_StorageBuffers[descriptorSet].find(binding) == s_StorageBuffers[descriptorSet].end())
@@ -495,7 +587,9 @@ namespace cerberus
 			{
 				Shader::StorageBuffer* storageBuffer = s_StorageBuffers.at(descriptorSet).at(binding);
 				if (size > storageBuffer->Size)
+				{
 					storageBuffer->Size = size;
+				}
 			}
 
 			shaderDescriptorSet.StorageBuffers[binding] = s_StorageBuffers.at(descriptorSet).at(binding);
@@ -516,7 +610,9 @@ namespace cerberus
 			uint32_t descriptorSet = compiler.get_decoration(resource.id, spv::DecorationDescriptorSet);
 
 			if (descriptorSet >= m_ShaderDescriptorSets.size())
+			{
 				m_ShaderDescriptorSets.resize(descriptorSet + 1);
+			}
 
 			ShaderDescriptorSet& shaderDescriptorSet = m_ShaderDescriptorSets[descriptorSet];
 			if (s_AccelerationStructure[descriptorSet].find(binding) == s_AccelerationStructure[descriptorSet].end())
@@ -544,7 +640,9 @@ namespace cerberus
 			uint32_t memberCount = uint32_t(bufferType.member_types.size());
 			uint32_t bufferOffset = 0;
 			if (m_VulkanPushConstantRanges.size())
+			{
 				bufferOffset = m_VulkanPushConstantRanges.back().offset + m_VulkanPushConstantRanges.back().size;
+			}
 
 			VkPushConstantRange& vulkanPushConstantRange = m_VulkanPushConstantRanges.emplace_back();
 			vulkanPushConstantRange.stageFlags = shaderStage;
@@ -553,7 +651,9 @@ namespace cerberus
 
 			// Skip empty push constant buffers - these are for the renderer only
 			if (bufferName.empty() || bufferName == "u_Renderer")
+			{
 				continue;
+			}
 
 			ShaderBuffer& buffer = m_Buffers[bufferName];
 			buffer.Name = bufferName;
@@ -588,7 +688,9 @@ namespace cerberus
 				? RendererContext::GetCurrentDevice()->GetBindlessTextureCapacity()
 				: (type.array.empty() ? 1u : type.array[0]);
 			if (descriptorSet >= m_ShaderDescriptorSets.size())
+			{
 				m_ShaderDescriptorSets.resize(descriptorSet + 1);
+			}
 
 			auto& shaderDescriptorSet = m_ShaderDescriptorSets[descriptorSet];
 			auto& imageSampler = shaderDescriptorSet.ImageSamplers[binding];
@@ -614,7 +716,9 @@ namespace cerberus
 			uint32_t dimension = type.image.dim;
 
 			if (descriptorSet >= m_ShaderDescriptorSets.size())
+			{
 				m_ShaderDescriptorSets.resize(descriptorSet + 1);
+			}
 
 			auto& shaderDescriptorSet = m_ShaderDescriptorSets[descriptorSet];
 			auto& imageSampler = shaderDescriptorSet.StorageImages[binding];
@@ -638,7 +742,9 @@ namespace cerberus
 			uint32_t dimension = type.image.dim;
 
 			if (descriptorSet >= m_ShaderDescriptorSets.size())
+			{
 				m_ShaderDescriptorSets.resize(descriptorSet + 1);
+			}
 
 			auto& shaderDescriptorSet = m_ShaderDescriptorSets[descriptorSet];
 			auto& as = *shaderDescriptorSet.AccelerationStructures[binding];
@@ -849,7 +955,9 @@ namespace cerberus
 				shaderDescriptorSet.ImageSamplers.size(),
 				shaderDescriptorSet.StorageImages.size());
 			if (set >= m_DescriptorSetLayouts.size())
+			{
 				m_DescriptorSetLayouts.resize((size_t)(set + 1));
+			}
 
 			m_DescriptorSetLayouts[set] = DescriptorManager::CreateDescriptorSetLayout(&descriptorLayout);
 		}
@@ -861,7 +969,9 @@ namespace cerberus
 
 		std::filesystem::path shaderPath = sourcePath;
 		if (shaderPath.has_parent_path())
+		{
 			fileFinder.search_path().emplace_back(shaderPath.parent_path().string());
+		}
 
 		// Keep old include folders working, but also allow project-relative, engine-relative,
 		// and shader-relative includes. Project folders are searched before engine folders
@@ -1003,7 +1113,9 @@ namespace cerberus
 	{
 		auto shaderIt = m_Shaders.find(name);
 		if (shaderIt == m_Shaders.end())
+		{
 			return;
+		}
 
 		shaderIt->second->SubmitResourcesToFree();
 		m_Shaders.erase(shaderIt);
@@ -1018,7 +1130,9 @@ namespace cerberus
 	void ShaderLibrary::SubmitResourceFree()
 	{
 		for (auto [name, shader] : m_Shaders)
+		{
 			shader->SubmitResourcesToFree();
+		}
 	}
 	////////////////////////////////////////////////////////////////
 	/// Shader Uniform

@@ -29,7 +29,9 @@ namespace cerberus
 				if (std::abs(rayDirection[axis]) < epsilon)
 				{
 					if (rayOrigin[axis] < boundsMin[axis] || rayOrigin[axis] > boundsMax[axis])
+					{
 						return false;
+					}
 					continue;
 				}
 
@@ -37,12 +39,16 @@ namespace cerberus
 				float firstDistance = (boundsMin[axis] - rayOrigin[axis]) * inverseDirection;
 				float secondDistance = (boundsMax[axis] - rayOrigin[axis]) * inverseDirection;
 				if (firstDistance > secondDistance)
+				{
 					std::swap(firstDistance, secondDistance);
+				}
 
 				nearDistance = glm::max(nearDistance, firstDistance);
 				farDistance = glm::min(farDistance, secondDistance);
 				if (nearDistance > farDistance)
+				{
 					return false;
+				}
 			}
 
 			return farDistance >= 0.0f;
@@ -58,18 +64,24 @@ namespace cerberus
 			const glm::vec3 perpendicular = glm::cross(rayDirection, edge2);
 			const float determinant = glm::dot(edge1, perpendicular);
 			if (std::abs(determinant) < epsilon)
+			{
 				return false;
+			}
 
 			const float inverseDeterminant = 1.0f / determinant;
 			const glm::vec3 vertexOffset = rayOrigin - vertex0;
 			const float barycentricU = glm::dot(vertexOffset, perpendicular) * inverseDeterminant;
 			if (barycentricU < 0.0f || barycentricU > 1.0f)
+			{
 				return false;
+			}
 
 			const glm::vec3 crossOffset = glm::cross(vertexOffset, edge1);
 			const float barycentricV = glm::dot(rayDirection, crossOffset) * inverseDeterminant;
 			if (barycentricV < 0.0f || barycentricU + barycentricV > 1.0f)
+			{
 				return false;
+			}
 
 			hitDistance = glm::dot(edge2, crossOffset) * inverseDeterminant;
 			return hitDistance >= 0.0f;
@@ -140,7 +152,9 @@ namespace cerberus
 		AssetEditorManager::SetAssetModifiedCallback([this](const Ref<Asset>& asset)
 		{
 			if (!m_SceneRenderer || !asset || asset->GetAssetType() != AssetType::Material)
+			{
 				return;
+			}
 
 			m_SceneRenderer->OnMaterialAssetChanged(std::dynamic_pointer_cast<MaterialAsset>(asset));
 		});
@@ -148,14 +162,18 @@ namespace cerberus
 		scenePropertiesPanel->SetMaterialTableChangedCallback([this](RenderObjectID renderObjectID, const Ref<MaterialTable>& materialTable)
 		{
 			if (m_SceneRenderer)
+			{
 				m_SceneRenderer->UpdateMeshMaterials(renderObjectID, materialTable);
+			}
 		});
 		scenePropertiesPanel->SetAssetFocusedCallback([this, contentBrowserPanel](AssetHandle assetHandle)
 		{
 			auto& panels = m_EditorPanelManager->GetPanels();
 			auto contentBrowserIt = panels.find("ContentBrowserPanel");
 			if (contentBrowserIt != panels.end())
+			{
 				contentBrowserIt->second.IsOpen = true;
+			}
 
 			contentBrowserPanel->FocusAsset(assetHandle);
 		});
@@ -180,7 +198,9 @@ namespace cerberus
 	{
 		// Restore benchmark-owned settings while its renderer is still alive.
 		if (m_BenchmarkPanel)
+		{
 			m_BenchmarkPanel->Shutdown();
+		}
 		// Persist the viewport camera pose with the scene so reopening it lands
 		// back on the same vantage point.
 		if (m_Scene)
@@ -205,16 +225,24 @@ namespace cerberus
 		// Read the shortcut directly from ImGui so F11 remains global even when an
 		// editor widget currently owns keyboard capture.
 		if (ImGui::IsKeyPressed(Key::F11, false))
+		{
 			m_IsViewportMaximized = !m_IsViewportMaximized;
+		}
 
 		if (!m_IsViewportMaximized)
+		{
 			UI_DockSpace();
+		}
 		UI_Viewport();
 		if (m_IsViewportMaximized)
+		{
 			return;
+		}
 
 		if (m_SceneRenderer)
+		{
 			m_SceneRenderer->OnImGuiRender();
+		}
 		Profiler::OnImGuiRender(Renderer::GetMainCommandBuffer());
 		m_EditorPanelManager->OnImGuiRender();
 		AssetEditorManager::OnImGuiRender();
@@ -233,13 +261,17 @@ namespace cerberus
 		// A scene change requested from the event path waits until the current frame
 		// has been presented. Keep showing the previous valid output in the meantime.
 		if (m_RendererRecreationRequested || !m_Scene || !m_SceneRenderer)
+		{
 			return;
+		}
 
 		// A benchmark run supplies its own held-still camera and must not let
 		// user input move it -- see BenchmarkPanel::BeginFrame()'s comment.
 		const FlyingCamera* benchmarkCamera = m_BenchmarkPanel ? m_BenchmarkPanel->BeginFrame() : nullptr;
 		if (!benchmarkCamera)
+		{
 			m_Camera.OnUpdate(ts);
+		}
 		const FlyingCamera& activeCamera = benchmarkCamera ? *benchmarkCamera : m_Camera;
 
 		SceneRendererCamera sceneRendererCamera;
@@ -255,7 +287,9 @@ namespace cerberus
 		// run, so the readback has to happen here, after it -- not folded
 		// into the BeginFrame() call above.
 		if (benchmarkCamera)
+		{
 			m_BenchmarkPanel->EndFrame(*m_SceneRenderer);
+		}
 
 		// --benchmark <scene> <out.csv>: the CSV is written as part of
 		// finishing the run (see BenchmarkPanel::FinishRun), so once the run
@@ -278,7 +312,9 @@ namespace cerberus
 		// outlive the run; tearing it down mid-run (RecreateSceneRenderer)
 		// would leave that pointer dangling.
 		if (!m_Scene || (m_BenchmarkPanel && m_BenchmarkPanel->IsRunning()))
+		{
 			return;
+		}
 
 		m_Scene->SetRendererType(rendererType);
 		m_PendingRendererType = rendererType;
@@ -288,7 +324,9 @@ namespace cerberus
 	void EditorLayer::RecreateSceneRenderer()
 	{
 		if (!m_RendererRecreationRequested || !m_Scene)
+		{
 			return;
+		}
 
 		// This runs after Present, never inside a queued render command. First wait
 		// for all native references to the old renderer. Then release and flush it
@@ -325,7 +363,9 @@ namespace cerberus
 		m_ActiveRendererType = m_PendingRendererType;
 		m_RendererRecreationRequested = false;
 		if (m_BenchmarkPanel)
+		{
 			m_BenchmarkPanel->SetActiveSceneRenderer(m_SceneRenderer.get());
+		}
 		NV_CORE_INFO("Active SceneRenderer: {0}", std::string(SceneRendererTypeToString(m_ActiveRendererType)));
 	}
 
@@ -338,34 +378,46 @@ namespace cerberus
 	void EditorLayer::DuplicateSelectedEntity()
 	{
 		if (!m_Scene || m_SelectedEntities.empty())
+		{
 			return;
+		}
 
 		std::vector<Entity> duplicates;
 		for (Entity entity : m_SelectedEntities)
 		{
 			Entity duplicateEntity = m_Scene->DuplicateEntity(entity);
 			if (duplicateEntity)
+			{
 				duplicates.push_back(duplicateEntity);
+			}
 		}
 		if (!duplicates.empty())
+		{
 			SelectEntities(duplicates);
+		}
 	}
 
 	void EditorLayer::DeleteSelectedEntities()
 	{
 		if (!m_Scene || m_SelectedEntities.empty())
+		{
 			return;
+		}
 
 		std::vector<Entity> entitiesToDelete = m_SelectedEntities;
 		SelectEntities({});
 		for (Entity entity : entitiesToDelete)
+		{
 			m_Scene->DestroyEntity(entity);
+		}
 	}
 
 	void EditorLayer::FocusEntity(Entity entity)
 	{
 		if (!entity || !entity.HasComponent<TransformComponent>())
+		{
 			return;
+		}
 
 		auto& transformComponent = entity.GetComponent<TransformComponent>();
 		const glm::mat4 entityTransform = transformComponent.GetTransform();
@@ -417,13 +469,17 @@ namespace cerberus
 	bool EditorLayer::BuildViewportRay(const ImVec2& viewportPosition, const ImVec2& viewportSize, ViewportRay& ray) const
 	{
 		if (viewportSize.x <= 0.0f || viewportSize.y <= 0.0f)
+		{
 			return false;
+		}
 
 		const ImVec2 mousePosition = ImGui::GetMousePos();
 		const float viewportX = (mousePosition.x - viewportPosition.x) / viewportSize.x;
 		const float viewportY = (mousePosition.y - viewportPosition.y) / viewportSize.y;
 		if (viewportX < 0.0f || viewportX > 1.0f || viewportY < 0.0f || viewportY > 1.0f)
+		{
 			return false;
+		}
 
 		// GLM is configured for Vulkan's [0, 1] depth range. The viewport image
 		// is presented top-to-bottom, so screen Y must be flipped into NDC.
@@ -431,13 +487,17 @@ namespace cerberus
 		const glm::mat4 inverseViewProjection = glm::inverse(m_Camera.GetViewProjectionMatrix());
 		glm::vec4 farPoint = inverseViewProjection * glm::vec4(ndc, 1.0f, 1.0f);
 		if (std::abs(farPoint.w) < 1.0e-8f)
+		{
 			return false;
+		}
 
 		farPoint /= farPoint.w;
 		ray.Origin = m_Camera.GetPosition();
 		const glm::vec3 direction = glm::vec3(farPoint) - ray.Origin;
 		if (glm::dot(direction, direction) < 1.0e-12f)
+		{
 			return false;
+		}
 
 		ray.Direction = glm::normalize(direction);
 		return true;
@@ -446,13 +506,17 @@ namespace cerberus
 	EditorLayer::MeshBounds EditorLayer::GetMeshBounds(const Ref<MeshSource>& meshSource)
 	{
 		if (!meshSource)
+		{
 			return {};
+		}
 
 		if (meshSource->Handle)
 		{
 			auto cachedBounds = m_MeshBoundsCache.find(meshSource->Handle);
 			if (cachedBounds != m_MeshBoundsCache.end())
+			{
 				return cachedBounds->second;
+			}
 		}
 
 		MeshBounds bounds;
@@ -503,13 +567,17 @@ namespace cerberus
 	glm::vec3 EditorLayer::GetEntityGizmoPivotOffset(Entity entity)
 	{
 		if (!entity || !entity.HasComponent<MeshComponent>())
+		{
 			return glm::vec3(0.0f);
+		}
 
 		const auto& meshComponent = entity.GetComponent<MeshComponent>();
 		Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(meshComponent.MeshHandle);
 		Ref<MeshSource> meshSource = mesh ? mesh->GetMeshSource() : nullptr;
 		if (!meshSource)
+		{
 			return glm::vec3(0.0f);
+		}
 
 		// A split entity's own TransformComponent already bakes in its
 		// submesh's node Transform (see CreateSplitMeshEntitiesFromDrop), and
@@ -525,7 +593,9 @@ namespace cerberus
 			const auto rawBoundsIt = m_RawSubmeshBoundsCache.find(meshSource->Handle);
 			if (rawBoundsIt == m_RawSubmeshBoundsCache.end() ||
 				(size_t)meshComponent.SubmeshIndex >= rawBoundsIt->second.size())
+			{
 				return glm::vec3(0.0f);
+			}
 
 			const MeshBounds& bounds = rawBoundsIt->second[meshComponent.SubmeshIndex];
 			return bounds.Valid ? (bounds.Min + bounds.Max) * 0.5f : glm::vec3(0.0f);
@@ -538,7 +608,9 @@ namespace cerberus
 	bool EditorLayer::RaycastScene(const ViewportRay& ray, ViewportHit& closestHit)
 	{
 		if (!m_Scene)
+		{
 			return false;
+		}
 
 		bool foundHit = false;
 		auto group = m_Scene->m_Registry.group<TransformComponent>(entt::get<MeshComponent>);
@@ -548,18 +620,24 @@ namespace cerberus
 			Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(meshComponent.MeshHandle);
 			Ref<MeshSource> meshSource = mesh ? mesh->GetMeshSource() : nullptr;
 			if (!meshSource)
+			{
 				continue;
+			}
 
 			const glm::mat4 entityTransform = transformComponent.GetTransform();
 			if (std::abs(glm::determinant(glm::mat3(entityTransform))) < 1.0e-8f)
+			{
 				continue;
+			}
 
 			const glm::mat4 inverseEntityTransform = glm::inverse(entityTransform);
 			const glm::vec3 entityRayOrigin = glm::vec3(inverseEntityTransform * glm::vec4(ray.Origin, 1.0f));
 			const glm::vec3 entityRayDirection = glm::mat3(inverseEntityTransform) * ray.Direction;
 			const MeshBounds bounds = GetMeshBounds(meshSource);
 			if (!bounds.Valid || !RayIntersectsBounds(entityRayOrigin, entityRayDirection, bounds.Min, bounds.Max))
+			{
 				continue;
+			}
 
 			const auto& vertices = meshSource->GetVertices();
 			const auto& indices = meshSource->GetIndices();
@@ -573,12 +651,16 @@ namespace cerberus
 					const MeshBounds& submeshBounds = submeshBoundsIt->second[submeshIndex];
 					if (!submeshBounds.Valid || !RayIntersectsBounds(
 						entityRayOrigin, entityRayDirection, submeshBounds.Min, submeshBounds.Max))
+					{
 						continue;
+					}
 				}
 
 				const glm::mat4 submeshWorldTransform = entityTransform * submesh.Transform;
 				if (std::abs(glm::determinant(glm::mat3(submeshWorldTransform))) < 1.0e-8f)
+				{
 					continue;
+				}
 
 				const glm::mat4 inverseSubmeshTransform = glm::inverse(submeshWorldTransform);
 				const glm::vec3 localRayOrigin = glm::vec3(inverseSubmeshTransform * glm::vec4(ray.Origin, 1.0f));
@@ -593,13 +675,17 @@ namespace cerberus
 					const size_t vertexIndex1 = static_cast<size_t>(submesh.BaseVertex) + triangle.Index1;
 					const size_t vertexIndex2 = static_cast<size_t>(submesh.BaseVertex) + triangle.Index2;
 					if (vertexIndex0 >= vertices.size() || vertexIndex1 >= vertices.size() || vertexIndex2 >= vertices.size())
+					{
 						continue;
+					}
 
 					float hitDistance = 0.0f;
 					if (!RayIntersectsTriangle(localRayOrigin, localRayDirection,
 						vertices[vertexIndex0].Position, vertices[vertexIndex1].Position, vertices[vertexIndex2].Position,
 						hitDistance) || hitDistance >= closestHit.Distance)
+					{
 						continue;
+					}
 
 					closestHit.HitEntity = Entity(entityID, m_Scene.get());
 					closestHit.Distance = hitDistance;
@@ -617,27 +703,39 @@ namespace cerberus
 	{
 		const AssetMetadata& metadata = AssetManager::GetMetadata(assetHandle);
 		if (!metadata.IsValid())
+		{
 			return AssetHandle(0);
+		}
 		if (metadata.Type == AssetType::Mesh)
+		{
 			return AssetManager::GetAsset<Mesh>(assetHandle) ? assetHandle : AssetHandle(0);
+		}
 		if (metadata.Type != AssetType::MeshSource)
+		{
 			return AssetHandle(0);
+		}
 
 		// Raw FBX/GLTF/OBJ assets are sources, while scene components reference
 		// reusable .cmesh assets. Create that lightweight wrapper once on demand.
 		const std::filesystem::path meshPath = metadata.FilePath.parent_path() / (metadata.FilePath.stem().string() + ".cmesh");
 		AssetHandle meshHandle = AssetManager::GetAssetHandleFromFilePath(meshPath);
 		if (AssetManager::IsAssetHandleValid(meshHandle))
+		{
 			return AssetManager::GetAsset<Mesh>(meshHandle) ? meshHandle : AssetHandle(0);
+		}
 
 		Ref<MeshSource> meshSource = AssetManager::GetAsset<MeshSource>(assetHandle);
 		if (!meshSource)
+		{
 			return AssetHandle(0);
+		}
 
 		Ref<Mesh> mesh = AssetManager::CreateNewAsset<Mesh>(
 			meshPath.filename().string(), meshPath.parent_path().string(), meshSource);
 		if (!mesh)
+		{
 			return AssetHandle(0);
+		}
 
 		ContentBrowserPanel::Get().Refresh();
 		return mesh->Handle;
@@ -646,7 +744,9 @@ namespace cerberus
 	glm::vec3 EditorLayer::ComputeDropPlacement(const ViewportRay& ray, const ViewportHit* surfaceHit) const
 	{
 		if (surfaceHit)
+		{
 			return surfaceHit->Position;
+		}
 
 		const float cameraTargetDistance = glm::distance(m_Camera.GetPosition(), m_Camera.GetTarget());
 		const float placementDistance = glm::max(cameraTargetDistance, 5.0f);
@@ -657,7 +757,9 @@ namespace cerberus
 	{
 		Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(meshHandle);
 		if (!m_Scene || !mesh)
+		{
 			return {};
+		}
 
 		const AssetMetadata& metadata = AssetManager::GetMetadata(meshHandle);
 		const std::string entityName = metadata.IsValid() ? metadata.FilePath.stem().string() : "Mesh";
@@ -665,7 +767,9 @@ namespace cerberus
 		entity.GetComponent<TransformComponent>().SetTranslation(placement);
 		entity.AddComponent<MeshComponent>(meshHandle);
 		if (parent)
+		{
 			m_Scene->ParentEntity(entity, parent);
+		}
 		SelectEntity(entity);
 		return entity;
 	}
@@ -675,7 +779,9 @@ namespace cerberus
 		Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(meshHandle);
 		Ref<MeshSource> meshSource = mesh ? mesh->GetMeshSource() : nullptr;
 		if (!m_Scene || !meshSource)
+		{
 			return {};
+		}
 
 		const AssetMetadata& metadata = AssetManager::GetMetadata(meshHandle);
 		const std::string baseName = metadata.IsValid() ? metadata.FilePath.stem().string() : "Mesh";
@@ -687,7 +793,9 @@ namespace cerberus
 		Entity group = m_Scene->CreateEntity(baseName);
 		group.GetComponent<TransformComponent>().SetTranslation(placement);
 		if (parent)
+		{
 			m_Scene->ParentEntity(group, parent);
+		}
 
 		const auto& submeshes = meshSource->GetSubmeshes();
 		for (uint32_t i = 0; i < submeshes.size(); i++)
@@ -770,11 +878,15 @@ namespace cerberus
 		// surface hit to apply a Material to, and no scene-open action makes
 		// sense for a hierarchy node.
 		if (metadata.Type != AssetType::Mesh && metadata.Type != AssetType::MeshSource)
+		{
 			return;
+		}
 
 		const AssetHandle meshHandle = ResolveDroppedMesh(assetHandle);
 		if (!meshHandle)
+		{
 			return;
+		}
 
 		Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(meshHandle);
 		Ref<MeshSource> meshSource = mesh ? mesh->GetMeshSource() : nullptr;
@@ -796,7 +908,9 @@ namespace cerberus
 		Entity hitEntity = hit.HitEntity;
 		if (!hitEntity || !hitEntity.HasComponent<MeshComponent>() ||
 			!AssetManager::GetAsset<MaterialAsset>(materialHandle))
+		{
 			return false;
+		}
 
 		auto& meshComponent = hitEntity.GetComponent<MeshComponent>();
 		if (!meshComponent.MaterialTable)
@@ -810,7 +924,9 @@ namespace cerberus
 		meshComponent.MaterialTable->SetMaterial(hit.MaterialSlot, materialHandle);
 		const RenderObjectID renderObjectID{ hitEntity.GetComponent<IDComponent>().ID };
 		if (m_SceneRenderer)
+		{
 			m_SceneRenderer->UpdateMeshMaterials(renderObjectID, meshComponent.MaterialTable);
+		}
 		SelectEntity(hitEntity);
 		return true;
 	}
@@ -848,7 +964,9 @@ namespace cerberus
 	void EditorLayer::OpenScene(const Ref<Scene>& scene)
 	{
 		if (!scene)
+		{
 			return;
+		}
 
 		m_Scene = scene;
 		m_PendingRendererType = m_Scene->GetRendererType();
@@ -861,14 +979,18 @@ namespace cerberus
 	void EditorLayer::ApplyEditorCameraFromScene()
 	{
 		if (m_Scene && m_Scene->HasEditorCameraPose())
+		{
 			m_Camera.SetPose(m_Scene->GetEditorCameraPosition(),
 				m_Scene->GetEditorCameraYaw(), m_Scene->GetEditorCameraPitch());
+		}
 	}
 
 	void EditorLayer::StoreEditorCameraToScene()
 	{
 		if (m_Scene)
+		{
 			m_Scene->SetEditorCameraPose(m_Camera.GetPosition(), m_Camera.GetYaw(), m_Camera.GetPitch());
+		}
 	}
 
 	void EditorLayer::SaveSceneAs()
@@ -886,7 +1008,9 @@ namespace cerberus
 			{
 				bool succeded = AssetManager::LoadMemoryAsset(m_Scene, relativePath.filename().string(), relativePath.parent_path().string());
 				if (succeded)
+				{
 					ContentBrowserPanel::Get().Refresh();
+				}
 			}
 
 		}
@@ -913,13 +1037,17 @@ namespace cerberus
 		case Key::N:
 		{
 			if (control)
+			{
 				NewScene();
+			}
 			break;
 		}
 		case Key::O:
 		{
 			if (control)
+			{
 				OpenScene();
+			}
 			break;
 		}
 		case Key::S:
@@ -927,16 +1055,22 @@ namespace cerberus
 			if (control)
 			{
 				if (shift)
+				{
 					SaveSceneAs();
+				}
 				else
+				{
 					SaveScene();
+				}
 			}
 			break;
 		}
 		case Key::D:
 		{
 			if (control)
+			{
 				DuplicateSelectedEntity();
+			}
 			break;
 		}
 		case Key::Delete:
@@ -979,7 +1113,9 @@ namespace cerberus
 			if (ImGui::BeginMenu("Window"))
 			{
 				if (ImGui::MenuItem("Maximize Viewport", "F11"))
+				{
 					m_IsViewportMaximized = true;
+				}
 				ImGui::Separator();
 
 				auto& panels = m_EditorPanelManager->GetPanels();
@@ -987,7 +1123,9 @@ namespace cerberus
 				{
 					auto panelIt = panels.find(panelID);
 					if (panelIt != panels.end())
+					{
 						ImGui::MenuItem(label, nullptr, &panelIt->second.IsOpen);
+					}
 				};
 
 				panelToggle("Scene Properties", "ScenePropertiesPanel");
@@ -1004,11 +1142,17 @@ namespace cerberus
 					? m_PendingRendererType
 					: m_ActiveRendererType;
 				if (ImGui::MenuItem("Forward", nullptr, selectedRenderer == SceneRendererType::Forward))
+				{
 					RequestSceneRenderer(SceneRendererType::Forward);
+				}
 				if (ImGui::MenuItem("Hybrid (GPU-driven)", nullptr, selectedRenderer == SceneRendererType::Hybrid))
+				{
 					RequestSceneRenderer(SceneRendererType::Hybrid);
+				}
 				if (ImGui::MenuItem("Path Tracer", nullptr, selectedRenderer == SceneRendererType::PathTracer))
+				{
 					RequestSceneRenderer(SceneRendererType::PathTracer);
+				}
 				ImGui::EndMenu();
 			}
 
@@ -1024,9 +1168,13 @@ namespace cerberus
 				float farClip = m_Camera.GetFarPlane();
 				ImGui::PushItemWidth(120.0f);
 				if (ImGui::DragFloat("Near Clip", &nearClip, 0.05f, 0.001f, farClip - 0.01f, "%.3f"))
+				{
 					m_Camera.SetClipPlanes(nearClip, farClip);
+				}
 				if (ImGui::DragFloat("Far Clip", &farClip, 10.0f, nearClip + 0.01f, 1000000.0f, "%.1f"))
+				{
 					m_Camera.SetClipPlanes(nearClip, farClip);
+				}
 				ImGui::PopItemWidth();
 				ImGui::EndMenu();
 			}
@@ -1080,7 +1228,9 @@ namespace cerberus
 					static_cast<uint32_t>(glm::max(viewportSize.y, 1.0f))
 				};
 				if (m_SceneRenderer)
+				{
 					m_SceneRenderer->SetViewportSize(m_RendererViewportSize.x, m_RendererViewportSize.y);
+				}
 
 				m_Camera.SetViewportSize(viewportSize.x, viewportSize.y);
 			}
@@ -1105,7 +1255,9 @@ namespace cerberus
 					ImGui::GetCursorPos().y + (viewportSize.y - imageSize.y) * 0.5f));
 			}
 			if (m_SceneRenderer)
+			{
 				ui::Image(m_SceneRenderer->GetFinalPassImage(), imageSize, { 0, 1 }, { 1, 0 });
+			}
 			const bool viewportImageHovered = ImGui::IsItemHovered();
 			const bool viewportSelectionRequested = viewportImageHovered &&
 				ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::GetDragDropPayload() == nullptr;
@@ -1123,7 +1275,9 @@ namespace cerberus
 					{
 						Ref<Scene> scene = AssetManager::GetAsset<Scene>(assetHandle);
 						if (scene)
+						{
 							OpenScene(scene);
+						}
 					}
 					else
 					{
@@ -1201,9 +1355,13 @@ namespace cerberus
 				if (Input::IsKeyPressed(Key::LeftControl))
 				{
 					if (m_GizmoType == ImGuizmo::OPERATION::ROTATE)
+					{
 						snap = { 45.f, 45.f, 45.f };
+					}
 					else
+					{
 						snap = { 0.5f, 0.5f, 0.5f }; // 0.5m for translation and scale
+					}
 				}
 
 				// deltaMatrix is this frame's incremental WORLD-space transform
@@ -1247,9 +1405,13 @@ namespace cerberus
 				ViewportRay ray;
 				ViewportHit hit;
 				if (BuildViewportRay(viewportPosition, viewportSize, ray) && RaycastScene(ray, hit))
+				{
 					SelectEntity(hit.HitEntity);
+				}
 				else
+				{
 					SelectEntities({});
+				}
 			}
 		}
 
@@ -1257,7 +1419,9 @@ namespace cerberus
 		ImGui::PopStyleVar();
 
 		if (m_IsViewportMaximized)
+		{
 			ImGui::PopStyleVar(2);
+		}
 	}
 	void EditorLayer::UI_DockSpace()
 	{
@@ -1301,7 +1465,9 @@ namespace cerberus
 		ImGui::PopStyleVar(2);
 
 		if (opt_fullscreen)
+		{
 			ImGui::PopStyleVar(2);
+		}
 
 		UI_RenderTittleBar();
 

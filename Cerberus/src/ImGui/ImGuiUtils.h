@@ -154,7 +154,9 @@ namespace cerberus::ui
             const ImU32 tint = isActive ? tintPressed : (isHovered ? tintHovered : tintNormal);
             const ImTextureID textureID = GetTextureID(image);
             if (!textureID)
+            {
                 return;
+            }
 
             ImGui::GetWindowDrawList()->AddImage(textureID, rectMin, rectMax, ImVec2(0, 0), ImVec2(1, 1), tint);
         };
@@ -206,7 +208,9 @@ namespace cerberus::ui
             const ImU32 tint = isActive ? tintPressed : (isHovered ? tintHovered : tintNormal);
             const ImTextureID textureID = GetTextureID(image);
             if (!textureID)
+            {
                 return;
+            }
 
             ImGui::GetWindowDrawList()->AddImage(textureID, rectMin, rectMax, ImVec2(0, 0), ImVec2(1, 1), tint);
         };
@@ -272,9 +276,13 @@ namespace cerberus::ui
             if (fullWidth)
             {
                 if (ImGui::GetCurrentWindow()->DC.CurrentColumns != nullptr)
+                {
                     ImGui::PushColumnsBackground();
+                }
                 else if (ImGui::GetCurrentTable() != nullptr)
+                {
                     ImGui::TablePushBackgroundChannel();
+                }
             }
 
             const float width = fullWidth ? ImGui::GetWindowWidth() : ImGui::GetContentRegionAvail().x;
@@ -286,9 +294,13 @@ namespace cerberus::ui
             if (fullWidth)
             {
                 if (ImGui::GetCurrentWindow()->DC.CurrentColumns != nullptr)
+                {
                     ImGui::PopColumnsBackground();
+                }
                 else if (ImGui::GetCurrentTable() != nullptr)
+                {
                     ImGui::TablePopBackgroundChannel();
+                }
             }
         }
     }

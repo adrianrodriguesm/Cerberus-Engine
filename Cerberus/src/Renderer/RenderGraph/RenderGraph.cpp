@@ -182,7 +182,9 @@ namespace cerberus
 		Image* ResolveBackingImage(const RenderGraph::Resource& resource)
 		{
 			if (resource.IsImage)
+			{
 				return ResourceManager::GetImage(resource.ImageHandle);
+			}
 
 			RenderTargetTexture* target = ResourceManager::GetRenderTarget(resource.RenderTarget);
 			CORE_ASSERT(target, "RenderGraph resource references an invalid render target");
@@ -245,7 +247,9 @@ namespace cerberus
 		std::string DescribeFlags(FlagsType flags, std::span<const std::pair<FlagsType, const char*>> known)
 		{
 			if (flags == 0)
+			{
 				return "None";
+			}
 
 			std::string result;
 			for (const auto& [bit, name] : known)
@@ -253,7 +257,9 @@ namespace cerberus
 				if (flags & bit)
 				{
 					if (!result.empty())
+					{
 						result += "|";
+					}
 					result += name;
 					flags &= ~bit;
 				}
@@ -263,7 +269,9 @@ namespace cerberus
 				char buffer[24];
 				snprintf(buffer, sizeof(buffer), "0x%x", static_cast<unsigned int>(flags));
 				if (!result.empty())
+				{
 					result += "|";
+				}
 				result += buffer;
 			}
 			return result;
@@ -533,19 +541,31 @@ namespace cerberus
 					const bool isWrite = IsBufferWriteAccess(access.Kind);
 
 					for (uint32_t writer : bufferWriters[resourceIndex])
+					{
 						if (writer != passIndex)
+						{
 							pass.DependsOnPasses.push_back(writer);
+						}
+					}
 					if (isWrite)
 					{
 						for (uint32_t reader : bufferReaders[resourceIndex])
+						{
 							if (reader != passIndex)
+							{
 								pass.DependsOnPasses.push_back(reader);
+							}
+						}
 					}
 
 					if (isWrite)
+					{
 						bufferWriters[resourceIndex].push_back(passIndex);
+					}
 					else
+					{
 						bufferReaders[resourceIndex].push_back(passIndex);
+					}
 					continue;
 				}
 
@@ -553,19 +573,31 @@ namespace cerberus
 				const bool isWrite = access.Kind != RGAccessKind::ReadTexture;
 
 				for (uint32_t writer : resourceWriters[resourceIndex])
+				{
 					if (writer != passIndex)
+					{
 						pass.DependsOnPasses.push_back(writer);
+					}
+				}
 				if (isWrite)
 				{
 					for (uint32_t reader : resourceReaders[resourceIndex])
+					{
 						if (reader != passIndex)
+						{
 							pass.DependsOnPasses.push_back(reader);
+						}
+					}
 				}
 
 				if (isWrite)
+				{
 					resourceWriters[resourceIndex].push_back(passIndex);
+				}
 				else
+				{
 					resourceReaders[resourceIndex].push_back(passIndex);
+				}
 			}
 		}
 
@@ -617,7 +649,9 @@ namespace cerberus
 		}
 
 		for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
+		{
 			m_Passes[passIndex].Culled = !kept[passIndex];
+		}
 
 		// Kahn's algorithm over the surviving (non-culled) passes, ties broken
 		// by registration order so passes with no cross-dependency (e.g. the
@@ -630,20 +664,28 @@ namespace cerberus
 		for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
 		{
 			if (m_Passes[passIndex].Culled)
+			{
 				continue;
+			}
 
 			std::vector<uint32_t>& deps = m_Passes[passIndex].DependsOnPasses;
 			std::sort(deps.begin(), deps.end());
 			deps.erase(std::unique(deps.begin(), deps.end()), deps.end());
 			inDegree[passIndex] = static_cast<uint32_t>(deps.size());
 			for (uint32_t dependency : deps)
+			{
 				dependents[dependency].push_back(passIndex);
+			}
 		}
 
 		std::vector<uint32_t> ready;
 		for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
+		{
 			if (!m_Passes[passIndex].Culled && inDegree[passIndex] == 0)
+			{
 				ready.push_back(passIndex);
+			}
+		}
 
 		m_ExecutionOrder.clear();
 		m_ExecutionOrder.reserve(passCount);
@@ -657,7 +699,9 @@ namespace cerberus
 			for (uint32_t dependent : dependents[passIndex])
 			{
 				if (--inDegree[dependent] == 0)
+				{
 					ready.push_back(dependent);
+				}
 			}
 		}
 
@@ -682,7 +726,9 @@ namespace cerberus
 				for (const RGResourceAccess& access : m_Passes[passIndex].Accesses)
 				{
 					if (access.Kind == RGAccessKind::WriteColorAttachment || access.Kind == RGAccessKind::WriteDepthAttachment)
+					{
 						signature.push_back(access.Resource.Index);
+					}
 				}
 				std::sort(signature.begin(), signature.end());
 				return signature;
@@ -693,11 +739,15 @@ namespace cerberus
 				const uint32_t passIndex = m_ExecutionOrder[orderIndex];
 				const uint32_t previousPassIndex = m_ExecutionOrder[orderIndex - 1];
 				if (m_Passes[passIndex].Type != Pass::Type::Graphics || m_Passes[previousPassIndex].Type != Pass::Type::Graphics)
+				{
 					continue;
+				}
 
 				const std::vector<uint32_t> signature = attachmentSignature(passIndex);
 				if (!signature.empty() && signature == attachmentSignature(previousPassIndex))
+				{
 					m_Passes[passIndex].MergesWithPrevious = true;
+				}
 			}
 		}
 
@@ -712,11 +762,15 @@ namespace cerberus
 		};
 		std::vector<ResourceCompileState> state(m_Resources.size());
 		for (uint32_t resourceIndex = 0; resourceIndex < m_Resources.size(); ++resourceIndex)
+		{
 			state[resourceIndex].Access = m_Resources[resourceIndex].InitialState;
+		}
 
 		std::vector<RGAccessState> bufferState(m_BufferResources.size());
 		for (uint32_t bufferIndex = 0; bufferIndex < m_BufferResources.size(); ++bufferIndex)
+		{
 			bufferState[bufferIndex] = m_BufferResources[bufferIndex].InitialState;
+		}
 
 		for (uint32_t passIndex : m_ExecutionOrder)
 		{
@@ -755,9 +809,13 @@ namespace cerberus
 		{
 			Resource& resource = m_Resources[resourceIndex];
 			if (resource.IsImage || !resource.IsShaderResource || !state[resourceIndex].WasAccessed)
+			{
 				continue;
+			}
 			if (state[resourceIndex].IsShaderReadable)
+			{
 				continue;
+			}
 
 			resource.NeedsExportTransition = true;
 			resource.FinalState = state[resourceIndex].Access;
@@ -778,7 +836,9 @@ namespace cerberus
 
 		RendererFrameStatistics localStatistics{};
 		if (!statistics)
+		{
 			statistics = &localStatistics;
+		}
 		for (Pass& pass : m_Passes)
 		{
 			pass.DrawCallCount = 0;
@@ -801,16 +861,22 @@ namespace cerberus
 		{
 			uint32_t groupEnd = orderIndex + 1;
 			while (groupEnd < m_ExecutionOrder.size() && m_Passes[m_ExecutionOrder[groupEnd]].MergesWithPrevious)
+			{
 				++groupEnd;
+			}
 
 			for (uint32_t member = orderIndex; member < groupEnd; ++member)
 			{
 				for (const RGResourceAccess& access : m_Passes[m_ExecutionOrder[member]].Accesses)
 				{
 					if (IsBufferAccessKind(access.Kind))
+					{
 						InsertBufferBarrier(m_BufferResources[access.BufferResource.Index], access, graphics);
+					}
 					else
+					{
 						InsertBarrier(m_Resources[access.Resource.Index], access, graphics);
+					}
 				}
 			}
 
@@ -840,17 +906,25 @@ namespace cerberus
 							auto existing = std::find_if(renderingInfo.ColorAttachments.begin(), renderingInfo.ColorAttachments.end(),
 								[&](const RenderingAttachmentInfo& info) { return info.Target == resource.RenderTarget; });
 							if (existing == renderingInfo.ColorAttachments.end())
+							{
 								renderingInfo.ColorAttachments.push_back({ resource.RenderTarget, access.LoadOp, access.StoreOp });
+							}
 							else
+							{
 								existing->StoreOp = access.StoreOp;
+							}
 						}
 						else if (access.Kind == RGAccessKind::WriteDepthAttachment)
 						{
 							const Resource& resource = m_Resources[access.Resource.Index];
 							if (!renderingInfo.DepthAttachment.has_value())
+							{
 								renderingInfo.DepthAttachment = RenderingAttachmentInfo{ resource.RenderTarget, access.LoadOp, access.StoreOp };
+							}
 							else
+							{
 								renderingInfo.DepthAttachment->StoreOp = access.StoreOp;
+							}
 						}
 					}
 				}
@@ -923,13 +997,21 @@ namespace cerberus
 				// this group always has exactly one member.
 				Pass& pass = m_Passes[m_ExecutionOrder[orderIndex]];
 				if (profilingEnabled)
+				{
 					pass.GPUTimeQueryID = commandBuffer.BeginTimestampQueryRenderThread();
+				}
 				if (pass.Type == Pass::Type::Compute)
+				{
 					pass.ComputeExecute(compute);
+				}
 				else
+				{
 					pass.RayTracingExecute(rayTracing);
+				}
 				if (profilingEnabled)
+				{
 					commandBuffer.EndTimestampQueryRenderThread(pass.GPUTimeQueryID);
+				}
 			}
 
 			orderIndex = groupEnd;
@@ -938,7 +1020,9 @@ namespace cerberus
 		for (const Resource& resource : m_Resources)
 		{
 			if (!resource.NeedsExportTransition)
+			{
 				continue;
+			}
 
 			Image* image = ResolveBackingImage(resource);
 			CORE_ASSERT(image, "RenderGraph export resource has no backing image");
@@ -988,7 +1072,9 @@ namespace cerberus
 	void RenderGraph::OnImGuiRender(CommandBuffer& commandBuffer)
 	{
 		if (!ui::PropertyGridHeader("RenderGraph", true))
+		{
 			return;
+		}
 
 		// Takes effect on the next Compile() (this frame's pass list below is
 		// still the one compiled with whatever these were set to last frame).
@@ -1007,7 +1093,9 @@ namespace cerberus
 		const std::span<const RGPassTiming> passTimings = GetPassTimings(commandBuffer);
 		ImGui::TextDisabled("Draw calls (?)");
 		if (ImGui::IsItemHovered())
+		{
 			ImGui::SetTooltip("CPU draw submissions from the latest graph execution.\nAn indirect call can contain multiple draws.");
+		}
 
 		if (ImGui::BeginTable("RenderGraphPasses", 7, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
 		{
@@ -1042,9 +1130,13 @@ namespace cerberus
 				ImGui::Text("%u", pass.MaskedDrawCallCount);
 				ImGui::TableNextColumn();
 				if (pass.GPUTimeQueryID != InvalidQueryID)
+				{
 					ImGui::Text("%.3f ms", timing.GPUTimeMs);
+				}
 				else
+				{
 					ImGui::TextUnformatted("-");
+				}
 			}
 			ImGui::EndTable();
 		}
@@ -1058,7 +1150,9 @@ namespace cerberus
 		{
 			const Pass& pass = m_Passes[passIndex];
 			if (!ImGui::TreeNode(reinterpret_cast<void*>(static_cast<intptr_t>(passIndex)), "%s", pass.Name.c_str()))
+			{
 				continue;
+			}
 
 			for (const RGResourceAccess& access : pass.Accesses)
 			{
@@ -1082,7 +1176,9 @@ namespace cerberus
 			for (const Pass& pass : m_Passes)
 			{
 				if (pass.Culled)
+				{
 					ImGui::BulletText("%s", pass.Name.c_str());
+				}
 			}
 		}
 

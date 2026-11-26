@@ -109,8 +109,14 @@ namespace cerberus
 			switch (state)
 			{
 			case State::SlashOC:
-				if (*first == '/') state = State::SingleLineComment;
-				else if (*first == '*') state = State::MultiLineComment;
+				if (*first == '/')
+				{
+					state = State::SingleLineComment;
+				}
+				else if (*first == '*')
+				{
+					state = State::MultiLineComment;
+				}
 				else
 				{
 					state = State::NotAComment;
@@ -119,12 +125,24 @@ namespace cerberus
 				}
 				break;
 			case State::StarIC:
-				if (*first == '/') state = State::NotAComment;
-				else state = State::MultiLineComment;
+				if (*first == '/')
+				{
+					state = State::NotAComment;
+				}
+				else
+				{
+					state = State::MultiLineComment;
+				}
 				break;
 			case State::NotAComment:
-				if (*first == '/') state = State::SlashOC;
-				else *out++ = *first;
+				if (*first == '/')
+				{
+					state = State::SlashOC;
+				}
+				else
+				{
+					*out++ = *first;
+				}
 				break;
 			case State::SingleLineComment:
 				if (*first == '\n')
@@ -134,8 +152,14 @@ namespace cerberus
 				}
 				break;
 			case State::MultiLineComment:
-				if (*first == '*') state = State::StarIC;
-				else if (*first == '\n') *out++ = '\n';
+				if (*first == '*')
+				{
+					state = State::StarIC;
+				}
+				else if (*first == '\n')
+				{
+					*out++ = '\n';
+				}
 				break;
 			}
 			++first;
@@ -144,28 +168,76 @@ namespace cerberus
 
 	inline static VkShaderStageFlagBits StageToVKShaderStage(const std::string_view stage)
 	{
-		if (stage == "vertex")						return VK_SHADER_STAGE_VERTEX_BIT;
-		if (stage == "fragment" || stage == "pixel")	return VK_SHADER_STAGE_FRAGMENT_BIT;
-		if (stage == "comp")						return VK_SHADER_STAGE_COMPUTE_BIT;
-		if (stage == "rayGen")						return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
-		if (stage == "closestHit")                   return VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
-		if (stage == "anyHit")						return VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
-		if (stage == "missHit")                      return VK_SHADER_STAGE_MISS_BIT_KHR;
-		if (stage == "intersection")                 return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
+		if (stage == "vertex")
+		{
+			return VK_SHADER_STAGE_VERTEX_BIT;
+		}
+		if (stage == "fragment" || stage == "pixel")
+		{
+			return VK_SHADER_STAGE_FRAGMENT_BIT;
+		}
+		if (stage == "comp")
+		{
+			return VK_SHADER_STAGE_COMPUTE_BIT;
+		}
+		if (stage == "rayGen")
+		{
+			return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+		}
+		if (stage == "closestHit")
+		{
+			return VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+		}
+		if (stage == "anyHit")
+		{
+			return VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
+		}
+		if (stage == "missHit")
+		{
+			return VK_SHADER_STAGE_MISS_BIT_KHR;
+		}
+		if (stage == "intersection")
+		{
+			return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
+		}
 
 		return VK_SHADER_STAGE_ALL;
 	}
 
 	inline static std::string_view StageToShaderMacro(const std::string_view stage)
 	{
-		if (stage == "vertex")					return "__VERTEX_STAGE__";
-		if (stage == "fragment")				return "__FRAGMENT_STAGE__";
-		if (stage == "comp")					return "__COMPUTE_STAGE__";
-		if (stage == "rayGen")					return "__RAY_GEN_STAGE__";
-		if (stage == "closestHit")               return "__CLOSEST_HIT_STAGE__";
-		if (stage == "anyHit")					return "__ANY_HIT_STAGE__";
-		if (stage == "missHit")                  return "__MISS_HIT_STAGE__";
-		if (stage == "intersection")             return "__INTERSECTION_STAGE__";
+		if (stage == "vertex")
+		{
+			return "__VERTEX_STAGE__";
+		}
+		if (stage == "fragment")
+		{
+			return "__FRAGMENT_STAGE__";
+		}
+		if (stage == "comp")
+		{
+			return "__COMPUTE_STAGE__";
+		}
+		if (stage == "rayGen")
+		{
+			return "__RAY_GEN_STAGE__";
+		}
+		if (stage == "closestHit")
+		{
+			return "__CLOSEST_HIT_STAGE__";
+		}
+		if (stage == "anyHit")
+		{
+			return "__ANY_HIT_STAGE__";
+		}
+		if (stage == "missHit")
+		{
+			return "__MISS_HIT_STAGE__";
+		}
+		if (stage == "intersection")
+		{
+			return "__INTERSECTION_STAGE__";
+		}
 		return "";
 	}
 
@@ -216,15 +288,23 @@ namespace cerberus
 							}) != includeData.end();
 
 						if (isGuarded && alreadyIncluded)
+						{
 							contents.clear();
+						}
 						else if (!isGuarded && alreadyIncluded)
+						{
 							NV_CORE_WARN("\"{}\" Header does not contain a header guard (#pragma once).", fullPath);
+						}
 
 						// Add #endif
 						if (stageCount == 0)
+						{
 							contents.replace(startOfShaderStage, endOfLine - startOfShaderStage, fmt::format("#ifdef {}\r\n", StageToShaderMacro(stage)));
+						}
 						else // Add stage macro instead of stage pragma, both #endif and #ifdef must be in the same line, hence no '\n'
+						{
 							contents.replace(startOfShaderStage, endOfLine - startOfShaderStage, fmt::format("#endif\r\n#ifdef {}", StageToShaderMacro(stage)));
+						}
 
 						*(int*)&stagesInHeader |= (int)foundStage;
 						stageCount++;
@@ -254,7 +334,9 @@ namespace cerberus
 			startOfShaderStage = contents.find('#', startOfShaderStage + 1);
 		}
 		if (stageCount)
+		{
 			contents.append("\n#endif");
+		}
 		else
 		{
 			const bool alreadyIncluded = std::find_if(includeData.begin(), includeData.end(), [fullPath](const IncludeData& data)
@@ -262,9 +344,13 @@ namespace cerberus
 					return data.IncludedFilePath == fullPath;
 				}) != includeData.end();
 			if (isGuarded && alreadyIncluded)
+			{
 				contents.clear();
+			}
 			else if (!isGuarded && alreadyIncluded)
+			{
 				NV_CORE_WARN("\"{}\" Header does not contain a header guard (#pragma once)", fullPath);
+			}
 		}
 
 
@@ -303,7 +389,9 @@ namespace cerberus
 		{
 			source = ReadFileAndSkipBOM(requestedFullPath);
 			if (source.empty())
+			{
 				CORE_ASSERT(false, fmt::format("Failed to load included file: {} in {}.", requestedFullPath.string(), requestingPath.string()));
+			}
 			sourceHash = GenerateFNVHash(source.c_str());
 
 			// Can clear "source" in case it has already been included in this stage and is guarded.

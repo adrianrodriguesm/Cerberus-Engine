@@ -27,7 +27,9 @@ namespace cerberus
 		for (uint32_t materialSlot = 0; materialSlot < materialAssets.size(); materialSlot++)
 		{
 			if (!materialAssets[materialSlot] || !materialAssets[materialSlot]->Handle)
+			{
 				continue;
+			}
 
 			out << YAML::BeginMap;
 			out << YAML::Key << "MaterialSlot" << YAML::Value << materialSlot;
@@ -49,14 +51,18 @@ namespace cerberus
 		// Verify if it is a valid filepath
 		std::ifstream stream(metafilepath);
 		if (!stream)
+		{
 			return MeshSourceProperties();
+		}
 		
 		std::stringstream strStream;
 		strStream << stream.rdbuf();
 
 		YAML::Node data = YAML::Load(strStream.str());
 		if(!data["MeshSourceImporter"])
+		{
 			return MeshSourceProperties();
+		}
 
 		const YAML::Node importerNode = data["MeshSourceImporter"];
 		MeshSourceProperties meshSourceProp;
@@ -69,7 +75,9 @@ namespace cerberus
 			// true there, matching the aiProcess_OptimizeMeshes-always-on behavior
 			// those imports already happened with.
 			if (importerNode["OptimizeMeshes"])
+			{
 				meshSourceProp.OptimizeMeshes = importerNode["OptimizeMeshes"].as<bool>();
+			}
 
 			const YAML::Node materials = importerNode["Materials"];
 			if (materials && materials.IsSequence())
@@ -77,12 +85,16 @@ namespace cerberus
 				for (const auto& material : materials)
 				{
 					if (!material["MaterialSlot"] || !material["MaterialHandle"])
+					{
 						continue;
+					}
 
 					const uint32_t materialSlot = material["MaterialSlot"].as<uint32_t>();
 					const AssetHandle materialHandle = material["MaterialHandle"].as<uint64_t>();
 					if (materialHandle)
+					{
 						meshSourceProp.MaterialSlots[materialSlot] = materialHandle;
+					}
 				}
 			}
 		}
@@ -93,12 +105,16 @@ namespace cerberus
 			for (const auto& submesh : importerNode)
 			{
 				if (!submesh["SubmeshIndex"] || !submesh["MaterialHandle"])
+				{
 					continue;
+				}
 
 				const uint32_t submeshIndex = submesh["SubmeshIndex"].as<uint32_t>();
 				const AssetHandle materialHandle = submesh["MaterialHandle"].as<uint64_t>();
 				if (materialHandle)
+				{
 					meshSourceProp.SubmeshMaterials[submeshIndex] = materialHandle;
+				}
 			}
 		}
 
@@ -136,7 +152,9 @@ namespace cerberus
 		std::ofstream fout(serializePath);
 		CORE_ASSERT(fout.good(), "Invalid Path");
 		if (fout.good())
+		{
 			fout << out.c_str();
+		}
 	}
 	bool MeshSerializer::TryToLoadData(const AssetMetadata& metadata, Ref<Asset>& asset)
 	{
@@ -148,11 +166,15 @@ namespace cerberus
 
 		YAML::Node data = YAML::Load(strStream.str());
 		if (!data["Mesh"])
+		{
 			return false;
+		}
 
 		YAML::Node rootNode = data["Mesh"];
 		if (!rootNode["MeshSource"])
+		{
 			return false;
+		}
 
 		AssetHandle meshSourceHandle = 0;
 		meshSourceHandle = rootNode["MeshSource"].as<uint64_t>();
@@ -181,7 +203,9 @@ namespace cerberus
 			out << YAML::Key << "Parent" << YAML::Value << (uint64_t)relationship.Parent;
 			out << YAML::Key << "Children" << YAML::Value << YAML::BeginSeq;
 			for (UUID childID : relationship.Children)
+			{
 				out << (uint64_t)childID;
+			}
 			out << YAML::EndSeq;
 			out << YAML::EndMap; // RelationshipComponent
 		}
@@ -227,7 +251,9 @@ namespace cerberus
 			auto& meshComponent = entity.GetComponent<MeshComponent>();
 			out << YAML::Key << "AssetHandle" << YAML::Value << meshComponent.MeshHandle;
 			if (meshComponent.SubmeshIndex != -1)
+			{
 				out << YAML::Key << "SubmeshIndex" << YAML::Value << meshComponent.SubmeshIndex;
+			}
 			auto materialTable = meshComponent.MaterialTable;
 			if (materialTable->GetMaterialCount() > 0)
 			{
@@ -241,7 +267,9 @@ namespace cerberus
 						const AssetHandle sourceHandle = materialTable->GetMaterial(i);
 						Ref<MaterialAsset> material = AssetManager::GetAsset<MaterialAsset>(sourceHandle);
 						if (material && material != defaultMaterial)
+						{
 							handle = material->Handle;
+						}
 					}
 					out << YAML::Key << i << YAML::Value << handle;
 
@@ -299,7 +327,9 @@ namespace cerberus
 		{
 			Entity entity = { entityID, scene.get() };
 			if (!entity)
+			{
 				return;
+			}
 
 			SerializeEntity(out, entity);
 		});
@@ -308,7 +338,9 @@ namespace cerberus
 
 		std::error_code directoryError;
 		if (filepath.has_parent_path())
+		{
 			std::filesystem::create_directories(filepath.parent_path(), directoryError);
+		}
 		if (directoryError)
 		{
 			NV_CORE_ERROR("Cannot create scene directory '{0}': {1}",
@@ -339,12 +371,16 @@ namespace cerberus
 		const std::filesystem::path filepath = FileSystem::ResolveProjectPath(metadata.FilePath);
 		YAML::Node data = YAML::LoadFile(filepath.string());
 		if (!data["Scene"])
+		{
 			return false;
+		}
 
 		std::string sceneName = data["Scene"].as<std::string>();
 		Ref<Scene> scene = CreateRef<Scene>(sceneName);
 		if (data["Renderer"])
+		{
 			scene->m_RendererType = SceneRendererTypeFromString(data["Renderer"].as<std::string>());
+		}
 
 		if (auto editorCamera = data["EditorCamera"])
 		{
@@ -366,7 +402,9 @@ namespace cerberus
 				std::string name;
 				auto tagComponent = entity["TagComponent"];
 				if (tagComponent)
+				{
 					name = tagComponent["Tag"].as<std::string>();
+				}
 
 				NV_CORE_TRACE("Deserialized entity with ID = {0}, name = {1}", uuid, name);
 
@@ -381,10 +419,16 @@ namespace cerberus
 				{
 					auto& rc = deserializedEntity.GetComponent<RelationshipComponent>();
 					if (relationshipComponent["Parent"])
+					{
 						rc.Parent = UUID(relationshipComponent["Parent"].as<uint64_t>());
+					}
 					if (relationshipComponent["Children"])
+					{
 						for (auto childNode : relationshipComponent["Children"])
+						{
 							rc.Children.push_back(UUID(childNode.as<uint64_t>()));
+						}
+					}
 				}
 
 				auto transformComponent = entity["TransformComponent"];
@@ -412,9 +456,13 @@ namespace cerberus
 							uint32_t index = materialEntry.first.as<uint32_t>();
 							AssetHandle materialAssetHandle = materialEntry.second.as<AssetHandle>();
 							if (materialAssetHandle && AssetManager::IsAssetHandleValid(materialAssetHandle))
+							{
 								mc.MaterialTable->SetMaterial(index, materialAssetHandle);
+							}
 							else
+							{
 								mc.MaterialTable->SetMaterial(index, 0);
+							}
 						}
 					}
 
@@ -432,10 +480,14 @@ namespace cerberus
 						? assetHandle
 						: AssetHandle(0);
 					if (skyLightComponent["Intensity"])
+					{
 						slc.Intensity = skyLightComponent["Intensity"].as<float>();
+					}
 
 					if (skyLightComponent["SampleLOD"])
+					{
 						slc.SampleLOD = skyLightComponent["SampleLOD"].as<uint32_t>();
+					}
 				}
 
 				auto directionalLightComponent = entity["DirectionalLightComponent"];
@@ -443,10 +495,14 @@ namespace cerberus
 				{
 					auto& dlc = deserializedEntity.AddComponent<DirectionalLightComponent>();
 					if (directionalLightComponent["Intensity"])
+					{
 						dlc.Intensity = directionalLightComponent["Intensity"].as<float>();
+					}
 
 					if (directionalLightComponent["Radiance"])
+					{
 						dlc.Radiance = directionalLightComponent["Radiance"].as<glm::vec3>();
+					}
 				}
 			}
 		}
@@ -464,7 +520,9 @@ namespace cerberus
 
 		Ref<EnvironmentMap> environment = Renderer::CreateEnvironmentMap(filepath.string());
 		if (!environment)
+		{
 			return false;
+		}
 
 		environment->Handle = metadata.Handle;
 		asset = environment;
@@ -514,61 +572,95 @@ namespace cerberus
 		const auto& filepath = metadata.FilePath.string();
 		YAML::Node data = YAML::LoadFile(filepath);
 		if (!data["Material"])
+		{
 			return false;
+		}
 
 		Ref<MaterialAsset> material = CreateRef<MaterialAsset>(metadata.FilePath.stem().string());
 		YAML::Node rootNode = data["Material"];
 		if (rootNode["AlphaMode"])
+		{
 			material->SetAlphaMode(rootNode["AlphaMode"].as<std::string>() == "Masked" ? AlphaMode::Masked : AlphaMode::Opaque);
+		}
 		if (rootNode["AlphaCutoff"])
+		{
 			material->SetAlphaCutoff(rootNode["AlphaCutoff"].as<float>());
+		}
 		if (rootNode["TwoSided"])
+		{
 			material->SetTwoSided(rootNode["TwoSided"].as<bool>());
+		}
 		material->SetAlphaPropertiesImported(rootNode["AlphaPropertiesImported"]
 			? rootNode["AlphaPropertiesImported"].as<bool>() : bool(rootNode["AlphaMode"]));
 		if (rootNode["OpacityMapHandle"])
+		{
 			material->SetOpacityMap(rootNode["OpacityMapHandle"].as<uint64_t>());
+		}
 
 		if (rootNode["AlbedoColor"])
+		{
 			material->SetAlbedoColor(rootNode["AlbedoColor"].as<glm::vec3>());
+		}
 
 		if (rootNode["Metalness"])
+		{
 			material->SetMetalness(rootNode["Metalness"].as<float>());
+		}
 
 		if (rootNode["Roughness"])
+		{
 			material->SetRoughness(rootNode["Roughness"].as<float>());
+		}
 
 		if (rootNode["Emission"])
+		{
 			material->SetEmission(rootNode["Emission"].as<float>());
+		}
 
 		// Absent on every material serialized before these existed -- default
 		// false there, matching the unpacked/stored-Z behavior they already render with.
 		if (rootNode["PackedSpecularGB"])
+		{
 			material->SetPackedSpecularGB(rootNode["PackedSpecularGB"].as<bool>());
+		}
 
 		if (rootNode["ReconstructNormalZ"])
+		{
 			material->SetReconstructNormalZ(rootNode["ReconstructNormalZ"].as<bool>());
+		}
 
 		if (rootNode["AlbedoMapHandle"])
+		{
 			material->SetAlbedoMap((AssetHandle)rootNode["AlbedoMapHandle"].as<uint64_t>());
+		}
 
 		if (rootNode["NormalMapHandle"])
+		{
 			material->SetNormalMap((AssetHandle)rootNode["NormalMapHandle"].as<uint64_t>());
+		}
 
 		if (rootNode["MetalnessMapHandle"])
+		{
 			material->SetMetalnessMap((AssetHandle)rootNode["MetalnessMapHandle"].as<uint64_t>());
+		}
 
 		if (rootNode["RoughnessMapHandle"])
+		{
 			material->SetRoughnessMap((AssetHandle)rootNode["RoughnessMapHandle"].as<uint64_t>());
+		}
 
 		if (rootNode["EmissiveMapHandle"])
+		{
 			material->SetEmissiveMap((AssetHandle)rootNode["EmissiveMapHandle"].as<uint64_t>());
+		}
 
 		// SetNormalMap enables normal sampling for newly assigned textures. Restore
 		// the serialized user toggle afterwards so a present-but-disabled normal map
 		// remains disabled across save/load.
 		if (rootNode["UseNormalMap"])
+		{
 			material->SetUseNormalMap(rootNode["UseNormalMap"].as<bool>());
+		}
 
 		material->Handle = metadata.Handle;
 		asset = material;
@@ -606,14 +698,18 @@ namespace cerberus
 		// Verify if it is a valid filepath
 		std::ifstream stream(metafilepath);
 		if (!stream || !FileSystem::Exists(metafilepath))
+		{
 			return TextureProperties();
+		}
 
 		std::stringstream strStream;
 		strStream << stream.rdbuf();
 
 		YAML::Node data = YAML::Load(strStream.str());
 		if (!data["TextureImporter"])
+		{
 			return TextureProperties();
+		}
 
 		YAML::Node rootNode = data["TextureImporter"];
 		TextureProperties properties;

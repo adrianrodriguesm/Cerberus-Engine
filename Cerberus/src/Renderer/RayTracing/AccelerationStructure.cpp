@@ -322,7 +322,9 @@ namespace cerberus
 		{
 			VkDeviceSize compactSize = 0;
 			for (uint32_t i = 0; i < buildAs.size(); i++)
+			{
 				compactSize += buildAs[i].SizeInfo.accelerationStructureSize;
+			}
 		
 			AS_LOG_INFO(" Ray Tracing BLAS: reducing from: {0} to: {1} => Reduction of {2} ({3}% smaller) \n", asTotalSize, compactSize,
 				asTotalSize - compactSize, (asTotalSize - compactSize) / float(asTotalSize) * 100.f);
@@ -426,7 +428,9 @@ namespace cerberus
 		VkDevice device = RendererContext::GetCurrentVulkanDevice();
 		// For querying the compaction size
 		if (queryPool)  
+		{
 			vkResetQueryPool(device, queryPool, 0, static_cast<uint32_t>(indices.size()));
+		}
 		uint32_t queryCnt{ 0 };
 
 		for (const auto& idx : indices)

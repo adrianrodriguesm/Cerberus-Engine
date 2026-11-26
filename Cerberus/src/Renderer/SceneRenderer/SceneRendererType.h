@@ -30,9 +30,13 @@ namespace cerberus
 	inline constexpr SceneRendererType SceneRendererTypeFromString(std::string_view type)
 	{
 		if (type == "Forward")
+		{
 			return SceneRendererType::Forward;
+		}
 		if (type == "Hybrid")
+		{
 			return SceneRendererType::Hybrid;
+		}
 		return SceneRendererType::PathTracer;
 	}
 }

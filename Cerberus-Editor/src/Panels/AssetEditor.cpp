@@ -15,17 +15,23 @@ namespace cerberus
 	void AssetEditorPanel::OnImGuiRender()
 	{
 		if (!m_IsOpen)
+		{
 			return;
+		}
 
 		bool wasOpen = m_IsOpen;
 		ImGui::SetNextWindowSizeConstraints({ 200, 400 }, { 2000, 2000 });
 		const bool shouldRender = ImGui::Begin(m_Title.c_str(), &m_IsOpen);
 		if (shouldRender)
+		{
 			Render();
+		}
 		ImGui::End();
 
 		if (!m_IsOpen && wasOpen)
+		{
 			OnClose();
+		}
 	}
 
 	void AssetEditorManager::Init()
@@ -37,7 +43,9 @@ namespace cerberus
 	void AssetEditorManager::Shutdown()
 	{
 		for (auto& [assetType, panel] : s_AssetEditorPanels)
+		{
 			panel->Shutdown();
+		}
 
 		s_AssetEditorPanels.clear();
 		s_AssetModifiedCallback = nullptr;
@@ -46,17 +54,23 @@ namespace cerberus
 	void AssetEditorManager::OnImGuiRender()
 	{
 		for (auto& [assetType, panel] : s_AssetEditorPanels)
+		{
 			panel->OnImGuiRender();
+		}
 	}
 
 	void AssetEditorManager::OpenEditor(const Ref<Asset>& asset)
 	{
 		if (!asset)
+		{
 			return;
+		}
 
 		AssetType assetType = asset->GetAssetType();
 		if (s_AssetEditorPanels.find(assetType) == s_AssetEditorPanels.end())
+		{
 			return;
+		}
 
 		s_AssetEditorPanels[assetType]->SetAsset(asset);
 		s_AssetEditorPanels[assetType]->SetOpen(true);
@@ -71,6 +85,8 @@ namespace cerberus
 	void AssetEditorManager::NotifyAssetModified(const Ref<Asset>& asset)
 	{
 		if (asset && s_AssetModifiedCallback)
+		{
 			s_AssetModifiedCallback(asset);
+		}
 	}
 }
