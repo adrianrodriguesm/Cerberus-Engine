@@ -225,7 +225,12 @@ namespace cerberus
 			return;
 		}
 
-		const uint32_t byteSize = viewCount * RasterBucketCount * static_cast<uint32_t>(sizeof(uint32_t));
+		// Two regions back to back: visible-instance counters (what
+		// DrawIndexedIndirectCount's countBuffer reads, see GetCountByteOffset)
+		// followed by visible-triangle counters (readback-only, see
+		// ReadVisibleCounts) -- same [view * RasterBucketCount + bucket]
+		// indexing in both.
+		const uint32_t byteSize = viewCount * RasterBucketCount * 2 * static_cast<uint32_t>(sizeof(uint32_t));
 
 		Handle<GPUBuffer>& countBuffer = m_CountBuffers[frameIndex];
 		if (countBuffer.IsValid())
@@ -273,7 +278,7 @@ namespace cerberus
 			return;
 		}
 
-		const uint32_t byteSize = viewCount * RasterBucketCount * static_cast<uint32_t>(sizeof(uint32_t));
+		const uint32_t byteSize = viewCount * RasterBucketCount * 2 * static_cast<uint32_t>(sizeof(uint32_t));
 		compute.FillBuffer(m_CountBuffers[frameIndex], 0, byteSize, 0u);
 	}
 
@@ -324,7 +329,7 @@ namespace cerberus
 			return;
 		}
 
-		const uint32_t byteSize = viewCount * RasterBucketCount * static_cast<uint32_t>(sizeof(uint32_t));
+		const uint32_t byteSize = viewCount * RasterBucketCount * 2 * static_cast<uint32_t>(sizeof(uint32_t));
 		compute.CopyBuffer(m_CountBuffers[frameIndex], m_ReadbackBuffers[frameIndex], byteSize);
 	}
 
@@ -338,11 +343,16 @@ namespace cerberus
 		GPUBuffer* readbackBuffer = ResourceManager::GetBuffer(m_ReadbackBuffers[frameIndex]);
 		CORE_ASSERT(readbackBuffer, "Invalid InstanceCull readback buffer");
 
-		const uint32_t slotCount = viewCount * RasterBucketCount;
+		const uint32_t slotCount = viewCount * RasterBucketCount * 2;
 		m_VisibleCountsScratch.resize(slotCount);
 
 		ResourceAllocator allocator("InstanceCullCountReadback");
 		uint8_t* source = allocator.MapMemory<uint8_t>(readbackBuffer->Allocation);
+		// The GPU_TO_CPU heap this buffer lives in is host-visible but not
+		// necessarily host-coherent -- without this, the CPU can read stale
+		// (typically all-zero) data here even after CopyCountsToReadback's
+		// GPU copy has already completed (see InvalidateMemory's comment).
+		allocator.InvalidateMemory(readbackBuffer->Allocation, 0, slotCount * sizeof(uint32_t));
 		std::memcpy(m_VisibleCountsScratch.data(), source, slotCount * sizeof(uint32_t));
 		allocator.UnmapMemory(readbackBuffer->Allocation);
 

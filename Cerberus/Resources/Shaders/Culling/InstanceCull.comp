@@ -16,6 +16,10 @@ layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 // mode, as the compacted write-slot allocator: atomicAdd's return value is
 // this thread's slot, and the buffer's final value after the dispatch is
 // exactly the count DrawIndexedIndirectCount and the stats readback need.
+// Immediately followed (offset Cull.ViewCount * RASTER_BUCKET_COUNT) by a
+// second, same-shaped region of visible-triangle counters -- readback-only,
+// DrawIndexedIndirectCount never touches it (see InstanceCulling.h's
+// EnsureCountCapacity/ReadVisibleCounts).
 layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
 {
     uint Values[];
@@ -81,6 +85,9 @@ void main()
         // this (view, bucket) either way -- what DrawIndexedIndirectCount and
         // the stats readback read.
         uint slot = atomicAdd(Cull.OutCounts.Values[viewIndex * RASTER_BUCKET_COUNT + bucket], 1u);
+        // Second region, same indexing -- visible-triangle counter
+        // (readback only, see CullCountBuffer's comment above).
+        atomicAdd(Cull.OutCounts.Values[Cull.ViewCount * RASTER_BUCKET_COUNT + viewIndex * RASTER_BUCKET_COUNT + bucket], instance.IndexCount / 3u);
         if (Cull.CompactMode != 0u)
         {
             uint writeIndex = Cull.BucketFirstInstance[bucket] + slot;

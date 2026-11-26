@@ -87,6 +87,14 @@ namespace cerberus
 	private:
 		enum class RunState { Idle, WarmingUp, Sampling };
 
+		// T6 step 4 (docs/tasks/T6-hybrid-gpu-instance-culling.md): Hybrid's
+		// own sweep, replacing the Direct/Indirect one below for that
+		// renderer -- all three submodes force Indirect submission (GPU
+		// culling requires it, and keeping it fixed isolates culling as the
+		// only variable; see BenchmarkPanel.cpp's StartRun). Forward is
+		// untouched and keeps sweeping Direct/Indirect via m_RunIndirectSubmission.
+		enum class HybridCullingSubmode { Off, ZeroInstance, Compact };
+
 		struct PassAccumulator
 		{
 			RGPassType Type = RGPassType::Graphics;
@@ -111,10 +119,15 @@ namespace cerberus
 			double DrawCalls = 0.0, DefaultDrawCalls = 0.0, MaskedDrawCalls = 0.0;
 			uint32_t SceneInstances = 0, SceneTriangles = 0;
 			// Mean actual geometry submitted per sampled frame for this pass --
-			// equals SceneInstances/SceneTriangles today (nothing is culled
-			// yet), but tracked separately so it stays correct once culling
-			// (weeks 2-3) makes a pass submit less than the whole scene.
+			// equals SceneInstances/SceneTriangles when nothing is culled, and
+			// (since T6 step 4) the real GPU-culled visible count when this
+			// pass ran under GPU culling -- see
+			// HybridDeferredSceneRenderer::GetSubmittedGeometry.
 			double SubmittedInstances = 0.0, SubmittedTriangles = 0.0;
+			// T6 step 4: "Off" / "GPU" and ""/"ZeroInstance"/"Compact" for a
+			// Hybrid run, empty for Forward/PathTracer (culling doesn't apply).
+			std::string Culling;
+			std::string Compaction;
 		};
 
 		std::filesystem::path GetSidecarPath() const;
@@ -126,6 +139,8 @@ namespace cerberus
 		void FinishRun();
 		void RestoreRunSettings();
 		const char* CurrentModeName() const;
+		const char* CurrentCullingName() const;
+		const char* CurrentCompactionName() const;
 		void WriteCSV();
 
 	private:
@@ -150,6 +165,12 @@ namespace cerberus
 		bool m_PreRunProfilerEnabled = false;
 		bool m_PreRunIndirectSubmission = false;
 		bool m_RunIndirectSubmission = false;
+		// T6 step 4: Hybrid-only sweep state, parallel to m_RunIndirectSubmission
+		// above (Forward's own sweep) -- see HybridCullingSubmode's comment.
+		HybridCullingSubmode m_HybridCullingSubmode = HybridCullingSubmode::Off;
+		bool m_PreRunGPUCulling = false;
+		bool m_PreRunCompactMode = false;
+		bool m_PreRunFreezeCullingView = false;
 		// Non-owning; resolved once in StartRun() and reused for the run's
 		// duration instead of re-casting m_ActiveSceneRenderer at every site.
 		// Exactly one of these two is non-null for a Forward/Hybrid run (both

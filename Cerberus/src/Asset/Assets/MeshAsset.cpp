@@ -41,7 +41,22 @@ namespace cerberus
 			aiProcess_CalcTangentSpace |        // Create binormals/tangents just in case
 			aiProcess_Triangulate |             // Make sure we're triangles
 			aiProcess_SortByPType |             // Split meshes by primitive type
-			aiProcess_GenNormals |              // Make sure we have legit normals
+			// Only runs when the source has no normals of its own -- every real
+			// authored asset here (FBX/glTF/OBJ) already ships its own, so this
+			// only ever fires for a handful of raw scan PLYs with nothing but
+			// vertex positions (Stanford Bunny/Dragon/Happy Buddha). The plain
+			// (flat/faceted) variant computes one normal PER FACE, which forces
+			// every shared vertex to be split into a separate copy per adjacent
+			// face -- aiProcess_JoinIdenticalVertices can't undo that afterward,
+			// since each copy now legitimately has a different normal. For
+			// dragon_vrip.ply that alone inflates 437,645 vertices to ~2.6M,
+			// which overran the GeometryPool budget and crashed the editor
+			// outright when added to the Bistro scene. Smooth normals compute
+			// one averaged normal per original vertex instead, so a source
+			// missing normals altogether -- exactly the organic scanned
+			// surfaces this applies to -- gets a reasonable fallback without
+			// multiplying its vertex count.
+			aiProcess_GenSmoothNormals |
 			aiProcess_GenUVCoords |             // Convert UVs if required
 			aiProcess_JoinIdenticalVertices |
 			aiProcess_ValidateDataStructure;    // Validation

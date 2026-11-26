@@ -63,6 +63,20 @@ namespace cerberus
 		void SetIndirectSubmission(bool enabled) { m_UseIndirectSubmission = enabled; }
 		void LockSubmissionForBenchmark(bool locked) { m_SubmissionLockedForBenchmark = locked; }
 
+		// T6 step 4 (docs/tasks/T6-hybrid-gpu-instance-culling.md): the
+		// benchmark's culling/compaction sweep drives these the same way it
+		// already drives SetIndirectSubmission above.
+		bool UsesGPUCulling() const { return m_UseGPUCulling; }
+		void SetGPUCulling(bool enabled) { m_UseGPUCulling = enabled; }
+		bool UsesCompactMode() const { return m_UseCompactMode; }
+		void SetCompactMode(bool compact) { m_UseCompactMode = compact; }
+		// A frozen culling view tests against a stale frustum from whatever
+		// camera was active when it was frozen -- the benchmark must force
+		// this off for the run's duration (see BenchmarkPanel::StartRun) or
+		// GPU culling would run against the wrong camera entirely.
+		bool IsCullingViewFrozen() const { return m_FreezeCullingView; }
+		void SetFreezeCullingView(bool frozen) { m_FreezeCullingView = frozen; }
+
 	private:
 		void CreateRasterResources();
 		void DestroyRasterResources();
@@ -73,6 +87,17 @@ namespace cerberus
 		void UpdateTextureTable();
 		void UpdateEnvironmentBindings();
 		void UpdateCompositeBindings();
+
+		// Real visible-instance/-triangle counts for (view, bucket) from the
+		// last completed InstanceCull readback (m_CullStatsCache), so
+		// RecordSubmittedGeometry (-> the benchmark CSV's submitted_instances/
+		// submitted_triangles columns) reflects what GPU culling actually let
+		// through instead of the full CPU-known bucket range. Falls back to
+		// that range when GPU culling is off or hasn't produced a readback
+		// yet (the first FrameCount frames).
+		void GetSubmittedGeometry(
+			bool useGPUCulling, uint32_t view, uint32_t bucket, const RasterDrawRange& range,
+			uint32_t& outInstances, uint32_t& outTriangles) const;
 
 	private:
 		struct CameraUB

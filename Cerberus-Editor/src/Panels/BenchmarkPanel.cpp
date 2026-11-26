@@ -284,6 +284,7 @@ namespace cerberus
 		m_EffectiveWarmupFrames = std::max(m_WarmupFrames, Renderer::GetRendererConfig().FramesInFlight + 1u);
 		m_SampleFrames = std::max(m_SampleFrames, 1u);
 		m_RunIndirectSubmission = false;
+		m_HybridCullingSubmode = HybridCullingSubmode::Off;
 		m_ActiveForwardRenderer = dynamic_cast<ForwardSceneRenderer*>(m_ActiveSceneRenderer);
 		m_ActiveHybridRenderer = dynamic_cast<HybridDeferredSceneRenderer*>(m_ActiveSceneRenderer);
 		if (m_ActiveForwardRenderer)
@@ -294,9 +295,27 @@ namespace cerberus
 		}
 		else if (m_ActiveHybridRenderer)
 		{
+			// T6 step 4: sweeps {Off, GPU-ZeroInstance, GPU-Compact} instead
+			// of Direct/Indirect (docs/tasks/T6-...) -- Indirect submission is
+			// forced on for the whole sweep (GPU culling requires it; Off
+			// stays Indirect too so culling is the only variable that changes
+			// between submodes).
 			m_PreRunIndirectSubmission = m_ActiveHybridRenderer->UsesIndirectSubmission();
-			m_ActiveHybridRenderer->SetIndirectSubmission(false);
+			m_PreRunGPUCulling = m_ActiveHybridRenderer->UsesGPUCulling();
+			m_PreRunCompactMode = m_ActiveHybridRenderer->UsesCompactMode();
+			m_PreRunFreezeCullingView = m_ActiveHybridRenderer->IsCullingViewFrozen();
+			m_ActiveHybridRenderer->SetIndirectSubmission(true);
+			m_ActiveHybridRenderer->SetGPUCulling(false);
+			m_ActiveHybridRenderer->SetCompactMode(false);
+			// A frozen view left on from manual testing would cull every
+			// benchmark camera against a stale frustum -- see
+			// IsCullingViewFrozen's comment.
+			m_ActiveHybridRenderer->SetFreezeCullingView(false);
 			m_ActiveHybridRenderer->LockSubmissionForBenchmark(true);
+			// CurrentModeName()'s "mode" column stays "Indirect" for every
+			// Hybrid submode (see above); "culling"/"compaction" carry the
+			// submode itself.
+			m_RunIndirectSubmission = true;
 		}
 
 		// Force the fixed benchmark resolution now; EditorLayer's per-frame
@@ -352,6 +371,29 @@ namespace cerberus
 	{
 		return (m_RunRendererType == SceneRendererType::Forward || m_RunRendererType == SceneRendererType::Hybrid)
 			? (m_RunIndirectSubmission ? "Indirect" : "Direct") : "PathTracer";
+	}
+
+	const char* BenchmarkPanel::CurrentCullingName() const
+	{
+		if (m_RunRendererType != SceneRendererType::Hybrid)
+		{
+			return "";
+		}
+		return m_HybridCullingSubmode == HybridCullingSubmode::Off ? "Off" : "GPU";
+	}
+
+	const char* BenchmarkPanel::CurrentCompactionName() const
+	{
+		if (m_RunRendererType != SceneRendererType::Hybrid)
+		{
+			return "";
+		}
+		switch (m_HybridCullingSubmode)
+		{
+		case HybridCullingSubmode::ZeroInstance: return "ZeroInstance";
+		case HybridCullingSubmode::Compact: return "Compact";
+		default: return "";
+		}
 	}
 
 	const FlyingCamera* BenchmarkPanel::BeginFrame()
@@ -437,15 +479,39 @@ namespace cerberus
 		}
 
 		FlushCurrentCameraStats();
-		const bool sweepsSubmissionMode = m_RunRendererType == SceneRendererType::Forward
-			|| m_RunRendererType == SceneRendererType::Hybrid;
-		if (sweepsSubmissionMode && !m_RunIndirectSubmission)
+		if (m_RunRendererType == SceneRendererType::Forward)
 		{
-			m_RunIndirectSubmission = true;
+			if (!m_RunIndirectSubmission)
+			{
+				m_RunIndirectSubmission = true;
+			}
+			else
+			{
+				m_RunIndirectSubmission = false;
+				++m_CurrentCameraIndex;
+			}
+		}
+		else if (m_RunRendererType == SceneRendererType::Hybrid)
+		{
+			// T6 step 4: Off -> GPU-ZeroInstance -> GPU-Compact, then the next
+			// camera (see HybridCullingSubmode's comment; m_RunIndirectSubmission
+			// stays true throughout, set once in StartRun).
+			if (m_HybridCullingSubmode == HybridCullingSubmode::Off)
+			{
+				m_HybridCullingSubmode = HybridCullingSubmode::ZeroInstance;
+			}
+			else if (m_HybridCullingSubmode == HybridCullingSubmode::ZeroInstance)
+			{
+				m_HybridCullingSubmode = HybridCullingSubmode::Compact;
+			}
+			else
+			{
+				m_HybridCullingSubmode = HybridCullingSubmode::Off;
+				++m_CurrentCameraIndex;
+			}
 		}
 		else
 		{
-			m_RunIndirectSubmission = false;
 			++m_CurrentCameraIndex;
 		}
 		if (m_CurrentCameraIndex >= m_Cameras.size())
@@ -460,7 +526,8 @@ namespace cerberus
 		}
 		else if (m_ActiveHybridRenderer)
 		{
-			m_ActiveHybridRenderer->SetIndirectSubmission(m_RunIndirectSubmission);
+			m_ActiveHybridRenderer->SetGPUCulling(m_HybridCullingSubmode != HybridCullingSubmode::Off);
+			m_ActiveHybridRenderer->SetCompactMode(m_HybridCullingSubmode == HybridCullingSubmode::Compact);
 		}
 		ApplyCurrentCamera();
 		m_RunState = RunState::WarmingUp;
@@ -477,6 +544,8 @@ namespace cerberus
 			CSVRow row;
 			row.Camera = cameraName;
 			row.Mode = CurrentModeName();
+			row.Culling = CurrentCullingName();
+			row.Compaction = CurrentCompactionName();
 			row.Pass = passName;
 			row.Type = typeName;
 			row.Samples = static_cast<uint32_t>(samples.size());
@@ -518,6 +587,9 @@ namespace cerberus
 		else if (m_ActiveHybridRenderer)
 		{
 			m_ActiveHybridRenderer->SetIndirectSubmission(m_PreRunIndirectSubmission);
+			m_ActiveHybridRenderer->SetGPUCulling(m_PreRunGPUCulling);
+			m_ActiveHybridRenderer->SetCompactMode(m_PreRunCompactMode);
+			m_ActiveHybridRenderer->SetFreezeCullingView(m_PreRunFreezeCullingView);
 			m_ActiveHybridRenderer->LockSubmissionForBenchmark(false);
 		}
 		m_ActiveForwardRenderer = nullptr;
@@ -656,14 +728,16 @@ namespace cerberus
 			out << "# texture_registry_capacity: " << m_ActiveSceneRenderer->GetTextureRegistryCapacity() << "\n";
 		}
 
-		out << "# schema_version: 3\n";
+		out << "# schema_version: 4\n";
 		out << "# draw_calls_semantics: mean CPU API submissions per sampled frame; indirect batches count once\n";
 		out << "# scene_counts_semantics: scene instances and triangles, not per-pass submitted totals\n";
-		out << "# submitted_semantics: mean actual geometry submitted per sampled frame for this pass; equals scene_instances/scene_triangles today since nothing is culled yet\n";
+		out << "# submitted_semantics: mean actual geometry submitted per sampled frame for this pass; equals scene_instances/scene_triangles unless GPU culling (culling=GPU) is active, in which case it is the real visible count read back from InstanceCull\n";
 		out << "# cpu_frame_semantics: CPU time recording and submitting command buffers (Profiler's LayerUpdate+FrameSubmit scopes), excludes ImGui build and Present/vsync wait\n";
+		out << "# culling_semantics: Off (T4 CPU args) or GPU (InstanceCull frustum culling); empty for Forward/PathTracer rows\n";
+		out << "# compaction_semantics: only meaningful when culling=GPU -- ZeroInstance (deterministic, DrawIndexedIndirect) or Compact (DrawIndexedIndirectCount); see docs/tasks/T6-hybrid-gpu-instance-culling.md\n";
 		out.imbue(std::locale::classic());
 		out << std::setprecision(9);
-		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles\n";
+		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction\n";
 		for (const CSVRow& row : m_PendingRows)
 		{
 			out << CSVText(row.Camera) << "," << CSVText(row.Pass) << "," << row.Type << ","
@@ -686,6 +760,7 @@ namespace cerberus
 			{
 				out << ",";
 			}
+			out << "," << row.Culling << "," << row.Compaction;
 			out << "\n";
 		}
 
@@ -715,6 +790,10 @@ namespace cerberus
 			ImGui::Text("Running: camera %u/%zu (%s %u/%u)",
 				m_CurrentCameraIndex + 1, m_Cameras.size(), stateName, m_FrameCounter, total);
 			ImGui::Text("Mode: %s", CurrentModeName());
+			if (m_RunRendererType == SceneRendererType::Hybrid)
+			{
+				ImGui::Text("Culling: %s %s", CurrentCullingName(), CurrentCompactionName());
+			}
 			ImGui::TextDisabled("Resolution forced to %ux%u; viewport resumes when the run ends.",
 				m_Resolution.x, m_Resolution.y);
 			if (ImGui::Button("Cancel benchmark"))
@@ -810,9 +889,13 @@ namespace cerberus
 		ImGui::InputScalar("Warm-up frames", ImGuiDataType_U32, &m_WarmupFrames);
 		ImGui::InputScalar("Sample frames", ImGuiDataType_U32, &m_SampleFrames);
 		m_SampleFrames = std::max(m_SampleFrames, 1u);
-		if (m_Scene->GetRendererType() == SceneRendererType::Forward || m_Scene->GetRendererType() == SceneRendererType::Hybrid)
+		if (m_Scene->GetRendererType() == SceneRendererType::Forward)
 		{
 			ImGui::TextUnformatted("Each camera: Direct, then Indirect (separate warm-up for each).");
+		}
+		else if (m_Scene->GetRendererType() == SceneRendererType::Hybrid)
+		{
+			ImGui::TextUnformatted("Each camera: Off, GPU-ZeroInstance, then GPU-Compact (separate warm-up for each).");
 		}
 
 		ImGui::Separator();

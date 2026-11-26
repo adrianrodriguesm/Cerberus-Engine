@@ -601,30 +601,32 @@ namespace cerberus
 			}
 		}
 
-		// A pass is a root if it writes anything -- which today always means
-		// writing an imported (externally-owned) resource, since increment 1
-		// has no graph-created transient resource a write could target
-		// instead. A future transient resource would need its own default
-		// here; until then, "writes anything" and "writes an imported
-		// resource" are the same rule.
+		// A pass is a root -- always kept, never subject to the reachability
+		// trim below -- if either:
+		//  - it writes anything, which today always means writing an
+		//    imported (externally-owned) resource, since increment 1 has no
+		//    graph-created transient resource a write could target instead
+		//    (a future transient resource would need its own case here); or
+		//  - it has NO write access at all. Nothing can ever "depend on" a
+		//    pure reader (DependsOnPasses only runs from a pass to its own
+		//    prerequisites, never the other way), so the backward walk below
+		//    could never reach one -- it would always be wrongly culled
+		//    otherwise. Its only reason to exist is an external side effect
+		//    the graph doesn't track (e.g. InstanceCullReadback's GPU->CPU
+		//    copy, see Culling/InstanceCulling.h, into a host buffer that is
+		//    never itself an imported resource); if it truly produced
+		//    nothing anyone needed, it would not have been registered.
+		// Both cases hold for every pass today, so nothing is actually culled
+		// yet -- expected, per the first bullet, until a transient resource
+		// exists for a write to legitimately target instead.
 		std::vector<bool> kept(passCount, m_PassCullingEnabled ? false : true);
 		if (m_PassCullingEnabled)
 		{
 			std::vector<uint32_t> toVisit;
 			for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
 			{
-				for (const RGResourceAccess& access : m_Passes[passIndex].Accesses)
-				{
-					const bool isWrite = IsBufferAccessKind(access.Kind)
-						? IsBufferWriteAccess(access.Kind)
-						: access.Kind != RGAccessKind::ReadTexture;
-					if (isWrite)
-					{
-						kept[passIndex] = true;
-						toVisit.push_back(passIndex);
-						break;
-					}
-				}
+				kept[passIndex] = true;
+				toVisit.push_back(passIndex);
 			}
 
 			// Reachability: DependsOnPasses already points from a pass to what

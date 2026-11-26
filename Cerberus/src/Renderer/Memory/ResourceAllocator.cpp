@@ -33,6 +33,11 @@ namespace cerberus
 		vmaUnmapMemory(s_Data->Allocator, allocation);
 	}
 
+	void ResourceAllocator::InvalidateMemory(VmaAllocation allocation, VkDeviceSize offset, VkDeviceSize size)
+	{
+		vmaInvalidateAllocation(s_Data->Allocator, allocation, offset, size);
+	}
+
 	GPUMemoryStats ResourceAllocator::GetStats()
 	{
 		VmaStats stats;

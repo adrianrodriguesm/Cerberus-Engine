@@ -104,10 +104,14 @@ namespace cerberus
 		// on top, exactly like RenderScene's single-view CPU args buffer.
 		static uint64_t GetViewByteOffset(uint32_t view, uint32_t instanceCount);
 
-		// Ensures this frame-in-flight's Count buffer (viewCount *
-		// RasterBucketCount uint32 visible-instance counters) and its
-		// host-visible readback buffer exist, recreating only when viewCount
-		// grows. Call before ClearCounts()/Dispatch().
+		// Ensures this frame-in-flight's Count buffer -- viewCount *
+		// RasterBucketCount uint32 visible-instance counters, immediately
+		// followed by another viewCount * RasterBucketCount uint32
+		// visible-triangle counters (same [view * RasterBucketCount + bucket]
+		// indexing, offset by viewCount * RasterBucketCount; see
+		// ReadVisibleCounts) -- and its host-visible readback buffer exist,
+		// recreating only when viewCount grows. Call before
+		// ClearCounts()/Dispatch().
 		void EnsureCountCapacity(uint32_t frameIndex, uint32_t viewCount);
 
 		Handle<GPUBuffer> GetCountBuffer(uint32_t frameIndex) const { return m_CountBuffers[frameIndex]; }
@@ -149,15 +153,18 @@ namespace cerberus
 		// pass having declared ReadTransfer on the imported Count buffer.
 		void CopyCountsToReadback(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const;
 
-		// Visible-instance counts from the readback CopyCountsToReadback wrote
-		// FrameCount frames ago for this exact frameIndex -- by the time that
-		// slot is reused, the frame-in-flight fence wait already guarantees
-		// the GPU copy finished, the same latency/reasoning as every other
-		// per-frame-in-flight buffer here. Call at the very start of this
-		// frame's Render(), before this frame's EnsureCountCapacity/
-		// ClearCounts/Dispatch/CopyCountsToReadback touch frameIndex's slot
-		// again. Indexed [view * RasterBucketCount + bucket]; empty if nothing
-		// has been read back for frameIndex yet (first FrameCount frames).
+		// Visible-instance/-triangle counts from the readback
+		// CopyCountsToReadback wrote FrameCount frames ago for this exact
+		// frameIndex -- by the time that slot is reused, the frame-in-flight
+		// fence wait already guarantees the GPU copy finished, the same
+		// latency/reasoning as every other per-frame-in-flight buffer here.
+		// Call at the very start of this frame's Render(), before this
+		// frame's EnsureCountCapacity/ClearCounts/Dispatch/
+		// CopyCountsToReadback touch frameIndex's slot again. Layout: visible
+		// instances at [view * RasterBucketCount + bucket], visible triangles
+		// (sum of IndexCount/3 over visible instances) at the same index
+		// offset by viewCount * RasterBucketCount. Empty if nothing has been
+		// read back for frameIndex yet (first FrameCount frames).
 		std::span<const uint32_t> ReadVisibleCounts(uint32_t frameIndex, uint32_t viewCount) const;
 
 	private:

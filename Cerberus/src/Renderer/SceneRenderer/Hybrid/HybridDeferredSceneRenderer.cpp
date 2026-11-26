@@ -772,6 +772,22 @@ namespace cerberus
 		compositeBindGroup->SetImageView(sceneColor->GetImageView(), CompositeSceneColorBinding);
 	}
 
+	void HybridDeferredSceneRenderer::GetSubmittedGeometry(
+		bool useGPUCulling, uint32_t view, uint32_t bucket, const RasterDrawRange& range,
+		uint32_t& outInstances, uint32_t& outTriangles) const
+	{
+		if (useGPUCulling && !m_CullStatsCache.empty())
+		{
+			const uint32_t instanceIndex = view * RasterBucketCount + bucket;
+			const uint32_t triangleIndex = m_CullStatsViewCount * RasterBucketCount + instanceIndex;
+			outInstances = m_CullStatsCache[instanceIndex];
+			outTriangles = m_CullStatsCache[triangleIndex];
+			return;
+		}
+		outInstances = range.Count;
+		outTriangles = range.TriangleCount;
+	}
+
 	void HybridDeferredSceneRenderer::Render(const SceneRendererCamera& sceneRendererCamera)
 	{
 		CORE_PROFILE_FUNCTION();
@@ -953,13 +969,15 @@ namespace cerberus
 					}
 				}
 			},
-			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, preDepthBindings, mainViewByteBase, useCompactMode, cullCountBuffer](GraphicsCommandList& graphics)
+			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, preDepthBindings, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
 			{
 				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 				{
 					const auto& range = drawRanges[bucket];
 					graphics.SetMaskedDrawStatistics(bucket >= GetRasterBucketIndex(true, false));
-					graphics.RecordSubmittedGeometry(range.Count, range.TriangleCount);
+					uint32_t visibleInstances, visibleTriangles;
+					GetSubmittedGeometry(useGPUCulling, 0, bucket, range, visibleInstances, visibleTriangles);
+					graphics.RecordSubmittedGeometry(visibleInstances, visibleTriangles);
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
@@ -999,13 +1017,15 @@ namespace cerberus
 							}
 						}
 					},
-					[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, cascade, shadowBindings, cascadeViewByteBase, cascadeIndex, useCompactMode, cullCountBuffer](GraphicsCommandList& graphics)
+					[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, cascade, shadowBindings, cascadeViewByteBase, cascadeIndex, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
 					{
 						for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 						{
 							const auto& range = drawRanges[bucket];
 							graphics.SetMaskedDrawStatistics(bucket >= GetRasterBucketIndex(true, false));
-							graphics.RecordSubmittedGeometry(range.Count, range.TriangleCount);
+							uint32_t visibleInstances, visibleTriangles;
+							GetSubmittedGeometry(useGPUCulling, 1 + cascadeIndex, bucket, range, visibleInstances, visibleTriangles);
+							graphics.RecordSubmittedGeometry(visibleInstances, visibleTriangles);
 							RenderShadowPass(graphics,
 								ShadowPassResources{ m_ShadowBucketPipelines[bucket], shadowBindings[bucket] },
 								ShadowPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
@@ -1057,13 +1077,15 @@ namespace cerberus
 					}
 				}
 			},
-			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, mainViewByteBase, useCompactMode, cullCountBuffer](GraphicsCommandList& graphics)
+			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
 			{
 				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 				{
 					const auto& range = drawRanges[bucket];
 					graphics.SetMaskedDrawStatistics(bucket >= GetRasterBucketIndex(true, false));
-					graphics.RecordSubmittedGeometry(range.Count, range.TriangleCount);
+					uint32_t visibleInstances, visibleTriangles;
+					GetSubmittedGeometry(useGPUCulling, 0, bucket, range, visibleInstances, visibleTriangles);
+					graphics.RecordSubmittedGeometry(visibleInstances, visibleTriangles);
 					RenderForwardPass(graphics,
 						ForwardPassResources{ m_ForwardBucketPipelines[bucket], m_GeometryBindGroup },
 						ForwardPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
@@ -1116,6 +1138,11 @@ namespace cerberus
 		{
 			// T6 step 2: GPU culling forces indirect submission (see Render()),
 			// so the Direct/Indirect combo below only matters when it's off.
+			// T6 step 4: the benchmark sweeps this (and Compaction/Freeze)
+			// itself, through SetGPUCulling/SetCompactMode -- disabled rather
+			// than hidden during a run so its own last-applied value stays
+			// visible instead of looking stale.
+			ImGui::BeginDisabled(m_SubmissionLockedForBenchmark);
 			ImGui::Checkbox("GPU Culling", &m_UseGPUCulling);
 			if (m_UseGPUCulling)
 			{
@@ -1132,24 +1159,6 @@ namespace cerberus
 					m_UseCompactMode = (compactionMode == 1);
 				}
 				ImGui::Text("Submission: Indirect (GPU culling)");
-
-				// Visible-instance counts from InstanceCulling::ReadVisibleCounts
-				// (see Render()) -- both compaction modes track these the same
-				// way, so switching the combo above and comparing these numbers
-				// is the "visible counts consistent" acceptance check.
-				if (!m_CullStatsCache.empty())
-				{
-					const uint32_t totalInstances = m_RenderScene ? m_RenderScene->GetInstanceCount() : 0u;
-					const uint32_t mainVisible = m_CullStatsCache[0] + m_CullStatsCache[1] + m_CullStatsCache[2] + m_CullStatsCache[3];
-					ImGui::Text("Visible instances (main view): %u / %u", mainVisible, totalInstances);
-					for (uint32_t view = 1; view < m_CullStatsViewCount; ++view)
-					{
-						const uint32_t base = view * RasterBucketCount;
-						const uint32_t visible = m_CullStatsCache[base] + m_CullStatsCache[base + 1]
-							+ m_CullStatsCache[base + 2] + m_CullStatsCache[base + 3];
-						ImGui::Text("Visible instances (cascade %u): %u / %u", view - 1, visible, totalInstances);
-					}
-				}
 			}
 			else
 			{
@@ -1162,6 +1171,36 @@ namespace cerberus
 				else if (ImGui::Combo("Submission", &submissionMode, submissionModes, 2))
 				{
 					m_UseIndirectSubmission = (submissionMode == 1);
+				}
+			}
+			ImGui::EndDisabled();
+
+			// Visible instance/triangle counts from InstanceCulling::
+			// ReadVisibleCounts (see Render()) -- both compaction modes track
+			// these the same way, so switching the combo above and comparing
+			// these numbers is the "visible counts consistent" acceptance
+			// check. Shown whenever GPU culling has produced a readback, even
+			// mid-benchmark, since that's exactly what the T6 step 4 write-up
+			// (docs/benchmarks/week2-instance-culling.md) reads off this panel.
+			if (m_UseGPUCulling && !m_CullStatsCache.empty())
+			{
+				const uint32_t totalInstances = m_RenderScene ? m_RenderScene->GetInstanceCount() : 0u;
+				const uint32_t totalTriangles = m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u;
+				const uint32_t triangleBase = m_CullStatsViewCount * RasterBucketCount;
+				const uint32_t mainVisible = m_CullStatsCache[0] + m_CullStatsCache[1] + m_CullStatsCache[2] + m_CullStatsCache[3];
+				const uint32_t mainVisibleTriangles = m_CullStatsCache[triangleBase] + m_CullStatsCache[triangleBase + 1]
+					+ m_CullStatsCache[triangleBase + 2] + m_CullStatsCache[triangleBase + 3];
+				ImGui::Text("Visible instances (main view): %u / %u", mainVisible, totalInstances);
+				ImGui::Text("Visible triangles (main view): %u / %u", mainVisibleTriangles, totalTriangles);
+				for (uint32_t view = 1; view < m_CullStatsViewCount; ++view)
+				{
+					const uint32_t base = view * RasterBucketCount;
+					const uint32_t visible = m_CullStatsCache[base] + m_CullStatsCache[base + 1]
+						+ m_CullStatsCache[base + 2] + m_CullStatsCache[base + 3];
+					const uint32_t visibleTriangles = m_CullStatsCache[triangleBase + base] + m_CullStatsCache[triangleBase + base + 1]
+						+ m_CullStatsCache[triangleBase + base + 2] + m_CullStatsCache[triangleBase + base + 3];
+					ImGui::Text("Visible instances (cascade %u): %u / %u", view - 1, visible, totalInstances);
+					ImGui::Text("Visible triangles (cascade %u): %u / %u", view - 1, visibleTriangles, totalTriangles);
 				}
 			}
 		}
