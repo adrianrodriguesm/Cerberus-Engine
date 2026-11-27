@@ -1,9 +1,9 @@
 Scene: First Scene
 Renderer: Hybrid
 EditorCamera:
-  Position: [18.303978, 5.29320145, 3.05609727]
-  Yaw: -168.245514
-  Pitch: -18.2306633
+  Position: [0.0409167893, 5.01982355, -4.39576244]
+  Yaw: -186.8284
+  Pitch: -3.28128338
 Entities:
   - Entity: 4837348124439365352
     RelationshipComponent:
@@ -35,7 +35,7 @@ Entities:
       AssetHandle: 12120527172450138203
       Intensity: 0.600000024
       SampleLOD: 1
-  - Entity: 13002030392834927472
+  - Entity: 7571418409316941886
     RelationshipComponent:
       Parent: 0
       Children:
@@ -44,11 +44,11 @@ Entities:
       Tag: Directional Light
     TransformComponent:
       Translation: [0, 0, 0]
-      Rotation: [141.479996, -12.6899996, 149.529999]
-      Scale: [1, 1, 1]
+      Rotation: [-36.413578, 4.07420683, -3.76580858]
+      Scale: [0.999857962, 0.999920785, 0.999941409]
     DirectionalLightComponent:
       Radiance: [1, 1, 1]
-      Intensity: 0
+      Intensity: 2.72099996
   - Entity: 11660497299307709605
     RelationshipComponent:
       Parent: 0

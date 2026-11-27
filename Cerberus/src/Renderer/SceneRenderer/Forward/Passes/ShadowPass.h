@@ -20,6 +20,12 @@ namespace cerberus
 	{
 		glm::mat4 ViewProjection = glm::mat4(1.0f);
 		float SplitDepth = 0.0f;
+		// This cascade's own light-space near-to-far extent (world units) --
+		// ForwardPBR.glsl's EvaluateShadow divides a fixed world-space bias by
+		// this instead of using one normalized-depth bias for every cascade,
+		// since each cascade's depth range (and therefore what a fixed
+		// normalized bias means in world units) differs a lot by cascade.
+		float DepthRange = 0.0f;
 	};
 
 	// Fits ShadowCascadeCount light-space orthographic frustums to slices of the

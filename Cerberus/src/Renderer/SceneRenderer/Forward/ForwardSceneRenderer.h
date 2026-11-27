@@ -93,8 +93,11 @@ namespace cerberus
 			// One component per cascade; distance-from-camera thresholds, not
 			// view-space Z, so the fragment shader doesn't need a view matrix.
 			glm::vec4 CascadeSplitDepths = glm::vec4(0.0f);
+			// One component per cascade; each cascade's own light-space depth
+			// range (world units) -- see ShadowCascadeData::DepthRange.
+			glm::vec4 CascadeDepthRange = glm::vec4(0.0f);
 		};
-		static_assert(sizeof(ShadowUB) == 272, "ShadowUB must match ForwardPBR.frag");
+		static_assert(sizeof(ShadowUB) == 288, "ShadowUB must match ForwardPBR.frag");
 
 		SceneRendererSpecification m_Specification;
 		glm::uvec2 m_ViewportResolution = glm::uvec2(1u);
@@ -149,5 +152,9 @@ namespace cerberus
 		// same image; see docs/tasks/T4-instances-indirect.md.
 		bool m_UseIndirectSubmission = false;
 		bool m_SubmissionLockedForBenchmark = false;
+		// Debug-only: ForwardPBR.glsl replaces the shaded color with a flat
+		// tint per shadow cascade actually sampled by EvaluateShadow (cyan
+		// means it fell through every cascade) -- see CascadeDebugColor.
+		bool m_DebugVisualizeCascades = false;
 	};
 }

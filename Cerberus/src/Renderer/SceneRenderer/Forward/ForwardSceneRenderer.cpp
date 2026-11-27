@@ -648,6 +648,7 @@ namespace cerberus
 		const SkyLightProxy& skyLight = m_RenderScene->GetSkyLight();
 		lightingData.SkyLightParameters = glm::vec4(skyLight.Intensity, skyLight.SampleLOD, 0.0f, 0.0f);
 		lightingData.DirectionalLightParameters.x = m_RenderScene->GetDirectionalLightCount();
+		lightingData.DirectionalLightParameters.y = m_DebugVisualizeCascades ? 1u : 0u;
 
 		const auto& directionalLights = m_RenderScene->GetDirectionalLights();
 		for (uint32_t lightIndex = 0; lightIndex < m_RenderScene->GetDirectionalLightCount(); ++lightIndex)
@@ -669,6 +670,7 @@ namespace cerberus
 		{
 			shadowData.CascadeViewProjection[cascadeIndex] = m_ShadowCascades[cascadeIndex].ViewProjection;
 			shadowData.CascadeSplitDepths[cascadeIndex] = m_ShadowCascades[cascadeIndex].SplitDepth;
+			shadowData.CascadeDepthRange[cascadeIndex] = m_ShadowCascades[cascadeIndex].DepthRange;
 		}
 
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
@@ -987,6 +989,27 @@ namespace cerberus
 			else if (ImGui::Combo("Submission", &submissionMode, submissionModes, 2))
 			{
 				m_UseIndirectSubmission = (submissionMode == 1);
+			}
+
+			// Debug-only: colors the final image by which shadow cascade
+			// EvaluateShadow actually sampled (see CascadeDebugColor in
+			// ForwardPBR.glsl).
+			ImGui::Checkbox("Debug: visualize shadow cascades", &m_DebugVisualizeCascades);
+			if (ImGui::TreeNode("Shadow cascades (debug view)"))
+			{
+				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
+				{
+					RenderTargetTexture* shadowMap = ResourceManager::GetRenderTarget(m_ShadowMaps[cascadeIndex]);
+					ImTextureID textureID = shadowMap ? ui::GetTextureID(shadowMap->GetImageView()) : nullptr;
+					if (textureID)
+					{
+						ImGui::Text("Cascade %u", cascadeIndex);
+						ImGui::Image(textureID, ImVec2(160.0f, 160.0f));
+						ImGui::SameLine();
+					}
+				}
+				ImGui::NewLine();
+				ImGui::TreePop();
 			}
 		}
 		if (ui::PropertyGridHeader("Statistics", true))

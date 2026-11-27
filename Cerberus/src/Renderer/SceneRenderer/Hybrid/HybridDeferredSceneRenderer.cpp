@@ -659,6 +659,7 @@ namespace cerberus
 		const SkyLightProxy& skyLight = m_RenderScene->GetSkyLight();
 		lightingData.SkyLightParameters = glm::vec4(skyLight.Intensity, skyLight.SampleLOD, 0.0f, 0.0f);
 		lightingData.DirectionalLightParameters.x = m_RenderScene->GetDirectionalLightCount();
+		lightingData.DirectionalLightParameters.y = m_DebugVisualizeCascades ? 1u : 0u;
 
 		const auto& directionalLights = m_RenderScene->GetDirectionalLights();
 		for (uint32_t lightIndex = 0; lightIndex < m_RenderScene->GetDirectionalLightCount(); ++lightIndex)
@@ -680,6 +681,7 @@ namespace cerberus
 		{
 			shadowData.CascadeViewProjection[cascadeIndex] = m_ShadowCascades[cascadeIndex].ViewProjection;
 			shadowData.CascadeSplitDepths[cascadeIndex] = m_ShadowCascades[cascadeIndex].SplitDepth;
+			shadowData.CascadeDepthRange[cascadeIndex] = m_ShadowCascades[cascadeIndex].DepthRange;
 		}
 
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
@@ -889,7 +891,8 @@ namespace cerberus
 			{
 				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
 				{
-					cullViews[cullViewCount++] = BuildCullView(m_ShadowCascades[cascadeIndex].ViewProjection, CullView_SkipNearPlane);
+					cullViews[cullViewCount++] = BuildCullView(m_ShadowCascades[cascadeIndex].ViewProjection,
+						m_DebugDisableNearPlaneSkip ? CullView_None : CullView_SkipNearPlane);
 				}
 			}
 
@@ -947,7 +950,7 @@ namespace cerberus
 				});
 		}
 
-		const Handle<GPUBuffer> indirectArgs = useGPUCulling
+		const Handle<GPUBuffer> indirectBufferArgs = useGPUCulling
 			? m_InstanceCulling->GetArgsBuffer(frameIndex)
 			: m_RenderScene->GetIndirectArgsBuffer(frameIndex);
 		const Handle<GPUBuffer> cullCountBuffer = useGPUCulling ? m_InstanceCulling->GetCountBuffer(frameIndex) : Handle<GPUBuffer>{};
@@ -969,7 +972,7 @@ namespace cerberus
 					}
 				}
 			},
-			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, preDepthBindings, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
+			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, preDepthBindings, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
 			{
 				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 				{
@@ -981,7 +984,7 @@ namespace cerberus
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
-							indexBuffer, useIndirect, indirectArgs, range.Count,
+							indexBuffer, useIndirect, indirectBufferArgs, range.Count,
 							mainViewByteBase + uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
 							useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(0, bucket) });
 				}
@@ -1017,7 +1020,7 @@ namespace cerberus
 							}
 						}
 					},
-					[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, cascade, shadowBindings, cascadeViewByteBase, cascadeIndex, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
+					[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, cascade, shadowBindings, cascadeViewByteBase, cascadeIndex, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
 					{
 						for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 						{
@@ -1029,7 +1032,7 @@ namespace cerberus
 							RenderShadowPass(graphics,
 								ShadowPassResources{ m_ShadowBucketPipelines[bucket], shadowBindings[bucket] },
 								ShadowPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
-									indexBuffer, useIndirect, indirectArgs, range.Count,
+									indexBuffer, useIndirect, indirectBufferArgs, range.Count,
 									cascadeViewByteBase + uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
 									useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(1 + cascadeIndex, bucket) }, cascade);
 						}
@@ -1077,7 +1080,7 @@ namespace cerberus
 					}
 				}
 			},
-			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectArgs, drawRanges, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
+			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
 			{
 				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 				{
@@ -1089,7 +1092,7 @@ namespace cerberus
 					RenderForwardPass(graphics,
 						ForwardPassResources{ m_ForwardBucketPipelines[bucket], m_GeometryBindGroup },
 						ForwardPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
-							indexBuffer, useIndirect, indirectArgs, range.Count,
+							indexBuffer, useIndirect, indirectBufferArgs, range.Count,
 							mainViewByteBase + uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
 							useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(0, bucket) });
 				}
@@ -1147,6 +1150,10 @@ namespace cerberus
 			if (m_UseGPUCulling)
 			{
 				ImGui::Checkbox("Freeze culling view", &m_FreezeCullingView);
+				// Debug-only acceptance check for the "holes in shadows without
+				// the near-plane fix" known risk -- see m_DebugDisableNearPlaneSkip.
+				// Expect visible shadow holes near the camera while this is on.
+				ImGui::Checkbox("Debug: disable shadow near-plane skip", &m_DebugDisableNearPlaneSkip);
 				// T6 step 3: Compact allocates slots atomically (consumed via
 				// DrawIndexedIndirectCount) instead of every instance writing
 				// a fixed slot -- see docs/tasks/T6-..., "Known risks" on the
@@ -1174,6 +1181,28 @@ namespace cerberus
 				}
 			}
 			ImGui::EndDisabled();
+
+			// Debug-only: colors the final image by which shadow cascade
+			// EvaluateShadow actually sampled (see CascadeDebugColor in
+			// ForwardPBR.glsl) -- independent of GPU culling, so left outside
+			// the BeginDisabled/if(m_UseGPUCulling) block above.
+			ImGui::Checkbox("Debug: visualize shadow cascades", &m_DebugVisualizeCascades);
+			if (ImGui::TreeNode("Shadow cascades (debug view)"))
+			{
+				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
+				{
+					RenderTargetTexture* shadowMap = ResourceManager::GetRenderTarget(m_ShadowMaps[cascadeIndex]);
+					ImTextureID textureID = shadowMap ? ui::GetTextureID(shadowMap->GetImageView()) : nullptr;
+					if (textureID)
+					{
+						ImGui::Text("Cascade %u", cascadeIndex);
+						ImGui::Image(textureID, ImVec2(160.0f, 160.0f));
+						ImGui::SameLine();
+					}
+				}
+				ImGui::NewLine();
+				ImGui::TreePop();
+			}
 
 			// Visible instance/triangle counts from InstanceCulling::
 			// ReadVisibleCounts (see Render()) -- both compaction modes track

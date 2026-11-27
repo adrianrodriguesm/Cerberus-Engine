@@ -103,11 +103,26 @@ namespace cerberus
 
 			const glm::vec3 eye = frustumCenter + lightDirection * radius;
 			const glm::mat4 lightView = glm::lookAt(eye, frustumCenter, glm::vec3(0.0f, 1.0f, 0.0f));
+			// nearPlaneOffset/farPlaneOffset alone are a fixed margin in world
+			// units; a caster taller than that margin above/below the cascade's
+			// own fitted box still gets clipped by this projection's near/far
+			// planes during the actual shadow draw -- a separate, real clip
+			// distinct from CullView_SkipNearPlane (which only affects the GPU
+			// culling test, never this matrix). A margin of just this cascade's
+			// own radius (tried first) still clips tall geometry once the light
+			// comes in at a grazing angle, where the light-space depth a caster
+			// needs grows well past its own world-space height. This is an
+			// orthographic projection, so a generous near/far range costs
+			// nothing but depth precision (plenty to spare in DEPTH32F) --
+			// using the camera's own full view range instead of this one
+			// cascade's radius covers any caster relevant to this shadow system
+			// at all, regardless of light angle.
+			const float nearZ = nearPlaneOffset - rangeZ;
+			const float farZ = maxExtents.z - minExtents.z + farPlaneOffset + rangeZ;
 			glm::mat4 lightProjection = math::MatFactory::CreateOrthographicProjectionMatrix(
 				minExtents.x, maxExtents.x,
 				minExtents.y, maxExtents.y,
-				nearPlaneOffset,
-				maxExtents.z - minExtents.z + farPlaneOffset);
+				nearZ, farZ);
 
 			// Snap the light-space origin to texel-sized increments so the cascade
 			// doesn't shimmer as the frustum-fitted bounds move with the camera.
@@ -122,7 +137,12 @@ namespace cerberus
 			lightProjection[3] += roundOffset;
 
 			cascades[cascadeIndex].ViewProjection = lightProjection * lightView;
-			cascades[cascadeIndex].SplitDepth = (cameraNear + splitDistance * rangeZ) * -1.0f;
+			// Positive distance from the camera, not view-space Z -- see
+			// ShadowCascadeData/ShadowData's comments and ForwardPBR.glsl's
+			// EvaluateShadow, which compares this directly against
+			// length(worldPosition - cameraPosition).
+			cascades[cascadeIndex].SplitDepth = cameraNear + splitDistance * rangeZ;
+			cascades[cascadeIndex].DepthRange = farZ - nearZ;
 
 			lastSplitDistance = cascadeSplits[cascadeIndex];
 		}
