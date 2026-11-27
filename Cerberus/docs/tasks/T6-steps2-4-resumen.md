@@ -111,7 +111,41 @@ En Step 2, `UseIndirectCount` siempre es `false`: el draw indirecto dibuja el **
 
 `ZeroInstance` sigue dibujando (con `InstanceCount = 0`) un slot por cada instancia, visible o no — la GPU sigue "tocando" cada draw command aunque no dibuje nada. `Compact` va un paso más allá: **solo las instancias visibles escriben**, a un slot asignado atómicamente dentro de la región de su bucket. El buffer de args queda compactado (sin huecos) y se consume con `vkCmdDrawIndexedIndirectCount`, que lee de GPU cuántos draws compactados hay — sin que la CPU necesite saberlo nunca.
 
-Esto es más barato (menos draws reales emitidos), pero introduce un riesgo documentado a propósito y no resuelto en este task: el orden de escritura de los átomos cambia entre frames, así que superficies coplanares de instancias distintas pueden parpadear. `ZeroInstance` queda como referencia determinista para comparar.
+Esto es más barato en teoría (menos draws reales emitidos), pero introduce riesgos documentados a propósito y no resueltos en este task.
+
+### Riesgos conocidos
+
+- **Parpadeo de orden de dibujo.** El orden de escritura de los átomos cambia
+  entre frames, así que superficies coplanares de instancias distintas pueden
+  parpadear. `ZeroInstance` queda como referencia determinista para comparar.
+
+- **Compact midió peor en vivo, no solo igual.** El benchmark de 3 cámaras
+  (`docs/benchmarks/week2-instance-culling.md`) da `ZeroInstance` y `Compact`
+  estadísticamente indistinguibles, pero alternar el toggle en vivo en el
+  editor (sin pasar por el benchmark) sí muestra una caída de FPS real con
+  `Compact`. Causa más probable: el patrón de escritura en `OutArgs`.
+  `ZeroInstance` escribe en una dirección que es función directa del índice
+  del hilo (`viewIndex * InstanceCount + instanceIndex`) — hilos consecutivos
+  escriben en memoria consecutiva (*coalesced*). `Compact` escribe en
+  `BucketFirstInstance[bucket] + slot`, donde `slot` es el valor que devolvió
+  el `atomicAdd` — depende del orden de llegada de los hilos al átomo, no del
+  índice del hilo, así que la escritura queda dispersa (*scattered*), más
+  cara para la GPU. Además hay una dependencia de datos real: la dirección de
+  escritura no se puede calcular hasta que el átomico devuelve `slot`, mientras
+  que en `ZeroInstance` la dirección ya se conoce de antemano. No confirmado
+  todavía con una captura de Nsight/PIX — pendiente si se quiere un dato duro
+  en vez de la observación del toggle.
+
+- **El shader tiene mucho branching y trabajo redundante por limpiar.**
+  `InstanceCull.comp` recorre los 4 buckets con un `for` + `if` por invocación
+  para encontrar el suyo (líneas 64-72) en vez de derivarlo sin rama; rellena
+  los 5 campos de `command` (`IndexCount`/`InstanceCount`/`FirstIndex`/
+  `VertexOffset`/`FirstInstance`) incluso cuando la instancia está culleada y
+  ese `command` nunca se escribe en ningún lado; y repite ambas ramas de
+  `CompactMode` una vez por instancia en vez de separarlas en pipelines/
+  dispatches distintos. Ninguno de los dos modos las necesita todas a la vez
+  — pendiente de limpieza, no medido todavía cuánto cuesta cada una por
+  separado.
 
 ### El shader — modo `Compact`
 
