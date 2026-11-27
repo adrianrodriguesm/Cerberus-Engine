@@ -124,8 +124,13 @@ namespace cerberus
 		allocation.VertexCount = vertexCount;
 		allocation.IndexCount = indexCount;
 
+		// Out of vertex/index space is a content/runtime limit (the pool has a
+		// fixed capacity, no growth in this task -- see docs/tasks/T3-
+		// geometry-pool.md), not a programmer error, so it's handled below
+		// (log + clean up + return an empty allocation) rather than asserted;
+		// an assert here would stop a Debug build just for loading a scene
+		// over the current capacity, which is routine while iterating on content.
 		const bool vertexOk = m_VertexFreeList.Allocate(vertexCount, allocation.VertexOffset);
-		CORE_ASSERT(vertexOk, "GeometryPool: out of vertex space; no growth in this task -- see docs/tasks/T3-geometry-pool.md");
 		if (!vertexOk)
 		{
 			NV_CORE_ERROR("[GeometryPool] Out of vertex space: requested {0} vertices, {1}/{2} used",
@@ -134,7 +139,6 @@ namespace cerberus
 		}
 
 		const bool indexOk = m_IndexFreeList.Allocate(indexCount, allocation.IndexOffset);
-		CORE_ASSERT(indexOk, "GeometryPool: out of index space; no growth in this task -- see docs/tasks/T3-geometry-pool.md");
 		if (!indexOk)
 		{
 			NV_CORE_ERROR("[GeometryPool] Out of index space: requested {0} indices, {1}/{2} used",

@@ -1289,6 +1289,9 @@ Assets:
   - Handle: 7017464674385363637
     FilePath: Resources/Meshes/Source/Sponza/15722799267630235092.jpg
     Type: Texture
+  - Handle: 7042823813790228471
+    FilePath: Resources/Materials/Defaults/happy_vrip/happy_vrip_0.cmaterial
+    Type: Material
   - Handle: 7044150015323905721
     FilePath: Resources/Meshes/Source/Sponza/8783994986360286082.jpg
     Type: Texture
@@ -2864,6 +2867,9 @@ Assets:
   - Handle: 15003664052831062169
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Focus_Ornament_Specular.dds
     Type: Texture
+  - Handle: 15008960905146173364
+    FilePath: Resources/Meshes/Source/Lucy/lucy.cmesh
+    Type: Mesh
   - Handle: 15011476994270153212
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_Normal.dds
     Type: Texture

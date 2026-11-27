@@ -38,8 +38,8 @@ namespace cerberus
 		// position, normal, tangent, binormal, uv -- 14 floats, interleaved.
 		static constexpr uint32_t VertexStrideBytes = 14u * sizeof(float);
 
-		static constexpr uint32_t DefaultVertexCapacityBytes = 256u * 1024u * 1024u;
-		static constexpr uint32_t DefaultIndexCapacityBytes = 128u * 1024u * 1024u;
+		static constexpr uint32_t DefaultVertexCapacityBytes = 512u * 1024u * 1024u;
+		static constexpr uint32_t DefaultIndexCapacityBytes = 256u * 1024u * 1024u;
 
 		explicit GeometryPool(
 			uint32_t vertexCapacityBytes = DefaultVertexCapacityBytes,
