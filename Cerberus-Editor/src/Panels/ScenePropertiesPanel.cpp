@@ -100,7 +100,7 @@ namespace cerberus
 						}
 						ImGui::PopFont();
 						ImGui::SameLine();
-						ImGui::DragFloat("##X", &values.x, speed, 0.f, 0.f, "%.2f");
+						ui::DragFloatWithTextEdit("##X", &values.x, speed, 0.f, 0.f, "%.2f");
 						ImGui::PopItemWidth();
 						ImGui::SameLine();
 					}
@@ -117,7 +117,7 @@ namespace cerberus
 						}
 						ImGui::PopFont();
 						ImGui::SameLine();
-						ImGui::DragFloat("##Y", &values.y, speed, 0.f, 0.f, "%.2f");
+						ui::DragFloatWithTextEdit("##Y", &values.y, speed, 0.f, 0.f, "%.2f");
 						ImGui::PopItemWidth();
 						ImGui::SameLine();
 					}
@@ -134,7 +134,7 @@ namespace cerberus
 						}
 						ImGui::PopFont();
 						ImGui::SameLine();
-						ImGui::DragFloat("##Z", &values.z, speed, 0.f, 0.f, "%.2f");
+						ui::DragFloatWithTextEdit("##Z", &values.z, speed, 0.f, 0.f, "%.2f");
 						ImGui::PopItemWidth();
 					}
 					ImGui::PopStyleColor(3);

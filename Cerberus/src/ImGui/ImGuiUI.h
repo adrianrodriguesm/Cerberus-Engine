@@ -72,6 +72,100 @@ namespace cerberus::ui
 		ImGui::PopItemFlag();
 	}
 
+	// Double-click swaps the field to a plain-text InputFloat for one exact
+	// value, then back to the Drag/Slider widget on Enter or on losing focus.
+	// ImGui's own click-to-text conversion (ConfigDragClickToInputText) still
+	// nudges the value on the very click that starts the double-click, before
+	// it converts -- this bypasses Drag/SliderFloat entirely while editing
+	// instead, so a double-click can never move the value.
+	// forceEdit lets a caller (e.g. a double-click on the field's label,
+	// which -- unlike double-clicking the slider/drag area itself -- can
+	// never reposition the value) enter edit mode without relying on this
+	// function's own hover+double-click check on the value widget.
+	static bool DragFloatWithTextEdit(const char* strId, float* value, float speed, float min = 0.0f, float max = 0.0f, const char* format = "%.2f", bool forceEdit = false)
+	{
+		ImGuiID id = ImGui::GetID(strId);
+		ImGuiID focusId = ImGui::GetID((std::string(strId) + "_focusreq").c_str());
+		ImGuiStorage* storage = ImGui::GetStateStorage();
+
+		if (forceEdit && !storage->GetBool(id, false))
+		{
+			storage->SetBool(id, true);
+			storage->SetBool(focusId, true);
+		}
+
+		bool modified = false;
+		if (storage->GetBool(id, false))
+		{
+			if (storage->GetBool(focusId, false))
+			{
+				ImGui::SetKeyboardFocusHere();
+				storage->SetBool(focusId, false);
+			}
+			if (ImGui::InputFloat(strId, value, 0.0f, 0.0f, format, ImGuiInputTextFlags_EnterReturnsTrue))
+			{
+				modified = true;
+				storage->SetBool(id, false);
+			}
+			if (ImGui::IsItemDeactivated())
+			{
+				storage->SetBool(id, false);
+			}
+		}
+		else
+		{
+			modified = ImGui::DragFloat(strId, value, speed, min, max, format);
+			if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+			{
+				storage->SetBool(id, true);
+				storage->SetBool(focusId, true);
+			}
+		}
+		return modified;
+	}
+
+	static bool SliderFloatWithTextEdit(const char* strId, float* value, float min, float max, const char* format = "%.3f", bool forceEdit = false)
+	{
+		ImGuiID id = ImGui::GetID(strId);
+		ImGuiID focusId = ImGui::GetID((std::string(strId) + "_focusreq").c_str());
+		ImGuiStorage* storage = ImGui::GetStateStorage();
+
+		if (forceEdit && !storage->GetBool(id, false))
+		{
+			storage->SetBool(id, true);
+			storage->SetBool(focusId, true);
+		}
+
+		bool modified = false;
+		if (storage->GetBool(id, false))
+		{
+			if (storage->GetBool(focusId, false))
+			{
+				ImGui::SetKeyboardFocusHere();
+				storage->SetBool(focusId, false);
+			}
+			if (ImGui::InputFloat(strId, value, 0.0f, 0.0f, format, ImGuiInputTextFlags_EnterReturnsTrue))
+			{
+				modified = true;
+				storage->SetBool(id, false);
+			}
+			if (ImGui::IsItemDeactivated())
+			{
+				storage->SetBool(id, false);
+			}
+		}
+		else
+		{
+			modified = ImGui::SliderFloat(strId, value, min, max, format);
+			if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+			{
+				storage->SetBool(id, true);
+				storage->SetBool(focusId, true);
+			}
+		}
+		return modified;
+	}
+
 	static bool PropertyGridHeader(const std::string& name, bool openByDefault = false)
 	{
 		ImGuiTreeNodeFlags treeNodeFlags = ImGuiTreeNodeFlags_Framed
@@ -259,6 +353,12 @@ namespace cerberus::ui
 
 		ShiftCursor(10.0f, 9.0f);
 		ImGui::Text(label);
+		// Double-click the LABEL (not the slider itself) to request exact-value
+		// edit mode -- SliderFloat repositions the value on the very first
+		// click of any click-pair, since it's an absolute click-to-set widget,
+		// so a double-click landing on the slider area never reaches this as a
+		// clean "didn't move" interaction. The label is inert text instead.
+		const bool requestEdit = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
 		ImGui::NextColumn();
 		ShiftCursorY(4.0f);
 		ImGui::PushItemWidth(-1);
@@ -273,7 +373,7 @@ namespace cerberus::ui
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
 		}
 
-		if (ImGui::SliderFloat(s_IDBuffer, &value, min, max))
+		if (SliderFloatWithTextEdit(s_IDBuffer, &value, min, max, "%.3f", requestEdit))
 		{
 			modified = true;
 		}
@@ -470,6 +570,9 @@ namespace cerberus::ui
 
 		ShiftCursor(10.0f, 9.0f);
 		ImGui::Text(label);
+		// See PropertySlider's identical comment: double-click the label, not
+		// the drag field itself, to request exact-value edit mode.
+		const bool requestEdit = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
 		ImGui::NextColumn();
 		ShiftCursorY(4.0f);
 		ImGui::PushItemWidth(-1);
@@ -484,7 +587,7 @@ namespace cerberus::ui
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
 		}
 
-		if (ImGui::DragFloat(s_IDBuffer, &value, delta, min, max))
+		if (DragFloatWithTextEdit(s_IDBuffer, &value, delta, min, max, "%.2f", requestEdit))
 		{
 			modified = true;
 		}
