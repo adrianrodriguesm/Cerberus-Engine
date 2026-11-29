@@ -27,7 +27,7 @@ Cerberus is a real-time Vulkan renderer and path tracer written from scratch in 
 - Passes declare their reads and writes. The graph orders them with a topological sort and derives each barrier from the real per-frame access history.
 - Consecutive graphics passes that share attachments are merged into a single Dynamic Rendering scope.
 - Unreachable passes are culled. An ImGui panel shows per-pass GPU timings.
-- The design was researched against Frostbite's FrameGraph, UE5's RDG and Granite. Design notes are in [`Cerberus/docs/RenderGraph.md`](Cerberus/docs/RenderGraph.md).
+- The design was researched against Frostbite's FrameGraph, UE5's RDG and Granite. Design notes are in [`docs/architecture/render-graph.md`](docs/architecture/render-graph.md).
 
 ### Forward renderer
 - PreDepth, shadow cascades, sky, forward PBR and composite passes.
@@ -46,7 +46,7 @@ Cerberus is a real-time Vulkan renderer and path tracer written from scratch in 
 
 ## Architecture
 
-The architecture is documented in [`Cerberus/docs/RendererArchitecture.md`](Cerberus/docs/RendererArchitecture.md):
+The architecture is documented in [`docs/architecture/renderer-architecture.md`](docs/architecture/renderer-architecture.md):
 
 ```text
 Editor / Application
@@ -71,7 +71,7 @@ Then open `Cerberus.sln` and run `Cerberus-Editor`.
 
 ## Roadmap
 
-These come from [`Cerberus/docs/PathTracerDenoiserGapAnalysis.md`](Cerberus/docs/PathTracerDenoiserGapAnalysis.md):
+Current work, order and status are tracked in [`TODO.md`](TODO.md); the GPU-driven hybrid renderer's target pipeline is documented in [`docs/architecture/hybrid-renderer.md`](docs/architecture/hybrid-renderer.md). The path tracer/denoiser roadmap below comes from [`docs/architecture/path-tracer-denoiser.md`](docs/architecture/path-tracer-denoiser.md):
 
 - Environment importance sampling, plus NEE and MIS for the skylight.
 - Local and area lights.

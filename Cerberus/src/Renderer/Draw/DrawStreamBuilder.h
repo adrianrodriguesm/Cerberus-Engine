@@ -12,7 +12,7 @@ namespace cerberus
 	// and widths), so an array of these can be uploaded straight into an
 	// IndirectBufferUsage buffer and read by vkCmdDrawIndexedIndirect(Count)
 	// with no raw Vulkan type above the RHI. See
-	// docs/tasks/T4-instances-indirect.md.
+	// docs/tasks/done/T4-instances-indirect.md.
 	struct IndirectDrawCommand
 	{
 		uint32_t IndexCount = 0;
@@ -48,10 +48,10 @@ namespace cerberus
 		// The scene's GeometryPool vertex buffer address, for vertex pulling --
 		// constant across every draw in the area (one pool per RenderScene), so
 		// it lives here rather than in the per-draw stream. See
-		// docs/tasks/T3-geometry-pool.md and ExecuteDrawStream.
+		// docs/tasks/done/T3-geometry-pool.md and ExecuteDrawStream.
 		uint64_t VertexBufferAddress = 0;
 		// The scene's current-frame GPUInstanceData buffer address -- same
-		// reasoning as above. See docs/tasks/T4-instances-indirect.md.
+		// reasoning as above. See docs/tasks/done/T4-instances-indirect.md.
 		uint64_t InstanceBufferAddress = 0;
 	};
 
@@ -60,7 +60,7 @@ namespace cerberus
 		SHADER = BIT(1),
 
 		// No VERTEX_BUFFER bind -- PreDepth/Shadow/Forward pull vertices
-		// through BDA now (see docs/tasks/T3-geometry-pool.md); VERTEX_OFFSET
+		// through BDA now (see docs/tasks/done/T3-geometry-pool.md); VERTEX_OFFSET
 		// still matters, since vkCmdDrawIndexed's vertexOffset feeds
 		// gl_VertexIndex regardless of whether a vertex buffer is bound.
 		VERTEX_OFFSET = BIT(3),
@@ -71,7 +71,7 @@ namespace cerberus
 
 		// Index into the scene's GPUInstanceData buffer this draw's instance
 		// reads (gl_InstanceIndex, via vkCmdDrawIndexed's firstInstance --
-		// see docs/tasks/T4-instances-indirect.md). Replaces the old
+		// see docs/tasks/done/T4-instances-indirect.md). Replaces the old
 		// per-draw WorldTransform/MaterialIndex push constants: the shader
 		// now reads both from Instances[gl_InstanceIndex] instead. Differs
 		// on essentially every draw, so SetFirstInstance() always marks the

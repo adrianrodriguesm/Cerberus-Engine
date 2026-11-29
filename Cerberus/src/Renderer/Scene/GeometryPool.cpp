@@ -125,8 +125,7 @@ namespace cerberus
 		allocation.IndexCount = indexCount;
 
 		// Out of vertex/index space is a content/runtime limit (the pool has a
-		// fixed capacity, no growth in this task -- see docs/tasks/T3-
-		// geometry-pool.md), not a programmer error, so it's handled below
+		// fixed capacity, no growth in this task -- see docs/tasks/done/T3-geometry-pool.md), not a programmer error, so it's handled below
 		// (log + clean up + return an empty allocation) rather than asserted;
 		// an assert here would stop a Debug build just for loading a scene
 		// over the current capacity, which is routine while iterating on content.

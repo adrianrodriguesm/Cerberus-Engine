@@ -10,7 +10,7 @@ namespace cerberus
 	// are in elements (vertices / individual indices), not bytes -- directly
 	// usable as vertex-pulling offsets (gl_VertexIndex already includes a
 	// vkCmdDrawIndexed vertexOffset) and as a BLAS build's firstVertex /
-	// primitiveOffset. See docs/tasks/T3-geometry-pool.md.
+	// primitiveOffset. See docs/tasks/done/T3-geometry-pool.md.
 	struct GeometryAllocation
 	{
 		uint32_t VertexOffset = 0;
@@ -27,7 +27,7 @@ namespace cerberus
 	// vertex-pullable) through the same base buffer device address instead of
 	// a per-draw buffer bind.
 	//
-	// Fixed capacity, no growth (T3 scope -- see docs/tasks/T3-geometry-pool.md).
+	// Fixed capacity, no growth (T3 scope -- see docs/tasks/done/T3-geometry-pool.md).
 	// The vendored VMA predates virtual blocks (vmaCreateVirtualBlock, added in
 	// VMA 3.0), so sub-allocation is a first-fit free list with coalescing
 	// instead of vmaVirtualAllocate.

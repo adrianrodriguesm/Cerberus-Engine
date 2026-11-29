@@ -167,7 +167,7 @@ namespace cerberus
 		// BLAS builder requires raw device addresses. Geometry lives in this
 		// mesh's RenderScene GeometryPool now, addressed by the pool's single
 		// base address plus this mesh's own allocation offset -- see
-		// docs/tasks/T3-geometry-pool.md.
+		// docs/tasks/done/T3-geometry-pool.md.
 		CORE_ASSERT(meshProxy->Pool, "MeshSourceProxy has no owning GeometryPool");
 		const GeometryAllocation& allocation = meshProxy->Allocation;
 

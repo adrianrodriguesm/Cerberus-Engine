@@ -313,7 +313,7 @@ materially add to it.
 ## Remaining for Step 3+
 
 Update: Step 3 implementation and its validation record are now documented in
-[bistro-alpha-masking.md](bistro-alpha-masking.md). The original Step 1–2 results
+[alpha-masking.md](alpha-masking.md). The original Step 1–2 results
 above are retained as historical observations. Step 4 remains outside this change.
 
 Step 2's scope is done. Step 3 (alpha-masked materials: `AlphaMode`/`AlphaCutoff`/`TwoSided`, render buckets,

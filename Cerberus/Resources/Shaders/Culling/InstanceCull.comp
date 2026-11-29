@@ -7,7 +7,7 @@
 #include "../Common/IndirectDrawCommand.glsl"
 
 // One instance per invocation.x, one view per invocation.y -- see
-// docs/tasks/T6-hybrid-gpu-instance-culling.md steps 2-3.
+// docs/tasks/done/T6-gpu-instance-culling.md steps 2-3.
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 // Visible-instance counter, one uint per (view, bucket) -- RasterBucketCount

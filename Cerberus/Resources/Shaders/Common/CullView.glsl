@@ -5,7 +5,7 @@
 
 // Mirrors cerberus::CullView (Renderer/Culling/InstanceCulling.h) exactly --
 // one entry per culled view (main camera + one per shadow cascade). See
-// docs/tasks/T6-hybrid-gpu-instance-culling.md.
+// docs/tasks/done/T6-gpu-instance-culling.md.
 struct CullView
 {
     mat4 ViewProjection; // debug-only here; InstanceCull.comp only reads the rest

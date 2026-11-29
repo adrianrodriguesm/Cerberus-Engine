@@ -23,17 +23,17 @@ namespace cerberus
 		std::span<const uint32_t> DrawStream;
 		uint32_t DrawCount = 0;
 		// GeometryPool vertex buffer address, for vertex pulling -- see
-		// docs/tasks/T3-geometry-pool.md.
+		// docs/tasks/done/T3-geometry-pool.md.
 		uint64_t VertexBufferAddress = 0;
 		// GPUInstanceData buffer address, read via Instances[gl_InstanceIndex]
-		// -- see docs/tasks/T4-instances-indirect.md.
+		// -- see docs/tasks/done/T4-instances-indirect.md.
 		uint64_t InstanceBufferAddress = 0;
 		// GeometryPool index buffer -- bound directly for the Indirect path
 		// (ExecuteDrawStream binds it from the stream instead, for Direct).
 		Handle<GPUBuffer> IndexBuffer;
 
 		// Direct (DrawStream replay) vs Indirect (one DrawIndexedIndirect) --
-		// see docs/tasks/T4-instances-indirect.md. IndirectArgs/
+		// see docs/tasks/done/T4-instances-indirect.md. IndirectArgs/
 		// IndirectDrawCount are only read when UseIndirect is true.
 		bool UseIndirect = false;
 		Handle<GPUBuffer> IndirectArgs;
@@ -44,7 +44,7 @@ namespace cerberus
 		// T6 GPU-culling Compact mode: when true (and UseIndirect is true),
 		// IndirectDrawCount becomes the upper bound and the actual draw count
 		// is read from IndirectCount/IndirectCountByteOffset instead -- see
-		// docs/tasks/T6-hybrid-gpu-instance-culling.md and
+		// docs/tasks/done/T6-gpu-instance-culling.md and
 		// GraphicsCommandList::ExecuteDrawIndirectCount.
 		bool UseIndirectCount = false;
 		Handle<GPUBuffer> IndirectCount;

@@ -5,7 +5,7 @@
 
 // Mirrors cerberus::GPUInstanceData (RenderScene.h) exactly -- one entry per
 // raster mesh instance, indexed by gl_InstanceIndex. See
-// docs/tasks/T4-instances-indirect.md.
+// docs/tasks/done/T4-instances-indirect.md.
 struct GPUInstanceData
 {
     mat4 WorldTransform;

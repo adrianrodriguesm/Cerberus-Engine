@@ -18,7 +18,7 @@ namespace cerberus
 		// ExecuteDrawStream pushes the shared DrawStreamPushConstants block
 		// (16 bytes: two buffer_reference handles, see GraphicsCommandList.cpp)
 		// at offset 0; that is already a 16-byte boundary, so mat4's alignment
-		// needs no further gap -- see docs/tasks/T4-instances-indirect.md.
+		// needs no further gap -- see docs/tasks/done/T4-instances-indirect.md.
 		constexpr uint32_t LightViewProjectionOffset = 16;
 	}
 

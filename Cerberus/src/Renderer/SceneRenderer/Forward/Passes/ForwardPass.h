@@ -23,10 +23,10 @@ namespace cerberus
 		std::span<const uint32_t> DrawStream;
 		uint32_t DrawCount = 0;
 		// GeometryPool vertex buffer address, for vertex pulling -- see
-		// docs/tasks/T3-geometry-pool.md.
+		// docs/tasks/done/T3-geometry-pool.md.
 		uint64_t VertexBufferAddress = 0;
 		// GPUInstanceData buffer address, read via Instances[gl_InstanceIndex]
-		// -- see docs/tasks/T4-instances-indirect.md.
+		// -- see docs/tasks/done/T4-instances-indirect.md.
 		uint64_t InstanceBufferAddress = 0;
 		Handle<GPUBuffer> IndexBuffer;
 

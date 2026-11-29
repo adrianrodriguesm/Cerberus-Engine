@@ -26,7 +26,7 @@ namespace cerberus
 		// also the compacted-count buffer vkCmdDrawIndexedIndirectCount's countBuffer
 		// reads (Vulkan requires INDIRECT_BUFFER_BIT there too), which the T6 instance-
 		// culling compute pass also copies out via vkCmdCopyBuffer -- see
-		// docs/tasks/T6-hybrid-gpu-instance-culling.md.
+		// docs/tasks/done/T6-gpu-instance-culling.md.
 		IndirectBufferUsage,
 		// Host-visible destination for a GPU->CPU buffer copy (e.g. reading the
 		// culling Count buffer back for ImGui/benchmark stats). Transfer-destination

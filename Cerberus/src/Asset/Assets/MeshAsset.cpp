@@ -64,7 +64,7 @@ namespace cerberus
 		// Merges meshes sharing a material -- fewer draws, but destroys the
 		// per-object granularity later per-instance/mesh culling needs. Off for
 		// scenes (e.g. Bistro) that care about that granularity more than draw count
-		// at import time; see docs/tasks/T5-bistro-baseline.md.
+		// at import time; see docs/tasks/done/T5-bistro-baseline.md.
 		if (optimizeMeshes)
 		{
 			flags |= aiProcess_OptimizeMeshes;

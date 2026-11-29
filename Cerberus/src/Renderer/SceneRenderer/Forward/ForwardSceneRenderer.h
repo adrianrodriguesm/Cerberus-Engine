@@ -149,7 +149,7 @@ namespace cerberus
 		// Direct (DrawStream replay, one vkCmdDrawIndexed per instance) vs
 		// Indirect (one vkCmdDrawIndexedIndirect per nonempty pipeline range, args filled by the
 		// CPU) -- toggle exposed in OnImGuiRender(). Both must produce the
-		// same image; see docs/tasks/T4-instances-indirect.md.
+		// same image; see docs/tasks/done/T4-instances-indirect.md.
 		bool m_UseIndirectSubmission = false;
 		bool m_SubmissionLockedForBenchmark = false;
 		// Debug-only: ForwardPBR.glsl replaces the shaded color with a flat

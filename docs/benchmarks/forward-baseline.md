@@ -4,6 +4,56 @@ Reproduces: `Cerberus-Editor.exe --benchmark "Resources/Scenes/Bistro.cscene" <o
 `Cerberus-Editor/`, 3 times. Raw per-run CSVs are kept (gitignored, not committed) at
 `intermediate/t5-benchmark-baseline/run{1,2,3}.csv`.
 
+## Benchmark tooling: paired Direct/Indirect capture, CSV schema
+
+The Benchmark panel captures every saved Forward camera twice: Direct followed by Indirect, with
+independent warm-up and sampling windows. The original submission mode and profiler state are restored
+at completion or cancellation. The submission selector is locked during capture. PathTracer retains one
+denoised capture per camera and uses `mode=PathTracer`.
+
+Defaults are 2560x1440, 120 warm-up frames and 300 samples per camera/mode. Resolution remains
+configurable. Warm-up is clamped to at least frames-in-flight plus one, so timestamp results from the
+previous camera/mode are discarded. Camera movement and automatic viewport resizing remain suspended
+during capture.
+
+CSV schema 2 retains the original nine timing columns and appends:
+
+| Column | Meaning |
+|---|---|
+| `mode` | Direct, Indirect or PathTracer |
+| `draw_calls` | Mean CPU draw API submissions per sampled frame for this pass |
+| `default_draw_calls` | Submissions without masked classification |
+| `masked_draw_calls` | Submissions from masked pipeline buckets |
+| `scene_instances` | Total scene mesh instances |
+| `scene_triangles` | Total scene triangles, including instancing |
+
+An indirect batch counts as one API call regardless of its command count. `FrameTotal` sums the graph
+passes' timings and draw submissions; it is not a separate GPU timestamp around the entire frame. CPU
+rows leave draw counters empty. `CPUFrameTime` remains the application frame delta, including waits and
+presentation, rather than a measurement of command recording alone. Scene counts are repeated context
+and must not be summed across passes; they are not per-pass submitted-triangle counters. Text fields use
+CSV quoting. Presentation metadata records the mode used during capture, before restoration.
+
+Power Query accepts both original T2 files and schema 2 (see [`tools/benchmark-powerbi/README.md`](../../tools/benchmark-powerbi/README.md)). Old Forward captures get `mode=Unknown`, since their submission mode
+was not recorded; old PathTracer files get `mode=PathTracer`. The comparison kit uses disconnected Mode A
+and Mode B selectors so Direct and Indirect can be compared inside the same capture file.
+
+This schema automates the paired capture and exports counters, but on its own does not constitute the
+command-line `--benchmark` sweep, memory snapshots, or the three reviewed Bistro camera bookmarks below —
+those are this document's own Step 4/5 baseline run, captured separately.
+
+### Validation of the capture tooling
+
+- Editor Debug and Release builds passed.
+- An isolated C++ harness compiled the production camera/mode progression, accumulation, CSV-writing body
+  and cancellation methods with mocked renderer inputs. Two cameras exercised all four Forward
+  combinations, warm-up exclusion, one-sample PathTracer captures, default/masked totals and restoring
+  both original submission and profiler states. CSV round-trip checks passed for commas, quotes, embedded
+  newlines, empty CPU counters and the two existing T2 fixtures.
+- An early live Forward panel check showed 30 Direct submissions versus one Indirect submission per
+  geometry pass in First Scene, confirming the batching claim above independently of the full baseline
+  sweep below.
+
 ## Machine and settings
 
 | | |

@@ -227,7 +227,7 @@ namespace cerberus
 		shadowPipelineSpecification.DepthWrite = true;
 		shadowPipelineSpecification.DepthOperator = DepthCompareOperator::Less;
 		// No vertex input -- Shadow.vert pulls vertices through BDA from the
-		// scene's GeometryPool instead (see docs/tasks/T3-geometry-pool.md).
+		// scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
 		// Pipeline.cpp already handles an empty Layout correctly.
 		m_ShadowPipeline = ResourceManager::CreateGraphicsPipeline(shadowPipelineSpecification);
 
@@ -240,7 +240,7 @@ namespace cerberus
 		preDepthPipelineSpecification.DepthWrite = true;
 		preDepthPipelineSpecification.DepthOperator = DepthCompareOperator::Less;
 		// No vertex input -- PreDepth.vert pulls vertices through BDA from the
-		// scene's GeometryPool instead (see docs/tasks/T3-geometry-pool.md).
+		// scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
 		// Pipeline.cpp already handles an empty Layout correctly.
 		m_PreDepthPipeline = ResourceManager::CreateGraphicsPipeline(preDepthPipelineSpecification);
 
@@ -271,7 +271,7 @@ namespace cerberus
 		geometryPipelineSpecification.DepthTest = true;
 		geometryPipelineSpecification.DepthWrite = false;
 		// No vertex input -- ForwardPBR.vert pulls vertices through BDA from
-		// the scene's GeometryPool instead (see docs/tasks/T3-geometry-pool.md).
+		// the scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
 		// Pipeline.cpp already handles an empty Layout correctly.
 		m_GeometryPipeline = ResourceManager::CreateGraphicsPipeline(geometryPipelineSpecification);
 		m_PreDepthBucketPipelines[0] = m_PreDepthPipeline;

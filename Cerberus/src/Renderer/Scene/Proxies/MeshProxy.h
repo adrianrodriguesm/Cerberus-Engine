@@ -35,7 +35,7 @@ namespace cerberus
 	// Render Core representation of a mesh. Geometry lives in its owning
 	// RenderScene's GeometryPool (one shared vertex/index buffer pair per
 	// scene) rather than in a VertexBuffer/IndexBuffer of its own -- see
-	// docs/tasks/T3-geometry-pool.md. GlobalVertexOffset/GlobalFirstIndex are
+	// docs/tasks/done/T3-geometry-pool.md. GlobalVertexOffset/GlobalFirstIndex are
 	// what a draw or a BLAS build actually indexes with; BaseVertex/BaseIndex
 	// on the submesh stay relative to this mesh's own allocation, unchanged.
 	struct MeshSourceProxy
