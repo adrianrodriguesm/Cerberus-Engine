@@ -69,9 +69,20 @@ namespace cerberus
 		uint32_t VertexOffset = 0; // global, from GeometryPool
 		uint32_t FirstIndex = 0;   // global
 		uint32_t IndexCount = 0;
+		// docs/tasks/T7-meshlets.md Step 2. MeshletOffset/MeshletCount: global,
+		// from GeometryPool (MeshSourceProxy::GlobalFirstMeshlet), same
+		// reasoning as VertexOffset/FirstIndex -- unused until Step 3 has a
+		// GPU consumer. BucketIndex: this instance's raster bucket (opaque/
+		// masked x back/none, see GetRasterBucketIndex) -- lets a shader read
+		// it directly instead of searching BucketFirstInstance/BucketCount
+		// ranges (see InstanceCull.comp).
+		uint32_t MeshletOffset = 0;
+		uint32_t MeshletCount = 0;
+		uint32_t BucketIndex = 0;
+		uint32_t Reserved = 0;
 	};
 
-	static_assert(sizeof(GPUInstanceData) == 160, "GPUInstanceData must match the std430 shader layout");
+	static_assert(sizeof(GPUInstanceData) == 176, "GPUInstanceData must match the std430 shader layout");
 
 	struct SkyLightProxy
 	{
@@ -221,6 +232,13 @@ namespace cerberus
 		GeometryPool m_GeometryPool;
 		std::vector<Handle<MeshInstanceProxy>> m_OrderedRasterInstances;
 		std::vector<uint32_t> m_RasterBucketIndices;
+		// docs/tasks/T7-meshlets.md Step 2: same bucket classification as
+		// m_RasterBucketIndices, but indexed by the *ordered* (post-scatter)
+		// position -- i.e. m_OrderedBucketIndices[dest] is
+		// m_OrderedRasterInstances[dest]'s own bucket, which
+		// BuildInstanceBuffer needs to fill GPUInstanceData::BucketIndex
+		// without re-deriving it.
+		std::vector<uint32_t> m_OrderedBucketIndices;
 		std::array<RasterDrawRange, RasterBucketCount> m_DrawRanges{};
 
 		// One GPUInstanceData buffer per frame-in-flight -- see

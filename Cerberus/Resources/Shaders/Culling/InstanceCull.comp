@@ -58,18 +58,12 @@ void main()
     CullView view = Cull.Views.Values[viewIndex];
     bool culled = IsSphereOutsideFrustum(instance.WorldBoundingSphere, view);
 
-    // Buckets are contiguous ranges of the instance order (RenderScene::
-    // BuildDrawStream), so the bucket an instance belongs to is found from
-    // its index alone -- no per-instance bucket buffer needed.
-    uint bucket = RASTER_BUCKET_COUNT - 1u;
-    for (uint b = 0u; b < RASTER_BUCKET_COUNT; ++b)
-    {
-        if (instanceIndex >= Cull.BucketFirstInstance[b] && instanceIndex < Cull.BucketFirstInstance[b] + Cull.BucketCount[b])
-        {
-            bucket = b;
-            break;
-        }
-    }
+    // docs/tasks/T7-meshlets.md Step 2: GPUInstanceData now carries its own
+    // bucket (RenderScene::BuildInstanceBuffer), replacing the range search
+    // over BucketFirstInstance/BucketCount this used to need (those two
+    // arrays are still here for Compact mode's write-slot math below, which
+    // has no per-instance equivalent).
+    uint bucket = instance.BucketIndex;
 
     IndirectDrawCommand command;
     command.IndexCount = instance.IndexCount;

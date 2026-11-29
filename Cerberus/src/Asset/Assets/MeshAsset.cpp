@@ -220,7 +220,7 @@ namespace cerberus
 		uint32_t totalMeshlets = 0;
 		uint64_t totalTriangles = 0;
 		uint64_t totalVertices = 0;
-		for (const Submesh& submesh : m_Submeshes)
+		for (Submesh& submesh : m_Submeshes)
 		{
 			// MeshSource indices are local to each submesh's own vertex range
 			// (see Submesh::BaseVertex's comment), so no extra offsetting is
@@ -229,7 +229,15 @@ namespace cerberus
 			const std::span<const Vertex> submeshVertices(m_Vertices.data() + submesh.BaseVertex, submesh.VertexCount);
 			const std::span<Index> submeshIndices(m_Indices.data() + submesh.BaseIndex / 3, submesh.IndexCount / 3);
 
-			const SubmeshMeshletStats stats = BuildMeshletsForSubmesh(submeshVertices, submeshIndices);
+			// docs/tasks/T7-meshlets.md Step 2: m_Meshlets/m_MeshletRanges are
+			// one flat list across every submesh (same pattern LoadGeometry()
+			// already uses for m_Vertices/m_Indices) -- MeshletOffset/Count
+			// record this submesh's own slice of it, local to this MeshSource,
+			// same convention as BaseVertex/BaseIndex.
+			submesh.MeshletOffset = static_cast<uint32_t>(m_Meshlets.size());
+			const SubmeshMeshletStats stats = BuildMeshletsForSubmesh(submeshVertices, submeshIndices, m_Meshlets, m_MeshletRanges);
+			submesh.MeshletCount = stats.MeshletCount;
+
 			totalMeshlets += stats.MeshletCount;
 			totalTriangles += uint64_t(std::llround(double(stats.MeshletCount) * stats.AvgTriangles));
 			totalVertices += uint64_t(std::llround(double(stats.MeshletCount) * stats.AvgVertices));

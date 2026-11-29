@@ -1,6 +1,7 @@
 #pragma once
 #include "Asset/Assets/MaterialAsset.h"
 #include "Asset/Asset.h"
+#include "Asset/MeshletData.h"
 #include <glm/glm.hpp>
 
 struct aiNode;
@@ -25,6 +26,12 @@ namespace cerberus
 		uint32_t MaterialIndex;
 		uint32_t IndexCount;
 		uint32_t VertexCount;
+		// docs/tasks/T7-meshlets.md Step 2: this submesh's own meshlets, local
+		// to MeshSource::GetMeshlets()/GetMeshletRanges() (same convention as
+		// BaseVertex/BaseIndex -- GlobalFirstMeshlet adds the pool allocation's
+		// own base on top, same as GlobalVertexOffset/GlobalFirstIndex do).
+		uint32_t MeshletOffset = 0;
+		uint32_t MeshletCount = 0;
 
 		glm::mat4 Transform{ 1.0f };
 
@@ -74,6 +81,8 @@ namespace cerberus
 
 		const std::vector<Index>& GetIndices() const { return m_Indices; }
 		const std::vector<Vertex>& GetVertices() const { return m_Vertices; }
+		const std::vector<GPUMeshlet>& GetMeshlets() const { return m_Meshlets; }
+		const std::vector<MeshletRange>& GetMeshletRanges() const { return m_MeshletRanges; }
 
 		std::vector<Ref<MaterialAsset>>& GetMaterialsAsset() { return m_MaterialsAsset; }
 		const std::vector<Ref<MaterialAsset>>& GetMaterialsAsset() const { return m_MaterialsAsset; }
@@ -102,6 +111,8 @@ namespace cerberus
 		std::vector<Index> m_Indices;
 		std::vector<Vertex> m_Vertices;
 		std::vector<Submesh> m_Submeshes;
+		std::vector<GPUMeshlet> m_Meshlets;
+		std::vector<MeshletRange> m_MeshletRanges;
 
 		// Imported material slots. Submesh::MaterialIndex indexes this array.
 		std::vector<Ref<MaterialAsset>> m_MaterialsAsset;

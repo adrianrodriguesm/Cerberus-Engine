@@ -26,6 +26,14 @@ layout(location = 2) out vec3 v_WorldTangent;
 layout(location = 3) out vec3 v_WorldBinormal;
 layout(location = 4) out vec2 v_TexCoord;
 layout(location = 5) flat out uint v_MaterialIndex;
+// docs/tasks/T7-meshlets.md Step 2 debug view only (MeshletDebugColor in
+// ForwardPBR.glsl) -- not gl_PrimitiveID, which needs the SPIR-V Geometry
+// capability (the engine doesn't enable that device feature) when read in a
+// fragment shader with no geometry stage in the pipeline. flat + the default
+// first-vertex provoking convention means every fragment of one triangle
+// reads the same value (that triangle's first vertex's global index), a
+// cheap stand-in for "which triangle, approximately" without that capability.
+layout(location = 6) flat out uint v_VertexIndex;
 
 // Must match PreDepth.vert's gl_Position expression exactly (same operand
 // order too -- floating point is not associative) so PreDepth and Forward
@@ -46,5 +54,6 @@ void main()
     v_WorldBinormal = normalize(mat3(inst.WorldTransform) * vertex.Binormal);
     v_TexCoord = vertex.TexCoord;
     v_MaterialIndex = inst.MaterialIndex;
+    v_VertexIndex = uint(gl_VertexIndex);
     gl_Position = Camera.ViewProjection * worldPosition;
 }

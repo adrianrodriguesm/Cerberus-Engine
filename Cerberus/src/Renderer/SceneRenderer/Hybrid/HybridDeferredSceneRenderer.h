@@ -121,7 +121,9 @@ namespace cerberus
 		{
 			// x = SkyLight intensity, y = display radiance LOD, z/w = unused.
 			glm::vec4 SkyLightParameters = glm::vec4(0.0f);
-			// x = active directional-light count, y/z/w = unused.
+			// x = active directional-light count, y = debug: visualize shadow
+			// cascades, z = debug: visualize meshlets (docs/tasks/T7-meshlets.md
+			// Step 2 -- see MeshletDebugColor in ForwardPBR.glsl), w = unused.
 			glm::uvec4 DirectionalLightParameters = glm::uvec4(0u);
 			std::array<DirectionalLightGPU, MaxDirectionalLightCount> DirectionalLights{};
 		};
@@ -220,6 +222,11 @@ namespace cerberus
 		// tint per shadow cascade actually sampled by EvaluateShadow (cyan
 		// means it fell through every cascade) -- see CascadeDebugColor.
 		bool m_DebugVisualizeCascades = false;
+		// docs/tasks/T7-meshlets.md Step 2: see MeshletDebugColor in
+		// ForwardPBR.glsl -- same pattern as m_DebugVisualizeCascades, its own
+		// uvec4 component (DirectionalLightParameters.z) so it doesn't need a
+		// new UBO field.
+		bool m_DebugVisualizeMeshlets = false;
 
 		// T6 step 3: Compact mode allocates slots atomically (consumed with
 		// DrawIndexedIndirectCount), instead of step 2's ZeroInstance mode

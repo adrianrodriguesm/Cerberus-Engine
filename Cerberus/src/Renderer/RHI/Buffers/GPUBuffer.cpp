@@ -27,8 +27,11 @@ namespace cerberus
 				// Device address too: the T6 CullView buffer (Renderer/Culling/
 				// InstanceCulling) is a StorageBufferUsage buffer read via BDA
 				// from the instance-cull compute shader, same as
-				// InstanceBufferUsage below.
-				return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+				// InstanceBufferUsage below. TRANSFER_DST too: GeometryPool's
+				// meshlet bounds/range buffers (T7) are StorageBufferUsage and
+				// are populated via a one-time staging-buffer CopyBuffer, same
+				// as the Vertex/IndexBuffer upload path.
+				return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 			case GPUBufferUsage::InstanceBufferUsage:
 				return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 			case GPUBufferUsage::IndirectBufferUsage:

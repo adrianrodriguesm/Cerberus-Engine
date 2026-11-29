@@ -51,6 +51,7 @@ layout(location = 2) in vec3 v_WorldTangent;
 layout(location = 3) in vec3 v_WorldBinormal;
 layout(location = 4) in vec2 v_TexCoord;
 layout(location = 5) flat in uint v_MaterialIndex;
+layout(location = 6) flat in uint v_VertexIndex; // see ForwardPBR.vert's comment
 
 layout(location = 0) out vec4 o_Color;
 
@@ -199,6 +200,20 @@ vec3 CascadeDebugColor(uint cascadeIndex)
     return colors[cascadeIndex];
 }
 
+// docs/tasks/T7-meshlets.md Step 2: approximate per-meshlet tint for
+// Lighting.DirectionalLightParameters.z's debug view -- v_VertexIndex/64
+// (64 = the max vertex count meshopt_buildMeshlets was given, see
+// MeshletBuilder.cpp; real meshlets usually use fewer) is only a guess at
+// which meshlet a triangle belongs to, good enough to eyeball that the
+// partition looks coherent (small, roughly-even patches) without reading
+// the real GPU meshlet table -- that table has no consumer until Step 3.
+// Knuth multiplicative hash, cheap and well-distributed for an unbounded index.
+vec3 MeshletDebugColor(uint meshletIndex)
+{
+    uint hashed = meshletIndex * 2654435761u;
+    return vec3(float((hashed >> 16u) & 255u), float((hashed >> 8u) & 255u), float(hashed & 255u)) / 255.0;
+}
+
 vec2 SampleRoughnessMetalness(GPUMaterialData material, vec2 uv)
 {
     bool packedSpecularGB = material.Flags.x > 0.5;
@@ -330,6 +345,12 @@ void main()
     if (Lighting.DirectionalLightParameters.y != 0u)
     {
         o_Color = vec4(CascadeDebugColor(debugCascade), 1.0);
+        return;
+    }
+
+    if (Lighting.DirectionalLightParameters.z != 0u)
+    {
+        o_Color = vec4(MeshletDebugColor(v_VertexIndex / 64u), 1.0);
         return;
     }
 

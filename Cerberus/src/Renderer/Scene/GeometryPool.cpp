@@ -90,12 +90,16 @@ namespace cerberus
 		}
 	}
 
-	GeometryPool::GeometryPool(uint32_t vertexCapacityBytes, uint32_t indexCapacityBytes)
+	GeometryPool::GeometryPool(uint32_t vertexCapacityBytes, uint32_t indexCapacityBytes, uint32_t meshletCapacityBytes)
 	{
 		const uint32_t vertexCapacityCount = vertexCapacityBytes / VertexStrideBytes;
 		const uint32_t indexCapacityCount = indexCapacityBytes / sizeof(uint32_t);
+		// Bounds and range buffers always hold the same meshlet count, so one
+		// capacity/FreeList covers both (see m_MeshletFreeList's comment).
+		const uint32_t meshletCapacityCount = meshletCapacityBytes / (sizeof(GPUMeshlet) + sizeof(MeshletRange));
 		m_VertexFreeList.Init(vertexCapacityCount);
 		m_IndexFreeList.Init(indexCapacityCount);
+		m_MeshletFreeList.Init(meshletCapacityCount);
 
 		GPUBufferSpecification vertexSpec;
 		vertexSpec.DebugName = "GeometryPool Vertices";
@@ -110,25 +114,44 @@ namespace cerberus
 		indexSpec.Size = indexCapacityCount * static_cast<uint32_t>(sizeof(uint32_t));
 		indexSpec.Usage = GPUBufferUsage::IndexBufferUsage;
 		m_IndexBuffer = ResourceManager::CreateBuffer(indexSpec);
+
+		GPUBufferSpecification meshletBoundsSpec;
+		meshletBoundsSpec.DebugName = "GeometryPool Meshlet Bounds";
+		meshletBoundsSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+		meshletBoundsSpec.Size = meshletCapacityCount * static_cast<uint32_t>(sizeof(GPUMeshlet));
+		meshletBoundsSpec.Usage = GPUBufferUsage::StorageBufferUsage;
+		m_MeshletBoundsBuffer = ResourceManager::CreateBuffer(meshletBoundsSpec);
+
+		GPUBufferSpecification meshletRangeSpec;
+		meshletRangeSpec.DebugName = "GeometryPool Meshlet Ranges";
+		meshletRangeSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+		meshletRangeSpec.Size = meshletCapacityCount * static_cast<uint32_t>(sizeof(MeshletRange));
+		meshletRangeSpec.Usage = GPUBufferUsage::StorageBufferUsage;
+		m_MeshletRangeBuffer = ResourceManager::CreateBuffer(meshletRangeSpec);
 	}
 
 	GeometryPool::~GeometryPool()
 	{
 		ResourceManager::DestroyBuffer(m_VertexBuffer);
 		ResourceManager::DestroyBuffer(m_IndexBuffer);
+		ResourceManager::DestroyBuffer(m_MeshletBoundsBuffer);
+		ResourceManager::DestroyBuffer(m_MeshletRangeBuffer);
 	}
 
-	GeometryAllocation GeometryPool::Allocate(uint32_t vertexCount, uint32_t indexCount)
+	GeometryAllocation GeometryPool::Allocate(uint32_t vertexCount, uint32_t indexCount, uint32_t meshletCount)
 	{
 		GeometryAllocation allocation;
 		allocation.VertexCount = vertexCount;
 		allocation.IndexCount = indexCount;
+		allocation.MeshletCount = meshletCount;
 
-		// Out of vertex/index space is a content/runtime limit (the pool has a
-		// fixed capacity, no growth in this task -- see docs/tasks/done/T3-geometry-pool.md), not a programmer error, so it's handled below
-		// (log + clean up + return an empty allocation) rather than asserted;
-		// an assert here would stop a Debug build just for loading a scene
-		// over the current capacity, which is routine while iterating on content.
+		// Out of vertex/index/meshlet space is a content/runtime limit (the
+		// pool has a fixed capacity, no growth in this task -- see
+		// docs/tasks/done/T3-geometry-pool.md), not a programmer error, so
+		// it's handled below (log + clean up + return an empty allocation)
+		// rather than asserted; an assert here would stop a Debug build just
+		// for loading a scene over the current capacity, which is routine
+		// while iterating on content.
 		const bool vertexOk = m_VertexFreeList.Allocate(vertexCount, allocation.VertexOffset);
 		if (!vertexOk)
 		{
@@ -146,25 +169,40 @@ namespace cerberus
 			return {};
 		}
 
+		const bool meshletOk = m_MeshletFreeList.Allocate(meshletCount, allocation.MeshletOffset);
+		if (!meshletOk)
+		{
+			NV_CORE_ERROR("[GeometryPool] Out of meshlet space: requested {0} meshlets, {1}/{2} used",
+				meshletCount, m_MeshletFreeList.UsedElements, m_MeshletFreeList.Capacity);
+			m_VertexFreeList.Free(allocation.VertexOffset, vertexCount);
+			m_IndexFreeList.Free(allocation.IndexOffset, indexCount);
+			return {};
+		}
+
 		return allocation;
 	}
 
 	void GeometryPool::Upload(
 		const GeometryAllocation& allocation,
 		const void* vertexData, uint32_t vertexDataSize,
-		const void* indexData, uint32_t indexDataSize)
+		const void* indexData, uint32_t indexDataSize,
+		const void* meshletBoundsData, uint32_t meshletBoundsDataSize,
+		const void* meshletRangeData, uint32_t meshletRangeDataSize)
 	{
 		CORE_ASSERT(vertexDataSize == allocation.VertexCount * VertexStrideBytes, "GeometryPool::Upload vertex size mismatch");
 		CORE_ASSERT(indexDataSize == allocation.IndexCount * static_cast<uint32_t>(sizeof(uint32_t)), "GeometryPool::Upload index size mismatch");
+		CORE_ASSERT(meshletBoundsDataSize == allocation.MeshletCount * sizeof(GPUMeshlet), "GeometryPool::Upload meshlet bounds size mismatch");
+		CORE_ASSERT(meshletRangeDataSize == allocation.MeshletCount * sizeof(MeshletRange), "GeometryPool::Upload meshlet range size mismatch");
 
 		GPUBuffer* vertexBuffer = ResourceManager::GetBuffer(m_VertexBuffer);
 		GPUBuffer* indexBuffer = ResourceManager::GetBuffer(m_IndexBuffer);
 		CORE_ASSERT(vertexBuffer && indexBuffer, "GeometryPool buffers are invalid");
 
+		const uint32_t stagingSize = vertexDataSize + indexDataSize + meshletBoundsDataSize + meshletRangeDataSize;
 		GPUBufferSpecification stagingSpec;
 		stagingSpec.DebugName = "GeometryPool Staging";
 		stagingSpec.MemoryUsage = VMA_MEMORY_USAGE_CPU_TO_GPU;
-		stagingSpec.Size = vertexDataSize + indexDataSize;
+		stagingSpec.Size = stagingSize;
 		stagingSpec.Usage = GPUBufferUsage::StagingUsage;
 		Handle<GPUBuffer> stagingHandle = ResourceManager::CreateBuffer(stagingSpec);
 		GPUBuffer* staging = ResourceManager::GetBuffer(stagingHandle);
@@ -173,6 +211,11 @@ namespace cerberus
 		uint8_t* dest = allocator.MapMemory<uint8_t>(staging->Allocation);
 		std::memcpy(dest, vertexData, vertexDataSize);
 		std::memcpy(dest + vertexDataSize, indexData, indexDataSize);
+		if (meshletBoundsDataSize > 0)
+		{
+			std::memcpy(dest + vertexDataSize + indexDataSize, meshletBoundsData, meshletBoundsDataSize);
+			std::memcpy(dest + vertexDataSize + indexDataSize + meshletBoundsDataSize, meshletRangeData, meshletRangeDataSize);
+		}
 		allocator.UnmapMemory(staging->Allocation);
 
 		TransientCommandBuffer copyCmd = Renderer::GetTransientCommandExecutor().BeginGraphics();
@@ -181,6 +224,16 @@ namespace cerberus
 			static_cast<VkDeviceSize>(allocation.VertexOffset) * VertexStrideBytes);
 		transfer.CopyBuffer(staging->Buffer, indexBuffer->Buffer, indexDataSize, vertexDataSize,
 			static_cast<VkDeviceSize>(allocation.IndexOffset) * sizeof(uint32_t));
+		if (meshletBoundsDataSize > 0)
+		{
+			GPUBuffer* meshletBoundsBuffer = ResourceManager::GetBuffer(m_MeshletBoundsBuffer);
+			GPUBuffer* meshletRangeBuffer = ResourceManager::GetBuffer(m_MeshletRangeBuffer);
+			CORE_ASSERT(meshletBoundsBuffer && meshletRangeBuffer, "GeometryPool meshlet buffers are invalid");
+			transfer.CopyBuffer(staging->Buffer, meshletBoundsBuffer->Buffer, meshletBoundsDataSize, vertexDataSize + indexDataSize,
+				static_cast<VkDeviceSize>(allocation.MeshletOffset) * sizeof(GPUMeshlet));
+			transfer.CopyBuffer(staging->Buffer, meshletRangeBuffer->Buffer, meshletRangeDataSize, vertexDataSize + indexDataSize + meshletBoundsDataSize,
+				static_cast<VkDeviceSize>(allocation.MeshletOffset) * sizeof(MeshletRange));
+		}
 		// SubmitAndWait's fence wait fully serializes this copy ahead of
 		// anything recorded afterward -- see this method's header comment.
 		copyCmd.SubmitAndWait();
@@ -199,6 +252,7 @@ namespace cerberus
 		{
 			m_VertexFreeList.Free(allocation.VertexOffset, allocation.VertexCount);
 			m_IndexFreeList.Free(allocation.IndexOffset, allocation.IndexCount);
+			m_MeshletFreeList.Free(allocation.MeshletOffset, allocation.MeshletCount);
 		});
 	}
 
@@ -216,6 +270,20 @@ namespace cerberus
 		return buffer ? static_cast<uint64_t>(buffer->GetDeviceAddress()) : 0;
 	}
 
+	uint64_t GeometryPool::GetMeshletBoundsBufferAddress() const
+	{
+		GPUBuffer* buffer = ResourceManager::GetBuffer(m_MeshletBoundsBuffer);
+		CORE_ASSERT(buffer, "GeometryPool meshlet bounds buffer is invalid");
+		return buffer ? static_cast<uint64_t>(buffer->GetDeviceAddress()) : 0;
+	}
+
+	uint64_t GeometryPool::GetMeshletRangeBufferAddress() const
+	{
+		GPUBuffer* buffer = ResourceManager::GetBuffer(m_MeshletRangeBuffer);
+		CORE_ASSERT(buffer, "GeometryPool meshlet range buffer is invalid");
+		return buffer ? static_cast<uint64_t>(buffer->GetDeviceAddress()) : 0;
+	}
+
 	GeometryPool::Stats GeometryPool::GetStats() const
 	{
 		Stats stats;
@@ -223,6 +291,8 @@ namespace cerberus
 		stats.CapacityVertexBytes = static_cast<uint64_t>(m_VertexFreeList.Capacity) * VertexStrideBytes;
 		stats.UsedIndexBytes = static_cast<uint64_t>(m_IndexFreeList.UsedElements) * sizeof(uint32_t);
 		stats.CapacityIndexBytes = static_cast<uint64_t>(m_IndexFreeList.Capacity) * sizeof(uint32_t);
+		stats.UsedMeshletBytes = static_cast<uint64_t>(m_MeshletFreeList.UsedElements) * (sizeof(GPUMeshlet) + sizeof(MeshletRange));
+		stats.CapacityMeshletBytes = static_cast<uint64_t>(m_MeshletFreeList.Capacity) * (sizeof(GPUMeshlet) + sizeof(MeshletRange));
 		return stats;
 	}
 }

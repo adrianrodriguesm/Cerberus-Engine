@@ -749,6 +749,7 @@ namespace cerberus
 		lightingData.SkyLightParameters = glm::vec4(skyLight.Intensity, skyLight.SampleLOD, 0.0f, 0.0f);
 		lightingData.DirectionalLightParameters.x = m_RenderScene->GetDirectionalLightCount();
 		lightingData.DirectionalLightParameters.y = m_DebugVisualizeCascades ? 1u : 0u;
+		lightingData.DirectionalLightParameters.z = m_DebugVisualizeMeshlets ? 1u : 0u;
 
 		const auto& directionalLights = m_RenderScene->GetDirectionalLights();
 		for (uint32_t lightIndex = 0; lightIndex < m_RenderScene->GetDirectionalLightCount(); ++lightIndex)
@@ -1356,6 +1357,10 @@ namespace cerberus
 			// ForwardPBR.glsl) -- independent of GPU culling, so left outside
 			// the BeginDisabled/if(m_UseGPUCulling) block above.
 			ImGui::Checkbox("Debug: visualize shadow cascades", &m_DebugVisualizeCascades);
+			// docs/tasks/T7-meshlets.md Step 2: approximate meshlet partition
+			// (gl_PrimitiveID/124, see MeshletDebugColor) -- "valid image, the
+			// meshlets look coherent" is this step's own acceptance check.
+			ImGui::Checkbox("Debug: visualize meshlets", &m_DebugVisualizeMeshlets);
 			if (ImGui::TreeNode("Shadow cascades (debug view)"))
 			{
 				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
@@ -1487,6 +1492,9 @@ namespace cerberus
 				ImGui::Text("Geometry pool indices: %s / %s",
 					utils::BytesToString(poolStats.UsedIndexBytes).c_str(),
 					utils::BytesToString(poolStats.CapacityIndexBytes).c_str());
+				ImGui::Text("Geometry pool meshlets: %s / %s",
+					utils::BytesToString(poolStats.UsedMeshletBytes).c_str(),
+					utils::BytesToString(poolStats.CapacityMeshletBytes).c_str());
 			}
 			ImGui::Text("Application average %.3f ms/frame (%.1f FPS)",
 				1000.0f / ImGui::GetIO().Framerate,

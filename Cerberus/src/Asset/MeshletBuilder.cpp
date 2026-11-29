@@ -14,7 +14,9 @@ namespace cerberus
 
 	SubmeshMeshletStats BuildMeshletsForSubmesh(
 		std::span<const MeshSource::Vertex> submeshVertices,
-		std::span<MeshSource::Index> submeshIndices)
+		std::span<MeshSource::Index> submeshIndices,
+		std::vector<GPUMeshlet>& outMeshlets,
+		std::vector<MeshletRange>& outRanges)
 	{
 		SubmeshMeshletStats stats;
 		if (submeshIndices.empty())
@@ -41,8 +43,13 @@ namespace cerberus
 		// triangles (meshlet-local vertex indices via meshletTriangles) are
 		// translated back through meshletVertices into the submesh's own
 		// (unchanged) local vertex indexing, then appended contiguously.
+		// Bounds/range are recorded in this same pass, in the same order, so
+		// outMeshlets[i]/outRanges[i] line up with each other and with where
+		// that meshlet's triangles actually end up in submeshIndices.
 		std::vector<unsigned int> reorderedIndices;
 		reorderedIndices.reserve(indexCount);
+		outMeshlets.reserve(outMeshlets.size() + meshlets.size());
+		outRanges.reserve(outRanges.size() + meshlets.size());
 		uint64_t totalTriangles = 0;
 		uint64_t totalVertices = 0;
 		for (const meshopt_Meshlet& meshlet : meshlets)
@@ -51,6 +58,19 @@ namespace cerberus
 				&meshletVertices[meshlet.vertex_offset],
 				&meshletTriangles[meshlet.triangle_offset],
 				meshlet.triangle_count, meshlet.vertex_count);
+
+			const meshopt_Bounds bounds = meshopt_computeMeshletBounds(
+				&meshletVertices[meshlet.vertex_offset], &meshletTriangles[meshlet.triangle_offset],
+				meshlet.triangle_count, &submeshVertices[0].Position.x, submeshVertices.size(), sizeof(MeshSource::Vertex));
+
+			GPUMeshlet& gpuMeshlet = outMeshlets.emplace_back();
+			gpuMeshlet.BoundingSphere = glm::vec4(bounds.center[0], bounds.center[1], bounds.center[2], bounds.radius);
+			gpuMeshlet.ConeAxis = glm::vec3(bounds.cone_axis[0], bounds.cone_axis[1], bounds.cone_axis[2]);
+			gpuMeshlet.ConeCutoff = bounds.cone_cutoff;
+
+			MeshletRange& range = outRanges.emplace_back();
+			range.FirstIndex = static_cast<uint32_t>(reorderedIndices.size());
+			range.TriangleCount = meshlet.triangle_count;
 
 			for (uint32_t t = 0; t < meshlet.triangle_count; ++t)
 			{

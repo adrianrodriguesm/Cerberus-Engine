@@ -20,7 +20,8 @@ Status as of 2026-11-29. This file is the single source of truth for **what is b
    - [ ] Explain the 0 % culling of the main view in "Close-up (foliage)".
    - [ ] Update `docs/benchmarks/instance-culling.md` with the final results.
 3. **T7 step 1** — meshoptimizer vendored (fork, submodule) + meshlets built and index-reordered per submesh, confirmed on Bistro (52124 + 15497 meshlets, sane stats; see `docs/tasks/T7-meshlets.md`). Pending: confirm image in Forward and the path tracer (only Hybrid checked), and the full camera sweep (only Street view checked).
-4. **Mesh binary cache** (new, split out of T7 step 1's original scope) — not started. `MeshSource` fully re-imports via Assimp *and* rebuilds meshlets on every load; no binary cache of vertex/index/meshlet data exists today (`AssetSerializer`'s `.meta` only stores import settings). Needed so Bistro's cold-load time doesn't keep growing as more per-load work (meshlets, eventually more) gets added. Design not started.
+4. **T7 step 2** — GPUMeshlet table in GeometryPool (32B bounds + parallel 8B range table) + GPUInstanceData at 176B + "Debug: visualize meshlets". Two real bugs found and fixed: `gl_PrimitiveID` needs the SPIR-V Geometry capability (worked around with a `flat` `gl_VertexIndex` varying instead), and the new meshlet buffers were missing `VK_BUFFER_USAGE_TRANSFER_DST_BIT` (`StorageBufferUsage` case in `GPUBuffer.cpp`). Headless Bistro smoke test clean (no validation errors). Pending: manual visual confirmation of the debug view and GeometryPool stats in the editor (see `docs/tasks/T7-meshlets.md`).
+5. **Mesh binary cache** (new, split out of T7 step 1's original scope) — not started. `MeshSource` fully re-imports via Assimp *and* rebuilds meshlets on every load; no binary cache of vertex/index/meshlet data exists today (`AssetSerializer`'s `.meta` only stores import settings). Needed so Bistro's cold-load time doesn't keep growing as more per-load work (meshlets, eventually more) gets added. Design not started.
 
 ## Roadmap
 
@@ -32,7 +33,7 @@ Status as of 2026-11-29. This file is the single source of truth for **what is b
 | T4 | GPU instance data + DrawIndexedIndirect | Done | `docs/tasks/done/T4-instances-indirect.md` |
 | T5 | Bistro, alpha mask, buckets, benchmark, Forward baseline | Done | `docs/tasks/done/T5-bistro-baseline.md` |
 | T6 | Hybrid skeleton + RenderGraph buffers + GPU instance culling | Done; re-validation in T7 step 0 | `docs/tasks/done/T6-gpu-instance-culling.md` |
-| T7 | Meshlets (meshoptimizer) + two-stage culling (frustum + cone) | **In progress: step 1 done, step 2 next** | `docs/tasks/T7-meshlets.md` |
+| T7 | Meshlets (meshoptimizer) + two-stage culling (frustum + cone) | **In progress: steps 1-2 done, step 3 next** | `docs/tasks/T7-meshlets.md` |
 | T8 | Two-phase HZB occlusion culling | Planned | — |
 | T9 | Visibility buffer + material resolve + thin GBuffer + deferred lighting | Planned | — |
 | T10 | RT shadows with ray query from the GBuffer + alpha test | Planned | — |

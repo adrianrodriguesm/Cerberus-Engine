@@ -64,6 +64,7 @@ namespace cerberus
 		const auto& instances = m_MeshRegister.RasterMeshInstances;
 		m_OrderedRasterInstances.resize(instances.size());
 		m_RasterBucketIndices.resize(instances.size());
+		m_OrderedBucketIndices.resize(instances.size());
 		m_DrawRanges = {};
 		// Classify once, then scatter stably into contiguous pipeline ranges.
 		// Resolved pointers are cached and scattered alongside the handles
@@ -94,6 +95,7 @@ namespace cerberus
 		{
 			const uint32_t dest = writeOffsets[m_RasterBucketIndices[i]]++;
 			m_OrderedRasterInstances[dest] = instances[i];
+			m_OrderedBucketIndices[dest] = m_RasterBucketIndices[i];
 			orderedInstancePtrs[dest] = resolvedInstances[i];
 		}
 
@@ -173,6 +175,7 @@ namespace cerberus
 		std::vector<GPUInstanceData> instances;
 		instances.reserve(instanceCount);
 
+		uint32_t orderedIndex = 0;
 		for (Handle<MeshInstanceProxy> meshInstanceHandle : m_OrderedRasterInstances)
 		{
 			MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
@@ -209,6 +212,10 @@ namespace cerberus
 			instance.VertexOffset = meshSource->GlobalVertexOffset(submesh);
 			instance.FirstIndex = meshSource->GlobalFirstIndex(submesh);
 			instance.IndexCount = submesh.IndexCount;
+			instance.MeshletOffset = meshSource->GlobalFirstMeshlet(submesh);
+			instance.MeshletCount = submesh.MeshletCount;
+			instance.BucketIndex = m_OrderedBucketIndices[orderedIndex];
+			++orderedIndex;
 		}
 
 		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(m_InstanceBuffers[frameIndex]);
@@ -542,7 +549,9 @@ namespace cerberus
 				static_cast<uint32_t>(vertices.size() * sizeof(MeshSource::Vertex)),
 				indices.data(),
 				static_cast<uint32_t>(indices.size() * sizeof(MeshSource::Index)),
-				submeshes);
+				submeshes,
+				meshSource->GetMeshlets(),
+				meshSource->GetMeshletRanges());
 
 			m_MeshRegister.MeshSourceRegistered[meshSourceAssetHandle] = meshProxyHandle;
 			m_MeshRegister.ASRegisterInfo.BLASToBuild.push_back(meshProxyHandle);

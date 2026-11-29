@@ -277,6 +277,54 @@ Los 26 píxeles están agrupados en una franja estrecha de la imagen (x≈2290-2
 - Confirmar imagen en Forward y en el path tracer (no solo Hybrid) — no se probó todavía.
 - El resto del sweep de cámaras/modos con el diff tool (solo se comparó Street view).
 
+### Step 2 — GPUMeshlet table en GeometryPool + GPUInstanceData a 176 B + Debug view: Meshlets
+
+Decisión de layout (el doc dejaba abierto si `FirstIndex`/`TriangleCount` empacan en el struct de 32 B o van en una tabla aparte): `GPUMeshlet` se queda en exactamente 32 B (`vec4 BoundingSphere` + `vec3 ConeAxis, float ConeCutoff`, sin slots libres), y `FirstIndex`/`TriangleCount` van en una segunda tabla paralela de 8 B (`MeshletRange`) — dos buffers que siempre crecen/encogen juntos, compartiendo un solo `FreeList` en `GeometryPool` (mismo patrón de "una región, dos buffers" que ya usa el contador de `InstanceCulling`). `ConeApex` se descarta, como sugería el propio doc: el test de cono sin apex de meshopt no lo necesita, y ese test es trabajo de Step 3, no de este.
+
+`GPUMeshlet`/`MeshletRange` se extrajeron a un archivo nuevo, `Cerberus/src/Asset/MeshletData.h`, sin dependencia de `MeshAsset.h` — lo necesitan tanto `MeshAsset.h` (para guardar `m_Meshlets`/`m_MeshletRanges` en `MeshSource`) como `MeshletBuilder.h` (para producirlos), y `MeshletBuilder.h` ya depende de `MeshAsset.h` (por `MeshSource::Vertex/Index`), así que meterlos directamente en `MeshAsset.h` habría creado un include circular.
+
+`BuildMeshletsForSubmesh` (Step 1) ahora llama a `meshopt_computeMeshletBounds` por meshlet en vez de descartar el resultado, y registra `FirstIndex` como el cursor de escritura *antes* de appendear los índices de ese meshlet (relativo al submesh, misma convención que `BaseIndex`). `MeshSource::BuildMeshlets()` acumula un `m_Meshlets`/`m_MeshletRanges` plano por mesh (igual que ya hace con `m_Vertices`/`m_Indices`), y cada `Submesh` gana `MeshletOffset`/`MeshletCount` locales a ese `MeshSource`.
+
+`GeometryPool` gana una tercera sub-asignación (vértices/índices/meshlets, cada una con su propio `FreeList` pero compartiendo el mismo bloque de staging + `SubmitAndWait()` en `Upload`): `m_MeshletBoundsBuffer` (32 B stride) y `m_MeshletRangeBuffer` (8 B stride), con getters `GetMeshletBoundsBufferAddress()`/`GetMeshletRangeBufferAddress()` para BDA y stats (`UsedMeshletBytes`/`CapacityMeshletBytes`) en el panel existente. `MeshProxy`/`ResourceManager::CreateMeshSourceProxy` se extendieron para pasar los spans de meshlets de punta a punta hasta `GeometryPool::Allocate`/`Upload`, y `GlobalFirstMeshlet(submesh)` da el índice global (offset de la allocation + offset local del submesh), igual convención que el resto de los `Global*` existentes.
+
+`GPUInstanceData` crece de 160 a 176 B (`MeshletOffset`, `MeshletCount`, `BucketIndex`, `Reserved`), reflejado en `Common/InstanceData.glsl`. `BucketIndex` se llena en `RenderScene::BuildInstanceBuffer` leyendo un nuevo `m_OrderedBucketIndices` (paralelo a `m_RasterBucketIndices`, pero indexado *después* del scatter a orden de dibujo — `m_RasterBucketIndices` está indexado *antes*, así que no se podía reusar directamente; se llena en el mismo loop de scatter de `BuildDrawStream`). Con `BucketIndex` disponible por instancia, `InstanceCull.comp` se simplificó: la búsqueda lineal sobre `BucketFirstInstance[]`/`BucketCount[]` para encontrar a qué bucket pertenece una instancia se reemplazó por una lectura directa `instance.BucketIndex` (esos arrays de push constants se quedan, porque el modo Compact todavía los necesita para calcular el slot de escritura: `BucketFirstInstance[bucket] + slot`).
+
+`Common/MeshletData.glsl` (mirror GLSL de `GPUMeshlet`/`MeshletRange`, buffer_reference) se agregó pero **no tiene consumidor todavía** — es el lugar natural para el layout que tanto este step como Step 3 comparten, pero nada lo lee hasta que el culling de meshlets exista.
+
+#### Debug view: Meshlets — un bug de SPIR-V, no del motor
+
+La idea original (del doc) era colorear por `hash(gl_PrimitiveID / 124)`. Eso falló en la primera compilación con:
+
+```
+VUID-VkShaderModuleCreateInfo-pCode-01091: vkCreateShaderModule(): The SPIR-V
+Capability (Geometry) was declared, but none of the requirements were met to use it.
+```
+
+`gl_PrimitiveID` en un fragment shader sin geometry stage en el pipeline requiere la capability SPIR-V `Geometry`, que a su vez requiere el device feature `geometryShader` de Vulkan — el motor no lo habilita, y habilitarlo solo para una vista de debug es desproporcionado. Se evitó por completo usando una variable `flat` con `gl_VertexIndex` (ya es el índice global de GeometryPool, usado para vertex pulling) pasada de `ForwardPBR.vert` a `ForwardPBR.glsl` (`v_VertexIndex`, location 6). Por la convención de *provoking vertex* por defecto de Vulkan (primer vértice del triángulo para valores `flat`), cada fragmento de un triángulo dado lee el mismo `v_VertexIndex` — un sustituto barato de "qué triángulo, aproximadamente" sin esa capability. El debug branch quedó como `MeshletDebugColor(v_VertexIndex / 64u)` (64 = vértices máx. por meshlet que se le pasó a `meshopt_buildMeshlets`, en vez de 124 triángulos, porque ahora se agrupa por proximidad de índice de vértice, no por cantidad de triángulos — el divisor exacto es un juicio de "se ve como partición coherente", no un requisito estricto).
+
+#### Bug real encontrado en el smoke test: faltaba `TRANSFER_DST_BIT` en los buffers de meshlets
+
+El primer smoke test en Bistro (headless, `--benchmark`) tiró, repetido por cada mesh cargado:
+
+```
+VUID-vkCmdCopyBuffer-dstBuffer-00120: Invalid usage flag for VkBuffer [...] used by
+vkCmdCopyBuffer. VkBuffer should have VK_BUFFER_USAGE_TRANSFER_DST_BIT set during creation.
+```
+
+Causa: `m_MeshletBoundsBuffer`/`m_MeshletRangeBuffer` usan `GPUBufferUsage::StorageBufferUsage`, que en `GPUBuffer.cpp`'s `CerberusToVulkanBufferUsage` nunca incluía `TRANSFER_DST_BIT` — a diferencia de `VertexBufferUsage`/`IndexBufferUsage`, que sí lo incluyen porque siempre se suben vía `CopyBuffer` desde staging. Ningún buffer `StorageBufferUsage` existente (p. ej. `CullView` de T6) se llenaba así; los de meshlets son los primeros. Fix: agregar `VK_BUFFER_USAGE_TRANSFER_DST_BIT` al caso `StorageBufferUsage` (aditivo, no afecta a los buffers `StorageBufferUsage` existentes, que simplemente no la necesitan).
+
+**Nota aparte**: con la validación todavía rota, el primer intento de smoke test se quedó colgado (el proceso seguía vivo pero el log dejó de avanzar ~1 min después de la última asignación de recursos de culling) — probablemente la copia invalidada deja algún estado de comando/fence corrupto. Se mató el proceso, se corrigió el bug de arriba, y la segunda corrida terminó limpia.
+
+#### Resultado del smoke test (tras el fix)
+
+Headless `--benchmark` en Bistro (resolución 2560×1440, 4819594 triángulos totales): sin errores de validación de Vulkan, benchmark completo (CSV de 138 líneas escrito), shutdown limpio. El build de meshlets se repite con los mismos stats que Step 1 (52124 + 15497 para Bistro Exterior/Interior).
+
+#### Pendiente de Step 2 (manual, en el editor — visual, no cubierto por el smoke test headless)
+
+1. Activar "Debug: visualize meshlets" en Bistro y confirmar que la coloración se ve como una partición coherente (parches pequeños y parejos), no ruido ni un color plano.
+2. Confirmar que el panel de stats de GeometryPool muestra bytes de meshlets usados > 0, consistente con los conteos de Step 1.
+3. Confirmar que la imagen normal (sin el debug view activado) no cambió — nada lee los buffers nuevos todavía, así que debería ser un no-op sobre el render.
+
 ## Result
 
-Step 0: no completamente cerrado (ver "Qué queda pendiente" arriba). Step 1: meshoptimizer vendorizado, meshlets construidos y reordenados por submesh, confirmado en Bistro (stats + diff de imagen con una diferencia esperada y explicada); falta confirmar Forward/path tracer y el resto del sweep de cámaras. Steps 2–5 no empezaron.
+Step 0: no completamente cerrado (ver "Qué queda pendiente" arriba). Step 1: meshoptimizer vendorizado, meshlets construidos y reordenados por submesh, confirmado en Bistro (stats + diff de imagen con una diferencia esperada y explicada); falta confirmar Forward/path tracer y el resto del sweep de cámaras. Step 2: tabla de meshlets en GeometryPool + GPUInstanceData a 176 B + debug view implementados; dos bugs reales encontrados y corregidos (capability SPIR-V Geometry por `gl_PrimitiveID`, `TRANSFER_DST_BIT` faltante en los buffers de meshlets); smoke test headless en Bistro limpio (sin errores de validación). Falta la confirmación visual manual del debug view y de las stats de GeometryPool (ver "Pendiente de Step 2"). Steps 3–5 no empezaron.

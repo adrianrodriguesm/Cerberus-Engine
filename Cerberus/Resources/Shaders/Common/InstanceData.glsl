@@ -15,6 +15,13 @@ struct GPUInstanceData
     uint VertexOffset; // global, from GeometryPool
     uint FirstIndex;   // global
     uint IndexCount;
+    // docs/tasks/T7-meshlets.md Step 2. MeshletOffset/MeshletCount: global,
+    // from GeometryPool; unused until Step 3 has a GPU consumer.
+    // BucketIndex: this instance's raster bucket -- see InstanceCull.comp.
+    uint MeshletOffset;
+    uint MeshletCount;
+    uint BucketIndex;
+    uint Reserved;
 };
 
 layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer InstanceDataBuffer
