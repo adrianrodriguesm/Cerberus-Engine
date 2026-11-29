@@ -459,7 +459,7 @@ The transient scope owns the command-buffer lease. `ComputeCommandList` only bor
 
 ## RenderGraph
 
-See [`RenderGraph.md`](RenderGraph.md) for a full walkthrough of the
+See [`render-graph.md`](render-graph.md) for a full walkthrough of the
 implementation, its benefits, and what's still deferred. Summary:
 
 `RenderGraph` (`Renderer/RenderGraph/RenderGraph.h`/`.cpp`) owns per-frame pass

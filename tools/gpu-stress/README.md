@@ -61,7 +61,7 @@ Close that editor first so its asset scan can discover the new scene on restart.
 5. Open **Window > Benchmark** (the Window menu's Benchmark panel toggle). Its saved camera list should show `A Geometry Throughput`, `B Draw Call Overhead`, `C Visibility Occlusion`. Use each camera's `Go to` button to inspect it.
 6. Select a fixed resolution, initially 1080p, and set warm-up/sample frames, e.g. 60/300. Do not edit or save over the supplied camera poses during comparisons.
 7. Choose **Run benchmark**. Existing T2 iterates the saved cameras, holds each pose and exports a CSV to `Benchmarks/` at the detected repository root. Successful CSV export still requires runtime verification on your machine.
-8. Preserve the CSV in a uniquely named run directory, record renderer options/submission mode manually, and refresh the Power BI report described in `docs/BenchmarkVisualizationGuide.md`.
+8. Preserve the CSV in a uniquely named run directory, record renderer options/submission mode manually, and refresh the Power BI report described in [`tools/benchmark-powerbi/README.md`](../benchmark-powerbi/README.md).
 9. Increase to Medium only after confirming runtime behavior and memory headroom. High/Extreme are experimental generated workloads, not certified interactive presets. Keep PathTracer disabled for these runs.
 
 The default editor still starts its existing First Scene; this work does not replace that scene or change startup behavior. A standalone worktree must have its normal dependencies and local assets initialized before it can launch the editor.

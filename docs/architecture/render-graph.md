@@ -5,7 +5,7 @@ Last updated: 2026-11-24 (increment 3)
 This document explains `RenderGraph` (`Cerberus/src/Renderer/RenderGraph/RenderGraph.h`/`.cpp`):
 what problem it solves, how it's implemented, what it buys the engine today, and
 what it deliberately does not do yet. It complements
-[`RendererArchitecture.md`](RendererArchitecture.md), which covers the graph in
+[`renderer-architecture.md`](renderer-architecture.md), which covers the graph in
 the context of the rest of the renderer; this document goes deeper on the graph
 itself.
 
