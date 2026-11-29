@@ -211,7 +211,7 @@ need either a larger pool or eviction).
   code (commit `d1b5455`, i.e. including this task's own Step 4 changes), to check the "zero validation
   errors, with synchronization validation at least once on Bistro" acceptance criterion against the code
   this report is about, not just the earlier Step 1-3 snapshot already recorded in
-  `bistro-inspection.md`/`bistro-alpha-masking.md`.
+  `bistro-inspection.md`/`alpha-masking.md`.
   - First attempt: the app closed on its own after ~16 minutes, before the sweep finished (confirmed via
     `BenchmarkPanel::Shutdown()` vs `FinishRun()` in `BenchmarkPanel.cpp`: closing mid-run takes the
     `Shutdown()` path, which restores settings but does **not** call `WriteCSV()` — this is why no CSV
@@ -226,7 +226,7 @@ need either a larger pool or eviction).
     This is not a complete, formal re-certification of all 6 (camera, mode) combinations end-to-end, but
     it is real, extensive execution of the Step 4 code path with validation on and nothing flagged.
     Combined with the already-documented zero-error Debug/validation history for Bistro+Forward from
-    Step 1-3 (`bistro-inspection.md` §7, `bistro-alpha-masking.md`), which covers the renderer/sync paths
+    Step 1-3 (`bistro-inspection.md` §7, `alpha-masking.md`), which covers the renderer/sync paths
     this task's changes sit on top of (pure statistics bookkeeping — `RasterDrawRange::TriangleCount`,
     `RecordSubmittedGeometry`, `RGPassTiming`'s new fields — with no new barriers, layout transitions, or
     submissions), this is treated as sufficient rather than re-run a third time.
