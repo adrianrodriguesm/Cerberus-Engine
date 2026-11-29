@@ -418,6 +418,11 @@ namespace cerberus
 		vkCmdSetScissor(GetNative(), 0, 1, &scissor);
 	}
 
+	void GraphicsCommandList::SetLineWidth(float lineWidth)
+	{
+		vkCmdSetLineWidth(GetNative(), lineWidth);
+	}
+
 	void GraphicsCommandList::RecordDrawCall()
 	{
 		if (RendererFrameStatistics* statistics = GetStatistics())

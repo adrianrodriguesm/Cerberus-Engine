@@ -53,6 +53,12 @@ namespace cerberus
 
 		void SetViewport(const VkViewport& viewport);
 		void SetScissor(const VkRect2D& scissor);
+		// Only meaningful (and only needs calling) for a pipeline built with
+		// PrimitiveTopology::Lines/LineStrip -- Pipeline.cpp declares
+		// VK_DYNAMIC_STATE_LINE_WIDTH for those, so the actual width is
+		// undefined until this is called at least once after binding that
+		// pipeline (see Renderer/Debug/DebugLineRenderer.cpp's RenderDebugLinePass).
+		void SetLineWidth(float lineWidth);
 
 		// Classifies subsequent submissions for the renderer statistics only.
 		void SetMaskedDrawStatistics(bool masked) { m_MaskedDrawStatistics = masked; }
@@ -111,7 +117,7 @@ namespace cerberus
 		// one vkCmdDrawIndexedIndirect instead of replaying a CPU-side
 		// stream. args must hold drawCount IndirectDrawCommand entries
 		// (RenderScene::BuildIndirectArgs), each already carrying its own
-		// firstInstance -- see docs/tasks/T4-instances-indirect.md.
+		// firstInstance -- see docs/tasks/done/T4-instances-indirect.md.
 		void ExecuteDrawIndirect(const DrawArea& drawArea, Handle<GPUBuffer> args, uint32_t drawCount, uint64_t byteOffset = 0);
 
 		// Same binding + push-constant setup as ExecuteDrawIndirect, but issues

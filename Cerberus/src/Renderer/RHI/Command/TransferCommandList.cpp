@@ -99,6 +99,28 @@ namespace cerberus
 			regions.data());
 	}
 
+	void TransferCommandList::CopyImageToBuffer(
+		VkImage source,
+		VkImageLayout sourceLayout,
+		VkBuffer destination,
+		std::span<const VkBufferImageCopy> regions) const
+	{
+		CORE_ASSERT(source != VK_NULL_HANDLE, "CopyImageToBuffer requires a valid source image");
+		CORE_ASSERT(destination != VK_NULL_HANDLE, "CopyImageToBuffer requires a valid destination buffer");
+		if (regions.empty())
+		{
+			return;
+		}
+
+		vkCmdCopyImageToBuffer(
+			GetNative(),
+			source,
+			sourceLayout,
+			destination,
+			static_cast<uint32_t>(regions.size()),
+			regions.data());
+	}
+
 	void TransferCommandList::BlitImage(
 		VkImage source,
 		VkImageLayout sourceLayout,

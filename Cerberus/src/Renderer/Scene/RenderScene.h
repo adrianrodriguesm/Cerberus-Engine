@@ -56,7 +56,7 @@ namespace cerberus
 
 	// GPU-facing data indexed by gl_InstanceIndex in the raster vertex shaders
 	// (PreDepth, Shadow, Forward), one entry per raster mesh instance -- see
-	// docs/tasks/T4-instances-indirect.md. NormalTransform is the
+	// docs/tasks/done/T4-instances-indirect.md. NormalTransform is the
 	// inverse-transpose of WorldTransform, computed here instead of per-vertex
 	// in the shader. WorldBoundingSphere (xyz center, w radius) is for GPU
 	// culling (T5); unused by anything in T4.
@@ -155,12 +155,22 @@ namespace cerberus
 		//
 		// Host-visible, CPU-written before the submit each frame-in-flight
 		// uses its own copy of this buffer, so the write is visible to the
-		// device with no barrier -- see docs/tasks/T4-instances-indirect.md.
+		// device with no barrier -- see docs/tasks/done/T4-instances-indirect.md.
 		// Do not add buffer tracking to RenderGraph for this in T4; that is a
 		// week-2 TODO, once compute writes it instead of the host.
 		void BuildInstanceBuffer(uint32_t frameIndex);
 		uint64_t GetInstanceBufferAddress(uint32_t frameIndex) const;
 		uint32_t GetInstanceCount() const { return static_cast<uint32_t>(m_MeshRegister.RasterMeshInstances.size()); }
+
+		// When enabled, BuildInstanceBuffer additionally keeps its CPU-side
+		// GPUInstanceData array around (normally a function-local temporary,
+		// discarded once uploaded) for debug tooling -- see
+		// docs/tasks/T7-meshlets.md Step 0 (sphere sanity stats, visualize-
+		// culling debug draw). Off by default: the array is small (~650 KB
+		// for Bistro) but copying/keeping it every frame is pure waste when
+		// nothing is reading it.
+		void SetCacheInstanceDataForDebug(bool enabled) { m_CacheInstanceDataForDebug = enabled; }
+		std::span<const GPUInstanceData> GetLastInstanceDataCPU() const { return m_LastInstanceDataCPU; }
 
 		// One IndirectDrawCommand per raster mesh instance, same order as
 		// BuildInstanceBuffer()/BuildDrawStream() (instanceCount=1,
@@ -178,7 +188,7 @@ namespace cerberus
 		uint32_t GetDirectionalLightCount() const { return m_DirectionalLightCount; }
 
 		// Shared vertex/index buffer pool every MeshSourceProxy this scene
-		// registers allocates out of -- see docs/tasks/T3-geometry-pool.md.
+		// registers allocates out of -- see docs/tasks/done/T3-geometry-pool.md.
 		GeometryPool& GetGeometryPool() { return m_GeometryPool; }
 
 		// Explicit shutdown is useful because the owning SceneRenderer can decide to
@@ -222,6 +232,10 @@ namespace cerberus
 		std::array<uint32_t, InstanceBufferFrameCount> m_InstanceBufferCapacity{};
 		std::array<Handle<GPUBuffer>, InstanceBufferFrameCount> m_IndirectArgsBuffers;
 		std::array<uint32_t, InstanceBufferFrameCount> m_IndirectArgsCapacity{};
+
+		// See SetCacheInstanceDataForDebug/GetLastInstanceDataCPU.
+		bool m_CacheInstanceDataForDebug = false;
+		std::vector<GPUInstanceData> m_LastInstanceDataCPU;
 
 		struct MeshRegister
 		{

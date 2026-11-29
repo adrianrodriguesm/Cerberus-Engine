@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/Culling/InstanceCulling.h"
+#include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Descriptor/BindGroup.h"
 #include "Renderer/RenderGraph/RenderGraph.h"
 #include "Renderer/RHI/RenderingInfo.h"
@@ -20,7 +21,7 @@ namespace cerberus
 	// GPU-driven renderer: the renderer that evolves towards the hybrid deferred
 	// pipeline (RenderGraph buffer tracking, GPU instance culling, meshlets,
 	// eventually a deferred shading path) for the rest of the project -- see
-	// docs/tasks/T6-hybrid-gpu-instance-culling.md.
+	// docs/tasks/done/T6-gpu-instance-culling.md.
 	//
 	// Starts as a functional copy of ForwardSceneRenderer's frame (PreDepth ->
 	// Shadow CSM -> Sky/Forward -> Composite), reusing the same logical pass
@@ -63,7 +64,7 @@ namespace cerberus
 		void SetIndirectSubmission(bool enabled) { m_UseIndirectSubmission = enabled; }
 		void LockSubmissionForBenchmark(bool locked) { m_SubmissionLockedForBenchmark = locked; }
 
-		// T6 step 4 (docs/tasks/T6-hybrid-gpu-instance-culling.md): the
+		// T6 step 4 (docs/tasks/done/T6-gpu-instance-culling.md): the
 		// benchmark's culling/compaction sweep drives these the same way it
 		// already drives SetIndirectSubmission above.
 		bool UsesGPUCulling() const { return m_UseGPUCulling; }
@@ -193,14 +194,16 @@ namespace cerberus
 		bool m_UseIndirectSubmission = false;
 		bool m_SubmissionLockedForBenchmark = false;
 
-		// T6 step 2 (docs/tasks/T6-hybrid-gpu-instance-culling.md): GPU instance
+		// T6 step 2 (docs/tasks/done/T6-gpu-instance-culling.md): GPU instance
 		// frustum culling, ZeroInstance mode. Off leaves T4's CPU args
 		// (m_RenderScene->GetIndirectArgsBuffer) as the baseline; GPU replaces
 		// them with m_InstanceCulling's per-view culled args and forces
 		// indirect submission (the CPU can't skip individual instances in a
 		// DrawStream replay).
 		Scope<InstanceCulling> m_InstanceCulling;
-		bool m_UseGPUCulling = false;
+		// Defaults on: GPU-driven culling is the engine's normal path now,
+		// not an opt-in experiment -- see docs/tasks/done/T6-gpu-instance-culling.md.
+		bool m_UseGPUCulling = true;
 		// Freezes the main camera's cull view while the camera keeps moving,
 		// so geometry leaving the frozen frustum visibly disappears -- the
 		// acceptance check for this step.
@@ -209,7 +212,7 @@ namespace cerberus
 		// Debug-only: forces cascade CullViews to skip the CullView_SkipNearPlane
 		// flag, so a caster between the light and the cascade's near slice gets
 		// wrongly culled -- the acceptance check for the "holes in shadows
-		// without the near-plane fix" known risk (docs/tasks/T6-hybrid-gpu-
+		// without the near-plane fix" known risk (docs/tasks/done/T6-gpu-
 		// instance-culling.md). Off by default; never touches ZeroInstance vs
 		// Compact or the baseline CPU path.
 		bool m_DebugDisableNearPlaneSkip = false;
@@ -219,9 +222,13 @@ namespace cerberus
 		bool m_DebugVisualizeCascades = false;
 
 		// T6 step 3: Compact mode allocates slots atomically (consumed with
-		// DrawIndexedIndirectCount); false keeps step 2's ZeroInstance mode,
-		// the deterministic reference (docs/tasks/T6-..., "Known risks").
-		bool m_UseCompactMode = false;
+		// DrawIndexedIndirectCount), instead of step 2's ZeroInstance mode
+		// (the deterministic reference -- see docs/tasks/T6-..., "Known
+		// risks" -- still available via the Compaction combo). Defaults on:
+		// the benchmark found ZeroInstance/Compact statistically
+		// indistinguishable, so Compact's real draw-count reduction is the
+		// better default.
+		bool m_UseCompactMode = true;
 		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
 		// returned, [view * RasterBucketCount + bucket] -- cached here so
 		// OnImGuiRender() can display them without re-reading GPU memory
@@ -229,5 +236,36 @@ namespace cerberus
 		// has run for FrameCount frames.
 		std::vector<uint32_t> m_CullStatsCache;
 		uint32_t m_CullStatsViewCount = 0;
+
+		// This frame's CullView[] (main view then shadow cascades, same
+		// order as the local `cullViews` array in Render()), kept here so
+		// the visualize-culling debug draw (docs/tasks/T7-meshlets.md Step 0)
+		// can reuse exactly what the GPU was actually given instead of
+		// rebuilding it (which could drift, e.g. under "Freeze culling
+		// view"). Empty when GPU culling didn't run.
+		std::vector<CullView> m_LastFrameCullViews;
+
+		// docs/tasks/T7-meshlets.md Step 0: "Debug: sphere sanity stats"
+		// checkbox in OnImGuiRender -- min/median/max/histogram of
+		// WorldBoundingSphere.w, read from RenderScene's cached CPU instance
+		// array (see SetCacheInstanceDataForDebug in Render()).
+		bool m_ShowSphereSanityStats = false;
+
+		// docs/tasks/T7-meshlets.md Step 0: "Debug: visualize culling"
+		// checkbox -- draws the main view's and each cascade's frustum, plus
+		// an AABB per instance colored by a CPU-side frustum/sphere test
+		// against the main view (green visible, red culled), so the
+		// acceptance check ("does cascade 0 actually contain near geometry
+		// in Street view?") has something to look at instead of only
+		// numbers. Pipeline
+		// and bind group follow this renderer's usual pattern (owned here,
+		// alongside Composite's -- see CreateRasterResources); the buffer
+		// and CPU-side line list are DebugLineRenderer's own (see its
+		// header's CLAUDE.md section 3 reasoning).
+		bool m_DebugVisualizeCulling = false;
+		Scope<DebugLineRenderer> m_DebugLineRenderer;
+		Handle<GraphicsPipeline> m_DebugLinePipeline;
+		Handle<BindGroupLayout> m_DebugLineBindGroupLayout;
+		Handle<BindGroup> m_DebugLineBindGroup;
 	};
 }

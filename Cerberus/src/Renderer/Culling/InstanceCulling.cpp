@@ -61,12 +61,17 @@ namespace cerberus
 
 		// Left, Right, Bottom, Top, Near, Far -- see BuildCullView's header
 		// comment; index 4 (Near) is what CullView_SkipNearPlane refers to.
+		// Near uses rowZ, not rowW + rowZ: the engine forces
+		// GLM_FORCE_DEPTH_ZERO_TO_ONE (pch.h) with no reverse-Z, so Vulkan clip
+		// space has z_c in [0, w_c] -- the near plane is z_c >= 0 (rowZ), unlike
+		// the OpenGL z_c in [-w_c, w_c] convention (which would need rowW +
+		// rowZ). Far is z_c <= w_c (rowW - rowZ) either way, so it's unaffected.
 		glm::vec4 planes[6] = {
 			rowW + rowX,
 			rowW - rowX,
 			rowW + rowY,
 			rowW - rowY,
-			rowW + rowZ,
+			rowZ,
 			rowW - rowZ,
 		};
 
@@ -136,7 +141,6 @@ namespace cerberus
 				ResourceManager::DestroyBuffer(buffer);
 			}
 		}
-
 		RendererResources::GetShaderLibrary().Unload("InstanceCull");
 	}
 

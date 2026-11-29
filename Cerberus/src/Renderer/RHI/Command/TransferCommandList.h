@@ -29,6 +29,18 @@ namespace cerberus
 			VkImageLayout destinationLayout,
 			std::span<const VkBufferImageCopy> regions) const;
 
+		// GPU->CPU direction of CopyBufferToImage, for reading a rendered
+		// image back to a host-visible buffer -- first used by the editor's
+		// screenshot capture (docs/tasks/T7-meshlets.md Step 0's screenshot
+		// diff). The caller is responsible for the same layout transitions
+		// CopyBufferToImage's own callers already handle (source must be in
+		// a TRANSFER_SRC-compatible layout).
+		void CopyImageToBuffer(
+			VkImage source,
+			VkImageLayout sourceLayout,
+			VkBuffer destination,
+			std::span<const VkBufferImageCopy> regions) const;
+
 		void BlitImage(
 			VkImage source,
 			VkImageLayout sourceLayout,

@@ -12,7 +12,13 @@ namespace cerberus
 	{
 		NONE = 0,
 		CUBE_COMPATIBLE = BIT(1),
-		SAMPLE_COMPATIBLE = BIT(2)
+		SAMPLE_COMPATIBLE = BIT(2),
+		// Adds VK_IMAGE_USAGE_TRANSFER_SRC_BIT -- opt-in because most
+		// Attachment-usage images (every render target except one a debug
+		// tool reads back, see Renderer/RHI/ImageReadback.h) never need it,
+		// and ImageUsage::Attachment doesn't set it by default (unlike
+		// Sampler/Storage, which always do -- see Image::Invalidate()).
+		TRANSFER_SOURCE_COMPATIBLE = BIT(3)
 	};
 	enum class ImageUsage : uint8_t
 	{

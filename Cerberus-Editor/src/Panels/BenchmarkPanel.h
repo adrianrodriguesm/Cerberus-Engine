@@ -11,7 +11,7 @@ namespace cerberus
 	// One saved camera pose for repeatable benchmark captures: position,
 	// orientation, FOV, near/far. Stored in a sidecar file next to the scene
 	// (<scene>.benchmark.yaml), not inside the .cscene format, so the scene
-	// serializer stays untouched -- see docs/tasks/T2-benchmark-capture.md.
+	// serializer stays untouched -- see docs/tasks/done/T2-benchmark-capture.md.
 	struct BenchmarkCamera
 	{
 		std::string Name;
@@ -87,7 +87,7 @@ namespace cerberus
 	private:
 		enum class RunState { Idle, WarmingUp, Sampling };
 
-		// T6 step 4 (docs/tasks/T6-hybrid-gpu-instance-culling.md): Hybrid's
+		// T6 step 4 (docs/tasks/done/T6-gpu-instance-culling.md): Hybrid's
 		// own sweep, replacing the Direct/Indirect one below for that
 		// renderer -- all three submodes force Indirect submission (GPU
 		// culling requires it, and keeping it fixed isolates culling as the
@@ -159,6 +159,14 @@ namespace cerberus
 		uint32_t m_EffectiveWarmupFrames = 0; // m_WarmupFrames clamped for the current run only
 		uint32_t m_SampleFrames = 300;
 		glm::uvec2 m_Resolution = { 2560u, 1440u };
+
+		// docs/tasks/T7-meshlets.md Step 0: opt-in (default off, so a normal
+		// CSV-only sweep gains no surprise disk writes) PNG capture of
+		// GetFinalPassImage() per camera/submode, for the Culling Off vs GPU
+		// screenshot diff (tools/screenshot-diff/diff.py). Hybrid runs only
+		// -- see EndFrame()'s capture call.
+		bool m_CaptureScreenshots = false;
+		std::filesystem::path m_ScreenshotDirectory; // set by StartRun() when m_CaptureScreenshots
 
 		FlyingCamera m_RunCamera; // built from the active BenchmarkCamera while running
 

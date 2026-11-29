@@ -13,3 +13,6 @@
 [submodule "Cerberus/vendor/assimp"]
 	path = Cerberus/vendor/assimp
 	url = https://github.com/adrianrodriguesm/assimp.git
+[submodule "Cerberus/vendor/meshoptimizer"]
+	path = Cerberus/vendor/meshoptimizer
+	url = https://github.com/adrianrodriguesm/meshoptimizer.git

@@ -241,6 +241,42 @@ bool m_UseCompactMode = true;  // antes false
 
 GPU culling en modo Compact pasa a ser el camino por defecto de Hybrid en vez de un experimento opt-in — consistente con que el benchmark de T6 ya mostró ZeroInstance/Compact estadísticamente indistinguibles, y Compact es el que realmente reduce draws.
 
+### Step 1 — meshoptimizer vendorizado + meshlets por submesh + reorden de índices
+
+Bloqueado por `meshoptimizer` no estar vendorizado. Se forkeó a `adrianrodriguesm/meshoptimizer` (mismo patrón que GLFW/assimp/yaml-cpp/spdlog/imgui — submodule en `Cerberus/vendor/meshoptimizer`, pineado al commit `2111560a` de `master`; el fork no trae tags propios de upstream, así que el pin es por commit, no por tag). Se agregó `Cerberus/vendor/meshoptimizer/premake5.lua` (mismo molde que `yaml-cpp`) y se conectó en el workspace y en `Cerberus/premake5.lua` (`includedirs`/`links`) — wiring puro, sin código C++ todavía, confirmado compilando antes de tocar nada más.
+
+**Sin caché persistente** (decisión explícita de Adrian): el doc de T7 pide cachear los meshlets junto con el mesh asset, pero no existe ninguna caché binaria de geometría hoy — `MeshSource` siempre reimporta todo desde Assimp en cada carga (`AssetSerializer.cpp` solo serializa un `.meta` YAML con configuración de import, no vértices/índices). Construir esa caché es una tarea aparte, inmediatamente después de esta, no mezclada acá.
+
+Nuevo módulo de funciones libres `Cerberus/src/Asset/MeshletBuilder.h/.cpp` (`BuildMeshletsForSubmesh`): por cada submesh, `meshopt_buildMeshlets` (64 vértices / 124 triángulos máx, `cone_weight` 0.25) + `meshopt_optimizeMeshlet` por meshlet, reordenando el rango de índices de ese submesh en el lugar. El sphere/cone de `meshopt_computeMeshletBounds` se descarta por ahora (eso es Step 3, cuando haya un consumidor real en GPU). Se llama desde `MeshSource::BuildMeshlets()`, un método nuevo invocado en el constructor justo después de `LoadGeometry()` (`MeshAsset.cpp`) — en ese punto `m_Submeshes`/`m_Vertices`/`m_Indices` ya están completos y nada los leyó todavía. Nota importante: los índices de `MeshSource` son locales a cada submesh (no globales a todo el `MeshSource`), así que no hace falta ningún ajuste de offset entre `BuildMeshletsForSubmesh` y los datos que ya existían.
+
+No hizo falta tocar `GeometryPool`/`MeshSourceProxy`/`AccelerationStructure`: `GeometryPool::Upload` copia los bytes que le pasan sin ninguna noción de orden, `MeshSourceProxy`'s cálculo de bounding sphere recorre los índices sin importar el orden, y el build de BLAS solo usa `IndexCount / 3` como cantidad de primitivas — confirmado leyendo los tres antes de tocar nada.
+
+#### Resultado medido en Bistro
+
+```
+BistroExterior.fbx: 52124 meshlets built in 2395.03 ms (54.3 avg triangles/meshlet, 62.7 avg vertices/meshlet)
+BistroInterior.fbx: 15497 meshlets built in 947.84 ms (67.5 avg triangles/meshlet, 60.0 avg vertices/meshlet)
+```
+
+Números sanos: ambos promedios bien por debajo de los máximos (124 triángulos, 64 vértices), consistente con la tasa de ocupación típica del algoritmo greedy de meshoptimizer.
+
+#### Chequeo de imagen: no es 100% pixel-idéntico, y por qué eso es lo esperado
+
+Comparando Street view antes/después del reorden (con `tools/screenshot-diff/diff.py`, misma herramienta de Step 0) para Off y GPU-ZeroInstance:
+
+```
+before vs after: 2560x1440
+  max abs diff (per channel): 151 / 255
+  pixels differing by > 2: 26 / 3686400 (0.001%)
+```
+
+Los 26 píxeles están agrupados en una franja estrecha de la imagen (x≈2290-2550, y≈591-1345), no dispersos al azar — el patrón de dos triángulos casi-coplanares del **mismo submesh** empatando (o casi) en profundidad, donde cuál gana en PreDepth/Forward (`DepthOperator::LessOrEqual`) depende del orden de llegada. Esto es una propiedad preexistente del pipeline (ya documentada en T6 para el parpadeo de orden entre instancias distintas en modo Compact) — pasaría con *cualquier* reordenamiento de esos mismos triángulos, no es un bug introducido por `BuildMeshletsForSubmesh`. Diferencia aceptada como esperada; no bloquea Step 1.
+
+#### Pendiente de Step 1
+
+- Confirmar imagen en Forward y en el path tracer (no solo Hybrid) — no se probó todavía.
+- El resto del sweep de cámaras/modos con el diff tool (solo se comparó Street view).
+
 ## Result
 
-Pending — Step 0 is not fully closed yet (see "Qué queda pendiente" above); Steps 1–5 have not started.
+Step 0: no completamente cerrado (ver "Qué queda pendiente" arriba). Step 1: meshoptimizer vendorizado, meshlets construidos y reordenados por submesh, confirmado en Bistro (stats + diff de imagen con una diferencia esperada y explicada); falta confirmar Forward/path tracer y el resto del sweep de cámaras. Steps 2–5 no empezaron.

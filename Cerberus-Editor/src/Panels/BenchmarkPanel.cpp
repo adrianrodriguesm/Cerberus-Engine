@@ -14,6 +14,7 @@
 #include "Renderer/SceneRenderer/Forward/ForwardSceneRenderer.h"
 #include "Renderer/SceneRenderer/Hybrid/HybridDeferredSceneRenderer.h"
 #include "Renderer/SceneRenderer/SceneRendererType.h"
+#include "ScreenshotCapture.h"
 #include "Utils/FileSystem.h"
 #include "Utils/SerializationUtils.h"
 
@@ -346,6 +347,24 @@ namespace cerberus
 			swapchain->RecreateSwapchain();
 		}
 
+		// docs/tasks/T7-meshlets.md Step 0: one directory for every
+		// screenshot this run captures, decided now (not per-capture) so
+		// they land together regardless of how long the run takes.
+		m_ScreenshotDirectory.clear();
+		if (m_CaptureScreenshots && m_RunRendererType == SceneRendererType::Hybrid)
+		{
+			const std::time_t now = std::time(nullptr);
+			std::tm localTime{};
+			localtime_s(&localTime, &now);
+			char timestamp[32];
+			std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%d_%H%M%S", &localTime);
+			const std::string sceneName = m_Scene
+				? AssetManager::GetMetadata(m_Scene).FilePath.stem().string()
+				: "UnknownScene";
+			m_ScreenshotDirectory = FindRepoRoot() / "Benchmarks"
+				/ (std::string(timestamp) + "_" + sceneName + "_screenshots");
+		}
+
 		m_PendingRows.clear();
 		m_CurrentCameraIndex = 0;
 		ApplyCurrentCamera();
@@ -479,6 +498,18 @@ namespace cerberus
 		}
 
 		FlushCurrentCameraStats();
+
+		// docs/tasks/T7-meshlets.md Step 0: capture this camera/submode's
+		// final image now, before the mode switch below changes what
+		// sceneRenderer will render next frame -- see m_ScreenshotDirectory's
+		// comment in StartRun().
+		if (!m_ScreenshotDirectory.empty() && m_RunRendererType == SceneRendererType::Hybrid)
+		{
+			const std::string fileName = m_Cameras[m_CurrentCameraIndex].Name + "_" + CurrentCullingName()
+				+ (m_HybridCullingSubmode == HybridCullingSubmode::Off ? "" : std::string("-") + CurrentCompactionName()) + ".png";
+			CaptureFinalImageToPNG(sceneRenderer, m_ScreenshotDirectory / fileName);
+		}
+
 		if (m_RunRendererType == SceneRendererType::Forward)
 		{
 			if (!m_RunIndirectSubmission)
@@ -734,7 +765,7 @@ namespace cerberus
 		out << "# submitted_semantics: mean actual geometry submitted per sampled frame for this pass; equals scene_instances/scene_triangles unless GPU culling (culling=GPU) is active, in which case it is the real visible count read back from InstanceCull\n";
 		out << "# cpu_frame_semantics: CPU time recording and submitting command buffers (Profiler's LayerUpdate+FrameSubmit scopes), excludes ImGui build and Present/vsync wait\n";
 		out << "# culling_semantics: Off (T4 CPU args) or GPU (InstanceCull frustum culling); empty for Forward/PathTracer rows\n";
-		out << "# compaction_semantics: only meaningful when culling=GPU -- ZeroInstance (deterministic, DrawIndexedIndirect) or Compact (DrawIndexedIndirectCount); see docs/tasks/T6-hybrid-gpu-instance-culling.md\n";
+		out << "# compaction_semantics: only meaningful when culling=GPU -- ZeroInstance (deterministic, DrawIndexedIndirect) or Compact (DrawIndexedIndirectCount); see docs/tasks/done/T6-gpu-instance-culling.md\n";
 		out.imbue(std::locale::classic());
 		out << std::setprecision(9);
 		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction\n";
@@ -896,6 +927,15 @@ namespace cerberus
 		else if (m_Scene->GetRendererType() == SceneRendererType::Hybrid)
 		{
 			ImGui::TextUnformatted("Each camera: Off, GPU-ZeroInstance, then GPU-Compact (separate warm-up for each).");
+		}
+
+		if (m_Scene->GetRendererType() == SceneRendererType::Hybrid)
+		{
+			// docs/tasks/T7-meshlets.md Step 0: PNG per camera/submode under
+			// Benchmarks/<...>_screenshots/, for the Culling Off vs GPU
+			// screenshot diff (tools/screenshot-diff/diff.py). Off by
+			// default -- see m_CaptureScreenshots's comment.
+			ImGui::Checkbox("Capture screenshots (Off vs GPU)", &m_CaptureScreenshots);
 		}
 
 		ImGui::Separator();

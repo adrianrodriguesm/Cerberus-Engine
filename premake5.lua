@@ -38,6 +38,7 @@ IncludeDir["entt"] = "%{wks.location}/Cerberus/vendor/entt/include"
 IncludeDir["stb"] = "%{wks.location}/Cerberus/vendor/stb/include"
 IncludeDir["shaderc_util"] = "%{wks.location}/Cerberus/vendor/shaderc/libshaderc_util/include"
 IncludeDir["shaderc"] = "%{wks.location}/Cerberus/vendor/shaderc/include"
+IncludeDir["meshoptimizer"] = "%{wks.location}/Cerberus/vendor/meshoptimizer/src"
 
 LibraryDir = {}
 
@@ -72,6 +73,7 @@ group "Dependencies"
 	include "Cerberus/vendor/ImGui"
 	include "Cerberus/vendor/yaml-cpp"
 	include "Cerberus/vendor/assimp"
+	include "Cerberus/vendor/meshoptimizer"
 group ""
 
 include "Cerberus"

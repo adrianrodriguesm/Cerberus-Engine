@@ -13,6 +13,8 @@
 #include "Utils/StringUtils.h"
 
 #include <algorithm>
+#include <cfloat>
+#include <limits>
 
 namespace cerberus
 {
@@ -41,6 +43,30 @@ namespace cerberus
 		constexpr uint32_t HybridShadowDataBinding = 6;
 		constexpr uint32_t HybridShadowMapBinding = 7;
 		constexpr uint32_t CompositeSceneColorBinding = 0;
+
+		// docs/tasks/T7-meshlets.md Step 0: "Debug: visualize culling" --
+		// colors each instance's debug AABB by testing its world sphere
+		// against a CullView, the same math InstanceCull.comp runs on the
+		// GPU (Common/CullView.glsl's IsSphereOutsideFrustum). Debug-draw
+		// only, not a correctness check against the GPU's own output.
+		bool IsSphereOutsideFrustum(const glm::vec4& sphere, const CullView& view)
+		{
+			for (uint32_t planeIndex = 0; planeIndex < 6; ++planeIndex)
+			{
+				if (planeIndex == 4 && (view.Flags & CullView_SkipNearPlane) != 0u)
+				{
+					continue;
+				}
+
+				const glm::vec4& plane = view.FrustumPlanes[planeIndex];
+				const float distance = glm::dot(glm::vec3(plane), glm::vec3(sphere)) + plane.w;
+				if (distance < -sphere.w)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
 
 		BindGroupLayout::BufferBinding BufferBinding(
 			const char* name,
@@ -174,6 +200,15 @@ namespace cerberus
 		};
 		shaderLibrary.Load(skyShaderSpecification, true);
 
+		// docs/tasks/T7-meshlets.md Step 0: "Debug: visualize culling".
+		ShaderSpecification debugLineShaderSpecification;
+		debugLineShaderSpecification.Name = "DebugLine";
+		debugLineShaderSpecification.Stages = {
+			{ VK_SHADER_STAGE_VERTEX_BIT, "engine://Shaders/Debug/DebugLine.vert" },
+			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/Debug/DebugLine.frag" }
+		};
+		shaderLibrary.Load(debugLineShaderSpecification, true);
+
 		RenderQueueManager::ExecuteRenderQueue();
 
 		// Dynamic Rendering has no framebuffer/render-pass object: SceneColor and
@@ -205,6 +240,12 @@ namespace cerberus
 		compositeTarget.Height = m_ViewportResolution.y;
 		compositeTarget.Resizable = true;
 		compositeTarget.ShaderResource = true;
+		// docs/tasks/T7-meshlets.md Step 0: lets the editor's screenshot
+		// capture (ScreenshotCapture.cpp) read this image back via
+		// Renderer/RHI/ImageReadback.h -- ImageUsage::Attachment doesn't add
+		// VK_IMAGE_USAGE_TRANSFER_SRC_BIT by default (see
+		// ImageFlags::TRANSFER_SOURCE_COMPATIBLE).
+		compositeTarget.TransferSource = true;
 		m_CompositeOutput = ResourceManager::CreateRenderTarget(compositeTarget);
 
 		// Four independent depth targets rather than one layered/array image:
@@ -232,7 +273,7 @@ namespace cerberus
 		shadowPipelineSpecification.DepthWrite = true;
 		shadowPipelineSpecification.DepthOperator = DepthCompareOperator::Less;
 		// No vertex input -- Shadow.vert pulls vertices through BDA from the
-		// scene's GeometryPool instead (see docs/tasks/T3-geometry-pool.md).
+		// scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
 		// Pipeline.cpp already handles an empty Layout correctly.
 		m_ShadowPipeline = ResourceManager::CreateGraphicsPipeline(shadowPipelineSpecification);
 
@@ -245,7 +286,7 @@ namespace cerberus
 		preDepthPipelineSpecification.DepthWrite = true;
 		preDepthPipelineSpecification.DepthOperator = DepthCompareOperator::Less;
 		// No vertex input -- PreDepth.vert pulls vertices through BDA from the
-		// scene's GeometryPool instead (see docs/tasks/T3-geometry-pool.md).
+		// scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
 		// Pipeline.cpp already handles an empty Layout correctly.
 		m_PreDepthPipeline = ResourceManager::CreateGraphicsPipeline(preDepthPipelineSpecification);
 
@@ -276,7 +317,7 @@ namespace cerberus
 		geometryPipelineSpecification.DepthTest = true;
 		geometryPipelineSpecification.DepthWrite = false;
 		// No vertex input -- ForwardPBR.vert pulls vertices through BDA from
-		// the scene's GeometryPool instead (see docs/tasks/T3-geometry-pool.md).
+		// the scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
 		// Pipeline.cpp already handles an empty Layout correctly.
 		m_GeometryPipeline = ResourceManager::CreateGraphicsPipeline(geometryPipelineSpecification);
 		m_PreDepthBucketPipelines[0] = m_PreDepthPipeline;
@@ -313,6 +354,36 @@ namespace cerberus
 		compositePipelineSpecification.DepthTest = false;
 		compositePipelineSpecification.DepthWrite = false;
 		m_CompositePipeline = ResourceManager::CreateGraphicsPipeline(compositePipelineSpecification);
+
+		// docs/tasks/T7-meshlets.md Step 0: "Debug: visualize culling".
+		// Drawn into the same Dynamic Rendering scope as Sky/ForwardGeometry
+		// (writes SceneColor with LOAD_OP::LOAD, see Render()'s "DebugLines"
+		// pass), hence the same attachment formats/depth test as Geometry --
+		// lines respect existing depth instead of drawing through geometry.
+		PipelineSpecification debugLinePipelineSpecification;
+		debugLinePipelineSpecification.DebugName = "Hybrid Debug Lines";
+		debugLinePipelineSpecification.Shader = shaderLibrary.Get("DebugLine");
+		debugLinePipelineSpecification.ColorAttachments = { { ImageFormat::RGBA16F, BlendMode::OneZero, false } };
+		debugLinePipelineSpecification.DepthAttachmentFormat = ImageFormat::DEPTH32F;
+		debugLinePipelineSpecification.Topology = PrimitiveTopology::Lines;
+		debugLinePipelineSpecification.CullMode = CullMode::None;
+		debugLinePipelineSpecification.DepthTest = true;
+		debugLinePipelineSpecification.DepthWrite = false;
+		debugLinePipelineSpecification.DepthOperator = DepthCompareOperator::LessOrEqual;
+		m_DebugLinePipeline = ResourceManager::CreateGraphicsPipeline(debugLinePipelineSpecification);
+
+		BindGroupLayout::BindGroupLayoutInfo debugLineLayout;
+		debugLineLayout.Set = 0;
+		debugLineLayout.UniformBuffers = {
+			BufferBinding("CameraData", HybridCameraBinding, VK_SHADER_STAGE_ALL)
+		};
+		m_DebugLineBindGroupLayout = ResourceManager::CreateBindGroupLayout(debugLineLayout);
+		m_DebugLineBindGroup = ResourceManager::CreateBindGroup({ m_DebugLineBindGroupLayout, DescriptorAllocationLifetime::Persistent });
+		// SetUniformBuffer(m_CameraBufferSet, ...) happens below, once
+		// m_CameraBufferSet actually exists -- same reason preDepthBindGroup's
+		// own SetUniformBuffer call is down there instead of up here.
+
+		m_DebugLineRenderer = CreateScope<DebugLineRenderer>();
 
 		BindGroupLayout::BindGroupLayoutInfo compositeLayout;
 		compositeLayout.Set = 0;
@@ -398,6 +469,7 @@ namespace cerberus
 		BindGroup* geometryBindGroup = ResourceManager::GetBindGroup(m_GeometryBindGroup);
 		CORE_ASSERT(preDepthBindGroup && skyBindGroup && geometryBindGroup, "Failed to create Hybrid bind groups");
 		preDepthBindGroup->SetUniformBuffer(m_CameraBufferSet, HybridCameraBinding);
+		ResourceManager::GetBindGroup(m_DebugLineBindGroup)->SetUniformBuffer(m_CameraBufferSet, HybridCameraBinding);
 		BindGroupLayout::BindGroupLayoutInfo maskedLayout;
 		maskedLayout.Set = 0;
 		maskedLayout.StorageBuffers = { BufferBinding("MaterialTable", HybridMaterialBinding, VK_SHADER_STAGE_ALL) };
@@ -445,6 +517,7 @@ namespace cerberus
 	void HybridDeferredSceneRenderer::DestroyRasterResources()
 	{
 		m_InstanceCulling.reset();
+		m_DebugLineRenderer.reset();
 
 		for (uint32_t bucket = 1; bucket < RasterBucketCount; ++bucket)
 		{
@@ -472,6 +545,10 @@ namespace cerberus
 		{
 			ResourceManager::DestroyBindGroup(m_CompositeBindGroup);
 		}
+		if (m_DebugLineBindGroup.IsValid())
+		{
+			ResourceManager::DestroyBindGroup(m_DebugLineBindGroup);
+		}
 		if (m_GeometryBindGroupLayout.IsValid())
 		{
 			ResourceManager::DestroyBindGroupLayout(m_GeometryBindGroupLayout);
@@ -487,6 +564,10 @@ namespace cerberus
 		if (m_CompositeBindGroupLayout.IsValid())
 		{
 			ResourceManager::DestroyBindGroupLayout(m_CompositeBindGroupLayout);
+		}
+		if (m_DebugLineBindGroupLayout.IsValid())
+		{
+			ResourceManager::DestroyBindGroupLayout(m_DebugLineBindGroupLayout);
 		}
 
 		if (m_GeometryPipeline.IsValid())
@@ -508,6 +589,10 @@ namespace cerberus
 		if (m_CompositePipeline.IsValid())
 		{
 			ResourceManager::DestroyGraphicsPipeline(m_CompositePipeline);
+		}
+		if (m_DebugLinePipeline.IsValid())
+		{
+			ResourceManager::DestroyGraphicsPipeline(m_DebugLinePipeline);
 		}
 		if (m_SceneColor.IsValid())
 		{
@@ -538,15 +623,18 @@ namespace cerberus
 		m_SkyBindGroup = {};
 		m_PreDepthBindGroup = {};
 		m_CompositeBindGroup = {};
+		m_DebugLineBindGroup = {};
 		m_GeometryBindGroupLayout = {};
 		m_SkyBindGroupLayout = {};
 		m_PreDepthBindGroupLayout = {};
 		m_CompositeBindGroupLayout = {};
+		m_DebugLineBindGroupLayout = {};
 		m_GeometryPipeline = {};
 		m_SkyPipeline = {};
 		m_PreDepthPipeline = {};
 		m_ShadowPipeline = {};
 		m_CompositePipeline = {};
+		m_DebugLinePipeline = {};
 		m_SceneColor = {};
 		m_SceneDepth = {};
 		m_CompositeOutput = {};
@@ -561,6 +649,7 @@ namespace cerberus
 		shaderLibrary.Unload("PreDepthMasked");
 		shaderLibrary.Unload("ShadowMasked");
 		shaderLibrary.Unload("ForwardPBRMasked");
+		shaderLibrary.Unload("DebugLine");
 	}
 
 	void HybridDeferredSceneRenderer::SetViewportSize(uint32_t width, uint32_t height)
@@ -795,6 +884,8 @@ namespace cerberus
 		CORE_PROFILE_FUNCTION();
 
 		m_SceneRendererCamera = sceneRendererCamera;
+		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
+
 		{
 			CORE_PROFILE_SCOPE("UpdateBuffersAndBindings");
 			UpdateCameraBuffer();
@@ -804,7 +895,7 @@ namespace cerberus
 			UpdateEnvironmentBindings();
 			UpdateCompositeBindings();
 		}
-		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
+		m_RenderScene->SetCacheInstanceDataForDebug(m_ShowSphereSanityStats || m_DebugVisualizeCulling);
 		m_RenderScene->BuildDrawStream();
 		m_RenderScene->BuildInstanceBuffer(frameIndex);
 		m_RenderScene->BuildIndirectArgs(frameIndex);
@@ -836,6 +927,7 @@ namespace cerberus
 		skyBindGroup->Update(frameIndex);
 		geometryBindGroup->Update(frameIndex);
 		compositeBindGroup->Update(frameIndex);
+		ResourceManager::GetBindGroup(m_DebugLineBindGroup)->Update(frameIndex);
 
 		m_RenderGraph.Reset();
 		const RGTextureHandle sceneColorRG = m_RenderGraph.ImportRenderTarget(m_SceneColor, "SceneColor");
@@ -860,7 +952,7 @@ namespace cerberus
 		const std::array<Handle<BindGroup>, RasterBucketCount> shadowBindings{
 			Handle<BindGroup>{}, Handle<BindGroup>{}, m_MaskedShadowBindGroup, m_MaskedShadowBindGroup };
 
-		// T6 step 2 (docs/tasks/T6-hybrid-gpu-instance-culling.md): GPU culling
+		// T6 step 2 (docs/tasks/done/T6-gpu-instance-culling.md): GPU culling
 		// replaces T4's CPU args with InstanceCulling's per-view ZeroInstance
 		// args and forces indirect submission -- only the GPU-written args can
 		// skip individual instances; a DrawStream replay can't.
@@ -895,6 +987,8 @@ namespace cerberus
 						m_DebugDisableNearPlaneSkip ? CullView_None : CullView_SkipNearPlane);
 				}
 			}
+
+			m_LastFrameCullViews.assign(cullViews.begin(), cullViews.begin() + cullViewCount);
 
 			// Stats InstanceCullReadback copied out FrameCount frames ago for
 			// this exact frameIndex -- read before EnsureCountCapacity/
@@ -948,6 +1042,10 @@ namespace cerberus
 				{
 					m_InstanceCulling->CopyCountsToReadback(compute, frameIndex, cullViewCount);
 				});
+		}
+		else
+		{
+			m_LastFrameCullViews.clear();
 		}
 
 		const Handle<GPUBuffer> indirectBufferArgs = useGPUCulling
@@ -1040,6 +1138,46 @@ namespace cerberus
 			}
 		}
 
+		// docs/tasks/T7-meshlets.md Step 0: "Debug: visualize culling" --
+		// fills this frame's line list (frustums + one AABB per instance,
+		// colored by a CPU-side frustum/sphere test) now, so the
+		// "DebugLines" pass registered below Forward has a vertex
+		// count/address ready. Only meaningful alongside GPU culling: needs
+		// this frame's m_LastFrameCullViews/cached instance data, both
+		// populated above only when useGPUCulling.
+		uint32_t debugLineVertexCount = 0;
+		if (m_DebugVisualizeCulling && useGPUCulling)
+		{
+			m_DebugLineRenderer->BeginFrame();
+
+			const glm::vec4 frustumColor(1.0f, 1.0f, 0.0f, 1.0f);
+			for (const CullView& view : m_LastFrameCullViews)
+			{
+				m_DebugLineRenderer->AddFrustum(view.ViewProjection, frustumColor);
+			}
+
+			if (!m_LastFrameCullViews.empty())
+			{
+				// Colored against the main camera view (index 0) only --
+				// per-cascade visibility would need a separate AABB set per
+				// view, which is more than this acceptance check needs (it's
+				// about "does cascade 0's frustum actually reach nearby
+				// geometry", visible from the frustum wireframe alone).
+				const CullView& mainView = m_LastFrameCullViews[0];
+				const glm::vec4 visibleColor(0.2f, 0.9f, 0.2f, 1.0f);
+				const glm::vec4 culledColor(0.9f, 0.2f, 0.2f, 1.0f);
+				for (const GPUInstanceData& instance : m_RenderScene->GetLastInstanceDataCPU())
+				{
+					const glm::vec3 center(instance.WorldBoundingSphere);
+					const float radius = instance.WorldBoundingSphere.w;
+					const bool culled = IsSphereOutsideFrustum(instance.WorldBoundingSphere, mainView);
+					m_DebugLineRenderer->AddAABB(center - radius, center + radius, culled ? culledColor : visibleColor);
+				}
+			}
+
+			debugLineVertexCount = m_DebugLineRenderer->Flush(frameIndex);
+		}
+
 		// Sky and Forward are separate logical passes, registered as separate
 		// graph passes here -- they declare the same SceneColor/SceneDepth
 		// attachment set, so RenderGraph::Compile() detects that consecutive,
@@ -1097,6 +1235,29 @@ namespace cerberus
 							useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(0, bucket) });
 				}
 			});
+
+		// docs/tasks/T7-meshlets.md Step 0: "Debug: visualize culling" --
+		// lines were filled above (if requested); drawn here, after
+		// ForwardGeometry and before Composite, so they land in the
+		// tonemapped output instead of being overwritten or missing it.
+		// Same attachment set as Sky/ForwardGeometry, so RenderGraph folds
+		// all three into one Dynamic Rendering scope (see RenderGraph.md).
+		if (m_DebugVisualizeCulling && useGPUCulling)
+		{
+			m_RenderGraph.AddGraphicsPass(
+				"DebugLines",
+				[sceneColorRG, sceneDepthRG](RenderGraphBuilder& builder)
+				{
+					builder.WriteColorAttachment(sceneColorRG, LOAD_OP::LOAD, STORE_OP::STORE);
+					builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::LOAD, STORE_OP::STORE);
+				},
+				[this, frameIndex, debugLineVertexCount](GraphicsCommandList& graphics)
+				{
+					RenderDebugLinePass(graphics,
+						DebugLinePassResources{ m_DebugLinePipeline, m_DebugLineBindGroup },
+						DebugLinePassParameters{ m_DebugLineRenderer->GetVertexBufferAddress(frameIndex), debugLineVertexCount });
+				});
+		}
 
 		// Reads SceneColor and writes the LDR CompositeOutput that
 		// GetFinalPassImage() exposes.
@@ -1166,6 +1327,14 @@ namespace cerberus
 					m_UseCompactMode = (compactionMode == 1);
 				}
 				ImGui::Text("Submission: Indirect (GPU culling)");
+
+				// docs/tasks/T7-meshlets.md Step 0: draws the main view's and
+				// each cascade's frustum, plus an AABB per instance colored
+				// by the CPU cull test (green visible, red culled) -- see
+				// the top of Render(). Lets the "does cascade 0 actually
+				// reach nearby geometry" acceptance check be looked at
+				// instead of only read off the stats above.
+				ImGui::Checkbox("Debug: visualize culling", &m_DebugVisualizeCulling);
 			}
 			else
 			{
@@ -1210,7 +1379,7 @@ namespace cerberus
 			// these numbers is the "visible counts consistent" acceptance
 			// check. Shown whenever GPU culling has produced a readback, even
 			// mid-benchmark, since that's exactly what the T6 step 4 write-up
-			// (docs/benchmarks/week2-instance-culling.md) reads off this panel.
+			// (docs/benchmarks/instance-culling.md) reads off this panel.
 			if (m_UseGPUCulling && !m_CullStatsCache.empty())
 			{
 				const uint32_t totalInstances = m_RenderScene ? m_RenderScene->GetInstanceCount() : 0u;
@@ -1230,6 +1399,75 @@ namespace cerberus
 						+ m_CullStatsCache[triangleBase + base + 2] + m_CullStatsCache[triangleBase + base + 3];
 					ImGui::Text("Visible instances (cascade %u): %u / %u", view - 1, visible, totalInstances);
 					ImGui::Text("Visible triangles (cascade %u): %u / %u", view - 1, visibleTriangles, totalTriangles);
+				}
+			}
+
+			// docs/tasks/T7-meshlets.md Step 0: sanity-check WorldBoundingSphere
+			// radii before trusting them for meshlet/frustum culling -- an
+			// absurd outlier here (e.g. a sphere built from the wrong space)
+			// would otherwise show up only as confusing culling behaviour
+			// later. Reads RenderScene's cached CPU instance array (see
+			// SetCacheInstanceDataForDebug in Render()), not GPU state.
+			ImGui::Checkbox("Debug: sphere sanity stats", &m_ShowSphereSanityStats);
+			if (m_ShowSphereSanityStats)
+			{
+				const std::span<const GPUInstanceData> instances = m_RenderScene
+					? m_RenderScene->GetLastInstanceDataCPU()
+					: std::span<const GPUInstanceData>{};
+				if (instances.empty())
+				{
+					ImGui::TextDisabled("(no cached instance data yet -- wait a frame)");
+				}
+				else
+				{
+					// Scene bounds is a transient fold over this frame's
+					// instance world spheres purely for the outlier check
+					// below -- not a persistent scene-bounds system (nothing
+					// else in the engine needs one yet, see
+					// docs/tasks/T7-meshlets.md Step 0's exploration notes).
+					glm::vec3 sceneMin(std::numeric_limits<float>::max());
+					glm::vec3 sceneMax(std::numeric_limits<float>::lowest());
+					std::vector<float> radii;
+					radii.reserve(instances.size());
+					for (const GPUInstanceData& instance : instances)
+					{
+						const glm::vec3 center(instance.WorldBoundingSphere);
+						const float radius = instance.WorldBoundingSphere.w;
+						radii.push_back(radius);
+						sceneMin = glm::min(sceneMin, center - radius);
+						sceneMax = glm::max(sceneMax, center + radius);
+					}
+					const float sceneDiagonal = glm::length(sceneMax - sceneMin);
+
+					std::vector<float> sortedRadii = radii;
+					std::sort(sortedRadii.begin(), sortedRadii.end());
+					const float minRadius = sortedRadii.front();
+					const float maxRadius = sortedRadii.back();
+					const float medianRadius = sortedRadii[sortedRadii.size() / 2];
+
+					uint32_t outlierCount = 0;
+					for (float radius : radii)
+					{
+						if (radius > sceneDiagonal)
+						{
+							++outlierCount;
+						}
+					}
+
+					ImGui::Text("Bounding sphere radius: min %.3f, median %.3f, max %.3f", minRadius, medianRadius, maxRadius);
+					ImGui::Text("Scene diagonal (instance world spheres): %.3f", sceneDiagonal);
+					ImGui::Text("Outliers (radius > scene diagonal): %u / %zu", outlierCount, radii.size());
+
+					constexpr int histogramBucketCount = 32;
+					float histogram[histogramBucketCount] = {};
+					const float range = (maxRadius - minRadius) > 0.0001f ? (maxRadius - minRadius) : 1.0f;
+					for (float radius : radii)
+					{
+						const int bucket = std::clamp(
+							static_cast<int>((radius - minRadius) / range * (histogramBucketCount - 1)), 0, histogramBucketCount - 1);
+						histogram[bucket] += 1.0f;
+					}
+					ImGui::PlotHistogram("Radius histogram", histogram, histogramBucketCount, 0, nullptr, 0.0f, FLT_MAX, ImVec2(0.0f, 80.0f));
 				}
 			}
 		}

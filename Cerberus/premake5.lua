@@ -38,15 +38,17 @@ project "Cerberus"
 		"%{IncludeDir.entt}",
 		"%{IncludeDir.stb}",
 		"%{IncludeDir.shaderc_util}",
-		"%{IncludeDir.shaderc}"
+		"%{IncludeDir.shaderc}",
+		"%{IncludeDir.meshoptimizer}"
 	}
-		
+
 	links
 	{
 		"GLFW",
 		"ImGui",
 		"yaml-cpp",
 		"assimp",
+		"meshoptimizer",
 		"%{Library.Vulkan}",
 		"%{Library.VulkanUtils}",
 	}

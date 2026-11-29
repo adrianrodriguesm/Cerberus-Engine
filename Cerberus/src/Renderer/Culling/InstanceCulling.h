@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Handle.h"
+#include "Renderer/Draw/DrawStreamBuilder.h" // IndirectDrawCommand
 #include "Renderer/Scene/RenderScene.h" // RasterDrawRange, RasterBucketCount
 
 #include <array>
@@ -16,7 +17,7 @@ namespace cerberus
 	struct GPUBuffer;
 
 	// Compaction strategy for the InstanceCull compute pass's output args --
-	// see docs/tasks/T6-hybrid-gpu-instance-culling.md steps 2-3. Both write
+	// see docs/tasks/done/T6-gpu-instance-culling.md steps 2-3. Both write
 	// the same per-view IndirectDrawCommand array (GetArgsBuffer); only
 	// Compact additionally allocates compacted slots via GetCountBuffer and
 	// is consumed with DrawIndexedIndirectCount instead of DrawIndexedIndirect.
@@ -35,8 +36,7 @@ namespace cerberus
 	{
 		CullView_None = 0,
 		// Shadow cascades: a caster between the light and the cascade's near
-		// slice must still cast a shadow (docs/tasks/T6-hybrid-gpu-instance-
-		// culling.md), so the compute shader skips the near plane for any view
+		// slice must still cast a shadow (docs/tasks/done/T6-gpu-instance-culling.md), so the compute shader skips the near plane for any view
 		// with this flag instead of relying solely on ComputeShadowCascades'
 		// nearPlaneOffset push-back.
 		CullView_SkipNearPlane = 1u << 0,
@@ -71,7 +71,7 @@ namespace cerberus
 
 	// Owns the InstanceCull compute pipeline and this renderer's per-frame-in-
 	// flight CullView/output-args buffers, and records the culling dispatch --
-	// see docs/tasks/T6-hybrid-gpu-instance-culling.md step 1-2. Data +
+	// see docs/tasks/done/T6-gpu-instance-culling.md step 1-2. Data +
 	// functions with real state/lifetime (the pipeline, the GPU buffers), so a
 	// concrete class rather than free functions (CLAUDE.md section 3); no
 	// inheritance, reusable by any SceneRenderer even though only

@@ -101,7 +101,7 @@ namespace cerberus
 		// One global pool index buffer for every draw now, instead of one
 		// per mesh source -- set once, outside the per-instance loop.
 		// PreDepth/Shadow/Forward pull vertices through BDA (see
-		// docs/tasks/T3-geometry-pool.md), so there is no vertex buffer to
+		// docs/tasks/done/T3-geometry-pool.md), so there is no vertex buffer to
 		// bind -- only the fixed-function index buffer stays bound.
 		builder.SetIndexBuffer(m_GeometryPool.GetIndexBuffer());
 
@@ -166,6 +166,7 @@ namespace cerberus
 
 		if (instanceCount == 0)
 		{
+			m_LastInstanceDataCPU.clear();
 			return;
 		}
 
@@ -217,6 +218,15 @@ namespace cerberus
 		uint8_t* dest = allocator.MapMemory<uint8_t>(gpuBuffer->Allocation);
 		std::memcpy(dest, instances.data(), instances.size() * sizeof(GPUInstanceData));
 		allocator.UnmapMemory(gpuBuffer->Allocation);
+
+		if (m_CacheInstanceDataForDebug)
+		{
+			m_LastInstanceDataCPU = std::move(instances);
+		}
+		else
+		{
+			m_LastInstanceDataCPU.clear();
+		}
 	}
 
 	uint64_t RenderScene::GetInstanceBufferAddress(uint32_t frameIndex) const

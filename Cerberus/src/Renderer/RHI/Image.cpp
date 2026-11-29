@@ -139,6 +139,10 @@ namespace cerberus
 			{
 				usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 			}
+			if (HasFlags(TRANSFER_SOURCE_COMPATIBLE))
+			{
+				usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+			}
 		}
 		else if (m_Specification.Usage == ImageUsage::Sampler)
 		{

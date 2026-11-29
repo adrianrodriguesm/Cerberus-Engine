@@ -3,6 +3,10 @@
 
 #include "Asset/AssetManager.h"
 #include "Asset/Assets/TextureAsset.h"
+#include "Asset/MeshletBuilder.h"
+
+#include <chrono>
+#include <cmath>
 
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
@@ -137,6 +141,7 @@ namespace cerberus
 		const glm::mat4 unitScaleTransform = glm::scale(glm::mat4(1.0f), glm::vec3(1.0f / unitScaleFactor));
 
 		LoadGeometry();
+		BuildMeshlets();
 		TraverseNodes(scene->mRootNode, unitScaleTransform);
 		LoadMaterials();
 
@@ -206,6 +211,35 @@ namespace cerberus
 			}
 		}
 
+	}
+
+	void MeshSource::BuildMeshlets()
+	{
+		const auto start = std::chrono::steady_clock::now();
+
+		uint32_t totalMeshlets = 0;
+		uint64_t totalTriangles = 0;
+		uint64_t totalVertices = 0;
+		for (const Submesh& submesh : m_Submeshes)
+		{
+			// MeshSource indices are local to each submesh's own vertex range
+			// (see Submesh::BaseVertex's comment), so no extra offsetting is
+			// needed beyond slicing both spans to this submesh's own range --
+			// BuildMeshletsForSubmesh's header explains why.
+			const std::span<const Vertex> submeshVertices(m_Vertices.data() + submesh.BaseVertex, submesh.VertexCount);
+			const std::span<Index> submeshIndices(m_Indices.data() + submesh.BaseIndex / 3, submesh.IndexCount / 3);
+
+			const SubmeshMeshletStats stats = BuildMeshletsForSubmesh(submeshVertices, submeshIndices);
+			totalMeshlets += stats.MeshletCount;
+			totalTriangles += uint64_t(std::llround(double(stats.MeshletCount) * stats.AvgTriangles));
+			totalVertices += uint64_t(std::llround(double(stats.MeshletCount) * stats.AvgVertices));
+		}
+
+		const float buildTimeMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+		const float avgTriangles = totalMeshlets == 0 ? 0.0f : float(totalTriangles) / float(totalMeshlets);
+		const float avgVertices = totalMeshlets == 0 ? 0.0f : float(totalVertices) / float(totalMeshlets);
+		NV_CORE_INFO("{0}: {1} meshlets built in {2:.2f} ms ({3:.1f} avg triangles/meshlet, {4:.1f} avg vertices/meshlet)",
+			m_Properties.Filepath.string(), totalMeshlets, buildTimeMs, avgTriangles, avgVertices);
 	}
 
 	void MeshSource::TraverseNodes(aiNode* node, const glm::mat4& parentTransform, uint32_t level)

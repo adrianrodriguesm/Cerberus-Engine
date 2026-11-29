@@ -87,6 +87,12 @@ namespace cerberus
 
 	private:
 		void LoadGeometry();
+		// docs/tasks/T7-meshlets.md Step 1: reorders each submesh's own index
+		// range into meshlet-contiguous order (BuildMeshletsForSubmesh) --
+		// rebuilt on every load, no persistent cache yet (see the task doc's
+		// Step 1 write-up for why). Must run after LoadGeometry() has
+		// populated m_Submeshes/m_Vertices/m_Indices.
+		void BuildMeshlets();
 		void LoadMaterials();
 		void TraverseNodes(aiNode* node, const glm::mat4& parentTransform = glm::mat4(1.0f), uint32_t level = 0);
 	private:
