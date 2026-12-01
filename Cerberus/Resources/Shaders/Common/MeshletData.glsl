@@ -7,7 +7,7 @@
 // (Asset/MeshletData.h) exactly -- one entry per meshlet, in the owning
 // submesh's local space (see GPUMeshlet's own comment). No ConeApex: Step 3's
 // cone test is meshopt's apex-free formulation, which doesn't need it.
-struct GPUMeshlet
+struct GPUMeshletBounds
 {
     vec4 BoundingSphere; // xyz center, w radius
     vec3 ConeAxis;
@@ -16,7 +16,7 @@ struct GPUMeshlet
 
 layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer MeshletBoundsBuffer
 {
-    GPUMeshlet Values[];
+    GPUMeshletBounds Values[];
 };
 
 // Mirrors cerberus::MeshletRange (Asset/MeshletData.h) exactly -- a separate

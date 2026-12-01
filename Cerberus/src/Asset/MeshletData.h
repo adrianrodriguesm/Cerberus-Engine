@@ -7,7 +7,7 @@ namespace cerberus
 	// docs/tasks/T7-meshlets.md Step 2: one meshlet's bounds, in the owning
 	// submesh's local space (not world space -- transformed per-instance by
 	// whatever reads this later, same as SubmeshSourceProxy::LocalBoundingSphere).
-	// Mirrors Common/MeshletData.glsl's GPUMeshlet exactly. No ConeApex: Step 3's
+	// Mirrors Common/MeshletData.glsl's GPUMeshletBounds exactly. No ConeApex: Step 3's
 	// cone test is meshopt's apex-free formulation (dot(normalize(center-cam),
 	// axis) >= cutoff), which doesn't need it -- see the task doc's own note.
 	//
@@ -15,13 +15,13 @@ namespace cerberus
 	// MeshSource::Vertex/Index) so both MeshAsset.h (Submesh::MeshletOffset/
 	// MeshletCount, MeshSource::GetMeshlets()) and MeshletBuilder.h can include
 	// it without a cycle.
-	struct GPUMeshlet
+	struct GPUMeshletBounds
 	{
 		glm::vec4 BoundingSphere = glm::vec4(0.0f); // xyz center, w radius
 		glm::vec3 ConeAxis = glm::vec3(0.0f);
 		float ConeCutoff = 0.0f;
 	};
-	static_assert(sizeof(GPUMeshlet) == 32, "GPUMeshlet must match Common/MeshletData.glsl's std430 layout");
+	static_assert(sizeof(GPUMeshletBounds) == 32, "GPUMeshlet must match Common/MeshletData.glsl's std430 layout");
 
 	// A meshlet's triangle range within the submesh's own (already-reordered)
 	// index range -- FirstIndex is local to the submesh, same convention as

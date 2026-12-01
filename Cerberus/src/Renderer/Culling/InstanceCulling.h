@@ -91,18 +91,17 @@ namespace cerberus
 		void UploadViews(uint32_t frameIndex, std::span<const CullView> views);
 
 		// Ensures this frame-in-flight's output args buffer holds
-		// viewCount * instanceCount IndirectDrawCommand slots (ZeroInstance
-		// layout: one fixed slot per instance per view, no compaction),
+		// viewCount * argsPerView IndirectDrawCommand slots,
 		// recreating it only when it grows -- same capacity-tracking pattern
 		// as RenderScene::BuildIndirectArgs.
-		void EnsureArgsCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t instanceCount);
+		void EnsureArgsCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView);
 
 		Handle<GPUBuffer> GetArgsBuffer(uint32_t frameIndex) const { return m_ArgsBuffers[frameIndex]; }
 
 		// Byte offset of one view's region within GetArgsBuffer(frameIndex).
-		// Consumers add a bucket's own FirstInstance * sizeof(IndirectDrawCommand)
+		// Consumers add a bucket's first argument slot * sizeof(IndirectDrawCommand)
 		// on top, exactly like RenderScene's single-view CPU args buffer.
-		static uint64_t GetViewByteOffset(uint32_t view, uint32_t instanceCount);
+		static uint64_t GetViewByteOffset(uint32_t view, uint32_t argsPerView);
 
 		// Ensures this frame-in-flight's Count buffer -- viewCount *
 		// RasterBucketCount uint32 visible-instance counters, immediately
@@ -110,15 +109,16 @@ namespace cerberus
 		// visible-triangle counters (same [view * RasterBucketCount + bucket]
 		// indexing, offset by viewCount * RasterBucketCount; see
 		// ReadVisibleCounts) -- and its host-visible readback buffer exist,
-		// recreating only when viewCount grows. Call before
+		// recreating only when viewCount grows. A third region (GPU only)
+		// stores meshlet draw counts. Call before
 		// ClearCounts()/Dispatch().
 		void EnsureCountCapacity(uint32_t frameIndex, uint32_t viewCount);
 
 		Handle<GPUBuffer> GetCountBuffer(uint32_t frameIndex) const { return m_CountBuffers[frameIndex]; }
 		// Byte offset of one (view, bucket) pair's uint32 within
 		// GetCountBuffer(frameIndex) -- what DrawIndexedIndirectCount's
-		// countOffset needs.
-		static uint64_t GetCountByteOffset(uint32_t view, uint32_t bucket);
+		// countOffset needs. Pass the active view count to select the meshlet draw region.
+		static uint64_t GetCountByteOffset(uint32_t view, uint32_t bucket, uint32_t meshletViewCount = 0);
 
 		// Zeroes this frame-in-flight's Count buffer. Both compaction modes
 		// need a clean counter every frame (Compact allocates slots from it;
@@ -135,7 +135,8 @@ namespace cerberus
 		// from GetCountBuffer(frameIndex) within their bucket's
 		// [bucketRanges[b].FirstInstance, +Count) region. Either way,
 		// GetCountBuffer(frameIndex) ends the dispatch holding each (view,
-		// bucket)'s visible-instance count. Call from inside an AddComputePass
+		// bucket)'s visible-instance count. A nonzero meshlet range address expands
+		// visible instances into draws using ranges sized for meshlets. Call from inside an AddComputePass
 		// execute callback, after the pass has declared WriteBuffer on the
 		// args buffer and ReadWriteBuffer on the Count buffer.
 		void Dispatch(
@@ -145,7 +146,9 @@ namespace cerberus
 			uint32_t instanceCount,
 			uint32_t viewCount,
 			CullCompactionMode compactionMode,
-			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges) const;
+			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
+			uint32_t argsPerView,
+			uint64_t meshletRangeBufferAddress) const;
 
 		// Copies this frame-in-flight's Count buffer into its host-visible
 		// readback buffer. Call from a "InstanceCullReadback" compute pass's

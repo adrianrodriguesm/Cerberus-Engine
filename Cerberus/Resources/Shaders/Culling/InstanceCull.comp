@@ -5,6 +5,7 @@
 #include "../Common/InstanceData.glsl"
 #include "../Common/CullView.glsl"
 #include "../Common/IndirectDrawCommand.glsl"
+#include "../Common/MeshletData.glsl"
 
 // One instance per invocation.x, one view per invocation.y -- see
 // docs/tasks/done/T6-gpu-instance-culling.md steps 2-3.
@@ -20,6 +21,7 @@ layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 // second, same-shaped region of visible-triangle counters -- readback-only,
 // DrawIndexedIndirectCount never touches it (see InstanceCulling.h's
 // EnsureCountCapacity/ReadVisibleCounts).
+// A third region stores actual draw counts when expanding instances into meshlets.
 layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
 {
     uint Values[];
@@ -45,6 +47,10 @@ layout(push_constant) uniform u_Cull
     // the C++ struct's leading uint64 members force 8-byte alignment,
     // rounding its size up to 80 regardless; spelled out explicitly here too.
     uint _Padding;
+    // Zero disables meshlet submission. The address is populated only in Compact mode.
+    MeshletRangeBuffer MeshletRanges;
+    uint ArgsPerView;
+    uint UseMeshletDraws;
 } Cull;
 
 void main()
@@ -74,18 +80,41 @@ void main()
 
     if (!culled)
     {
+        uint viewBucket = viewIndex * RASTER_BUCKET_COUNT + bucket;
+        uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
         // Pre-increment value: this thread's compaction slot in Compact
         // mode, unused otherwise. Post-dispatch value: the visible count for
         // this (view, bucket) either way -- what DrawIndexedIndirectCount and
         // the stats readback read.
-        uint slot = atomicAdd(Cull.OutCounts.Values[viewIndex * RASTER_BUCKET_COUNT + bucket], 1u);
+        uint slot = atomicAdd(Cull.OutCounts.Values[viewBucket], 1u);
         // Second region, same indexing -- visible-triangle counter
         // (readback only, see CullCountBuffer's comment above).
-        atomicAdd(Cull.OutCounts.Values[Cull.ViewCount * RASTER_BUCKET_COUNT + viewIndex * RASTER_BUCKET_COUNT + bucket], instance.IndexCount / 3u);
+        atomicAdd(Cull.OutCounts.Values[countersPerRegion + viewBucket], instance.IndexCount / 3u);
         if (Cull.CompactMode != 0u)
         {
-            uint writeIndex = Cull.BucketFirstInstance[bucket] + slot;
-            Cull.OutArgs.Values[viewIndex * Cull.InstanceCount + writeIndex] = command;
+            uint bucketBase = viewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[bucket];
+            if (Cull.UseMeshletDraws != 0u)
+            {
+                // Keep the original instance ID in FirstInstance. Only the
+                // index range changes when expanding this instance into draws.
+                uint drawCount = max(instance.MeshletCount, 1u);
+                uint drawSlot = atomicAdd(Cull.OutCounts.Values[2u * countersPerRegion + viewBucket], drawCount);
+                if (instance.MeshletCount == 0u)
+                {
+                    Cull.OutArgs.Values[bucketBase + drawSlot] = command;
+                }
+                for (uint meshlet = 0u; meshlet < instance.MeshletCount; ++meshlet)
+                {
+                    MeshletRange range = Cull.MeshletRanges.Values[instance.MeshletOffset + meshlet];
+                    command.FirstIndex = instance.FirstIndex + range.FirstIndex;
+                    command.IndexCount = range.TriangleCount * 3u;
+                    Cull.OutArgs.Values[bucketBase + drawSlot + meshlet] = command;
+                }
+            }
+            else
+            {
+                Cull.OutArgs.Values[bucketBase + slot] = command;
+            }
         }
     }
 

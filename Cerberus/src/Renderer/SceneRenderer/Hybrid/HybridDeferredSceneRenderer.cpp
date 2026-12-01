@@ -965,26 +965,54 @@ namespace cerberus
 		const bool useIndirect = useGPUCulling || m_UseIndirectSubmission;
 		const bool useCompactMode = useGPUCulling && m_UseCompactMode;
 		const CullCompactionMode compactionMode = useCompactMode ? CullCompactionMode::Compact : CullCompactionMode::ZeroInstance;
+		const uint32_t cullViewCount = hasShadowCastingLight ? 1u + ShadowCascadeCount : 1u;
+		auto argumentRanges = drawRanges;
+		uint32_t argsPerView = instanceCount;
+		uint64_t meshletRangeBufferAddress = 0;
+		m_MeshletDrawCapacitySupported = true;
+		if (useCompactMode && m_DrawMeshlets && !m_SubmissionLockedForBenchmark)
+		{
+			const uint32_t maxDrawCount = Renderer::GetDeviceLimits().maxDrawIndirectCount;
+			uint64_t meshletDrawCapacity = 0;
+			for (const auto& range : drawRanges)
+			{
+				meshletDrawCapacity += range.MeshletDrawCapacity;
+				m_MeshletDrawCapacitySupported &= range.MeshletDrawCapacity <= maxDrawCount;
+			}
+			m_MeshletDrawCapacitySupported &= meshletDrawCapacity <=
+				std::numeric_limits<uint32_t>::max() / (cullViewCount * sizeof(IndirectDrawCommand));
+			if (m_MeshletDrawCapacitySupported)
+			{
+				meshletRangeBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletRangeBufferAddress();
+				argsPerView = 0;
+				for (auto& range : argumentRanges)
+				{
+					range.FirstInstance = argsPerView;
+					range.Count = static_cast<uint32_t>(range.MeshletDrawCapacity);
+					argsPerView += range.Count;
+				}
+			}
+		}
+		const uint32_t meshletCountViewOffset = meshletRangeBufferAddress != 0 ? cullViewCount : 0u;
 		RGBufferHandle cullArgsRG{};
 		RGBufferHandle cullCountRG{};
 
 		if (useGPUCulling)
 		{
 			std::array<CullView, 1 + ShadowCascadeCount> cullViews{};
-			uint32_t cullViewCount = 0;
 
 			const glm::mat4 mainViewProjection = m_SceneRendererCamera.Camera.GetProjection() * m_SceneRendererCamera.ViewMatrix;
 			if (!m_FreezeCullingView)
 			{
 				m_FrozenMainCullView = BuildCullView(mainViewProjection);
 			}
-			cullViews[cullViewCount++] = m_FrozenMainCullView;
+			cullViews[0] = m_FrozenMainCullView;
 
 			if (hasShadowCastingLight)
 			{
 				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
 				{
-					cullViews[cullViewCount++] = BuildCullView(m_ShadowCascades[cascadeIndex].ViewProjection,
+					cullViews[1 + cascadeIndex] = BuildCullView(m_ShadowCascades[cascadeIndex].ViewProjection,
 						m_DebugDisableNearPlaneSkip ? CullView_None : CullView_SkipNearPlane);
 				}
 			}
@@ -1001,7 +1029,7 @@ namespace cerberus
 			m_CullStatsCache.assign(cullStats.begin(), cullStats.end());
 			m_CullStatsViewCount = cullViewCount;
 
-			m_InstanceCulling->EnsureArgsCapacity(frameIndex, cullViewCount, instanceCount);
+			m_InstanceCulling->EnsureArgsCapacity(frameIndex, cullViewCount, argsPerView);
 			m_InstanceCulling->EnsureCountCapacity(frameIndex, cullViewCount);
 			m_InstanceCulling->UploadViews(frameIndex, std::span<const CullView>(cullViews.data(), cullViewCount));
 
@@ -1021,16 +1049,26 @@ namespace cerberus
 					m_InstanceCulling->ClearCounts(compute, frameIndex, cullViewCount);
 				});
 
+			RGBufferHandle meshletRangeRG{};
+			if (meshletRangeBufferAddress != 0)
+			{
+				meshletRangeRG = m_RenderGraph.ImportBuffer(m_RenderScene->GetGeometryPool().GetMeshletRangeBuffer(),
+					"MeshletRanges", RGAccessState{ VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT });
+			}
 			m_RenderGraph.AddComputePass(
 				"InstanceCull",
-				[cullArgsRG, cullCountRG](RenderGraphBuilder& builder)
+				[cullArgsRG, cullCountRG, meshletRangeRG, meshletRangeBufferAddress](RenderGraphBuilder& builder)
 				{
 					builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
 					builder.ReadWriteBuffer(cullCountRG, ShaderStage::Compute);
+					if (meshletRangeBufferAddress != 0)
+					{
+						builder.ReadBuffer(meshletRangeRG, ShaderStage::Compute);
+					}
 				},
-				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, drawRanges](ComputeCommandList& compute)
+				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, meshletRangeBufferAddress](ComputeCommandList& compute)
 				{
-					m_InstanceCulling->Dispatch(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, drawRanges);
+					m_InstanceCulling->Dispatch(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, meshletRangeBufferAddress);
 				});
 
 			m_RenderGraph.AddComputePass(
@@ -1055,7 +1093,7 @@ namespace cerberus
 		const Handle<GPUBuffer> cullCountBuffer = useGPUCulling ? m_InstanceCulling->GetCountBuffer(frameIndex) : Handle<GPUBuffer>{};
 		// Main camera is always view 0 in InstanceCulling's per-view args
 		// layout (see cullViews above); PreDepth and Forward both use it.
-		const uint64_t mainViewByteBase = useGPUCulling ? InstanceCulling::GetViewByteOffset(0, instanceCount) : 0;
+		const uint64_t mainViewByteBase = useGPUCulling ? InstanceCulling::GetViewByteOffset(0, argsPerView) : 0;
 
 		m_RenderGraph.AddGraphicsPass(
 			"PreDepth",
@@ -1071,7 +1109,7 @@ namespace cerberus
 					}
 				}
 			},
-			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, preDepthBindings, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
+			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, preDepthBindings, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling, argumentRanges, meshletCountViewOffset](GraphicsCommandList& graphics)
 			{
 				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 				{
@@ -1083,9 +1121,9 @@ namespace cerberus
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
-							indexBuffer, useIndirect, indirectBufferArgs, range.Count,
-							mainViewByteBase + uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
-							useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(0, bucket) });
+							indexBuffer, useIndirect, indirectBufferArgs, argumentRanges[bucket].Count,
+							mainViewByteBase + uint64_t(argumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
+							useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(0, bucket, meshletCountViewOffset) });
 				}
 			});
 
@@ -1101,7 +1139,7 @@ namespace cerberus
 				const ShadowCascadeData cascade = m_ShadowCascades[cascadeIndex];
 				// Cascade cullViewIndex: index 0 is the main camera (see
 				// cullViews above), so cascade N is view 1+N.
-				const uint64_t cascadeViewByteBase = useGPUCulling ? InstanceCulling::GetViewByteOffset(1 + cascadeIndex, instanceCount) : 0;
+				const uint64_t cascadeViewByteBase = useGPUCulling ? InstanceCulling::GetViewByteOffset(1 + cascadeIndex, argsPerView) : 0;
 				// Indexed so each cascade is a distinguishable pass identity (by name)
 				// instead of every cascade colliding under the literal name "Shadow".
 				const std::string passName = fmt::format("Shadow[{}]", cascadeIndex);
@@ -1119,7 +1157,7 @@ namespace cerberus
 							}
 						}
 					},
-					[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, cascade, shadowBindings, cascadeViewByteBase, cascadeIndex, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
+					[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, cascade, shadowBindings, cascadeViewByteBase, cascadeIndex, useCompactMode, cullCountBuffer, useGPUCulling, argumentRanges, meshletCountViewOffset](GraphicsCommandList& graphics)
 					{
 						for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 						{
@@ -1131,9 +1169,9 @@ namespace cerberus
 							RenderShadowPass(graphics,
 								ShadowPassResources{ m_ShadowBucketPipelines[bucket], shadowBindings[bucket] },
 								ShadowPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
-									indexBuffer, useIndirect, indirectBufferArgs, range.Count,
-									cascadeViewByteBase + uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
-									useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(1 + cascadeIndex, bucket) }, cascade);
+									indexBuffer, useIndirect, indirectBufferArgs, argumentRanges[bucket].Count,
+									cascadeViewByteBase + uint64_t(argumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
+									useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(1 + cascadeIndex, bucket, meshletCountViewOffset) }, cascade);
 						}
 					});
 			}
@@ -1219,7 +1257,7 @@ namespace cerberus
 					}
 				}
 			},
-			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling](GraphicsCommandList& graphics)
+			[this, drawStream, vertexBufferAddress, instanceBufferAddress, indexBuffer, useIndirect, indirectBufferArgs, drawRanges, mainViewByteBase, useCompactMode, cullCountBuffer, useGPUCulling, argumentRanges, meshletCountViewOffset](GraphicsCommandList& graphics)
 			{
 				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 				{
@@ -1231,9 +1269,9 @@ namespace cerberus
 					RenderForwardPass(graphics,
 						ForwardPassResources{ m_ForwardBucketPipelines[bucket], m_GeometryBindGroup },
 						ForwardPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
-							indexBuffer, useIndirect, indirectBufferArgs, range.Count,
-							mainViewByteBase + uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
-							useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(0, bucket) });
+							indexBuffer, useIndirect, indirectBufferArgs, argumentRanges[bucket].Count,
+							mainViewByteBase + uint64_t(argumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
+							useCompactMode, cullCountBuffer, InstanceCulling::GetCountByteOffset(0, bucket, meshletCountViewOffset) });
 				}
 			});
 
@@ -1326,6 +1364,13 @@ namespace cerberus
 				if (ImGui::Combo("Compaction", &compactionMode, compactionModes, 2))
 				{
 					m_UseCompactMode = (compactionMode == 1);
+				}
+				ImGui::BeginDisabled(!m_UseCompactMode);
+				ImGui::Checkbox("Draw by meshlet", &m_DrawMeshlets);
+				ImGui::EndDisabled();
+				if (m_DrawMeshlets && !m_MeshletDrawCapacitySupported)
+				{
+					ImGui::TextUnformatted("Meshlet draw capacity exceeded. Drawing by instance.");
 				}
 				ImGui::Text("Submission: Indirect (GPU culling)");
 

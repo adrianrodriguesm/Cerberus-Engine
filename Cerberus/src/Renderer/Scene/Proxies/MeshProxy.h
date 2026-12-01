@@ -59,18 +59,18 @@ namespace cerberus
 		}
 
 		MeshSourceProxy(GeometryPool& pool, const void* vertexData, uint32_t vertexSize, const void* indexData, uint32_t indexSize, std::span<const Submesh> submeshes,
-			std::span<const GPUMeshlet> meshlets = {}, std::span<const MeshletRange> meshletRanges = {})
+			std::span<const GPUMeshletBounds> meshlets = {}, std::span<const MeshletRange> meshletRanges = {})
 			: Pool(&pool)
 		{
 			CORE_ASSERT(indexSize % sizeof(uint32_t) == 0, "Index data size must be a whole number of uint32_t indices");
-			CORE_ASSERT(meshlets.size() == meshletRanges.size(), "One GPUMeshlet per MeshletRange, same order");
+			CORE_ASSERT(meshlets.size() == meshletRanges.size(), "One GPUMeshletBounds per MeshletRange, same order");
 			const uint32_t vertexCount = vertexSize / GeometryPool::VertexStrideBytes;
 			const uint32_t indexCount = indexSize / static_cast<uint32_t>(sizeof(uint32_t));
 			const uint32_t meshletCount = static_cast<uint32_t>(meshlets.size());
 
 			Allocation = Pool->Allocate(vertexCount, indexCount, meshletCount);
 			Pool->Upload(Allocation, vertexData, vertexSize, indexData, indexSize,
-				meshlets.data(), meshletCount * static_cast<uint32_t>(sizeof(GPUMeshlet)),
+				meshlets.data(), meshletCount * static_cast<uint32_t>(sizeof(GPUMeshletBounds)),
 				meshletRanges.data(), meshletCount * static_cast<uint32_t>(sizeof(MeshletRange)));
 
 			// Add the submesh info

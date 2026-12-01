@@ -236,6 +236,8 @@ namespace cerberus
 		// indistinguishable, so Compact's real draw-count reduction is the
 		// better default.
 		bool m_UseCompactMode = true;
+		bool m_DrawMeshlets = false;
+		bool m_MeshletDrawCapacitySupported = true;
 		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
 		// returned, [view * RasterBucketCount + bucket] -- cached here so
 		// OnImGuiRender() can display them without re-reading GPU memory

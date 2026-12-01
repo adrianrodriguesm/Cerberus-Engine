@@ -1,0 +1,76 @@
+Scene: New Scene
+Renderer: Hybrid
+EditorCamera:
+  Position: [-7.09835386, 3.36195278, -0.18718712]
+  Yaw: -350.487854
+  Pitch: -22.4761925
+Entities:
+  - Entity: 5765415517064339913
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Sponza
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    MeshComponent:
+      AssetHandle: 1883853971118702195
+      MaterialTable:
+        0: 6095182811893659649
+        1: 14814623761911339453
+        2: 14964495120313722613
+        3: 3951918633091265104
+        4: 16483142467537396126
+        5: 6217798315756328094
+        6: 4962962432620600835
+        7: 12711499856641134446
+        8: 3697437705587680008
+        9: 9657477054415758569
+        10: 15549171724285142261
+        11: 9867738781935586688
+        12: 13925800104104077011
+        13: 4727905805536189608
+        14: 12013585191200712927
+        15: 8117248752684548504
+        16: 9633083553130141348
+        17: 16872354223213554039
+        18: 2598083707992902848
+        19: 1452939269463137129
+        20: 6535594373649680471
+        21: 16091410744734736875
+        22: 11067479998843172431
+        23: 17971182212518744347
+        24: 13897044545161695494
+        25: 11255639914133364044
+  - Entity: 12113470647674795989
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Sky Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    SkyLightComponent:
+      AssetHandle: 5757263951125114725
+      Intensity: 1
+      SampleLOD: 1
+  - Entity: 17938715269308368497
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Directional Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [-46.7762604, -1.54100323, 1.82452738]
+      Scale: [0.999960959, 0.999990106, 0.999995053]
+    DirectionalLightComponent:
+      Radiance: [1, 1, 1]
+      Intensity: 1

@@ -229,13 +229,13 @@ namespace cerberus
 			const std::span<const Vertex> submeshVertices(m_Vertices.data() + submesh.BaseVertex, submesh.VertexCount);
 			const std::span<Index> submeshIndices(m_Indices.data() + submesh.BaseIndex / 3, submesh.IndexCount / 3);
 
-			// docs/tasks/T7-meshlets.md Step 2: m_Meshlets/m_MeshletRanges are
+			// docs/tasks/T7-meshlets.md Step 2: m_MeshletsBounds/m_MeshletRanges are
 			// one flat list across every submesh (same pattern LoadGeometry()
 			// already uses for m_Vertices/m_Indices) -- MeshletOffset/Count
 			// record this submesh's own slice of it, local to this MeshSource,
 			// same convention as BaseVertex/BaseIndex.
-			submesh.MeshletOffset = static_cast<uint32_t>(m_Meshlets.size());
-			const SubmeshMeshletStats stats = BuildMeshletsForSubmesh(submeshVertices, submeshIndices, m_Meshlets, m_MeshletRanges);
+			submesh.MeshletOffset = static_cast<uint32_t>(m_MeshletsBounds.size());
+			const SubmeshMeshletStats stats = BuildMeshletsForSubmesh(submeshVertices, submeshIndices, m_MeshletsBounds, m_MeshletRanges);
 			submesh.MeshletCount = stats.MeshletCount;
 
 			totalMeshlets += stats.MeshletCount;

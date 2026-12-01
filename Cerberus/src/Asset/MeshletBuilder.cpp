@@ -15,7 +15,7 @@ namespace cerberus
 	SubmeshMeshletStats BuildMeshletsForSubmesh(
 		std::span<const MeshSource::Vertex> submeshVertices,
 		std::span<MeshSource::Index> submeshIndices,
-		std::vector<GPUMeshlet>& outMeshlets,
+		std::vector<GPUMeshletBounds>& outMeshlets,
 		std::vector<MeshletRange>& outRanges)
 	{
 		SubmeshMeshletStats stats;
@@ -63,7 +63,7 @@ namespace cerberus
 				&meshletVertices[meshlet.vertex_offset], &meshletTriangles[meshlet.triangle_offset],
 				meshlet.triangle_count, &submeshVertices[0].Position.x, submeshVertices.size(), sizeof(MeshSource::Vertex));
 
-			GPUMeshlet& gpuMeshlet = outMeshlets.emplace_back();
+			GPUMeshletBounds& gpuMeshlet = outMeshlets.emplace_back();
 			gpuMeshlet.BoundingSphere = glm::vec4(bounds.center[0], bounds.center[1], bounds.center[2], bounds.radius);
 			gpuMeshlet.ConeAxis = glm::vec3(bounds.cone_axis[0], bounds.cone_axis[1], bounds.cone_axis[2]);
 			gpuMeshlet.ConeCutoff = bounds.cone_cutoff;

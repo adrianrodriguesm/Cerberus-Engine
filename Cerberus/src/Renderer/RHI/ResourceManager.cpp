@@ -116,7 +116,7 @@ namespace cerberus
 	}
 
 	Handle<MeshSourceProxy> ResourceManager::CreateMeshSourceProxy(GeometryPool& pool, const void* vertexData, uint32_t vertexSize, const void* indexData, uint32_t indexSize, std::span<const Submesh> submeshes,
-		std::span<const GPUMeshlet> meshlets, std::span<const MeshletRange> meshletRanges)
+		std::span<const GPUMeshletBounds> meshlets, std::span<const MeshletRange> meshletRanges)
 	{
 		return s_RMData->MeshSourceProxy.Emplace(pool, vertexData, vertexSize, indexData, indexSize, submeshes, meshlets, meshletRanges);
 	}

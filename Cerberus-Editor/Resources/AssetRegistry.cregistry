@@ -647,6 +647,9 @@ Assets:
   - Handle: 3452512816068212041
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Blue_Color_BaseColor.dds
     Type: Texture
+  - Handle: 3459265804416423786
+    FilePath: Resources/Scenes/Sponza.cscene
+    Type: Scene
   - Handle: 3467390748891290770
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Wall_Bulb_Light_Specular.dds
     Type: Texture

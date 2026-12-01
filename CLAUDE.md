@@ -1,60 +1,32 @@
-# Cerberus Engine Development Guidelines
+# Cerberus Engine — Claude Code Guidelines
 
-These guidelines define how Claude Code should work inside the Cerberus engine repository. Treat them as the default engineering contract unless the user explicitly overrides them for a specific task.
+These are the default engineering and execution rules for this repository. Follow them unless the user explicitly overrides a rule for the current task.
 
-## 1. Core Priorities
+## 1. Execution and token efficiency
 
-When making changes, prioritize in this order:
+- **Do not build, compile (including shaders), run the engine, execute tests, or capture GPU profiles unless explicitly requested.** The user handles compilation, runtime validation, visual testing, and profiling.
+- Do not install dependencies, regenerate project files, or run expensive tools unless required by the task and authorized by the user.
+- Read the active task, relevant architecture documentation, implementation files, and direct callers. Expand the search only when necessary to resolve dependencies, ownership, synchronization, or compatibility.
+- Prefer targeted searches and small file reads over full repository scans. Do not repeatedly read unchanged files or documentation already available in the current context.
+- Inspect existing implementations and legacy call sites before introducing or replacing an abstraction. Use targeted searches rather than exhaustive exploration by default.
+- Keep one task in scope. Avoid speculative refactors, unrelated cleanup, dependency upgrades, and premature implementation of future roadmap items.
+- Do not research externally unless requested or necessary to resolve a material technical uncertainty.
+- Do not repeat established context, narrate routine operations, or produce long implementation reports unless requested.
+- For straightforward tasks, proceed directly. For significant architectural changes, briefly identify the affected ownership, dependencies, and execution model before editing.
+- Ask only when a consequential ambiguity cannot be resolved from the task or repository. If an unexpected architectural conflict or conflicting uncommitted work appears, stop before destructive changes.
+- When finished, report the relevant changes, any important trade-offs, validation status, and the specific checks the user needs to perform. Do not claim unperformed validation.
 
-1. **Correctness and stability** — the engine must keep compiling and rendering correctly.
-2. **Clear ownership and responsibilities** — every resource and system should have an obvious owner.
-3. **Minimal, focused changes** — do not combine unrelated refactors, feature work, dependency upgrades, and architecture changes in one task.
-4. **Thin RHI, explicit renderer architecture** — renderer code should express rendering intent without leaking Vulkan details upward.
-5. **Performance awareness** — avoid abstractions that introduce unnecessary allocations, synchronization, indirection, or duplicate GPU work.
-6. **Future compatibility** — prefer solutions that move naturally toward the planned hybrid deferred renderer and RenderGraph without prematurely implementing them.
+## 2. Engineering priorities
 
-Do not optimize for the shortest amount of code if it makes ownership, execution, or resource lifetime less obvious.
+In order: correctness and stability; explicit ownership and lifetime; minimal focused changes; thin RHI and clear renderer boundaries; performance awareness; compatibility with the planned hybrid renderer and RenderGraph.
 
-## 2. Working Style
+Prefer incremental, independently compilable changes. Preserve existing behavior and output unless the task explicitly changes them. Reuse existing Cerberus types and conventions. Do not optimize for fewer lines of code at the expense of clarity, ownership, or GPU execution.
 
-Before editing:
+## 3. Renderer architecture
 
-- Inspect the relevant implementation and its direct callers/users.
-- Search for duplicate or legacy implementations before adding a new one.
-- Identify ownership, lifetime, and destruction paths for any resource being changed.
-- Understand the current command-buffer and synchronization path before modifying GPU execution.
-- If the task may affect Vulkan feature support, inspect the actual SDK/header/VMA versions and device feature chain rather than assuming support from the requested API version.
+Use persistent objects for meaningful identity, state, ownership, or lifetime: Renderer, SceneRenderer, concrete scene renderers, RenderScene, RenderGraph, command buffers, pipelines, GPU resources, and allocators.
 
-During implementation:
-
-- Make incremental changes that can be compiled and validated independently.
-- Preserve current behavior unless the task explicitly requests a behavior change.
-- Prefer a small architectural step over a large speculative framework.
-- Reuse existing Cerberus types and conventions instead of creating parallel abstractions.
-- Do not silently rewrite adjacent systems just because they could be cleaner.
-
-If an unexpected architectural conflict appears, stop and explain the conflict before deleting or replacing real uncommitted work.
-
-## 3. Cerberus Architecture Principles
-
-Use object-oriented design where an entity has meaningful **identity, state, ownership, or lifetime**. Prefer data + functions for short-lived rendering operations.
-
-Good persistent objects include:
-
-- `Renderer`
-- `SceneRenderer`
-- `ForwardSceneRenderer`
-- `PathTracerSceneRenderer`
-- `RenderScene`
-- `RenderGraph` (future)
-- `CommandBuffer`
-- `GraphicsCommandList`
-- `GraphicsPipeline`
-- GPU resources and allocators
-
-Logical rendering passes should generally **not** become persistent polymorphic objects merely because they are called passes.
-
-Prefer:
+Use data and functions for simple rendering operations:
 
 ```cpp
 struct ForwardPassParameters
@@ -67,463 +39,172 @@ void RenderForwardPass(
     const ForwardPassParameters& parameters);
 ```
 
-over:
+Do not introduce `IRenderPass`, `RenderPassBase`, or persistent polymorphic pass objects without a concrete runtime requirement.
 
-```cpp
-class IRenderPass
-{
-public:
-    virtual void Initialize() = 0;
-    virtual void Execute() = 0;
-    virtual void Shutdown() = 0;
-};
-```
+A `SceneRenderer` orchestrates one rendering strategy and owns or coordinates its persistent resources: camera, lighting and material buffers, scene color/depth, shadow resources, PSOs, and bindings. Logical passes receive only the resources they need.
 
-Do not introduce `IRenderPass`, `RenderPassBase`, or similar inheritance unless there is a concrete runtime requirement that justifies polymorphism.
+Keep rendering strategies separate:
 
-## 4. Scene Renderer Responsibilities
+- `HybridDeferredSceneRenderer`: the primary and default renderer once implemented and validated. All future real-time rendering features, including ORCA, should target this renderer. Follow the current task documents for its implementation status.
+- `ForwardSceneRenderer`: legacy performance baseline; preserve the established forward/CSM path and keep it functional. Do not extend it with new rendering features unless explicitly requested.
+- `PathTracerSceneRenderer`: image-quality reference for validating the hybrid renderer and its lighting algorithms.
 
-A `SceneRenderer` is the high-level orchestrator for one rendering strategy.
+Until the hybrid renderer is ready, preserve the current default renderer.
 
-For the Forward renderer, the intended direction is conceptually:
+Switching strategies must release the inactive renderer's strategy-specific resources and avoid paying for both renderers simultaneously. Preserve genuinely shared scene resources according to their ownership and lifetime.
+
+### Hybrid renderer target
+
+Follow the approved roadmap and architecture documentation; the following is the target, not a claim that every stage is implemented:
 
 ```text
-ForwardSceneRenderer
-    Prepare frame data
-    PreDepth
-    Shadow
-    Sky
-    Forward geometry
-    Composite
+GPU instance data and views
+    -> GPU instance culling
+    -> GPU meshlet culling
+    -> two-phase HZB occlusion culling
+    -> hardware rasterization / visibility buffer
+    -> compute material resolve / thin GBuffer
+    -> deferred lighting + hardware RT shadows
+    -> composite / tonemapping
 ```
 
-The renderer owns or coordinates persistent renderer/frame resources such as:
+Keep the visible meshlet list independent of the chosen hardware raster path (VS + multi-draw indirect or optional mesh shaders). Do not introduce software rasterization, streaming, or continuous cluster LOD outside their approved tasks.
 
-- camera buffers
-- lighting buffers
-- material buffers
-- scene color
-- scene depth
-- shadow resources where appropriate
-- persistent PSOs/bindings needed by that renderer
+The planned ORCA extension belongs in the hybrid renderer's indirect lighting branch, not in the reference Path Tracer. Indirect lighting requires an RT scene that includes relevant off-screen and occluded geometry; do not assume camera-visible meshlets or a sun-shadow-filtered TLAS are sufficient. Keep ORCA implementation details and dependencies in its roadmap/task documentation, not in this file. Do not implement ORCA until the corresponding task is authorized.
 
-A logical pass should receive only what it needs to perform its work.
+## 4. Logical passes and RenderGraph
 
-The Path Tracer is a separate `SceneRenderer`. Switching renderer should fully tear down the inactive renderer so the engine does not pay the resource/runtime cost of both implementations simultaneously.
+**Logical renderer pass != RHI rendering scope.**
 
-## 5. Logical Passes vs RHI Rendering Scopes
-
-This distinction is mandatory:
-
-> **Logical renderer pass != Vulkan render pass / RHI rendering scope.**
-
-For example, `SkyPass` and `ForwardPass` are separate logical passes, but they may share one rendering scope:
+Multiple logical passes can share one rendering scope:
 
 ```cpp
 graphics.BeginRendering(renderingInfo);
-
 RenderSkyPass(graphics, skyParameters);
 RenderForwardPass(graphics, forwardParameters);
-
 graphics.EndRendering();
 ```
 
-Do not force every logical pass to call its own `BeginRendering()` / `EndRendering()`.
+Do not force a separate `BeginRendering()` / `EndRendering()` pair per logical pass.
 
-The current `SceneRenderer` may manually decide rendering scopes. In the future, the `RenderGraph` should take over much of this responsibility.
+Until RenderGraph is introduced by an authorized task, the scene renderer coordinates rendering scopes and resource transitions explicitly. Do not hide speculative graph functionality in pass helpers.
 
-## 6. RenderGraph Direction
+RenderGraph is a real object responsible for pass/resource nodes, dependencies, execution order, resource states, barriers, transient lifetimes, allocation/aliasing, and pass culling. Rendering-scope construction and async scheduling are potential later capabilities. Passes declare work and resource usage; the graph owns dependency and scheduling machinery.
 
-`RenderGraph` should be a real object because it owns meaningful frame-local state and lifetime information.
+## 5. RHI and Vulkan
 
-Its eventual responsibilities include:
-
-- pass nodes
-- resource nodes
-- dependency tracking
-- execution ordering
-- resource state tracking
-- barrier generation
-- transient resource lifetime
-- transient allocation/aliasing
-- pass culling
-- potentially rendering-scope construction and async scheduling
-
-The desired future usage is conceptually:
-
-```cpp
-RenderGraph graph;
-
-AddPreDepthPass(graph, ...);
-AddShadowPass(graph, ...);
-AddSkyPass(graph, ...);
-AddForwardPass(graph, ...);
-AddCompositePass(graph, ...);
-
-graph.Compile();
-graph.Execute(commandList);
-```
-
-Passes should describe work and resource usage; the graph should own scheduling and dependency machinery.
-
-Do **not** implement RenderGraph functionality prematurely inside current pass helpers.
-
-## 7. RHI Rules
-
-The RHI should remain thin and explicit.
-
-Renderer-level code should not directly use raw Vulkan types when a Cerberus RHI abstraction is appropriate.
-
-Preferred direction:
+Keep the RHI thin and explicit:
 
 ```text
 SceneRenderer / RenderGraph
-        -> GraphicsCommandList
-        -> Cerberus RHI objects/descriptions
-        -> Vulkan
+    -> GraphicsCommandList
+    -> Cerberus RHI objects/descriptions
+    -> Vulkan
 ```
 
-Avoid leaking:
+Do not leak raw Vulkan types or calls (`VkRenderingInfo`, `VkPipelineBarrier2`, `VkDescriptorSet`, `VkCommandBuffer`, etc.) into high-level renderer code when an appropriate RHI boundary exists. Avoid wrappers that simply rename Vulkan calls without adding a meaningful engine boundary.
+
+When a task depends on Vulkan features, inspect the actual SDK, headers, VMA version, and enabled device feature chain. Do not infer support from the requested API version alone.
+
+### Dynamic Rendering
+
+Use the established Dynamic Rendering path where available. Graphics pipelines remain `VkPipeline` based; Dynamic Rendering does not imply `VK_EXT_shader_object`.
+
+If legacy code must be migrated, remove its `VkRenderPass` pipeline dependency, specify attachment formats in pipeline descriptions, use `VkPipelineRenderingCreateInfo` internally, move render-target ownership out of legacy framebuffers, and provide correct explicit synchronization. Keep SDK/VMA upgrades and RenderGraph implementation separate unless a proven dependency requires otherwise.
+
+## 6. GPU execution and synchronization
+
+- Default to the main graphics command buffer and a single normal frame submission. Do not submit per logical pass.
+- Introduce additional submissions or queues only for a demonstrated synchronization, queue, or performance requirement.
+- Use `TransientCommandExecutor` for one-shot/setup work, not normal frame rendering.
+- Keep command-buffer lifetime/submission separate from lightweight graphics, compute, transfer, and ray-tracing command-list recording.
+- Before changing GPU work, inspect producer/consumer dependencies, command recording, resource states, access masks, execution stages, and lifetime.
+- Pay particular attention to GPU-written indirect arguments, compute-to-raster dependencies, acceleration-structure builds, and read/write hazards. Do not add broad barriers as a substitute for understanding dependencies.
+
+## 7. Resource ownership and scene representation
+
+For every changed GPU resource, identify its creator, owner, consumers, resize/recreation path, destruction, and sharing requirements.
+
+Persistent render targets belong to the appropriate renderer or existing resource owner, not to simple logical passes or legacy framebuffers. PreDepth and Forward should share SceneDepth where intended rather than create duplicate depth resources.
+
+Follow existing `Handle<>`, `Ref<>`, `ResourceManager`, allocator, and deferred-deletion conventions. Do not introduce parallel raw ownership or resource-management systems. `ResourceManager` may manage multiple resource categories without forcing them into a generic folder.
+
+Keep these layers separate:
 
 ```text
-VkRenderingInfo
-VkPipelineBarrier2
-VkDescriptorSet
-VkCommandBuffer
+Asset                       persistent/serializable content
+RenderScene / Proxies       renderer-facing scene representation
+RHI resources               concrete GPU objects and memory
 ```
 
-into high-level renderer code unless the code is specifically part of the Vulkan/RHI layer.
+`MeshAsset != MeshProxy != GPUBuffer`. `MaterialAsset != MaterialProxy != descriptor/pipeline state`. Renderer proxies belong to the scene layer.
 
-RHI abstractions should represent useful engine concepts, not merely rename a single Vulkan call without adding a meaningful boundary.
+`DrawStreamBuilder` should prepare data-oriented draw streams from scene/proxy data for command recording. Keep submission migrations isolated and measurable. Do not force them into unrelated work.
 
-## 8. Dynamic Rendering Direction
+Remove obsolete APIs after all actual consumers migrate, unless compatibility is explicitly required.
 
-Cerberus is moving from legacy Vulkan `VkRenderPass` / `VkFramebuffer` usage toward Vulkan Dynamic Rendering.
+## 8. Folders and C++ style
 
-The intended modern raster path is:
+Organize folders by responsibility, e.g. `Renderer/RHI/Command/`, `Renderer/RHI/Pipeline/`, `Renderer/RHI/Buffers/`, `Renderer/Descriptor/`, `Renderer/Memory/`, `Renderer/RayTracing/`. Avoid a generic `Renderer/Resources/` dumping ground.
 
-```text
-Cerberus RenderingInfo
-        -> GraphicsCommandList::BeginRendering()
-        -> VkRenderingInfo / VkRenderingAttachmentInfo
-        -> vkCmdBeginRendering()
-```
+Use full include paths from `src`, e.g. `#include "Renderer/RHI/Pipeline/Pipeline.h"`. Avoid deep relative includes and adding every subdirectory to Premake include paths. When moving files, update callers/includes, check for duplicates and Premake globbing, and remove old copies only once the new location is authoritative.
 
-Graphics pipelines remain `VkPipeline` based. Dynamic Rendering does **not** imply migrating to `VK_EXT_shader_object`.
+- C++20; follow surrounding Cerberus naming and formatting.
+- Prefer `final` for concrete non-extensible classes and `const` correctness.
+- Use references for required non-owning inputs and pointers for meaningful nullability.
+- Follow existing handle/ref ownership; avoid raw `new`/`delete` alongside managed systems.
+- Prefer composition, plain data, or functions over unnecessary inheritance and template metaprogramming.
+- Keep functions focused; avoid trivial wrappers and parallel naming conventions.
+- **Always brace `if`, `else`, `else if`, `for`, and `while` bodies, including single statements and same-line lookup chains. No exceptions.**
 
-When Dynamic Rendering is implemented:
+## 9. Performance and change discipline
 
-- remove the graphics-pipeline dependency on `VkRenderPass`;
-- describe compatible color/depth/stencil formats in the graphics pipeline specification;
-- use `VkPipelineRenderingCreateInfo` internally;
-- move render-target ownership out of the old framebuffer abstraction;
-- replace legacy implicit render-pass layout transitions with correct explicit synchronization;
-- do not implement RenderGraph in the same change;
-- do not upgrade Vulkan SDK/VMA unless inspection proves it is required.
+Keep CLs narrow, reviewable, and independently testable. Separate features, structural refactors, dependency upgrades, and optimization work. Preserve visual output during structural refactors.
 
-## 9. Command Buffer and Submission Rules
+Consider allocation frequency, per-frame heap work, descriptor churn, pipeline caching, memory access/coherence, synchronization and queue stalls, duplicated ownership/work, CPU traversal, submission overhead, virtual dispatch in hot paths, and transient memory opportunities.
 
-Normal frame rendering should use the main graphics command buffer and avoid unnecessary submits.
+Do not claim performance gains without measurements. Clearly distinguish structural improvements, expected performance effects, and verified results.
 
-Preferred structure:
+Use the current TODO and task documents for dependencies and sequencing. The broad direction is explicit renderer/RHI foundations, GPU-driven hybrid deferred rendering, and RenderGraph automation; do not treat this sequence as permission to implement future stages. Check the actual repository and task status instead of assuming historical roadmap items remain pending.
 
-```text
-Begin main graphics command buffer
-    PreDepth work
-    Shadow work
-    Forward/Sky work
-    Composite work
-End command buffer
-Submit once
-```
+## 10. Validation contract
 
-Do not submit once per logical pass unless there is a proven synchronization/queue requirement.
+Claude performs focused static review of changed code and affected interfaces. Check ownership, lifetime, synchronization, resource usage, stale call sites, and obvious compile-time issues where relevant.
 
-`TransientCommandExecutor` / transient command infrastructure is for one-shot or setup work such as uploads, resource initialization, or similar short-lived operations. It should not become the normal frame-rendering path.
+**The user performs builds, shader compilation, execution, visual validation, and GPU profiling unless explicitly delegated.**
 
-Keep `CommandBuffer` lifetime/submission responsibilities separate from lightweight command-list views used to record graphics/compute/transfer/ray-tracing work.
+Request only validation relevant to the change:
 
-## 10. Resource Ownership
+- Build affected target/configuration; Debug by default, Release when relevant.
+- Run the affected renderer(s); verify switching between strategies when shared infrastructure or lifecycle changes.
+- Verify resize/recreation, `GetFinalPassImage()` or equivalent output, and destruction/deferred deletion when affected.
+- Inspect Vulkan validation output for synchronization, layout, and lifetime errors.
+- Compare visual output and performance against the appropriate baseline when applicable.
 
-Ownership must be explicit.
+If compilation or runtime validation has not been performed, state **"Implemented; build/runtime validation pending"**, or the precise applicable status. Do not mark the task validated merely because the implementation or static review is complete. A successful build alone does not establish rendering correctness.
 
-Ask these questions for every GPU resource:
+## 11. Documentation
 
-- Who creates it?
-- Who owns it?
-- Who is allowed to reference it?
-- Who resizes/recreates it?
-- Who destroys it?
-- Can more than one pass consume it?
+All project documentation lives in one place. Do not create `.md` files elsewhere.
 
-Do not use a framebuffer or pass abstraction as the owner of textures merely because Vulkan historically grouped them together.
+- `TODO.md` (root): single source of truth for current work, task order and status. Update it when a task starts, changes status or closes.
+- `docs/architecture/`: how the engine works and why. Update the affected file when a task changes the design; do not leave design only in task logs.
+- `docs/tasks/`: one file per task, named `T<N>-<slug>.md`, with three sections: **Spec**, **Progress** (append steps, bugs and fixes here; do not create separate summary files), **Result**. Move closed tasks to `docs/tasks/done/`.
+- `docs/benchmarks/`: one file per measured topic (methodology, tables, interpretation). Raw CSV/PNG data stays in `Benchmarks/`.
+- `docs/reference/`: external papers and talks (PDF) the design is based on. Cite them from `docs/architecture/`; do not copy their text.
+- Tool guides live in `tools/<tool>/README.md`.
+- Write documentation in English. Keep it concise; prefer tables over long prose.
 
-For example, the intended direction is:
+## 12. Task completion
 
-```text
-ForwardSceneRenderer
-    owns SceneColor
-    owns SceneDepth
+For significant changes, internally confirm: responsibility, owner, lifetime, GPU dependencies, existing alternatives, scope, and how the user can validate the result. Inspect further only when necessary.
 
-PreDepth
-    writes SceneDepth
+Default response format:
 
-Forward
-    consumes the same SceneDepth
-```
+- **Changes:** concise summary with relevant files.
+- **Validation:** checks actually performed and outstanding results.
+- **Next step:** specific manual validation or blocking issue, if any.
 
-not:
+Keep routine responses short. Explain the core idea first and then the technical details when the user asks for an explanation.
 
-```text
-PreDepth framebuffer owns DepthA
-Forward framebuffer owns DepthB
-```
-
-Prefer existing `Handle<>`, `Ref<>`, `ResourceManager`, allocator, and deferred-deletion conventions. Avoid introducing raw ownership beside systems already managed through handles.
-
-## 11. ResourceManager
-
-`ResourceManager` is allowed to create/cache/manage multiple categories of RHI resources. This does **not** mean all those types belong in a generic `Resources/` folder.
-
-Keep taxonomy based on responsibility, for example:
-
-```text
-Renderer/RHI/Command/
-Renderer/RHI/Pipeline/
-Renderer/RHI/Buffers/
-Renderer/Descriptor/
-Renderer/Memory/
-Renderer/RayTracing/
-```
-
-When an API becomes obsolete, remove it after all real users have migrated. Do not keep dead compatibility APIs "just in case" unless there is an explicit compatibility requirement.
-
-## 12. Assets, RenderScene, and GPU Representation
-
-Keep these layers distinct:
-
-```text
-Asset
-    persistent/serializable content representation
-
-RenderScene / Proxies
-    renderer-facing representation of scene content
-
-RHI resources
-    concrete GPU objects and memory
-```
-
-Examples:
-
-```text
-MeshAsset != MeshProxy != GPUBuffer
-MaterialAsset != MaterialProxy != descriptor/pipeline state
-```
-
-Do not merge these concepts simply because they refer to the same source content.
-
-Renderer proxies belong to the rendering scene layer, not the asset layer and not a generic RHI resource folder.
-
-## 13. Draw Submission
-
-`DrawStreamBuilder` is intended to move mesh submission toward prepared, data-oriented draw streams.
-
-Do not force a `DrawStreamBuilder` migration into unrelated pass/refactor work.
-
-The intended long-term direction is conceptually:
-
-```text
-RenderScene / MeshInstanceProxy
-        -> pass filtering/preparation
-        -> DrawStreamBuilder
-        -> DrawStream
-        -> GraphicsCommandList
-```
-
-This is analogous in spirit to separating scene representation, pass-specific draw preparation, and final command recording.
-
-Keep changes to mesh submission isolated and measurable.
-
-## 14. Folders and Includes
-
-Folders should reflect ownership/responsibility, not become generic dumping grounds.
-
-Use full include paths from the `src` include root:
-
-```cpp
-#include "Renderer/RHI/Pipeline/Pipeline.h"
-#include "Renderer/RHI/Command/GraphicsCommandList.h"
-#include "Renderer/Scene/Proxies/MeshProxy.h"
-#include "Asset/Assets/MeshAsset.h"
-```
-
-Avoid deep relative includes such as:
-
-```cpp
-#include "../../../Pipeline.h"
-```
-
-Do not add every subdirectory to Premake include paths to make short includes compile. `src` is the canonical project include root.
-
-When moving files:
-
-1. update all includes;
-2. search for duplicate copies;
-3. verify Premake globbing does not compile both old and new files;
-4. remove the old copy only after confirming the new location is authoritative.
-
-## 15. Naming and C++ Style
-
-Follow the style already established by surrounding Cerberus code.
-
-General rules:
-
-- C++20.
-- Prefer `final` for concrete classes that are not intended for inheritance.
-- Prefer `const` correctness.
-- Prefer references for required non-owning inputs; pointers only when nullability is meaningful.
-- Use `Handle<>` / `Ref<>` consistently with current ownership systems.
-- Avoid raw `new` / `delete` when the surrounding system already manages lifetime.
-- Avoid introducing a second naming convention for existing concepts.
-- Avoid clever template/meta-programming unless it clearly reduces complexity.
-- Avoid inheritance when composition, plain data, or free functions express the relationship better.
-- Keep functions focused; do not create trivial wrappers with no semantic value merely to increase abstraction layers.
-- **Always brace `if`/`else`/`for`/`while` bodies, even a single statement, even same-line.** Never write:
-
-  ```cpp
-  if (viewCount == 0)
-      return;
-  ```
-
-  Always write:
-
-  ```cpp
-  if (viewCount == 0)
-  {
-      return;
-  }
-  ```
-
-  This applies to every single-statement body, including the common one-line lookup-chain style (`if (x == "A") return Y;`) and `else`/`else if`. No exceptions for brevity.
-
-## 16. Performance Expectations
-
-Cerberus is a rendering engine project. Performance implications matter even in architecture work.
-
-Before introducing a new abstraction, consider:
-
-- allocation frequency;
-- per-frame heap work;
-- descriptor churn;
-- pipeline creation/caching;
-- synchronization and queue stalls;
-- duplicate resource ownership;
-- repeated CPU scene traversal;
-- command-buffer submits;
-- unnecessary virtual dispatch in hot paths;
-- resource lifetime and transient memory opportunities.
-
-Do not claim a performance improvement without measurement.
-
-Architectural cleanup may be justified without measurable GPU gains, but say clearly when a change is structural rather than a performance optimization.
-
-## 17. Change / CL Discipline
-
-Keep CLs narrow and reviewable.
-
-Good examples:
-
-```text
-CL: Extract logical Sky/Forward pass functions without changing output.
-CL: Migrate raster path from VkRenderPass/VkFramebuffer to Dynamic Rendering.
-CL: Introduce shared SceneDepth and add PreDepth.
-CL: Move forward mesh submission to DrawStreamBuilder.
-CL: Add explicit resource-state abstraction.
-CL: Introduce RenderGraph.
-```
-
-Bad example:
-
-```text
-Update Vulkan SDK + update VMA + add Dynamic Rendering + redesign ResourceManager
-+ add PreDepth + replace DrawStream + implement RenderGraph.
-```
-
-For structural refactors, aim for identical behavior/output before introducing the next feature.
-
-## 18. Validation Requirements
-
-After meaningful renderer/RHI changes:
-
-- compile the affected target;
-- compile Debug;
-- compile Release when feasible;
-- run the Forward renderer;
-- run the Path Tracer when shared renderer infrastructure changed;
-- verify Forward <-> PathTracer switching;
-- verify resize/recreation paths;
-- verify `GetFinalPassImage()` or equivalent output path;
-- inspect Vulkan validation output;
-- fix new synchronization/layout/lifetime validation errors;
-- check destruction and deferred deletion for leaks/double-destruction;
-- search for stale legacy symbols/call sites after migrations.
-
-A renderer change is not complete merely because it compiles.
-
-For rendering refactors, preserve visual output unless the task intentionally changes rendering behavior.
-
-## 19. Avoid These Patterns
-
-Do not introduce these without a concrete requirement:
-
-- `IRenderPass` / `RenderPassBase` inheritance hierarchy;
-- one persistent object per simple logical pass;
-- one GPU submit per pass;
-- renderer code directly calling Vulkan;
-- a generic `Renderer/Resources/` dumping ground;
-- framebuffers owning unrelated render-target lifetime;
-- automatic dependency/Vulkan/VMA upgrades during unrelated work;
-- duplicate resource systems beside `ResourceManager`;
-- speculative RenderGraph infrastructure hidden inside current pass code;
-- two active SceneRenderers when only one is selected;
-- large "cleanup" rewrites mixed with feature implementation.
-
-## 20. Current Strategic Direction
-
-Use this as architectural context, not as permission to implement everything at once.
-
-The intended progression is approximately:
-
-```text
-Stable renderer architecture
-    -> logical passes
-    -> Dynamic Rendering
-    -> shared PreDepth / Shadow / Forward / Composite resources
-    -> cleaner draw-stream based submission
-    -> hybrid deferred renderer
-    -> RenderGraph
-    -> automatic barriers/lifetimes/transient resources
-```
-
-The exact order may change if the codebase makes another dependency more sensible, but each step should remain independently understandable and testable.
-
-## 21. Claude Code Decision Checklist
-
-Before making a significant Cerberus change, answer internally:
-
-1. What is the exact responsibility being changed?
-2. Which layer owns it today?
-3. Which layer should own it after the change?
-4. Is this state persistent or just an operation on data?
-5. Am I adding abstraction because it is required, or only because it looks cleaner?
-6. Does this change alter GPU execution, synchronization, or lifetime?
-7. Can this be split into a smaller compileable CL?
-8. Am I accidentally solving a future RenderGraph problem prematurely?
-9. Have I searched for duplicate/legacy call sites?
-10. How will I validate that behavior and output are still correct?
-
-If the answer to ownership or lifetime is unclear, inspect more code before editing.
-
----
-
-**Default principle:** keep Cerberus explicit today in a way that makes it easier for RenderGraph to automate tomorrow.
+**Default principle:** keep Cerberus explicit today so that RenderGraph can automate it tomorrow.

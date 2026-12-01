@@ -81,7 +81,7 @@ namespace cerberus
 
 		const std::vector<Index>& GetIndices() const { return m_Indices; }
 		const std::vector<Vertex>& GetVertices() const { return m_Vertices; }
-		const std::vector<GPUMeshlet>& GetMeshlets() const { return m_Meshlets; }
+		const std::vector<GPUMeshletBounds>& GetMeshlets() const { return m_MeshletsBounds; }
 		const std::vector<MeshletRange>& GetMeshletRanges() const { return m_MeshletRanges; }
 
 		std::vector<Ref<MaterialAsset>>& GetMaterialsAsset() { return m_MaterialsAsset; }
@@ -111,7 +111,7 @@ namespace cerberus
 		std::vector<Index> m_Indices;
 		std::vector<Vertex> m_Vertices;
 		std::vector<Submesh> m_Submeshes;
-		std::vector<GPUMeshlet> m_Meshlets;
+		std::vector<GPUMeshletBounds> m_MeshletsBounds;
 		std::vector<MeshletRange> m_MeshletRanges;
 
 		// Imported material slots. Submesh::MaterialIndex indexes this array.

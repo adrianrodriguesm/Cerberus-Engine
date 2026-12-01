@@ -17,7 +17,7 @@ namespace cerberus
 	{
 		// Mirrors InstanceCull.comp's push_constant block exactly (order and
 		// widths): four BDA pointers, three uint32 scalars, then the two
-		// per-bucket uint32[4] arrays.
+		// per-bucket uint32[4] arrays and the meshlet submission parameters.
 		struct InstanceCullPushConstants
 		{
 			uint64_t InstanceBufferAddress = 0;
@@ -36,8 +36,15 @@ namespace cerberus
 			// Renderer/Culling/InstanceCulling.h's CullView comment for the same
 			// reasoning).
 			uint32_t Padding = 0;
+			uint64_t MeshletRangeBufferAddress = 0;
+			uint32_t ArgsPerView = 0;
+			uint32_t UseMeshletDraws = 0;
 		};
-		static_assert(sizeof(InstanceCullPushConstants) == 80, "InstanceCullPushConstants must match InstanceCull.comp's push_constant block");
+		static_assert(sizeof(InstanceCullPushConstants) == 96, "InstanceCullPushConstants must match InstanceCull.comp's push_constant block");
+
+		static_assert(offsetof(InstanceCullPushConstants, MeshletRangeBufferAddress) == 80);
+		static_assert(offsetof(InstanceCullPushConstants, ArgsPerView) == 88);
+		static_assert(offsetof(InstanceCullPushConstants, UseMeshletDraws) == 92);
 
 		constexpr uint32_t InstanceCullGroupSizeX = 64;
 	}
@@ -180,16 +187,16 @@ namespace cerberus
 		allocator.UnmapMemory(gpuBuffer->Allocation);
 	}
 
-	void InstanceCulling::EnsureArgsCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t instanceCount)
+	void InstanceCulling::EnsureArgsCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView)
 	{
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the InstanceCull args buffer set");
 
-		if (viewCount == 0 || instanceCount == 0)
+		if (viewCount == 0 || argsPerView == 0)
 		{
 			return;
 		}
 
-		const uint32_t neededSlots = viewCount * instanceCount;
+		const uint32_t neededSlots = viewCount * argsPerView;
 		if (neededSlots <= m_ArgsCapacity[frameIndex])
 		{
 			return;
@@ -215,9 +222,9 @@ namespace cerberus
 		m_ArgsCapacity[frameIndex] = neededSlots;
 	}
 
-	uint64_t InstanceCulling::GetViewByteOffset(uint32_t view, uint32_t instanceCount)
+	uint64_t InstanceCulling::GetViewByteOffset(uint32_t view, uint32_t argsPerView)
 	{
-		return uint64_t(view) * uint64_t(instanceCount) * sizeof(IndirectDrawCommand);
+		return uint64_t(view) * uint64_t(argsPerView) * sizeof(IndirectDrawCommand);
 	}
 
 	void InstanceCulling::EnsureCountCapacity(uint32_t frameIndex, uint32_t viewCount)
@@ -233,7 +240,8 @@ namespace cerberus
 		// DrawIndexedIndirectCount's countBuffer reads, see GetCountByteOffset)
 		// followed by visible-triangle counters (readback-only, see
 		// ReadVisibleCounts) -- same [view * RasterBucketCount + bucket]
-		// indexing in both.
+		// indexing in both. Meshlet draw counters follow those two regions
+		// on the GPU and are not copied to readback.
 		const uint32_t byteSize = viewCount * RasterBucketCount * 2 * static_cast<uint32_t>(sizeof(uint32_t));
 
 		Handle<GPUBuffer>& countBuffer = m_CountBuffers[frameIndex];
@@ -250,7 +258,7 @@ namespace cerberus
 		// INDIRECT_BUFFER_BIT. One per frame-in-flight, same WAR reasoning as
 		// the args buffer above.
 		countSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		countSpec.Size = byteSize;
+		countSpec.Size = byteSize + viewCount * RasterBucketCount * sizeof(uint32_t);
 		countSpec.Usage = GPUBufferUsage::IndirectBufferUsage;
 		countBuffer = ResourceManager::CreateBuffer(countSpec);
 
@@ -270,9 +278,9 @@ namespace cerberus
 		m_CountCapacity[frameIndex] = viewCount;
 	}
 
-	uint64_t InstanceCulling::GetCountByteOffset(uint32_t view, uint32_t bucket)
+	uint64_t InstanceCulling::GetCountByteOffset(uint32_t view, uint32_t bucket, uint32_t meshletViewCount)
 	{
-		return (uint64_t(view) * RasterBucketCount + bucket) * sizeof(uint32_t);
+		return ((2ull * meshletViewCount + view) * RasterBucketCount + bucket) * sizeof(uint32_t);
 	}
 
 	void InstanceCulling::ClearCounts(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const
@@ -282,7 +290,7 @@ namespace cerberus
 			return;
 		}
 
-		const uint32_t byteSize = viewCount * RasterBucketCount * 2 * static_cast<uint32_t>(sizeof(uint32_t));
+		const uint32_t byteSize = viewCount * RasterBucketCount * 3 * static_cast<uint32_t>(sizeof(uint32_t));
 		compute.FillBuffer(m_CountBuffers[frameIndex], 0, byteSize, 0u);
 	}
 
@@ -293,7 +301,9 @@ namespace cerberus
 		uint32_t instanceCount,
 		uint32_t viewCount,
 		CullCompactionMode compactionMode,
-		const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges) const
+		const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
+		uint32_t argsPerView,
+		uint64_t meshletRangeBufferAddress) const
 	{
 		if (instanceCount == 0 || viewCount == 0)
 		{
@@ -312,6 +322,9 @@ namespace cerberus
 		pushConstants.CountBufferAddress = countBuffer->GetDeviceAddress();
 		pushConstants.InstanceCount = instanceCount;
 		pushConstants.ViewCount = viewCount;
+		pushConstants.MeshletRangeBufferAddress = meshletRangeBufferAddress;
+		pushConstants.ArgsPerView = argsPerView;
+		pushConstants.UseMeshletDraws = meshletRangeBufferAddress != 0 ? 1u : 0u;
 		pushConstants.CompactMode = compactionMode == CullCompactionMode::Compact ? 1u : 0u;
 		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 		{

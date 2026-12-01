@@ -26,6 +26,7 @@ namespace cerberus
 		// submitted per pass instead of the whole scene's static triangle
 		// count, which matters once culling (weeks 2-3) makes the two differ.
 		uint32_t TriangleCount = 0;
+		uint64_t MeshletDrawCapacity = 0;
 	};
 	constexpr uint32_t RasterBucketCount = 4;
 	// Opaque back/none, then masked back/none; shared with pipeline setup.

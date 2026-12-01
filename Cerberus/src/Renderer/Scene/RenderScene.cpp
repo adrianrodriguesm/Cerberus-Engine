@@ -133,6 +133,8 @@ namespace cerberus
 				builder.SetFirstInstance(instanceIndex);
 				builder.Draw();
 				range.TriangleCount += submesh.IndexCount / 3;
+				// A submesh without meshlet data still needs its original draw.
+				range.MeshletDrawCapacity += std::max(1u, submesh.MeshletCount);
 				++instanceIndex;
 			}
 		}

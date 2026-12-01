@@ -33,6 +33,6 @@ namespace cerberus
 	SubmeshMeshletStats BuildMeshletsForSubmesh(
 		std::span<const MeshSource::Vertex> submeshVertices,
 		std::span<MeshSource::Index> submeshIndices,
-		std::vector<GPUMeshlet>& outMeshlets,
+		std::vector<GPUMeshletBounds>& outMeshlets,
 		std::vector<MeshletRange>& outRanges);
 }
