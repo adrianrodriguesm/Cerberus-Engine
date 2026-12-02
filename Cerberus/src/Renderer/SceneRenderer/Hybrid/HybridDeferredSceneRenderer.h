@@ -20,8 +20,7 @@ namespace cerberus
 {
 	// GPU-driven renderer: the renderer that evolves towards the hybrid deferred
 	// pipeline (RenderGraph buffer tracking, GPU instance culling, meshlets,
-	// eventually a deferred shading path) for the rest of the project -- see
-	// docs/tasks/done/T6-gpu-instance-culling.md.
+	// eventually a deferred shading path) for the rest of the project.
 	//
 	// Starts as a functional copy of ForwardSceneRenderer's frame (PreDepth ->
 	// Shadow CSM -> Sky/Forward -> Composite), reusing the same logical pass
@@ -57,20 +56,21 @@ namespace cerberus
 		GeometryPool::Stats GetGeometryPoolStats() const override { return m_RenderScene ? m_RenderScene->GetGeometryPool().GetStats() : GeometryPool::Stats{}; }
 		uint32_t GetTextureRegistryUsedCount() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetUsedCount() : 0u; }
 		uint32_t GetTextureRegistryCapacity() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetCapacity() : 0u; }
-		// Culling: Off uses this same T4 CPU-args/DrawStream toggle as the
-		// baseline; GPU instance culling (docs/tasks/T6-...) replaces it with its
-		// own path without removing this one.
+		// Culling: Off uses this same CPU-args/DrawStream toggle as the
+		// baseline; GPU instance culling replaces it with its own path
+		// without removing this one.
 		bool UsesIndirectSubmission() const { return m_UseIndirectSubmission; }
 		void SetIndirectSubmission(bool enabled) { m_UseIndirectSubmission = enabled; }
 		void LockSubmissionForBenchmark(bool locked) { m_SubmissionLockedForBenchmark = locked; }
 
-		// T6 step 4 (docs/tasks/done/T6-gpu-instance-culling.md): the
-		// benchmark's culling/compaction sweep drives these the same way it
-		// already drives SetIndirectSubmission above.
+		// The benchmark's culling/compaction sweep drives these the same way
+		// it already drives SetIndirectSubmission above.
 		bool UsesGPUCulling() const { return m_UseGPUCulling; }
 		void SetGPUCulling(bool enabled) { m_UseGPUCulling = enabled; }
 		bool UsesCompactMode() const { return m_UseCompactMode; }
 		void SetCompactMode(bool compact) { m_UseCompactMode = compact; }
+		bool UsesMeshletDraws() const { return m_UseMeshletDraws; }
+		void SetMeshletDraws(bool enabled) { m_UseMeshletDraws = enabled; }
 		// A frozen culling view tests against a stale frustum from whatever
 		// camera was active when it was frozen -- the benchmark must force
 		// this off for the run's duration (see BenchmarkPanel::StartRun) or
@@ -88,6 +88,117 @@ namespace cerberus
 		void UpdateTextureTable();
 		void UpdateEnvironmentBindings();
 		void UpdateCompositeBindings();
+		void UpdateBuffersAndBindings();
+
+		// Primary-light-only shadows for now: cascades are a pure function of
+		// the current camera and light direction, so they're recomputed every
+		// frame rather than cached on a proxy. Returns whether there's a
+		// shadow-casting light at all; when true, m_ShadowCascades has been
+		// refilled and UpdateShadowBuffer() already ran.
+		bool UpdateShadowCascadesIfNeeded(const SceneRendererCamera& camera);
+
+		void UpdateFrameBindGroups(uint32_t frameIndex);
+
+		// Everything the raster passes need to know about this frame's
+		// submission mode, beyond the plain useGPUCulling/useIndirect flags:
+		// Compact mode's per-bucket meshlet draw ranges, the GPU culling
+		// dispatch's output buffers (imported into the RenderGraph), and the
+		// resolved indirect-args buffer/byte-offset base each pass reads from.
+		struct CullingSubmissionPlan
+		{
+			bool UseCompactMode = false;
+			CullCompactionMode CompactionMode = CullCompactionMode::ZeroInstance;
+			std::array<RasterDrawRange, RasterBucketCount> ArgumentRanges{};
+			uint32_t ArgsPerView = 0;
+			uint32_t MeshletCountViewOffset = 0;
+			RGBufferHandle CullArgsRG{};
+			RGBufferHandle CullCountRG{};
+			Handle<GPUBuffer> IndirectBufferArgs{};
+			Handle<GPUBuffer> CullCountBuffer{};
+			uint64_t MainViewByteBase = 0;
+		};
+
+		// Computes Compact mode's meshlet-draw-capacity fallback, and -- when
+		// useGPUCulling -- registers the CullClear/InstanceCull/
+		// InstanceCullReadback compute passes that produce this frame's
+		// GPU-culled args/count buffers. Mutates m_MeshletDrawCapacitySupported,
+		// m_LastFrameCullViews, m_FrozenMainCullView, m_CullStatsCache and
+		// m_CullStatsViewCount, same as the inline code this replaces did.
+		CullingSubmissionPlan PrepareCullingAndSubmission(
+			uint32_t frameIndex, bool useGPUCulling, bool hasShadowCastingLight, uint32_t instanceCount,
+			uint64_t instanceBufferAddress, const std::array<RasterDrawRange, RasterBucketCount>& drawRanges);
+
+		// Everything the PreDepth/Shadow/ForwardGeometry pass-registration
+		// methods below read: the geometry/instance addressing every bucket
+		// draws from, this frame's submission-mode flags, and
+		// CullingSubmissionPlan's fields flattened in alongside them so each
+		// pass method takes one argument instead of ~15.
+		struct FrameRasterResources
+		{
+			std::span<const uint32_t> DrawStream;
+			uint64_t VertexBufferAddress = 0;
+			uint64_t InstanceBufferAddress = 0;
+			Handle<GPUBuffer> IndexBuffer{};
+			std::array<RasterDrawRange, RasterBucketCount> DrawRanges{};
+			bool UseIndirect = false;
+			bool UseGPUCulling = false;
+			bool UseCompactMode = false;
+			Handle<GPUBuffer> IndirectBufferArgs{};
+			Handle<GPUBuffer> CullCountBuffer{};
+			RGBufferHandle CullArgsRG{};
+			RGBufferHandle CullCountRG{};
+			std::array<RasterDrawRange, RasterBucketCount> ArgumentRanges{};
+			uint32_t ArgsPerView = 0;
+			uint32_t MeshletCountViewOffset = 0;
+			uint64_t MainViewByteBase = 0;
+		};
+
+		void AddPreDepthPass(
+			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
+			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
+
+		// Each cascade targets a different RenderTargetTexture, so (unlike Sky
+		// and Forward) they cannot share one Dynamic Rendering scope; each is
+		// registered as its own graph pass, in cascade order.
+		void AddShadowPasses(
+			const FrameRasterResources& resources, bool hasShadowCastingLight,
+			const std::array<RGTextureHandle, ShadowCascadeCount>& shadowMapRG,
+			const std::array<Handle<BindGroup>, RasterBucketCount>& shadowBindings);
+
+		// Fills this frame's debug line list (frustums + one AABB per
+		// instance) when "Debug: visualize culling" is enabled, so
+		// AddDebugLinePass below has a vertex count/address ready. Returns
+		// the vertex count to draw (0 when the debug view is off).
+		uint32_t UpdateDebugCullingLines(uint32_t frameIndex, bool useGPUCulling);
+
+		// Sky and ForwardGeometry are separate logical passes, registered as
+		// separate graph passes -- they declare the same SceneColor/SceneDepth
+		// attachment set, so RenderGraph::Compile() folds this consecutive,
+		// identical-attachment run into one Dynamic Rendering scope (see
+		// RenderGraph.md). Kept as two methods, called in this fixed order, so
+		// that folding keeps working -- see AddDebugLinePass too.
+		void AddSkyPass(RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG);
+		void AddForwardGeometryPass(
+			const FrameRasterResources& resources, RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG,
+			bool hasShadowCastingLight, const std::array<RGTextureHandle, ShadowCascadeCount>& shadowMapRG);
+
+		// Drawn after ForwardGeometry and before Composite (so debug lines land
+		// in the tonemapped output), with the same attachment set as
+		// Sky/ForwardGeometry so RenderGraph folds all three into one scope.
+		// No-op when the debug view is off (debugLineVertexCount == 0 in that
+		// case, but the condition is checked explicitly to match Render()'s
+		// previous inline behavior exactly).
+		void AddDebugLinePass(
+			RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG, uint32_t frameIndex,
+			uint32_t debugLineVertexCount, bool useGPUCulling);
+
+		// Reads SceneColor and writes the LDR CompositeOutput that
+		// GetFinalPassImage() exposes.
+		void AddCompositePass(RGTextureHandle sceneColorRG, RGTextureHandle compositeOutputRG);
+
+		// Compiles the graph built up by the Add*Pass calls above, then
+		// executes and submits it on the main command buffer.
+		void CompileAndSubmitFrame(uint32_t frameIndex);
 
 		// Real visible-instance/-triangle counts for (view, bucket) from the
 		// last completed InstanceCull readback (m_CullStatsCache), so
@@ -122,8 +233,8 @@ namespace cerberus
 			// x = SkyLight intensity, y = display radiance LOD, z/w = unused.
 			glm::vec4 SkyLightParameters = glm::vec4(0.0f);
 			// x = active directional-light count, y = debug: visualize shadow
-			// cascades, z = debug: visualize meshlets (docs/tasks/T7-meshlets.md
-			// Step 2 -- see MeshletDebugColor in ForwardPBR.glsl), w = unused.
+			// cascades, z = debug: visualize meshlets (see MeshletDebugColor
+			// in ForwardPBR.glsl), w = unused.
 			glm::uvec4 DirectionalLightParameters = glm::uvec4(0u);
 			std::array<DirectionalLightGPU, MaxDirectionalLightCount> DirectionalLights{};
 		};
@@ -190,21 +301,20 @@ namespace cerberus
 
 		// Direct (DrawStream replay, one vkCmdDrawIndexed per instance) vs
 		// Indirect (one vkCmdDrawIndexedIndirect per nonempty pipeline range, args
-		// filled by the CPU) -- same T4 toggle Forward exposes; GPU instance
-		// culling (T6) adds its own Culling mode alongside this one rather than
+		// filled by the CPU) -- same toggle Forward exposes; GPU instance
+		// culling adds its own Culling mode alongside this one rather than
 		// replacing it. Both must produce the same image.
 		bool m_UseIndirectSubmission = false;
 		bool m_SubmissionLockedForBenchmark = false;
 
-		// T6 step 2 (docs/tasks/done/T6-gpu-instance-culling.md): GPU instance
-		// frustum culling, ZeroInstance mode. Off leaves T4's CPU args
-		// (m_RenderScene->GetIndirectArgsBuffer) as the baseline; GPU replaces
-		// them with m_InstanceCulling's per-view culled args and forces
-		// indirect submission (the CPU can't skip individual instances in a
-		// DrawStream replay).
+		// GPU instance frustum culling, ZeroInstance mode. Off leaves the
+		// CPU args (m_RenderScene->GetIndirectArgsBuffer) as the baseline;
+		// GPU replaces them with m_InstanceCulling's per-view culled args
+		// and forces indirect submission (the CPU can't skip individual
+		// instances in a DrawStream replay).
 		Scope<InstanceCulling> m_InstanceCulling;
 		// Defaults on: GPU-driven culling is the engine's normal path now,
-		// not an opt-in experiment -- see docs/tasks/done/T6-gpu-instance-culling.md.
+		// not an opt-in experiment.
 		bool m_UseGPUCulling = true;
 		// Freezes the main camera's cull view while the camera keeps moving,
 		// so geometry leaving the frozen frustum visibly disappears -- the
@@ -213,29 +323,31 @@ namespace cerberus
 		CullView m_FrozenMainCullView{};
 		// Debug-only: forces cascade CullViews to skip the CullView_SkipNearPlane
 		// flag, so a caster between the light and the cascade's near slice gets
-		// wrongly culled -- the acceptance check for the "holes in shadows
-		// without the near-plane fix" known risk (docs/tasks/done/T6-gpu-
-		// instance-culling.md). Off by default; never touches ZeroInstance vs
-		// Compact or the baseline CPU path.
+		// wrongly culled -- shows the shadow holes that flag normally prevents.
+		// Off by default; never touches ZeroInstance vs Compact or the
+		// baseline CPU path.
 		bool m_DebugDisableNearPlaneSkip = false;
 		// Debug-only: ForwardPBR.glsl replaces the shaded color with a flat
 		// tint per shadow cascade actually sampled by EvaluateShadow (cyan
 		// means it fell through every cascade) -- see CascadeDebugColor.
 		bool m_DebugVisualizeCascades = false;
-		// docs/tasks/T7-meshlets.md Step 2: see MeshletDebugColor in
-		// ForwardPBR.glsl -- same pattern as m_DebugVisualizeCascades, its own
-		// uvec4 component (DirectionalLightParameters.z) so it doesn't need a
-		// new UBO field.
+		// See MeshletDebugColor in ForwardPBR.glsl -- same pattern as
+		// m_DebugVisualizeCascades, its own uvec4 component
+		// (DirectionalLightParameters.z) so it doesn't need a new UBO field.
 		bool m_DebugVisualizeMeshlets = false;
 
-		// T6 step 3: Compact mode allocates slots atomically (consumed with
-		// DrawIndexedIndirectCount), instead of step 2's ZeroInstance mode
-		// (the deterministic reference -- see docs/tasks/T6-..., "Known
-		// risks" -- still available via the Compaction combo). Defaults on:
-		// the benchmark found ZeroInstance/Compact statistically
-		// indistinguishable, so Compact's real draw-count reduction is the
-		// better default.
+		// Compact mode allocates slots atomically (consumed with
+		// DrawIndexedIndirectCount), instead of ZeroInstance mode's fixed
+		// per-instance slot (the deterministic reference, still available
+		// via the Compaction combo). Defaults on: ZeroInstance/Compact are
+		// statistically indistinguishable, so Compact's real draw-count
+		// reduction is the better default.
 		bool m_UseCompactMode = true;
+		// Only read in Compact mode; off expands each visible instance into
+		// one whole-instance indirect command instead of one per meshlet.
+		// Defaults off: culling is still per-instance, so per-meshlet draws
+		// add indirect-command overhead with no culling benefit yet.
+		bool m_UseMeshletDraws = false;
 		bool m_MeshletDrawCapacitySupported = true;
 		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
 		// returned, [view * RasterBucketCount + bucket] -- cached here so
@@ -246,30 +358,26 @@ namespace cerberus
 		uint32_t m_CullStatsViewCount = 0;
 
 		// This frame's CullView[] (main view then shadow cascades, same
-		// order as the local `cullViews` array in Render()), kept here so
-		// the visualize-culling debug draw (docs/tasks/T7-meshlets.md Step 0)
-		// can reuse exactly what the GPU was actually given instead of
-		// rebuilding it (which could drift, e.g. under "Freeze culling
-		// view"). Empty when GPU culling didn't run.
+		// order as PrepareCullingAndSubmission's local `cullViews`), kept
+		// here so the visualize-culling debug draw can reuse exactly what
+		// the GPU was actually given instead of rebuilding it (which could
+		// drift, e.g. under "Freeze culling view"). Empty when GPU culling
+		// didn't run.
 		std::vector<CullView> m_LastFrameCullViews;
 
-		// docs/tasks/T7-meshlets.md Step 0: "Debug: sphere sanity stats"
-		// checkbox in OnImGuiRender -- min/median/max/histogram of
-		// WorldBoundingSphere.w, read from RenderScene's cached CPU instance
-		// array (see SetCacheInstanceDataForDebug in Render()).
+		// "Debug: sphere sanity stats" checkbox in OnImGuiRender --
+		// min/median/max/histogram of WorldBoundingSphere.w, read from
+		// RenderScene's cached CPU instance array (see
+		// SetCacheInstanceDataForDebug in Render()).
 		bool m_ShowSphereSanityStats = false;
 
-		// docs/tasks/T7-meshlets.md Step 0: "Debug: visualize culling"
-		// checkbox -- draws the main view's and each cascade's frustum, plus
-		// an AABB per instance colored by a CPU-side frustum/sphere test
-		// against the main view (green visible, red culled), so the
-		// acceptance check ("does cascade 0 actually contain near geometry
-		// in Street view?") has something to look at instead of only
-		// numbers. Pipeline
-		// and bind group follow this renderer's usual pattern (owned here,
-		// alongside Composite's -- see CreateRasterResources); the buffer
-		// and CPU-side line list are DebugLineRenderer's own (see its
-		// header's CLAUDE.md section 3 reasoning).
+		// "Debug: visualize culling" checkbox -- draws the main view's and
+		// each cascade's frustum, plus an AABB per instance colored by a
+		// CPU-side frustum/sphere test against the main view (green
+		// visible, red culled). Pipeline and bind group follow this
+		// renderer's usual pattern (owned here, alongside Composite's --
+		// see CreateRasterResources); the buffer and CPU-side line list are
+		// DebugLineRenderer's own.
 		bool m_DebugVisualizeCulling = false;
 		Scope<DebugLineRenderer> m_DebugLineRenderer;
 		Handle<GraphicsPipeline> m_DebugLinePipeline;

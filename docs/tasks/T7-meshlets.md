@@ -2,7 +2,7 @@
 
 ## Spec
 
-Task T7 closes week 2 of the GPU-driven plan. It splits every submesh into meshlets, and makes Hybrid cull at two levels: instances (T6), then meshlets of the surviving instances (frustum + normal cone). The output is a list of visible meshlets that PreDepth/Shadow/Forward draw with `DrawIndexedIndirectCount`, **without mesh shaders** (those are T12). The visible-meshlet list is the data structure the visibility buffer (T9) and the mesh shaders (T12) will consume, so its design matters more than the draw path. Follow CLAUDE.md: small, compilable steps, a thin RHI, no raw Vulkan above the RHI, passes as functions with parameters.
+Task T7 closes week 2 of the GPU-driven plan. It splits every submesh into meshlets, and makes Hybrid cull at two levels: instances (T6), then meshlets of the surviving instances (frustum + normal cone). The output is a list of visible meshlets that PreDepth/Shadow/Forward draw with one instanced `DrawIndirect` per (view, bucket), each instance being a meshlet (built in T13 Step 4), **without mesh shaders** (those are T12). The visible-meshlet list is the data structure the visibility buffer (T9) and the mesh shaders (T12) will consume, so its design matters more than the draw path. Follow CLAUDE.md: small, compilable steps, a thin RHI, no raw Vulkan above the RHI, passes as functions with parameters.
 
 Plan reference: `claude/cerberus-plan-gpu-driven.md` (Claude project). Only Hybrid changes; **Forward stays frozen**.
 
@@ -68,10 +68,10 @@ Do not start step 1 of T7 until Step 0 is closed.
     - Ortho (cascades): use the light direction instead of `center - cameraPos`.
     - **Never** apply it to two-sided buckets (masked/none and opaque/none).
     - Transform the axis with `NormalTransform` and renormalise. With strongly non-uniform scale, disable the cone for that instance (flag computed on the CPU).
-  - Output per (view, bucket): append to a **visible-meshlet list** `VisibleMeshlet { uint InstanceIndex; uint MeshletIndex; }`, plus one `IndirectDrawCommand { indexCount = triCount*3, instanceCount = 1, firstIndex = meshlet.FirstIndex, vertexOffset = instance.VertexOffset, firstInstance = visibleMeshletSlot }` and a count.
+  - Output per (view, bucket): append to the **visible-meshlet list** `VisibleMeshlet { uint InstanceIndex; uint MeshletIndex; }` and increment the `instanceCount` of that region's `DrawIndirectCommand`. **Both already exist after T13 Step 4** (T13 design point C); this task changes who writes them (MeshletCull instead of InstanceCull), not their layout. No per-meshlet indirect commands.
   - Wave-level compaction (`subgroupBallot` + one atomic per subgroup), since here there are tens of thousands of appends. Measure it against a plain atomic per thread.
-- **Vertex shaders (PreDepth/Shadow/Forward of Hybrid):** in Meshlet mode, `gl_InstanceIndex` indexes `VisibleMeshlets[]` → `InstanceIndex` → `Instances[]`. This is the indirection T9 needs: the visibility buffer will write `visibleMeshletSlot` + `gl_PrimitiveID`, and T12 will consume the same list from task/mesh shaders. In Instance mode (T6) behaviour does not change.
-- Draw: `DrawIndexedIndirectCount` per bucket and view, as in T6. Expect tens of thousands of commands of ~124 triangles. **Measure the front-end/MDI overhead** (PreDepth time with Meshlet vs Instance when nothing is culled). If it is high, document it as the argument for T12. Do not change the draw path in this task.
+- **Vertex shaders and draw:** unchanged from T13 Step 4: one non-indexed instanced `DrawIndirect` per (view, bucket), `gl_InstanceIndex` → `VisibleMeshlets[]` → `Instances[]` + `MeshletRange[]`, triangle slots beyond `TriangleCount` discarded. This is the indirection T9 needs (the visibility buffer writes the visible-meshlet slot + triangle index), and T12 consumes the same list from task/mesh shaders. In Instance mode (T6) behaviour does not change.
+- *(Superseded 2026-12-02: the original plan drew every meshlet with its own `DrawIndexedIndirectCount` command and measured the MDI overhead. That is the shape T13 replaced; see T13 design point C.)*
 - Buffers: per frame in flight and device-local, sized for the worst case (total meshlets × views, total chunks × views). Report the MB in the benchmark.
 
 #### 5. Modes, debug and stats (ImGui + `--benchmark`)
@@ -86,9 +86,12 @@ Do not start step 1 of T7 until Step 0 is closed.
 0. **Validate/fix T6** (see above). Correct report.
 1. meshoptimizer in vendor + meshlet building + index reordering + cache. Without touching the GPU yet. **Check: identical image in Forward, Hybrid and the path tracer (only the triangle order changed). Stats: number of meshlets, average triangles/vertices per meshlet, build time.**
 2. GPUMeshlet table in GeometryPool + GPUInstanceData at 176 B + Debug view: Meshlets (drawing whole instances, colouring by `meshletIndex` derived from `gl_PrimitiveID / 124`; approximate, just to see the partition). **Check: valid image, the meshlets look coherent.**
-3. Stage 1 → work items + DispatchIndirect; stage 2 frustum only; visible-meshlet list; VS with indirection; DrawIndexedIndirectCount. **Check: identical image to Instance mode (with cone off); validation clean.**
-4. Cone culling + exclusion of two-sided buckets + wave compaction. **Check: identical image (cone culling only removes back-facing triangles that back-face culling would already discard), lower triangle count.**
-5. Benchmark: 3 cameras (+ the 4th "street looking at the façade" if Adrian has already saved it) × {Instance, Meshlet, Meshlet+Cone} × 3 runs. Report `docs/benchmarks/week2-meshlets.md`.
+**Revised 2026-12-02.** Steps 3–5 start only after T13 Step 4 (cluster-instanced draw) is approved: the list, the draw and the VS path come from there. One step per turn: plan → diff → stop; Adrian builds, tests, benchmarks and commits (CLAUDE.md §1).
+
+3. **Stage 1 → work items + `DispatchIndirect`; stage 2 `MeshletCull` with no test yet** (every meshlet of a visible instance survives). InstanceCull stops writing `{instance, meshlet}` pairs itself and writes chunks `{instanceIndex, firstMeshlet, count ≤ 64}` + the dispatch args; MeshletCull (1 thread = 1 meshlet) appends to the T13 list. Add `DispatchIndirect` to `ComputeCommandList` and the graph tracking for its args. **Check:** image identical to T13 Step 4; same visible meshlet count per view; validation clean.
+4. **Frustum per meshlet** (shared include with InstanceCull's sphere test) + per-meshlet subgroup compaction (`subgroupBallot` + one atomic per subgroup), with a toggle to compare against one atomic per thread. Stats: meshlets culled by frustum, separately. **Check:** identical image; visible meshlets ≤ Step 3.
+5. **Cone culling** + exclusion of two-sided buckets + the per-instance non-uniform-scale flag; perspective uses `center − cameraPos`, cascades the light direction. **Check:** identical image (cone culling only removes triangles back-face culling would discard), including masked foliage; fewer triangles submitted.
+6. **Benchmark (Adrian):** 3 cameras (+ "street looking at the façade" if saved) × {Instance-level only, Meshlet frustum, Meshlet frustum + cone} × 3 runs → `docs/benchmarks/meshlet-culling.md`. Claude Code only prepares the CSV columns and says what to run.
 
 ### Acceptance criteria
 
@@ -100,13 +103,13 @@ Do not start step 1 of T7 until Step 0 is closed.
   - Triangles submitted per view in each mode, and % culled by frustum and by cone.
   - InstanceCull/MeshletCull times.
   - PreDepth/Shadow/Forward per mode.
-  - MDI overhead.
+  - VS cost of the cluster-instanced draw (no vertex reuse, empty triangle slots), if visible in the captures.
   - Memory of the new buffers.
 - 3–5 lines of honest interpretation. The façade view will still not improve much: the hidden interior is inside the frustum and facing the camera, which is the job of the HZB (T8).
 
 ### Known risks
 
-- **MDI overhead** with ~40k small draws: it can cancel the culling gain in PreDepth. If that happens, it is a valid result and the reason for T12; do not "fix" it here.
+- **VS cost of the cluster-instanced draw** (T13 point C): non-indexed, so no vertex reuse, plus discarded slots in partially filled meshlets. It can eat part of the culling gain in PreDepth. If that happens, it is a valid result and the argument for index compaction or T12; do not "fix" it here. (The old risk, MDI overhead with ~40k per-meshlet commands, no longer applies.)
 - **Index reordering:** if any system assumes the original order (e.g. cached BLAS, debug tools), it breaks. Grep for users of the index buffer before step 1.
 - **Cone with alpha-masked/two-sided geometry:** excluding it is mandatory; otherwise leaves disappear.
 - **Non-uniform scale:** the transformed cone stops being conservative. Disable it per instance.

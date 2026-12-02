@@ -30,6 +30,27 @@ Adrian's call after reading the Step 1 code: the submesh-merge approach below (k
 
 This supersedes the original points 1–6 entirely (no cached CPU grouping, no device-local group-template buffer, no second culling pass to collapse into one, no grouping atomics to aggregate across a subgroup — none of that machinery exists once meshlets are the only unit). `tools/gpu-stress`'s "many copies" scene and the 4-cube scene are still useful for step checks below (meshlet counts, command counts, visibility combinations), just not for group-size stats, which no longer apply.
 
+**C. Draw the meshlets as instances of one draw, not one command per meshlet (revised 2026-12-02, after the meshlet-pipeline research).** (A) kept the right unit (the meshlet) but the wrong submission: it emits one `IndirectDrawCommand` per visible meshlet, so Bistro (52124 + 15497 meshlets) can reach tens of thousands of tiny commands per view, and the GPU front-end processes each one. None of the engines reviewed does this:
+
+| Engine | How the visible clusters are submitted |
+|---|---|
+| Ubisoft (Haar & Aaltonen 2015) | Instanced indirect draw; one draw per material |
+| Frostbite (Wihlidal 2016) | Compute compacts the surviving triangles' **indices** into a buffer, then MDI per bucket (few commands, not one per cluster) |
+| Nanite (Karis 2021) | Hardware path: cluster list drawn through one indirect draw (or mesh/primitive shaders); small triangles in a compute software raster |
+| Bevy (0.14+) | **One instanced, non-indexed draw: `instance_count` = number of visible clusters (atomic), `vertex_count` = max triangles × 3; the VS reads its cluster through `instance_index` and discards unused triangles.** Bevy reports that its earlier one-draw-per-cluster approach performed poorly |
+
+Sources and details: Claude Doc "Cómo gestionan los meshlets los renderers GPU-driven" (Claude project) and `docs/architecture/gpu-driven-pipeline.md`. Bevy's "per-cluster draws performed poorly" claim comes from a summary of its blog posts, not a verbatim quote; it is an expectation for Cerberus, not a measurement. Adrian measures.
+
+Target, the Bevy shape adapted to Cerberus:
+
+- **Visible-meshlet list**, per (view, bucket): `VisibleMeshlet { uint InstanceIndex; uint MeshletIndex; }` (8 B), device-local, regions sized for the worst case (total meshlets per view; report the MB). This is the same list T7 §4 and T9/T12 consume, so it is built once, here.
+- **One non-indexed `DrawIndirectCommand` (16 B) per (view, bucket)**: `vertexCount = MaxMeshletTriangles * 3` (124 × 3 = 372, taken from the meshlet build parameter, not hard-coded), `instanceCount` = visible meshlets of that region (written by the GPU), `firstVertex = 0`, `firstInstance` = base slot of that region in the list. Drawn with `DrawIndirect`, one command per bucket and view: the command count no longer depends on the scene.
+- **Appending in `InstanceCull.comp`**: per visible instance, **one** `atomicAdd(instanceCount, instance.MeshletCount)` reserves a contiguous range, then the thread writes its `{instance, meshlet}` pairs into it. No per-meshlet atomics and no per-meshlet commands. An instance with `MeshletCount == 0` has no entry in this path; Claude Code checks whether any such instance can reach Compact mode and proposes how to handle it (e.g. build meshlets for it) before Step 3.
+- **Vertex shaders (Hybrid PreDepth/Shadow/Forward, opaque and masked)**: `slot = gl_InstanceIndex` (includes `firstInstance`) → `VisibleMeshlets[slot]` → `Instances[InstanceIndex]` for transform/material and `MeshletRange[MeshletIndex]` for `{FirstIndex, TriangleCount}`. `triangle = gl_VertexIndex / 3`. If `triangle >= TriangleCount`, write the same position outside the clip volume for the 3 vertices (the primitive is discarded; Bevy uses NaN, choose and justify). Otherwise read the index from the GeometryPool index buffer at the **global** first index of the meshlet + `gl_VertexIndex`, and the vertex at the instance's base vertex + that index (vertex pulling as today). Claude Code confirms whether `MeshletRange::FirstIndex` is submesh-relative (T7 Step 2 says so) and that the index buffer is readable through BDA from the VS.
+- **What goes away**: the per-meshlet command emission, the third count region (`OutCounts`) used for it, and `RasterDrawRange::MeshletDrawCapacity` as a command capacity (it becomes the list capacity).
+
+**Known costs of this shape (to measure, not assumed):** (1) it is non-indexed, so the post-transform vertex cache gives no reuse: every triangle runs the VS 3 times (up to 372 invocations per meshlet, against 64 unique vertices); (2) partially filled meshlets run invocations for triangles that are thrown away; (3) PreDepth and Forward must compute the same `gl_Position` (same code path in both, or `invariant`). Frostbite's index compaction and T12's mesh shaders are the alternatives if (1)/(2) turn out expensive; T9's visibility buffer makes them cheaper, since the VS then only outputs position and IDs.
+
 ### Steps (one per turn: plan → diff → stop; Adrian tests, approves and commits)
 
 Claude Code does not run benchmarks or write numbers: it prepares the tooling and says what to run. Validation (build, image, Vulkan, benchmark) is Adrian's.
@@ -37,15 +58,21 @@ Claude Code does not run benchmarks or write numbers: it prepares the tooling an
 0. **Baseline (done)** — see Progress below and `docs/benchmarks/gpu-instancing.md`'s "Before" section.
 1. **Remove the submesh-merge GPU Instancing machinery**, make "Draw by meshlet" the only path for GPU Culling + Compact (no toggle — always on in that mode): delete `BuildDrawStream`'s grouping/caching (`m_DrawGroupsDirty`, the material-free key, `stable_sort`), `InstanceCull.comp`'s `InstancingPhase == 1/2` branches, `GroupCounts`/`Instancing`/`DrawGroups` buffers, `m_GPUInstancing`/`UsesGPUInstancing`/`SetGPUInstancing`, and the `VisibleInstanceBuffer`/`ResolveInstanceIndex` indirection in `PreDepth.vert`/`PreDepthMasked.vert`/`Shadow.vert`/`ShadowMasked.vert`/`ForwardPBR.vert`. **Check:** identical image to today's "Draw by meshlet" toggle (diff = 0, since the behavior becomes unconditional, not new); 4-cube scene (RenderDoc/Nsight) shows exactly 2 of 4 / 4 of 4 / 0 of 4 commands per the saved cameras; Vulkan validation clean.
 2. **Simplify `HybridDeferredSceneRenderer::Render()`**: gate `BuildDrawStream`/`BuildInstanceBuffer`/`BuildIndirectArgs` on whether their output is actually read this frame under the active submission mode; remove branching left over from maintaining two parallel indirect paths. **Check:** identical image and behavior across Off / ZeroInstance / Compact; no regression when switching submission modes at runtime.
-3. **Revisit subgroup aggregation**, if InstanceCull's meshlet-expansion atomics show up in a profile (stress scene) — not assumed necessary up front like the old point 5 was.
-4. **Document** the final design (meshlets as the one indirect unit; no separate instancing) — see Documentation to produce below.
-5. **Final benchmark** — run by Adrian ("After" section of `docs/benchmarks/gpu-instancing.md`): same scenes, 3 runs, CPU (`BuildDrawStream`, `BuildInstanceBuffer`, `BuildIndirectArgs`) and GPU per pass, plus instances/triangles/commands per view.
+Steps 3–6 replace the old 3–5 (design point C). Before Step 3, Adrian validates and commits T14 (`Render()` readability): Step 3 builds on the refactored `Render()`.
+
+3. **RHI + data, no behaviour change**: add a non-indexed `DrawIndirect` (and `DrawIndirectCount` only if needed) to `GraphicsCommandList` if it does not exist, the `VisibleMeshlet` struct (C++ + GLSL, `static_assert` 8 B), the list buffer and the per-(view, bucket) `DrawIndirectCommand` buffer, allocated and tracked in the RenderGraph but not used yet. **Check:** build, Vulkan validation clean, image unchanged.
+4. **Cluster-instanced draw replaces the per-meshlet commands**: `InstanceCull.comp` appends `{instance, meshlet}` ranges with one `atomicAdd` per instance (design point C), Hybrid's PreDepth/Shadow/Forward (opaque + masked) draw with `DrawIndirect` and the new VS path; remove the per-meshlet command emission, `OutCounts` and the command capacity. Update the ImGui/CSV stats: visible meshlets and triangles per view instead of commands. **Check:** image identical to the per-meshlet path at the 3 cameras (`tools/screenshot-diff`), including near shadows and masked foliage; 4-cube scene shows 1 draw per (view, bucket) with `instanceCount` = meshlets of the visible cubes (RenderDoc/Nsight); synchronization validation clean.
+5. **Document** the final design — see Documentation to produce below.
+6. **Final benchmark** — run by Adrian ("After" section of `docs/benchmarks/gpu-instancing.md`): per-meshlet commands (commit before Step 4) vs cluster-instanced draw, same scenes and cameras, 3 runs: GPU per pass (InstanceCull, PreDepth, Shadow, Forward), CPU `Render()`, draws/instances/triangles per view. Claude Code only says what to run.
+
+The old Step 3 ("revisit subgroup aggregation") is dropped: with one `atomicAdd` per instance there is no per-meshlet contention left. Per-meshlet appends (and subgroup compaction for them) come back in T7 Step 4, when meshlets are culled one by one.
 
 ### Acceptance criteria
 
-- Image identical to today's "Draw by meshlet" behavior at all test cameras (diff = 0); synchronization validation clean.
+- Image identical to the per-meshlet path at all test cameras (diff = 0); synchronization validation clean.
 - `Render()` does not call `BuildDrawStream`/`BuildIndirectArgs` when their output isn't consumed this frame.
-- **Stress scene with many copies:** command count and GPU time at or below today's "Draw by meshlet" numbers (no separate grouping path left to compare against).
+- Hybrid with GPU Culling + Compact issues **one draw per (view, bucket)**, independent of the number of meshlets.
+- Benchmark (Adrian): per-meshlet commands vs cluster-instanced draw on Bistro and the stress scene, with an honest interpretation of the VS cost (no vertex reuse, empty triangle slots).
 - Documentation (below) written.
 
 ### Documentation to produce
@@ -53,8 +80,8 @@ Claude Code does not run benchmarks or write numbers: it prepares the tooling an
 - `docs/architecture/gpu-instancing.md` (English, concise, CLAUDE.md §11):
   1. Why there was no instancing (T4: one command per instance, `firstInstance = index`; data shared via GeometryPool).
   2. Why a submesh-merge grouping approach was tried and dropped (the old Step 1 recorded in Progress below) in favor of meshlets as the one indirect-draw unit.
-  3. Final design: meshlets as the only draw-indirect granularity, single-pass expansion in `InstanceCull.comp`.
-  4. Data contracts (176 B `GPUInstanceData`, meshlet buffers, indirect command layout).
+  3. Why one command per meshlet was replaced by one instanced draw per (view, bucket), where each instance is a meshlet (design point C).
+  4. Data contracts (176 B `GPUInstanceData`, meshlet buffers, `VisibleMeshlet`, `DrawIndirectCommand`, the VS lookup chain).
   5. Comparison with UE and with GPU-driven cluster pipelines (the table above, updated with what was learned).
   6. Before/after numbers, with a link to the benchmark.
 - Update the "Instancing" section of `docs/architecture/gpu-driven-pipeline.md` with a summary and a link.
@@ -102,6 +129,10 @@ Implemented in an isolated worktree (`recovery/t7-t13`) first, then synced into 
 - `ForwardSceneRenderer` was left untouched at first (same redundant pattern exists there, but it wasn't part of what was asked, and CLAUDE.md keeps Forward frozen outside explicit requests) — Adrian then asked for the same fix there (Forward has no GPU culling, only `m_UseIndirectSubmission`, so it's a direct analogue: `BuildDrawStream(!useIndirect)`, and `BuildIndirectArgs(frameIndex)` gated behind `if (useIndirect)`, with the `useIndirect` declaration moved before the three Build* calls).
 
 **Verification done**: full solution rebuild (Debug) in the main checkout after the Hybrid change, 0 warnings/0 errors. **Not done**: the Forward-side edit itself hasn't been rebuilt (not run this time, per CLAUDE.md's "user builds/compiles" rule); confirming at runtime that frame time actually drops with GPU Culling + Compact active in Hybrid, that switching submission modes live still produces identical images in both renderers, and a Forward rebuild — all left to Adrian.
+
+### Design update (2026-12-02) — design point C, steps 3–6 rewritten
+
+Adrian, after the meshlet-pipeline research: one indirect command per meshlet is the remaining structural problem. Meshlets are drawn as instances of one non-indexed draw per (view, bucket). Old steps 3–5 replaced by 3–6. No code changed by this entry.
 
 ## Result
 

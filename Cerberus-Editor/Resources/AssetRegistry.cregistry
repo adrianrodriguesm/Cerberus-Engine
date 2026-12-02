@@ -503,6 +503,9 @@ Assets:
   - Handle: 2697183299187477372
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Concrete_Grooved.cmaterial
     Type: Material
+  - Handle: 2703047681562687018
+    FilePath: Resources/Scenes/T13FourCube.cscene
+    Type: Scene
   - Handle: 2712724249567746443
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Stringlights.cmaterial
     Type: Material
