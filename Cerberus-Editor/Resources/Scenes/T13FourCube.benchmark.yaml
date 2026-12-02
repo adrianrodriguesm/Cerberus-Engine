@@ -1,0 +1,31 @@
+{
+  "Cameras": [
+    {
+      "Name": "2 of 4 (main view)",
+      "Position": [0, 0, 0],
+      "Yaw": -90.0,
+      "Pitch": 0.0,
+      "FOV": 60,
+      "Near": 0.2,
+      "Far": 100
+    },
+    {
+      "Name": "4 of 4 (top-down)",
+      "Position": [0, 60, 0],
+      "Yaw": -90.0,
+      "Pitch": -89.9,
+      "FOV": 100,
+      "Near": 0.2,
+      "Far": 200
+    },
+    {
+      "Name": "0 of 4 (far clip)",
+      "Position": [0, 0, 0],
+      "Yaw": -90.0,
+      "Pitch": 0.0,
+      "FOV": 60,
+      "Near": 0.2,
+      "Far": 5
+    }
+  ]
+}

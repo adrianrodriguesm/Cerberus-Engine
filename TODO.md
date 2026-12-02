@@ -11,16 +11,19 @@ Status as of 2026-11-29. This file is the single source of truth for **what is b
 
 ## Now
 
+**Priority (Adrian, 2026-12-01): T13 first, before continuing with T7. One step at a time: plan → diff → Adrian tests and approves → next step. Claude Code never commits and never runs benchmarks (CLAUDE.md §1).**
+
+0. **T13 — GPU instancing (redesign)** — see `docs/tasks/T13-gpu-instancing.md`.
 1. **Docs restructure** — `docs/tasks/chore-docs-restructure.md` (Claude Code: moves and merges; does not touch code).
-2. **T7 step 0 (blocking)** — finish validating T6 before meshlets:
+2. **T7 step 0 (blocking)** — finish validating T6 before meshlets. Re-checked 2026-12-01 by code/docs review only (no engine run that pass — see `docs/tasks/T7-meshlets.md` Progress for the full write-up):
    - [x] "Debug: visualize culling" confirmed working (two bugs found and fixed: missing bind-group `Update()`, missing `vkCmdSetLineWidth`).
-   - [ ] "Debug: sphere sanity stats" on Bistro (only confirmed in a 30-instance scene).
-   - [ ] `tools/screenshot-diff/diff.py` on the 3 cameras × Off / ZeroInstance / Compact (only Street view × ZeroInstance done: pixel-identical).
-   - [ ] With "Debug: visualize culling" in Street view, check whether the **cascade 0** frustum covers visible geometry. If it is 100 % culled and the image doesn't change, the problem is the cascade splits, not the culling.
-   - [ ] Explain the 0 % culling of the main view in "Close-up (foliage)".
-   - [ ] Update `docs/benchmarks/instance-culling.md` with the final results.
-3. **T7 step 1** — meshoptimizer vendored (fork, submodule) + meshlets built and index-reordered per submesh, confirmed on Bistro (52124 + 15497 meshlets, sane stats; see `docs/tasks/T7-meshlets.md`). Pending: confirm image in Forward and the path tracer (only Hybrid checked), and the full camera sweep (only Street view checked).
-4. **T7 step 2** — GPUMeshlet table in GeometryPool (32B bounds + parallel 8B range table) + GPUInstanceData at 176B + "Debug: visualize meshlets". Two real bugs found and fixed: `gl_PrimitiveID` needs the SPIR-V Geometry capability (worked around with a `flat` `gl_VertexIndex` varying instead), and the new meshlet buffers were missing `VK_BUFFER_USAGE_TRANSFER_DST_BIT` (`StorageBufferUsage` case in `GPUBuffer.cpp`). Headless Bistro smoke test clean (no validation errors). Pending: manual visual confirmation of the debug view and GeometryPool stats in the editor (see `docs/tasks/T7-meshlets.md`).
+   - [ ] "Debug: sphere sanity stats" on Bistro (only confirmed in a 30-instance scene) — still needs a manual run; no new code touches this.
+   - [ ] `tools/screenshot-diff/diff.py` on the 3 cameras × Off / ZeroInstance / Compact (only Street view × ZeroInstance done: pixel-identical) — still needs a manual run.
+   - [ ] With "Debug: visualize culling" in Street view, check whether the **cascade 0** frustum covers visible geometry — still needs a manual run.
+   - [x] Explain the 0 % culling of the main view in "Close-up (foliage)" — already answered in `docs/benchmarks/instance-culling.md`'s existing Interpretation section (lines 58-59, pre-existing from T6, not from this pass): Bistro's exterior+interior bounds fit inside every saved camera's frustum regardless of position, so pure frustum culling has nothing to remove there. Holds independently of the Near-plane fix (that fix only changes the near plane); doc itself still unconfirmed end-to-end (next item).
+   - [ ] Update `docs/benchmarks/instance-culling.md` with the final results — still pending; needs the 3 unchecked items above first.
+3. **T7 step 1** — meshoptimizer vendored (fork, submodule) + meshlets built and index-reordered per submesh, confirmed on Bistro (52124 + 15497 meshlets, sane stats; see `docs/tasks/T7-meshlets.md`). Pending: confirm image in Forward and the path tracer (only Hybrid checked), and the full camera sweep (only Street view checked) — unchanged, no new code addresses this.
+4. **T7 step 2** — GPUMeshlet table in GeometryPool (32B bounds + parallel 8B range table) + GPUInstanceData at 176B + "Debug: visualize meshlets". Two real bugs found and fixed: `gl_PrimitiveID` needs the SPIR-V Geometry capability (worked around with a `flat` `gl_VertexIndex` varying instead), and the new meshlet buffers were missing `VK_BUFFER_USAGE_TRANSFER_DST_BIT` (`StorageBufferUsage` case in `GPUBuffer.cpp`). Headless Bistro smoke test clean (no validation errors). Pending: manual visual confirmation of the debug view and GeometryPool stats in the editor (see `docs/tasks/T7-meshlets.md`). A further commit (`0a31036`, Adrian) added an optional "Draw by meshlet" per-meshlet indirect-draw path on top of step 2's table — code-reviewed 2026-12-01, consistent with step 2's data (reuses `MeshletRange`, keeps push-constant/static_assert pairs in lockstep, off by default); not run or visually confirmed either.
 5. **Mesh binary cache** (new, split out of T7 step 1's original scope) — not started. `MeshSource` fully re-imports via Assimp *and* rebuilds meshlets on every load; no binary cache of vertex/index/meshlet data exists today (`AssetSerializer`'s `.meta` only stores import settings). Needed so Bistro's cold-load time doesn't keep growing as more per-load work (meshlets, eventually more) gets added. Design not started.
 
 ## Roadmap
@@ -39,7 +42,7 @@ Status as of 2026-11-29. This file is the single source of truth for **what is b
 | T10 | RT shadows with ray query from the GBuffer + alpha test | Planned | — |
 | T11 | TLAS culling by caster volume + per-frame rebuild + metrics | Planned (may go inside T10) | — |
 | T12 | Mesh shaders vs VS + MDI | Optional — first to be cut | — |
-| T13 | *Not defined* | — | — |
+| T13 | GPU instancing: redesign it UE-style, fix the performance, meshlet policy and documentation | **Next** | `docs/tasks/T13-gpu-instancing.md` |
 | T14 | *Not defined* | — | — |
 | T15 | ORCA: sparse paths + world-space radiance cache (indirect lighting) | Design reference ready; breakdown proposed, not authorised. Depends on T9, T10 and a TLAS policy for indirect | `docs/architecture/orca.md` |
 
@@ -53,5 +56,5 @@ Cluster LOD DAG (with meshoptimizer's `clusterlod`), software raster, geometry s
 
 - ORCA: denoiser (own A-SVGF extracted into a shared module vs NRD, licence incompatible with Apache 2.0) and TLAS policy for indirect lighting → `docs/architecture/orca.md`. Proposal: a "shared denoiser + Hybrid inputs" task before T15.
 - Scope: ORCA (path-traced GI) contradicts "RTGI out of scope" in v2; decide whether T15 goes into v2.
-- T13 and T14: content.
+- T14: content.
 - Cascade 0: whether its split covers visible geometry (T7 step 0).

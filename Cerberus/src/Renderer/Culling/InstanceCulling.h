@@ -106,11 +106,9 @@ namespace cerberus
 		// Ensures this frame-in-flight's Count buffer -- viewCount *
 		// RasterBucketCount uint32 visible-instance counters, immediately
 		// followed by another viewCount * RasterBucketCount uint32
-		// visible-triangle counters (same [view * RasterBucketCount + bucket]
-		// indexing, offset by viewCount * RasterBucketCount; see
-		// ReadVisibleCounts) -- and its host-visible readback buffer exist,
-		// recreating only when viewCount grows. A third region (GPU only)
-		// stores meshlet draw counts. Call before
+		// visible-triangle counters and meshlet draw counters.
+		// All three regions use [view * RasterBucketCount + bucket] indexing
+		// and are copied to the host-visible readback buffer. Call before
 		// ClearCounts()/Dispatch().
 		void EnsureCountCapacity(uint32_t frameIndex, uint32_t viewCount);
 
@@ -180,6 +178,7 @@ namespace cerberus
 		std::array<uint32_t, FrameCount> m_ArgsCapacity{};
 		std::array<Handle<GPUBuffer>, FrameCount> m_CountBuffers;
 		std::array<Handle<GPUBuffer>, FrameCount> m_ReadbackBuffers;
+		mutable std::array<uint32_t, FrameCount> m_ReadbackViewCounts{};
 		std::array<uint32_t, FrameCount> m_CountCapacity{}; // viewCount, not slot count
 		// Scratch buffer ReadVisibleCounts() reads the mapped readback memory
 		// into and returns a view of -- reused across calls instead of

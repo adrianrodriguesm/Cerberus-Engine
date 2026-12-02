@@ -148,11 +148,19 @@ namespace cerberus
 		const MaterialProxy* GetMaterialProxy(uint32_t materialProxyIndex) const;
 		const GlobalTextureRegistry& GetTextureRegistry() const { return m_TextureRegistry; }
 
-		// Encodes every registered raster mesh instance into one DrawStreamBuilder
-		// stream (see DrawStreamBuilder.h). Rebuilt once per frame by the raster
-		// SceneRenderer and then replayed as many times as needed (PreDepth, each
-		// shadow cascade, Forward) instead of each pass re-walking mesh instances.
-		void BuildDrawStream();
+		// Classifies/scatters every registered raster mesh instance into
+		// GetDrawRanges()'s contiguous per-bucket ranges (needed by every
+		// submission mode, to size GPU-culled args and meshlet capacity among
+		// other things) and, when buildStream is true, also encodes them into
+		// one DrawStreamBuilder stream (see DrawStreamBuilder.h) for
+		// ExecuteDrawStream to replay. Pass false when this frame's active
+		// submission mode only reads the ranges (GPU-culled or CPU-indirect)
+		// and will never call ExecuteDrawStream -- see
+		// docs/tasks/T13-gpu-instancing.md Step 2. Rebuilt once per frame by
+		// the raster SceneRenderer and then replayed as many times as needed
+		// (PreDepth, each shadow cascade, Forward) instead of each pass
+		// re-walking mesh instances.
+		void BuildDrawStream(bool buildStream = true);
 		std::span<const uint32_t> GetDrawStream() const { return m_DrawStream; }
 		uint32_t GetDrawStreamCount() const { return m_DrawStreamCount; }
 		const std::array<RasterDrawRange, RasterBucketCount>& GetDrawRanges() const { return m_DrawRanges; }

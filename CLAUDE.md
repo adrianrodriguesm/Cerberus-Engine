@@ -16,6 +16,15 @@ These are the default engineering and execution rules for this repository. Follo
 - Ask only when a consequential ambiguity cannot be resolved from the task or repository. If an unexpected architectural conflict or conflicting uncommitted work appears, stop before destructive changes.
 - When finished, report the relevant changes, any important trade-offs, validation status, and the specific checks the user needs to perform. Do not claim unperformed validation.
 
+### Step-by-step workflow (mandatory)
+
+- Work on **one step at a time**. A task with several steps is never implemented in one go, even if the request says "implement the whole task".
+- Before editing code for a step, state the plan for that step (files, approach, risks) in a few lines.
+- After the step: show the **diff** (`git diff`) and stop. Do not start the next step until Adrian explicitly approves the current one.
+- **Never commit, amend, rebase, push or stash.** Leave changes uncommitted in the working tree; Adrian reviews, tests and decides whether and how to commit.
+- **Do not run benchmarks, captures or profiling, and do not write benchmark numbers.** Adrian runs them. You may add or adjust benchmark tooling only when the step asks for it, and say what he should run.
+- Update the task's Progress section with what changed in the step and what manual validation is pending, as part of that step's diff.
+
 ## 2. Engineering priorities
 
 In order: correctness and stability; explicit ownership and lifetime; minimal focused changes; thin RHI and clear renderer boundaries; performance awareness; compatibility with the planned hybrid renderer and RenderGraph.

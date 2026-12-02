@@ -778,9 +778,13 @@ namespace cerberus
 			UpdateCompositeBindings();
 		}
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
-		m_RenderScene->BuildDrawStream();
+		const bool useIndirect = m_UseIndirectSubmission;
+		m_RenderScene->BuildDrawStream(!useIndirect);
 		m_RenderScene->BuildInstanceBuffer(frameIndex);
-		m_RenderScene->BuildIndirectArgs(frameIndex);
+		if (useIndirect)
+		{
+			m_RenderScene->BuildIndirectArgs(frameIndex);
+		}
 
 		// Primary-light-only shadows for now: cascades are a pure function of the
 		// current camera and light direction, so they're recomputed every frame
@@ -827,7 +831,6 @@ namespace cerberus
 		const uint64_t vertexBufferAddress = m_RenderScene->GetGeometryPool().GetVertexBufferAddress();
 		const uint64_t instanceBufferAddress = m_RenderScene->GetInstanceBufferAddress(frameIndex);
 		const Handle<GPUBuffer> indexBuffer = m_RenderScene->GetGeometryPool().GetIndexBuffer();
-		const bool useIndirect = m_UseIndirectSubmission;
 		const Handle<GPUBuffer> indirectArgs = m_RenderScene->GetIndirectArgsBuffer(frameIndex);
 		const auto drawRanges = m_RenderScene->GetDrawRanges();
 		const std::array<Handle<BindGroup>, RasterBucketCount> preDepthBindings{

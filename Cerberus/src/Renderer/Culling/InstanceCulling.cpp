@@ -236,13 +236,12 @@ namespace cerberus
 			return;
 		}
 
-		// Two regions back to back: visible-instance counters (what
+		// Three regions back to back: visible-instance counters (what
 		// DrawIndexedIndirectCount's countBuffer reads, see GetCountByteOffset)
 		// followed by visible-triangle counters (readback-only, see
 		// ReadVisibleCounts) -- same [view * RasterBucketCount + bucket]
-		// indexing in both. Meshlet draw counters follow those two regions
-		// on the GPU and are not copied to readback.
-		const uint32_t byteSize = viewCount * RasterBucketCount * 2 * static_cast<uint32_t>(sizeof(uint32_t));
+		// indexing in each. Meshlet draw counters are in the third region.
+		const uint32_t byteSize = viewCount * RasterBucketCount * 3 * static_cast<uint32_t>(sizeof(uint32_t));
 
 		Handle<GPUBuffer>& countBuffer = m_CountBuffers[frameIndex];
 		if (countBuffer.IsValid())
@@ -258,7 +257,7 @@ namespace cerberus
 		// INDIRECT_BUFFER_BIT. One per frame-in-flight, same WAR reasoning as
 		// the args buffer above.
 		countSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		countSpec.Size = byteSize + viewCount * RasterBucketCount * sizeof(uint32_t);
+		countSpec.Size = byteSize;
 		countSpec.Usage = GPUBufferUsage::IndirectBufferUsage;
 		countBuffer = ResourceManager::CreateBuffer(countSpec);
 
@@ -346,13 +345,14 @@ namespace cerberus
 			return;
 		}
 
-		const uint32_t byteSize = viewCount * RasterBucketCount * 2 * static_cast<uint32_t>(sizeof(uint32_t));
+		const uint32_t byteSize = viewCount * RasterBucketCount * 3 * static_cast<uint32_t>(sizeof(uint32_t));
 		compute.CopyBuffer(m_CountBuffers[frameIndex], m_ReadbackBuffers[frameIndex], byteSize);
+		m_ReadbackViewCounts[frameIndex] = viewCount;
 	}
 
 	std::span<const uint32_t> InstanceCulling::ReadVisibleCounts(uint32_t frameIndex, uint32_t viewCount) const
 	{
-		if (viewCount == 0 || viewCount > m_CountCapacity[frameIndex] || !m_ReadbackBuffers[frameIndex].IsValid())
+		if (viewCount == 0 || viewCount != m_ReadbackViewCounts[frameIndex] || !m_ReadbackBuffers[frameIndex].IsValid())
 		{
 			return {};
 		}
@@ -360,7 +360,7 @@ namespace cerberus
 		GPUBuffer* readbackBuffer = ResourceManager::GetBuffer(m_ReadbackBuffers[frameIndex]);
 		CORE_ASSERT(readbackBuffer, "Invalid InstanceCull readback buffer");
 
-		const uint32_t slotCount = viewCount * RasterBucketCount * 2;
+		const uint32_t slotCount = viewCount * RasterBucketCount * 3;
 		m_VisibleCountsScratch.resize(slotCount);
 
 		ResourceAllocator allocator("InstanceCullCountReadback");

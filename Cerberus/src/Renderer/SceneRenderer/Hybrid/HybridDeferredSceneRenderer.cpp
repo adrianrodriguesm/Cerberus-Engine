@@ -10,6 +10,7 @@
 #include "Renderer/Core/RendererResources.h"
 #include "Renderer/Memory/ResourceAllocator.h"
 #include "Renderer/RHI/ResourceManager.h"
+#include "Renderer/RHI/Buffers/GPUBuffer.h"
 #include "Utils/StringUtils.h"
 
 #include <algorithm>
@@ -897,9 +898,29 @@ namespace cerberus
 			UpdateCompositeBindings();
 		}
 		m_RenderScene->SetCacheInstanceDataForDebug(m_ShowSphereSanityStats || m_DebugVisualizeCulling);
-		m_RenderScene->BuildDrawStream();
+
+		// T6 step 2 (docs/tasks/done/T6-gpu-instance-culling.md): GPU culling
+		// replaces T4's CPU args with InstanceCulling's per-view ZeroInstance
+		// args and forces indirect submission -- only the GPU-written args can
+		// skip individual instances; a DrawStream replay can't.
+		const uint32_t instanceCount = m_RenderScene->GetInstanceCount();
+		// instanceCount > 0 guards EnsureArgsCapacity/ImportBuffer below: an
+		// empty scene never gets an InstanceCull args buffer at all, so GPU
+		// culling has nothing valid to import or read as indirect args.
+		const bool useGPUCulling = m_UseGPUCulling && instanceCount > 0;
+		const bool useIndirect = useGPUCulling || m_UseIndirectSubmission;
+
+		// T13 Step 2 (docs/tasks/T13-gpu-instancing.md): both of these do real
+		// per-instance CPU work (and BuildIndirectArgs a GPU upload) whose
+		// output only matters for the non-GPU-culled paths -- skip it when
+		// this frame's active submission mode will never read it, instead of
+		// paying for it unconditionally every frame regardless of mode.
+		m_RenderScene->BuildDrawStream(!useIndirect);
 		m_RenderScene->BuildInstanceBuffer(frameIndex);
-		m_RenderScene->BuildIndirectArgs(frameIndex);
+		if (!useGPUCulling && m_UseIndirectSubmission)
+		{
+			m_RenderScene->BuildIndirectArgs(frameIndex);
+		}
 
 		// Primary-light-only shadows for now: cascades are a pure function of the
 		// current camera and light direction, so they're recomputed every frame
@@ -953,16 +974,6 @@ namespace cerberus
 		const std::array<Handle<BindGroup>, RasterBucketCount> shadowBindings{
 			Handle<BindGroup>{}, Handle<BindGroup>{}, m_MaskedShadowBindGroup, m_MaskedShadowBindGroup };
 
-		// T6 step 2 (docs/tasks/done/T6-gpu-instance-culling.md): GPU culling
-		// replaces T4's CPU args with InstanceCulling's per-view ZeroInstance
-		// args and forces indirect submission -- only the GPU-written args can
-		// skip individual instances; a DrawStream replay can't.
-		const uint32_t instanceCount = m_RenderScene->GetInstanceCount();
-		// instanceCount > 0 guards EnsureArgsCapacity/ImportBuffer below: an
-		// empty scene never gets an InstanceCull args buffer at all, so GPU
-		// culling has nothing valid to import or read as indirect args.
-		const bool useGPUCulling = m_UseGPUCulling && instanceCount > 0;
-		const bool useIndirect = useGPUCulling || m_UseIndirectSubmission;
 		const bool useCompactMode = useGPUCulling && m_UseCompactMode;
 		const CullCompactionMode compactionMode = useCompactMode ? CullCompactionMode::Compact : CullCompactionMode::ZeroInstance;
 		const uint32_t cullViewCount = hasShadowCastingLight ? 1u + ShadowCascadeCount : 1u;
@@ -970,7 +981,12 @@ namespace cerberus
 		uint32_t argsPerView = instanceCount;
 		uint64_t meshletRangeBufferAddress = 0;
 		m_MeshletDrawCapacitySupported = true;
-		if (useCompactMode && m_DrawMeshlets && !m_SubmissionLockedForBenchmark)
+		// T13 (docs/tasks/T13-gpu-instancing.md): meshlets are the one
+		// draw-indirect unit in Compact mode -- no separate submesh-merge
+		// instancing feature, and no manual toggle: meshlet draws are always
+		// attempted here, falling back to whole-instance draws automatically
+		// only if m_MeshletDrawCapacitySupported comes back false below.
+		if (useCompactMode && !m_SubmissionLockedForBenchmark)
 		{
 			const uint32_t maxDrawCount = Renderer::GetDeviceLimits().maxDrawIndirectCount;
 			uint64_t meshletDrawCapacity = 0;
@@ -1365,10 +1381,9 @@ namespace cerberus
 				{
 					m_UseCompactMode = (compactionMode == 1);
 				}
-				ImGui::BeginDisabled(!m_UseCompactMode);
-				ImGui::Checkbox("Draw by meshlet", &m_DrawMeshlets);
-				ImGui::EndDisabled();
-				if (m_DrawMeshlets && !m_MeshletDrawCapacitySupported)
+				// T13: meshlets are the one draw-indirect unit in Compact mode,
+				// always on -- see Render()'s comment above the capacity check.
+				if (m_UseCompactMode && !m_MeshletDrawCapacitySupported)
 				{
 					ImGui::TextUnformatted("Meshlet draw capacity exceeded. Drawing by instance.");
 				}
@@ -1439,6 +1454,17 @@ namespace cerberus
 				const uint32_t mainVisibleTriangles = m_CullStatsCache[triangleBase] + m_CullStatsCache[triangleBase + 1]
 					+ m_CullStatsCache[triangleBase + 2] + m_CullStatsCache[triangleBase + 3];
 				ImGui::Text("Visible instances (main view): %u / %u", mainVisible, totalInstances);
+				if (m_UseCompactMode)
+				{
+					const uint32_t drawBase = triangleBase * 2u;
+					uint32_t emittedDraws = 0;
+					for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+					{
+						const uint32_t drawCount = m_CullStatsCache[drawBase + bucket];
+						emittedDraws += drawCount != 0 ? drawCount : m_CullStatsCache[bucket];
+					}
+					ImGui::Text("Indirect commands (main view): %u", emittedDraws);
+				}
 				ImGui::Text("Visible triangles (main view): %u / %u", mainVisibleTriangles, totalTriangles);
 				for (uint32_t view = 1; view < m_CullStatsViewCount; ++view)
 				{

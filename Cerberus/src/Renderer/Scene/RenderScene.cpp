@@ -58,7 +58,7 @@ namespace cerberus
 		return triangleCount;
 	}
 
-	void RenderScene::BuildDrawStream()
+	void RenderScene::BuildDrawStream(bool buildStream)
 	{
 		CORE_PROFILE_FUNCTION();
 		const auto& instances = m_MeshRegister.RasterMeshInstances;
@@ -127,11 +127,18 @@ namespace cerberus
 
 				// Vertex pulling reads through gl_VertexIndex, which vkCmdDrawIndexed
 				// already offsets by this same value -- see ExecuteDrawStream.
-				builder.SetVertexBufferOffset(meshSource->GlobalVertexOffset(submesh));
-				builder.SetIndexBufferOffset(meshSource->GlobalFirstIndex(submesh));
-				builder.SetIndexBufferCount(submesh.IndexCount);
-				builder.SetFirstInstance(instanceIndex);
-				builder.Draw();
+				// T13 Step 2: skip the actual stream encoding (nothing but the
+				// range stats below) when the caller already knows this frame's
+				// active submission mode will never call ExecuteDrawStream --
+				// see this method's header comment.
+				if (buildStream)
+				{
+					builder.SetVertexBufferOffset(meshSource->GlobalVertexOffset(submesh));
+					builder.SetIndexBufferOffset(meshSource->GlobalFirstIndex(submesh));
+					builder.SetIndexBufferCount(submesh.IndexCount);
+					builder.SetFirstInstance(instanceIndex);
+					builder.Draw();
+				}
 				range.TriangleCount += submesh.IndexCount / 3;
 				// A submesh without meshlet data still needs its original draw.
 				range.MeshletDrawCapacity += std::max(1u, submesh.MeshletCount);

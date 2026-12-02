@@ -1,0 +1,96 @@
+Scene: T13FourCube
+Renderer: Hybrid
+EditorCamera:
+  Position: [-6.37266588, 3.55366826, -18.2208118]
+  Yaw: -298.345978
+  Pitch: -9.21204567
+Entities:
+  - Entity: 1006
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Sky Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    SkyLightComponent:
+      AssetHandle: 12120527172450138203
+      Intensity: 0.300000012
+      SampleLOD: 1
+  - Entity: 1005
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Directional Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [40, 30, 0]
+      Scale: [1, 1, 1]
+    DirectionalLightComponent:
+      Radiance: [1, 1, 1]
+      Intensity: 1
+  - Entity: 1004
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Cube D (behind the main view's camera)
+    TransformComponent:
+      Translation: [0, 0, 10]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    MeshComponent:
+      AssetHandle: 12564026686276911499
+      MaterialTable:
+        0: 2471897549302679262
+  - Entity: 1003
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Cube C (far left, outside main view's horizontal FOV)
+    TransformComponent:
+      Translation: [-30, 0, -10]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    MeshComponent:
+      AssetHandle: 12564026686276911499
+      MaterialTable:
+        0: 2471897549302679262
+  - Entity: 1002
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Cube B (near-right, visible from main view)
+    TransformComponent:
+      Translation: [1, 0, -10]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    MeshComponent:
+      AssetHandle: 12564026686276911499
+      MaterialTable:
+        0: 2471897549302679262
+  - Entity: 1001
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Cube A (near-left, visible from main view)
+    TransformComponent:
+      Translation: [-1, 0, -10]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    MeshComponent:
+      AssetHandle: 12564026686276911499
+      MaterialTable:
+        0: 2471897549302679262
