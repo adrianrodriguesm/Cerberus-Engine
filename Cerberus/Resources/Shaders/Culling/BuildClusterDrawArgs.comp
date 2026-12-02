@@ -1,0 +1,52 @@
+#version 450
+
+#extension GL_EXT_buffer_reference2 : require
+
+#include "../Common/IndirectDrawCommand.glsl"
+#include "../Common/MeshletData.glsl"
+
+// One invocation per (view, bucket): turns InstanceCull's final visible-
+// meshlet count for that region into the single DrawIndirectCommand the
+// cluster-instanced draw reads. Runs after InstanceCull, reading the same
+// count region InstanceCull.comp's atomicAdd(..., drawCount) writes.
+layout(local_size_x = 4, local_size_y = 1, local_size_z = 1) in;
+
+const uint RASTER_BUCKET_COUNT = 4u;
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
+{
+    uint Values[];
+};
+
+layout(push_constant) uniform u_BuildClusterDrawArgs
+{
+    CullCountBuffer Counts;
+    DrawIndirectCommandBuffer OutDraws;
+    uint ViewCount;
+    uint MeshletsPerView;
+    uint BucketFirstInstance[RASTER_BUCKET_COUNT];
+} Push;
+
+void main()
+{
+    uint bucket = gl_GlobalInvocationID.x;
+    uint view = gl_GlobalInvocationID.y;
+    if (bucket >= RASTER_BUCKET_COUNT || view >= Push.ViewCount)
+    {
+        return;
+    }
+
+    uint viewBucket = view * RASTER_BUCKET_COUNT + bucket;
+    uint countersPerRegion = Push.ViewCount * RASTER_BUCKET_COUNT;
+    // Third OutCounts region -- same indexing InstanceCull.comp's meshlet
+    // drawSlot atomicAdd uses, so this is that atomic's final value.
+    uint visibleMeshlets = Push.Counts.Values[2u * countersPerRegion + viewBucket];
+
+    DrawIndirectCommand command;
+    command.VertexCount = MAX_MESHLET_TRIANGLES * 3u;
+    command.InstanceCount = visibleMeshlets;
+    command.FirstVertex = 0u;
+    command.FirstInstance = view * Push.MeshletsPerView + Push.BucketFirstInstance[bucket];
+
+    Push.OutDraws.Values[viewBucket] = command;
+}

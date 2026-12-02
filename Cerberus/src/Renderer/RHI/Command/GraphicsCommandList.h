@@ -105,6 +105,14 @@ namespace cerberus
 			uint64_t countOffset,
 			uint32_t maxDrawCount,
 			uint32_t stride = sizeof(IndirectDrawCommand));
+		// Non-indexed counterpart of DrawIndexedIndirect: args must hold
+		// DrawIndirectCommand entries. One vkCmdDrawIndirect for drawCount
+		// commands starting at offset.
+		void DrawIndirect(
+			Handle<GPUBuffer> args,
+			uint64_t offset,
+			uint32_t drawCount,
+			uint32_t stride = sizeof(DrawIndirectCommand));
 		// Replays a stream encoded by DrawStreamBuilder, pushing { WorldTransform,
 		// MaterialIndex } once per draw. Every vertex shader that consumes a
 		// DrawStream (PreDepth, Shadow, Forward) declares the identical
@@ -132,6 +140,20 @@ namespace cerberus
 			Handle<GPUBuffer> count,
 			uint64_t countOffset,
 			uint32_t maxDrawCount);
+
+		// The cluster-instanced draw (design point C): one non-indexed
+		// vkCmdDrawIndirect reading the single DrawIndirectCommand BuildClusterDrawArgs
+		// wrote at byteOffset -- no index buffer bound, drawArea.IndexBuffer is
+		// unused. Pushes the shared block with UseClusterDraw set and the three
+		// addresses the VS cluster path needs (GeometryPool index buffer, this
+		// frame's VisibleMeshlet list, GeometryPool's meshlet range table).
+		void ExecuteClusterDraw(
+			const DrawArea& drawArea,
+			Handle<GPUBuffer> args,
+			uint64_t byteOffset,
+			uint64_t indexBufferAddress,
+			uint64_t visibleMeshletBufferAddress,
+			uint64_t meshletRangeBufferAddress);
 
 		// Pushes against the currently bound pipeline's layout (set by the most
 		// recent BindGraphicsPipeline/ExecuteDrawStream call). Lets a pass push

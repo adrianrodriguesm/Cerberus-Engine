@@ -49,6 +49,18 @@ namespace cerberus
 		bool UseIndirectCount = false;
 		Handle<GPUBuffer> IndirectCount;
 		uint64_t IndirectCountByteOffset = 0;
+
+		// Cluster-instanced draw (design point C). When true, every field
+		// above is ignored: ClusterDrawArgs holds the single DrawIndirectCommand
+		// for this (view, bucket) BuildClusterDrawArgs wrote, and the three
+		// addresses feed the VS's cluster lookup -- see
+		// GraphicsCommandList::ExecuteClusterDraw.
+		bool UseClusterDraw = false;
+		Handle<GPUBuffer> ClusterDrawArgs;
+		uint64_t ClusterDrawByteOffset = 0;
+		uint64_t IndexBufferAddress = 0;
+		uint64_t VisibleMeshletBufferAddress = 0;
+		uint64_t MeshletRangeBufferAddress = 0;
 	};
 
 	// Depth-only pass writing SceneDepth ahead of Forward, so Forward's shading

@@ -32,4 +32,4 @@ Not yet measured. `tools/gpu-stress`'s `GPUStressTest_Medium` preset (10,000 ins
 
 ## After
 
-*(empty until Step 5)*
+*(empty until Step 6 — per-meshlet commands vs. the cluster-instanced draw, Adrian)*

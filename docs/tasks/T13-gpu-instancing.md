@@ -134,6 +134,51 @@ Implemented in an isolated worktree (`recovery/t7-t13`) first, then synced into 
 
 Adrian, after the meshlet-pipeline research: one indirect command per meshlet is the remaining structural problem. Meshlets are drawn as instances of one non-indexed draw per (view, bucket). Old steps 3–5 replaced by 3–6. No code changed by this entry.
 
+### Step 3 — RHI + data for the cluster-instanced draw, not used yet
+
+Added the plumbing design point C's Step 4 will wire up, with zero behaviour change (nothing calls any of it from a pass yet):
+
+- `GraphicsCommandList::DrawIndirect` (`GraphicsCommandList.h/.cpp`) — non-indexed counterpart of the existing `DrawIndexedIndirect`, wraps `vkCmdDrawIndirect`.
+- `DrawIndirectCommand` (`DrawStreamBuilder.h` + `Common/IndirectDrawCommand.glsl`) — mirrors `VkDrawIndirectCommand`, `static_assert` 16 B.
+- `VisibleMeshlet` (`InstanceCulling.h` + `Common/MeshletData.glsl`) — `{ InstanceIndex, MeshletIndex }`, `static_assert` 8 B.
+- `InstanceCulling::EnsureVisibleMeshletCapacity`/`GetVisibleMeshletBuffer`/`GetVisibleMeshletByteOffset` — per-frame-in-flight list buffer, `viewCount * meshletsPerView` slots, same grow-only pattern as `EnsureArgsCapacity`.
+- `InstanceCulling::EnsureDrawIndirectCapacity`/`GetDrawIndirectBuffer`/`GetDrawIndirectByteOffset` — per-frame-in-flight buffer, a fixed `viewCount * RasterBucketCount` `DrawIndirectCommand` slots (one per view/bucket, independent of scene size).
+- `HybridDeferredSceneRenderer::PrepareCullingAndSubmission` — in Compact mode, sizes the list from the same worst-case meshlet count the per-meshlet-command path already computes (`RasterDrawRange::MeshletDrawCapacity`), calls both `Ensure*Capacity` and imports both buffers into the `RenderGraph` (`"VisibleMeshlets"`, `"ClusterDrawIndirect"`), storing the handles on the new `CullingSubmissionPlan::VisibleMeshletRG`/`DrawIndirectRG` fields. Neither handle is read anywhere else yet.
+
+Resolved the `MeshletCount == 0` question design point C leaves open: `BuildMeshletsForSubmesh` (`MeshletBuilder.cpp`) only returns zero meshlets for a submesh with zero indices, which already draws nothing in every existing path (`IndexCount == 0`). No live Compact-mode instance can have `MeshletCount == 0` and non-empty geometry, so the visible-meshlet list needs no fallback entry for it.
+
+### Step 4a — GPU side of the cluster-instanced draw, still not consumed by any draw
+
+Step 4 split in two for review size (4a: GPU append + build counts into a real `DrawIndirectCommand`, no behaviour change; 4b: VS/pipeline wiring that actually draws with it and removes the per-meshlet path). This is 4a:
+
+- `Common/MeshletData.glsl` — `MAX_MESHLET_TRIANGLES = 124u`, mirroring `MeshletBuilder.cpp`'s `MaxMeshletTriangles`.
+- `InstanceCull.comp` — push constants gain `VisibleMeshlets` (address); the existing per-meshlet loop (`UseMeshletDraws` branch) now also writes each visible meshlet's `{instanceIndex, meshlet}` into `VisibleMeshlets.Values[bucketBase + drawSlot + meshlet]`, the same slot as the `OutArgs` command next to it. Purely additive.
+- `Culling/BuildClusterDrawArgs.comp` (new) — one invocation per (view, bucket); reads `InstanceCull`'s final meshlet count (the third `OutCounts` region) and writes one `DrawIndirectCommand` (`VertexCount = MAX_MESHLET_TRIANGLES * 3`, `InstanceCount` = that count, `FirstVertex = 0`, `FirstInstance` = that region's base slot in the list) into `ClusterDrawIndirect`.
+- `InstanceCulling::BuildClusterDrawArgs` (new method) + a second compute pipeline/shader load, mirroring `Dispatch`'s pattern. `Dispatch` also now threads `VisibleMeshlets`' address into `InstanceCull.comp`'s push constants.
+- `HybridDeferredSceneRenderer::PrepareCullingAndSubmission` — `InstanceCull`'s `RenderGraph` pass declares `WriteBuffer` on `VisibleMeshletRG` too; a new `"BuildClusterDrawArgs"` pass runs right after it (reads `CullCountRG`, writes `DrawIndirectRG`), gated on meshlet draws being active.
+
+Nothing added in 4a is read by a draw yet (`ExecuteDrawIndirectCount` + the existing VS path are untouched) — same image, same performance as today's "Draw by meshlet" toggle. **Check:** build, Vulkan validation clean (new `WriteBuffer`/`ReadBuffer` declarations correctly ordered), image unchanged. Optional: inspect `VisibleMeshlets`/`ClusterDrawIndirect` in RenderDoc/Nsight to sanity-check `InstanceCount`/`FirstInstance` per (view, bucket) against the existing per-meshlet stats, before 4b depends on them.
+
+**Verification done**: traced every new type against the Vulkan struct and GLSL mirror it has to match; confirmed `ImportBuffer` on a resource no pass ever accesses is safe (`RenderGraph::Compile`/`Execute` only iterate per-resource writer/reader lists built from actual pass accesses, so an unused import just gets empty lists, not asserted on). **Not done**: build/runtime validation (left to Adrian) — expected to be a pure no-op on the image, since this step allocates two extra per-frame-in-flight buffers and imports them, and nothing else changes.
+
+### Step 4b — the cluster-instanced draw replaces the per-meshlet commands
+
+- `Common/ClusterDraw.glsl` (new) — `LoadClusterVertex`: resolves `gl_InstanceIndex` through `VisibleMeshlets` instead of directly into `Instances`, fetches the real vertex index by hand through `Common/IndexBuffer.glsl`'s `LoadTriangleIndices`, and reports `outDiscarded` for a padding vertex (`gl_VertexIndex / 3 >= MeshletRange.TriangleCount`, since the draw always requests `MAX_MESHLET_TRIANGLES * 3` vertices per instance regardless of that meshlet's real size). `CLUSTER_DISCARD_POSITION` gives every vertex of a discarded triangle the same finite, out-of-frustum position — zero-area and clipped, chosen over NaN since clipping's handling of NaN is implementation-defined.
+- The 5 raster vertex shaders (`ForwardPBR`, `PreDepth`, `PreDepthMasked`, `Shadow`, `ShadowMasked`) — push constants gain `IndexBuffer`/`VisibleMeshlets`/`MeshletRanges`/`UseClusterDraw` (+ padding), same shape in all 5 so one pipeline layout serves both draw modes; `main()` branches on `UseClusterDraw` between the existing direct lookup and `LoadClusterVertex`. `Shadow`/`ShadowMasked`'s `LightViewProjectionOffset` moves from 16 to 48 (the shared block grew).
+- `GraphicsCommandList::ExecuteClusterDraw` (new) — binds, pushes the shared block with `UseClusterDraw = 1` and the three addresses, and issues one non-indexed `vkCmdDrawIndirect` (via the existing `DrawIndirect`) for the single command `BuildClusterDrawArgs` wrote. `DrawStreamPushConstants` grew from 16 to 48 bytes to carry the three addresses + flag; every other `Execute*` already re-pushes a fresh (zeroed) struct each call, so they needed no change beyond the larger size.
+- `PreDepthPassParameters`/`ForwardPassParameters`/`ShadowPassParameters` gain the same `UseClusterDraw`/`ClusterDrawArgs`/`ClusterDrawByteOffset`/3-addresses fields; `RenderPreDepthPass`/`RenderForwardPass`/`RenderShadowPass` branch to `ExecuteClusterDraw` first and return, skipping the old direct/indirect/indirect-count branches entirely when it's set.
+- `InstanceCull.comp` — the per-meshlet `OutArgs` write and the `MeshletCount == 0` fallback are gone from the `UseMeshletDraws` branch; it only appends to `VisibleMeshlets` now. `Cull.MeshletRanges` (the push-constant address) is gone too — the VS reads the meshlet range table directly through its own push constants, so the compute shader only needs the boolean flag.
+- `PrepareCullingAndSubmission`/`FrameRasterResources`/`CullingSubmissionPlan` gain `UseClusterDraw` + the cluster buffer/address fields; `AddPreDepthPass`/`AddShadowPasses`/`AddForwardGeometryPass` branch their `RenderGraph` declarations (`ReadIndirectArgs(DrawIndirectRG)` instead of the old args/count reads) and their per-bucket draw call the same way.
+- Removed `m_MeshletDrawCapacitySupported` and its `maxDrawIndirectCount` check (and the ImGui warning tied to it) — that check guarded the old per-meshlet command count against a device limit; the cluster draw always issues exactly one command per (view, bucket), so the limit no longer applies. The list-size clamp in `EnsureVisibleMeshletCapacity` already covers the one real remaining risk (`uint32` overflow).
+
+**Bug found and fixed during this step**: `Common/ClusterDraw.glsl` originally `#include`d `MeshletData.glsl`/`IndexBuffer.glsl`/etc. itself. The engine's `GLSLIncludeProcessor` resolves a relative `#include` against the *original, unresolved* request string of the file that contains it, not that file's actual resolved path — so a relative include found inside a file that was itself reached through a relative include (two levels deep) resolves against the wrong base directory and silently returns empty content. Every existing shader include in this codebase is one level deep from the actual shader stage file; this is the first one that wasn't. Fixed by flattening: the 5 vertex shaders include `MeshletData.glsl`/`IndexBuffer.glsl` directly, and `RayTracing/Geometry.glsl` (which had the same latent two-level pattern through `RayTracing/Instance.glsl`) was reverted to declaring `IndexUIntBuffer`/`LoadTriangleIndices` inline instead of sharing `Common/IndexBuffer.glsl`.
+
+**Check**: Adrian built and ran the editor — confirmed working (2026-12-02). Image/Vulkan-validation comparison against the removed per-meshlet path not explicitly re-confirmed line by line; worth a look before the final benchmark (Step 6) if anything looks off.
+
+### Step 5 — documentation
+
+Wrote `docs/architecture/gpu-instancing.md` (all 6 points from the Documentation section above; point 6 is a pointer to the benchmark doc, pending Step 6). Updated `docs/architecture/gpu-driven-pipeline.md`: added an "Instancing" section (summary + link) and fixed two spots that still described the removed per-meshlet-command path as current (the culling-output line and the raster-path table row). Fixed a stale "until Step 5" in `docs/benchmarks/gpu-instancing.md`'s After placeholder to "until Step 6".
+
 ## Result
 
 *(empty until it closes)*

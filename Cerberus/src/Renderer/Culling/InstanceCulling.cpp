@@ -36,17 +36,29 @@ namespace cerberus
 			// Renderer/Culling/InstanceCulling.h's CullView comment for the same
 			// reasoning).
 			uint32_t Padding = 0;
-			uint64_t MeshletRangeBufferAddress = 0;
 			uint32_t ArgsPerView = 0;
 			uint32_t UseMeshletDraws = 0;
+			uint64_t VisibleMeshletBufferAddress = 0;
 		};
 		static_assert(sizeof(InstanceCullPushConstants) == 96, "InstanceCullPushConstants must match InstanceCull.comp's push_constant block");
 
-		static_assert(offsetof(InstanceCullPushConstants, MeshletRangeBufferAddress) == 80);
-		static_assert(offsetof(InstanceCullPushConstants, ArgsPerView) == 88);
-		static_assert(offsetof(InstanceCullPushConstants, UseMeshletDraws) == 92);
+		static_assert(offsetof(InstanceCullPushConstants, ArgsPerView) == 80);
+		static_assert(offsetof(InstanceCullPushConstants, UseMeshletDraws) == 84);
+		static_assert(offsetof(InstanceCullPushConstants, VisibleMeshletBufferAddress) == 88);
 
 		constexpr uint32_t InstanceCullGroupSizeX = 64;
+
+		// Mirrors BuildClusterDrawArgs.comp's push_constant block exactly.
+		struct BuildClusterDrawArgsPushConstants
+		{
+			uint64_t CountBufferAddress = 0;
+			uint64_t DrawIndirectBufferAddress = 0;
+			uint32_t ViewCount = 0;
+			uint32_t MeshletsPerView = 0;
+			uint32_t BucketFirstInstance[RasterBucketCount]{};
+		};
+		static_assert(sizeof(BuildClusterDrawArgsPushConstants) == 40,
+			"BuildClusterDrawArgsPushConstants must match BuildClusterDrawArgs.comp's push_constant block");
 	}
 
 	CullView BuildCullView(const glm::mat4& viewProjection, uint32_t flags)
@@ -111,6 +123,19 @@ namespace cerberus
 
 		m_Pipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("InstanceCull"));
 		RenderQueueManager::ExecuteRenderQueue();
+
+		CORE_ASSERT(!shaderLibrary.Contains("BuildClusterDrawArgs"), "BuildClusterDrawArgs compute shader is already owned by another InstanceCulling instance");
+
+		ShaderSpecification buildClusterDrawArgsSpecification;
+		buildClusterDrawArgsSpecification.Name = "BuildClusterDrawArgs";
+		buildClusterDrawArgsSpecification.Stages = {
+			{ VK_SHADER_STAGE_COMPUTE_BIT, "engine://Shaders/Culling/BuildClusterDrawArgs.comp" }
+		};
+		shaderLibrary.Load(buildClusterDrawArgsSpecification, true);
+		RenderQueueManager::ExecuteRenderQueue();
+
+		m_BuildClusterDrawArgsPipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("BuildClusterDrawArgs"));
+		RenderQueueManager::ExecuteRenderQueue();
 	}
 
 	InstanceCulling::~InstanceCulling()
@@ -118,6 +143,10 @@ namespace cerberus
 		if (m_Pipeline.IsValid())
 		{
 			ResourceManager::DestroyComputePipeline(m_Pipeline);
+		}
+		if (m_BuildClusterDrawArgsPipeline.IsValid())
+		{
+			ResourceManager::DestroyComputePipeline(m_BuildClusterDrawArgsPipeline);
 		}
 
 		for (Handle<GPUBuffer>& buffer : m_CullViewBuffers)
@@ -148,7 +177,22 @@ namespace cerberus
 				ResourceManager::DestroyBuffer(buffer);
 			}
 		}
+		for (Handle<GPUBuffer>& buffer : m_VisibleMeshletBuffers)
+		{
+			if (buffer.IsValid())
+			{
+				ResourceManager::DestroyBuffer(buffer);
+			}
+		}
+		for (Handle<GPUBuffer>& buffer : m_DrawIndirectBuffers)
+		{
+			if (buffer.IsValid())
+			{
+				ResourceManager::DestroyBuffer(buffer);
+			}
+		}
 		RendererResources::GetShaderLibrary().Unload("InstanceCull");
+		RendererResources::GetShaderLibrary().Unload("BuildClusterDrawArgs");
 	}
 
 	void InstanceCulling::UploadViews(uint32_t frameIndex, std::span<const CullView> views)
@@ -282,6 +326,107 @@ namespace cerberus
 		return ((2ull * meshletViewCount + view) * RasterBucketCount + bucket) * sizeof(uint32_t);
 	}
 
+	void InstanceCulling::EnsureVisibleMeshletCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t meshletsPerView)
+	{
+		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the visible-meshlet buffer set");
+
+		if (viewCount == 0 || meshletsPerView == 0)
+		{
+			return;
+		}
+
+		const uint32_t neededSlots = viewCount * meshletsPerView;
+		if (neededSlots <= m_VisibleMeshletCapacity[frameIndex])
+		{
+			return;
+		}
+
+		Handle<GPUBuffer>& buffer = m_VisibleMeshletBuffers[frameIndex];
+		if (buffer.IsValid())
+		{
+			ResourceManager::DestroyBuffer(buffer);
+		}
+
+		GPUBufferSpecification spec;
+		spec.DebugName = "VisibleMeshlets";
+		spec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+		spec.Size = neededSlots * static_cast<uint32_t>(sizeof(VisibleMeshlet));
+		spec.Usage = GPUBufferUsage::StorageBufferUsage;
+		buffer = ResourceManager::CreateBuffer(spec);
+		m_VisibleMeshletCapacity[frameIndex] = neededSlots;
+	}
+
+	uint64_t InstanceCulling::GetVisibleMeshletBufferAddress(uint32_t frameIndex) const
+	{
+		GPUBuffer* buffer = ResourceManager::GetBuffer(m_VisibleMeshletBuffers[frameIndex]);
+		return buffer ? buffer->GetDeviceAddress() : 0;
+	}
+
+	uint64_t InstanceCulling::GetVisibleMeshletByteOffset(uint32_t view, uint32_t meshletsPerView)
+	{
+		return uint64_t(view) * uint64_t(meshletsPerView) * sizeof(VisibleMeshlet);
+	}
+
+	void InstanceCulling::EnsureDrawIndirectCapacity(uint32_t frameIndex, uint32_t viewCount)
+	{
+		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the cluster-draw buffer set");
+
+		if (viewCount == 0 || viewCount <= m_DrawIndirectCapacity[frameIndex])
+		{
+			return;
+		}
+
+		Handle<GPUBuffer>& buffer = m_DrawIndirectBuffers[frameIndex];
+		if (buffer.IsValid())
+		{
+			ResourceManager::DestroyBuffer(buffer);
+		}
+
+		GPUBufferSpecification spec;
+		spec.DebugName = "ClusterDrawIndirect";
+		spec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+		spec.Size = viewCount * RasterBucketCount * static_cast<uint32_t>(sizeof(DrawIndirectCommand));
+		spec.Usage = GPUBufferUsage::IndirectBufferUsage;
+		buffer = ResourceManager::CreateBuffer(spec);
+		m_DrawIndirectCapacity[frameIndex] = viewCount;
+	}
+
+	uint64_t InstanceCulling::GetDrawIndirectByteOffset(uint32_t view, uint32_t bucket)
+	{
+		return (uint64_t(view) * RasterBucketCount + bucket) * sizeof(DrawIndirectCommand);
+	}
+
+	void InstanceCulling::BuildClusterDrawArgs(
+		ComputeCommandList& compute,
+		uint32_t frameIndex,
+		uint32_t viewCount,
+		uint32_t meshletsPerView,
+		const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges) const
+	{
+		if (viewCount == 0 || meshletsPerView == 0)
+		{
+			return;
+		}
+
+		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_CountBuffers[frameIndex]);
+		GPUBuffer* drawIndirectBuffer = ResourceManager::GetBuffer(m_DrawIndirectBuffers[frameIndex]);
+		CORE_ASSERT(countBuffer && drawIndirectBuffer, "InstanceCulling cluster-draw buffers are invalid");
+
+		BuildClusterDrawArgsPushConstants pushConstants;
+		pushConstants.CountBufferAddress = countBuffer->GetDeviceAddress();
+		pushConstants.DrawIndirectBufferAddress = drawIndirectBuffer->GetDeviceAddress();
+		pushConstants.ViewCount = viewCount;
+		pushConstants.MeshletsPerView = meshletsPerView;
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+		{
+			pushConstants.BucketFirstInstance[bucket] = bucketRanges[bucket].FirstInstance;
+		}
+
+		compute.BindPipeline(m_BuildClusterDrawArgsPipeline);
+		compute.SetPushConstants(AsBytes(pushConstants));
+		compute.Dispatch(1, viewCount, 1);
+	}
+
 	void InstanceCulling::ClearCounts(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const
 	{
 		if (viewCount == 0)
@@ -302,7 +447,7 @@ namespace cerberus
 		CullCompactionMode compactionMode,
 		const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
 		uint32_t argsPerView,
-		uint64_t meshletRangeBufferAddress) const
+		bool useMeshletDraws) const
 	{
 		if (instanceCount == 0 || viewCount == 0)
 		{
@@ -321,9 +466,14 @@ namespace cerberus
 		pushConstants.CountBufferAddress = countBuffer->GetDeviceAddress();
 		pushConstants.InstanceCount = instanceCount;
 		pushConstants.ViewCount = viewCount;
-		pushConstants.MeshletRangeBufferAddress = meshletRangeBufferAddress;
 		pushConstants.ArgsPerView = argsPerView;
-		pushConstants.UseMeshletDraws = meshletRangeBufferAddress != 0 ? 1u : 0u;
+		pushConstants.UseMeshletDraws = useMeshletDraws ? 1u : 0u;
+		if (useMeshletDraws)
+		{
+			GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_VisibleMeshletBuffers[frameIndex]);
+			CORE_ASSERT(visibleMeshletBuffer, "Invalid visible-meshlet buffer");
+			pushConstants.VisibleMeshletBufferAddress = visibleMeshletBuffer->GetDeviceAddress();
+		}
 		pushConstants.CompactMode = compactionMode == CullCompactionMode::Compact ? 1u : 0u;
 		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 		{

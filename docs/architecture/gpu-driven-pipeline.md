@@ -28,7 +28,7 @@ The GPU decides what is drawn: compute passes cull instances and meshlets, write
 3. `MeshletCull` (T7): 1 workgroup per chunk, 1 thread per meshlet. Frustum + normal-cone culling (perspective: camera direction; cascades: light direction). **Never** on two-sided buckets; disabled per instance under strongly non-uniform scale. Wave-level compaction.
 4. HZB in two phases (T8): draw what was visible last frame, build the depth pyramid, test the rest.
 
-**Output:** a list of visible meshlets `{InstanceIndex, MeshletIndex}` + one `IndirectDrawCommand` per meshlet + count, per (view, bucket). **The list is independent of the raster path:** T7 (VS + MDI), T9 (visibility buffer) and T12 (mesh shaders) all consume it.
+**Output:** a list of visible meshlets `{InstanceIndex, MeshletIndex}`, per (view, bucket). **The list is independent of the raster path:** T7 (VS + MDI), T9 (visibility buffer) and T12 (mesh shaders) all consume it. See "Instancing" below for how that list is actually drawn.
 
 **Synchronisation:** RenderGraph tracks buffers since T6 (`ImportBuffer`, `ReadIndirectArgs`, `WriteTransfer`…). Args and counts are device-local, one per frame in flight. A pass with no writes counts as a root of the graph (readback fix).
 
@@ -50,11 +50,15 @@ Summary — index vs. offset vs. address vs. value:
 - **Address** (`buffer_reference`): `Cull.OutCounts` in the shader is a GPU pointer built in C++ from `countBuffer->GetDeviceAddress()`; the byte offset above is added to that address outside the shader, in the `vkCmdDrawIndexedIndirectCount` call.
 - **Stored value**: a `uint32_t` counter (instances or triangles visible) — never an index or an address.
 
+## Instancing
+
+Meshlets are drawn as hardware instances of **one** non-indexed `DrawIndirect` per (view, bucket) — the draw count no longer depends on the scene. `instanceCount` is the visible-meshlet count for that region (GPU-written by `BuildClusterDrawArgs`); `vertexCount` is the fixed meshlet triangle cap (`MAX_MESHLET_TRIANGLES * 3`). The VS resolves `gl_InstanceIndex` through `VisibleMeshlets[]` instead of indexing `Instances[]` directly, then discards any vertex past that specific meshlet's real triangle count (most meshlets have fewer than the cap) with a degenerate, out-of-frustum position. Replaces an earlier design that issued one indirect command per visible meshlet (Bistro: ~68k commands) — see `gpu-instancing.md` for the full redesign history, data contracts and comparison with other engines.
+
 ## Raster
 
 | Path | How it draws | Status |
 |---|---|---|
-| VS + multi-draw indirect | One indirect command per visible meshlet (contiguous index range); `firstInstance` = slot in the visible list → VS reads `VisibleMeshlets[gl_InstanceIndex]` → `Instances[]` | T7 |
+| VS + multi-draw indirect | One instanced, non-indexed draw per (view, bucket); each hardware instance is a visible meshlet — see Instancing above | T13 |
 | Task + mesh shaders (`VK_EXT_mesh_shader`) | A single `DrawMeshTasksIndirect`, each workgroup emits its meshlet; no per-draw cost | T12, optional |
 | Software raster | 1 thread per triangle, 64-bit atomics into the visibility buffer | Out of scope: only pays off with pixel-sized triangles, which do not exist without LOD |
 

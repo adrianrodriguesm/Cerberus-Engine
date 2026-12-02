@@ -23,6 +23,17 @@ namespace cerberus
 	};
 	static_assert(sizeof(IndirectDrawCommand) == 20, "IndirectDrawCommand must match VkDrawIndexedIndirectCommand's layout");
 
+	// Mirrors VkDrawIndirectCommand's layout exactly -- the non-indexed
+	// counterpart of IndirectDrawCommand above, for vkCmdDrawIndirect.
+	struct DrawIndirectCommand
+	{
+		uint32_t VertexCount = 0;
+		uint32_t InstanceCount = 0;
+		uint32_t FirstVertex = 0;
+		uint32_t FirstInstance = 0;
+	};
+	static_assert(sizeof(DrawIndirectCommand) == 16, "DrawIndirectCommand must match VkDrawIndirectCommand's layout");
+
 	// 0 -> Global Perisistent data (env map)
 	// 1 -> Global dynamic data (once per frame) (e.g shadow map, camera)
 	// 2 -> Global dynamic data per render pass (once per frame)

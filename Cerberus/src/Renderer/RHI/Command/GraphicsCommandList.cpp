@@ -14,17 +14,28 @@ namespace cerberus
 		// (PreDepth, Shadow, Forward -- each declares this same block, pipeline
 		// push-constant ranges are derived from it by shader reflection).
 		// WorldTransform/MaterialIndex moved into GPUInstanceData (read via
-		// InstanceBufferAddress[gl_InstanceIndex] in the shader) in T4; both
-		// members here are 8-byte buffer_reference handles, so this already
-		// lands on a 16-byte boundary with no padding -- Shadow.vert's
-		// trailing LightViewProjection push (ShadowPass.cpp) needs no gap.
+		// InstanceBufferAddress[gl_InstanceIndex] in the shader).
+		//
+		// IndexBufferAddress/VisibleMeshletBufferAddress/MeshletRangeBufferAddress/
+		// UseClusterDraw are only meaningful for ExecuteClusterDraw (design
+		// point C's cluster-instanced draw); every other Execute* pushes them
+		// zeroed so the VS's UseClusterDraw branch is never taken by mistake,
+		// since push constants outside a given call's byte range keep
+		// whatever an earlier draw in this command buffer last pushed there.
+		// Shadow.vert's trailing LightViewProjection push (ShadowPass.cpp)
+		// needs no gap after this block: it already ends on an 8-byte boundary.
 		struct DrawStreamPushConstants
 		{
 			uint64_t VertexBufferAddress = 0;
 			uint64_t InstanceBufferAddress = 0;
+			uint64_t IndexBufferAddress = 0;
+			uint64_t VisibleMeshletBufferAddress = 0;
+			uint64_t MeshletRangeBufferAddress = 0;
+			uint32_t UseClusterDraw = 0;
+			uint32_t Padding = 0;
 		};
 
-		static_assert(sizeof(DrawStreamPushConstants) == 16,
+		static_assert(sizeof(DrawStreamPushConstants) == 48,
 			"DrawStreamPushConstants must match the Forward/PreDepth/Shadow vertex shaders");
 	}
 
@@ -477,6 +488,18 @@ namespace cerberus
 		RecordDrawCall();
 	}
 
+	void GraphicsCommandList::DrawIndirect(
+		Handle<GPUBuffer> args,
+		uint64_t offset,
+		uint32_t drawCount,
+		uint32_t stride)
+	{
+		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(args);
+		CORE_ASSERT(argsBuffer, "Invalid indirect args buffer");
+		vkCmdDrawIndirect(GetNative(), argsBuffer->Buffer, offset, drawCount, stride);
+		RecordDrawCall();
+	}
+
 	void GraphicsCommandList::DrawIndexedIndirectCount(
 		Handle<GPUBuffer> args,
 		uint64_t offset,
@@ -656,5 +679,44 @@ namespace cerberus
 			&& byteOffset + uint64_t(maxDrawCount) * sizeof(IndirectDrawCommand) <= argsBuffer->Size,
 			"Indirect draw range exceeds argument buffer");
 		DrawIndexedIndirectCount(args, byteOffset, count, countOffset, maxDrawCount, sizeof(IndirectDrawCommand));
+	}
+
+	void GraphicsCommandList::ExecuteClusterDraw(
+		const DrawArea& drawArea,
+		Handle<GPUBuffer> args,
+		uint64_t byteOffset,
+		uint64_t indexBufferAddress,
+		uint64_t visibleMeshletBufferAddress,
+		uint64_t meshletRangeBufferAddress)
+	{
+		BindGraphicsPipeline(drawArea.GraphicsPipeline);
+		if (drawArea.BindGroup0.IsValid())
+		{
+			BindDescriptorSets(drawArea.BindGroup0, 0);
+		}
+		if (drawArea.BindGroup1.IsValid())
+		{
+			BindDescriptorSets(drawArea.BindGroup1, 1);
+		}
+
+		// Non-indexed: no hardware index buffer, the VS fetches indices
+		// itself through IndexBufferAddress (see Common/ClusterDraw.glsl).
+		DrawStreamPushConstants pushConstants;
+		pushConstants.VertexBufferAddress = drawArea.VertexBufferAddress;
+		pushConstants.InstanceBufferAddress = drawArea.InstanceBufferAddress;
+		pushConstants.IndexBufferAddress = indexBufferAddress;
+		pushConstants.VisibleMeshletBufferAddress = visibleMeshletBufferAddress;
+		pushConstants.MeshletRangeBufferAddress = meshletRangeBufferAddress;
+		pushConstants.UseClusterDraw = 1u;
+		PushConstants(
+			m_BoundPipelineLayout,
+			VK_SHADER_STAGE_VERTEX_BIT,
+			AsBytes(pushConstants));
+
+		const GPUBuffer* buffer = ResourceManager::GetBuffer(args);
+		CORE_ASSERT(buffer && byteOffset % sizeof(uint32_t) == 0
+			&& byteOffset + sizeof(DrawIndirectCommand) <= buffer->Size,
+			"Cluster draw range exceeds argument buffer");
+		DrawIndirect(args, byteOffset, 1, sizeof(DrawIndirectCommand));
 	}
 }

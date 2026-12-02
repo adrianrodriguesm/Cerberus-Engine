@@ -116,14 +116,23 @@ namespace cerberus
 			Handle<GPUBuffer> IndirectBufferArgs{};
 			Handle<GPUBuffer> CullCountBuffer{};
 			uint64_t MainViewByteBase = 0;
+			// VisibleMeshletRG is written by InstanceCull and DrawIndirectRG
+			// by BuildClusterDrawArgs when meshlet draws are active (design
+			// point C's cluster-instanced draw). UseClusterDraw mirrors
+			// whether that happened this frame; MeshletRangeBufferAddress is
+			// GeometryPool's meshlet range table address, 0 when it didn't.
+			RGBufferHandle VisibleMeshletRG{};
+			RGBufferHandle DrawIndirectRG{};
+			bool UseClusterDraw = false;
+			uint64_t MeshletRangeBufferAddress = 0;
 		};
 
-		// Computes Compact mode's meshlet-draw-capacity fallback, and -- when
+		// Computes Compact mode's meshlet-list capacity, and -- when
 		// useGPUCulling -- registers the CullClear/InstanceCull/
-		// InstanceCullReadback compute passes that produce this frame's
-		// GPU-culled args/count buffers. Mutates m_MeshletDrawCapacitySupported,
-		// m_LastFrameCullViews, m_FrozenMainCullView, m_CullStatsCache and
-		// m_CullStatsViewCount, same as the inline code this replaces did.
+		// BuildClusterDrawArgs/InstanceCullReadback compute passes that
+		// produce this frame's GPU-culled args/count/cluster-draw buffers.
+		// Mutates m_LastFrameCullViews, m_FrozenMainCullView, m_CullStatsCache
+		// and m_CullStatsViewCount, same as the inline code this replaces did.
 		CullingSubmissionPlan PrepareCullingAndSubmission(
 			uint32_t frameIndex, bool useGPUCulling, bool hasShadowCastingLight, uint32_t instanceCount,
 			uint64_t instanceBufferAddress, const std::array<RasterDrawRange, RasterBucketCount>& drawRanges);
@@ -151,6 +160,18 @@ namespace cerberus
 			uint32_t ArgsPerView = 0;
 			uint32_t MeshletCountViewOffset = 0;
 			uint64_t MainViewByteBase = 0;
+
+			// Cluster-instanced draw (design point C) -- see
+			// CullingSubmissionPlan's identical fields. DrawIndirectBuffer/
+			// DrawIndirectRG hold one DrawIndirectCommand per (view, bucket);
+			// IndexBufferAddress is GeometryPool's (global, frame-independent),
+			// VisibleMeshletBufferAddress this frame's list.
+			bool UseClusterDraw = false;
+			Handle<GPUBuffer> DrawIndirectBuffer{};
+			RGBufferHandle DrawIndirectRG{};
+			uint64_t IndexBufferAddress = 0;
+			uint64_t VisibleMeshletBufferAddress = 0;
+			uint64_t MeshletRangeBufferAddress = 0;
 		};
 
 		void AddPreDepthPass(
@@ -343,12 +364,11 @@ namespace cerberus
 		// statistically indistinguishable, so Compact's real draw-count
 		// reduction is the better default.
 		bool m_UseCompactMode = true;
-		// Only read in Compact mode; off expands each visible instance into
-		// one whole-instance indirect command instead of one per meshlet.
-		// Defaults off: culling is still per-instance, so per-meshlet draws
-		// add indirect-command overhead with no culling benefit yet.
+		// Only read in Compact mode; off draws one whole-instance indirect
+		// command per visible instance. On, switches to the cluster-
+		// instanced draw: one non-indexed DrawIndirect per (view, bucket),
+		// each instance a visible meshlet (design point C).
 		bool m_UseMeshletDraws = false;
-		bool m_MeshletDrawCapacitySupported = true;
 		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
 		// returned, [view * RasterBucketCount + bucket] -- cached here so
 		// OnImGuiRender() can display them without re-reading GPU memory
