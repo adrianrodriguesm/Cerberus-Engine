@@ -21,20 +21,4 @@ layout(buffer_reference, std430, buffer_reference_align = 4) buffer IndirectDraw
     IndirectDrawCommand Values[];
 };
 
-// Mirrors cerberus::DrawIndirectCommand (Renderer/Draw/DrawStreamBuilder.h)
-// exactly -- the non-indexed counterpart of IndirectDrawCommand above, for
-// vkCmdDrawIndirect.
-struct DrawIndirectCommand
-{
-    uint VertexCount;
-    uint InstanceCount;
-    uint FirstVertex;
-    uint FirstInstance;
-};
-
-layout(buffer_reference, std430, buffer_reference_align = 4) buffer DrawIndirectCommandBuffer
-{
-    DrawIndirectCommand Values[];
-};
-
 #endif // CERBERUS_COMMON_INDIRECT_DRAW_COMMAND_GLSL

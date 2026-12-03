@@ -10,18 +10,6 @@ namespace cerberus
 		const ForwardPassResources& resources,
 		const ForwardPassParameters& parameters)
 	{
-		if (parameters.UseClusterDraw)
-		{
-			DrawArea clusterDrawArea;
-			clusterDrawArea.GraphicsPipeline = resources.Pipeline;
-			clusterDrawArea.BindGroup0 = resources.BindGroup;
-			clusterDrawArea.VertexBufferAddress = parameters.VertexBufferAddress;
-			clusterDrawArea.InstanceBufferAddress = parameters.InstanceBufferAddress;
-			commandList.ExecuteClusterDraw(clusterDrawArea, parameters.ClusterDrawArgs, parameters.ClusterDrawByteOffset,
-				parameters.IndexBufferAddress, parameters.VisibleMeshletBufferAddress, parameters.MeshletRangeBufferAddress);
-			return;
-		}
-
 		if ((parameters.UseIndirect ? parameters.IndirectDrawCount : parameters.DrawCount) == 0)
 		{
 			return;

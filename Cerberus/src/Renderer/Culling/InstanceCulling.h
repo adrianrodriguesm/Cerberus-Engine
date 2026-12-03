@@ -61,17 +61,6 @@ namespace cerberus
 	};
 	static_assert(sizeof(CullView) == 176, "CullView must match Common/CullView.glsl's std430 layout");
 
-	// One visible meshlet: which instance it belongs to and which of that
-	// instance's meshlets (indexes into GeometryPool's MeshletRange table via
-	// GPUInstanceData::MeshletOffset). Mirrors Common/MeshletData.glsl's
-	// VisibleMeshlet exactly.
-	struct VisibleMeshlet
-	{
-		uint32_t InstanceIndex = 0;
-		uint32_t MeshletIndex = 0;
-	};
-	static_assert(sizeof(VisibleMeshlet) == 8, "VisibleMeshlet must match Common/MeshletData.glsl's std430 layout");
-
 	// Gribb-Hartmann extraction of the 6 frustum half-space planes from a
 	// combined view-projection matrix, normalized so each plane's xyz is a
 	// unit normal pointing into the frustum: dot(plane.xyz, point) + plane.w
@@ -129,49 +118,6 @@ namespace cerberus
 		// countOffset needs. Pass the active view count to select the meshlet draw region.
 		static uint64_t GetCountByteOffset(uint32_t view, uint32_t bucket, uint32_t meshletViewCount = 0);
 
-		// Ensures this frame-in-flight's visible-meshlet list holds
-		// viewCount * meshletsPerView VisibleMeshlet slots, recreating it
-		// only when it grows -- same pattern as EnsureArgsCapacity. Written
-		// by Dispatch() in Compact mode; not read by any draw yet.
-		void EnsureVisibleMeshletCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t meshletsPerView);
-
-		Handle<GPUBuffer> GetVisibleMeshletBuffer(uint32_t frameIndex) const { return m_VisibleMeshletBuffers[frameIndex]; }
-
-		// Device address of GetVisibleMeshletBuffer(frameIndex), for the
-		// cluster-instanced draw's VS push constants. 0 if not yet allocated
-		// (EnsureVisibleMeshletCapacity not called this frame-in-flight).
-		uint64_t GetVisibleMeshletBufferAddress(uint32_t frameIndex) const;
-
-		// Byte offset of one view's region within GetVisibleMeshletBuffer(frameIndex).
-		static uint64_t GetVisibleMeshletByteOffset(uint32_t view, uint32_t meshletsPerView);
-
-		// Ensures this frame-in-flight's cluster-draw buffer holds
-		// viewCount * RasterBucketCount DrawIndirectCommand slots, one fixed
-		// slot per (view, bucket) regardless of scene size. Written by
-		// BuildClusterDrawArgs(); not read by any draw yet.
-		void EnsureDrawIndirectCapacity(uint32_t frameIndex, uint32_t viewCount);
-
-		Handle<GPUBuffer> GetDrawIndirectBuffer(uint32_t frameIndex) const { return m_DrawIndirectBuffers[frameIndex]; }
-
-		// Byte offset of one (view, bucket) pair's DrawIndirectCommand within
-		// GetDrawIndirectBuffer(frameIndex).
-		static uint64_t GetDrawIndirectByteOffset(uint32_t view, uint32_t bucket);
-
-		// Records the BuildClusterDrawArgs dispatch: one thread per (view,
-		// bucket), materializing GetDrawIndirectBuffer(frameIndex)'s single
-		// DrawIndirectCommand for that region from the meshlet count
-		// Dispatch() left in GetCountBuffer(frameIndex)'s third region.
-		// meshletsPerView and bucketRanges must be the same values Dispatch()
-		// was called with this frame. Call from inside an AddComputePass
-		// execute callback, after a pass that read/wrote the Count buffer and
-		// before anything reads the cluster-draw buffer.
-		void BuildClusterDrawArgs(
-			ComputeCommandList& compute,
-			uint32_t frameIndex,
-			uint32_t viewCount,
-			uint32_t meshletsPerView,
-			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges) const;
-
 		// Zeroes this frame-in-flight's Count buffer. Both compaction modes
 		// need a clean counter every frame (Compact allocates slots from it;
 		// ZeroInstance only uses it for stats, see Dispatch()) -- call from a
@@ -187,13 +133,10 @@ namespace cerberus
 		// from GetCountBuffer(frameIndex) within their bucket's
 		// [bucketRanges[b].FirstInstance, +Count) region. Either way,
 		// GetCountBuffer(frameIndex) ends the dispatch holding each (view,
-		// bucket)'s visible-instance count. useMeshletDraws appends each
-		// visible instance's meshlets into GetVisibleMeshletBuffer(frameIndex)
-		// instead (design point C's cluster-instanced draw), using the same
-		// bucketRanges capacity. Call from inside an AddComputePass execute
-		// callback, after the pass has declared WriteBuffer on the args
-		// buffer, ReadWriteBuffer on the Count buffer, and (when
-		// useMeshletDraws) WriteBuffer on the visible-meshlet buffer.
+		// bucket)'s visible-instance count. A nonzero meshlet range address expands
+		// visible instances into draws using ranges sized for meshlets. Call from inside an AddComputePass
+		// execute callback, after the pass has declared WriteBuffer on the
+		// args buffer and ReadWriteBuffer on the Count buffer.
 		void Dispatch(
 			ComputeCommandList& compute,
 			uint32_t frameIndex,
@@ -203,7 +146,7 @@ namespace cerberus
 			CullCompactionMode compactionMode,
 			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
 			uint32_t argsPerView,
-			bool useMeshletDraws) const;
+			uint64_t meshletRangeBufferAddress) const;
 
 		// Copies this frame-in-flight's Count buffer into its host-visible
 		// readback buffer. Call from a "InstanceCullReadback" compute pass's
@@ -229,7 +172,6 @@ namespace cerberus
 		static constexpr uint32_t FrameCount = 3;
 
 		Handle<ComputePipeline> m_Pipeline;
-		Handle<ComputePipeline> m_BuildClusterDrawArgsPipeline;
 		std::array<Handle<GPUBuffer>, FrameCount> m_CullViewBuffers;
 		std::array<uint32_t, FrameCount> m_CullViewCapacity{};
 		std::array<Handle<GPUBuffer>, FrameCount> m_ArgsBuffers;
@@ -238,10 +180,6 @@ namespace cerberus
 		std::array<Handle<GPUBuffer>, FrameCount> m_ReadbackBuffers;
 		mutable std::array<uint32_t, FrameCount> m_ReadbackViewCounts{};
 		std::array<uint32_t, FrameCount> m_CountCapacity{}; // viewCount, not slot count
-		std::array<Handle<GPUBuffer>, FrameCount> m_VisibleMeshletBuffers;
-		std::array<uint32_t, FrameCount> m_VisibleMeshletCapacity{}; // viewCount * meshletsPerView
-		std::array<Handle<GPUBuffer>, FrameCount> m_DrawIndirectBuffers;
-		std::array<uint32_t, FrameCount> m_DrawIndirectCapacity{}; // viewCount
 		// Scratch buffer ReadVisibleCounts() reads the mapped readback memory
 		// into and returns a view of -- reused across calls instead of
 		// allocating every call, mutable since the span it returns is logically

@@ -15,11 +15,11 @@ namespace cerberus
 	namespace
 	{
 		// Offset of Shadow.vert's LightViewProjection push-constant member.
-		// ExecuteDrawStream/ExecuteClusterDraw push the shared
-		// DrawStreamPushConstants block (48 bytes, see GraphicsCommandList.cpp)
-		// at offset 0; that already ends on an 8-byte boundary, so mat4's
-		// alignment needs no further gap.
-		constexpr uint32_t LightViewProjectionOffset = 48;
+		// ExecuteDrawStream pushes the shared DrawStreamPushConstants block
+		// (16 bytes: two buffer_reference handles, see GraphicsCommandList.cpp)
+		// at offset 0; that is already a 16-byte boundary, so mat4's alignment
+		// needs no further gap -- see docs/tasks/done/T4-instances-indirect.md.
+		constexpr uint32_t LightViewProjectionOffset = 16;
 	}
 
 	std::array<ShadowCascadeData, ShadowCascadeCount> ComputeShadowCascades(
@@ -156,33 +156,20 @@ namespace cerberus
 		const ShadowPassParameters& parameters,
 		const ShadowCascadeData& cascade)
 	{
+		if ((parameters.UseIndirect ? parameters.IndirectDrawCount : parameters.DrawCount) == 0)
+		{
+			return;
+		}
+
 		// Bind explicitly (rather than relying on ExecuteDrawStream/
-		// ExecuteDrawIndirect/ExecuteClusterDraw's internal bind) so the
-		// cascade's light matrix can be pushed once, before the shared
-		// VertexBufferAddress/InstanceBufferAddress push each of those does
-		// internally.
+		// ExecuteDrawIndirect's internal bind) so the cascade's light matrix
+		// can be pushed once, before the shared VertexBufferAddress/
+		// InstanceBufferAddress push each of those does internally.
 		commandList.BindGraphicsPipeline(resources.Pipeline);
 		commandList.PushConstants(
 			VK_SHADER_STAGE_VERTEX_BIT,
 			AsBytes(cascade.ViewProjection),
 			LightViewProjectionOffset);
-
-		if (parameters.UseClusterDraw)
-		{
-			DrawArea clusterDrawArea;
-			clusterDrawArea.GraphicsPipeline = resources.Pipeline;
-			clusterDrawArea.BindGroup0 = resources.BindGroup;
-			clusterDrawArea.VertexBufferAddress = parameters.VertexBufferAddress;
-			clusterDrawArea.InstanceBufferAddress = parameters.InstanceBufferAddress;
-			commandList.ExecuteClusterDraw(clusterDrawArea, parameters.ClusterDrawArgs, parameters.ClusterDrawByteOffset,
-				parameters.IndexBufferAddress, parameters.VisibleMeshletBufferAddress, parameters.MeshletRangeBufferAddress);
-			return;
-		}
-
-		if ((parameters.UseIndirect ? parameters.IndirectDrawCount : parameters.DrawCount) == 0)
-		{
-			return;
-		}
 
 		DrawArea drawArea;
 		drawArea.GraphicsPipeline = resources.Pipeline;

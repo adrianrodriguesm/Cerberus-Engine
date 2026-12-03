@@ -41,15 +41,6 @@ namespace cerberus
 		bool UseIndirectCount = false;
 		Handle<GPUBuffer> IndirectCount;
 		uint64_t IndirectCountByteOffset = 0;
-
-		// Cluster-instanced draw (design point C) -- see PreDepthPassParameters'
-		// identical fields and GraphicsCommandList::ExecuteClusterDraw.
-		bool UseClusterDraw = false;
-		Handle<GPUBuffer> ClusterDrawArgs;
-		uint64_t ClusterDrawByteOffset = 0;
-		uint64_t IndexBufferAddress = 0;
-		uint64_t VisibleMeshletBufferAddress = 0;
-		uint64_t MeshletRangeBufferAddress = 0;
 	};
 
 	void RenderForwardPass(

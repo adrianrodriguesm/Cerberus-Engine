@@ -47,16 +47,10 @@ layout(push_constant) uniform u_Cull
     // the C++ struct's leading uint64 members force 8-byte alignment,
     // rounding its size up to 80 regardless; spelled out explicitly here too.
     uint _Padding;
+    // Zero disables meshlet submission. The address is populated only in Compact mode.
+    MeshletRangeBuffer MeshletRanges;
     uint ArgsPerView;
-    // Set only in Compact mode. The VS cluster path (Common/ClusterDraw.glsl)
-    // reads GeometryPool's meshlet range table directly through its own push
-    // constants, so this compute shader only needs to know whether meshlet
-    // draws are active, not the table's address.
     uint UseMeshletDraws;
-    // Flat {instance, meshlet} list, same bucketBase/drawSlot layout as
-    // OutArgs below. Populated whenever UseMeshletDraws is set; read by the
-    // cluster-instanced draw through BuildClusterDrawArgs's DrawIndirectCommand.
-    VisibleMeshletBuffer VisibleMeshlets;
 } Cull;
 
 void main()
@@ -70,10 +64,11 @@ void main()
     CullView view = Cull.Views.Values[viewIndex];
     bool culled = IsSphereOutsideFrustum(instance.WorldBoundingSphere, view);
 
-    // GPUInstanceData carries its own bucket (RenderScene::BuildInstanceBuffer)
-    // instead of a range search over BucketFirstInstance/BucketCount (those
-    // two arrays are still here for Compact mode's write-slot math below,
-    // which has no per-instance equivalent).
+    // docs/tasks/T7-meshlets.md Step 2: GPUInstanceData now carries its own
+    // bucket (RenderScene::BuildInstanceBuffer), replacing the range search
+    // over BucketFirstInstance/BucketCount this used to need (those two
+    // arrays are still here for Compact mode's write-slot math below, which
+    // has no per-instance equivalent).
     uint bucket = instance.BucketIndex;
 
     IndirectDrawCommand command;
@@ -100,19 +95,20 @@ void main()
             uint bucketBase = viewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[bucket];
             if (Cull.UseMeshletDraws != 0u)
             {
-                // One atomicAdd per instance reserves this instance's whole
-                // contiguous range in the visible-meshlet list (design point
-                // C) -- no per-meshlet atomics. No live instance with real
-                // geometry has MeshletCount == 0 (meshopt_buildMeshlets
-                // always returns at least one meshlet for a non-empty
-                // submesh), so no fallback entry is needed for that case.
-                uint drawSlot = atomicAdd(Cull.OutCounts.Values[2u * countersPerRegion + viewBucket], instance.MeshletCount);
+                // Keep the original instance ID in FirstInstance. Only the
+                // index range changes when expanding this instance into draws.
+                uint drawCount = max(instance.MeshletCount, 1u);
+                uint drawSlot = atomicAdd(Cull.OutCounts.Values[2u * countersPerRegion + viewBucket], drawCount);
+                if (instance.MeshletCount == 0u)
+                {
+                    Cull.OutArgs.Values[bucketBase + drawSlot] = command;
+                }
                 for (uint meshlet = 0u; meshlet < instance.MeshletCount; ++meshlet)
                 {
-                    VisibleMeshlet visible;
-                    visible.InstanceIndex = instanceIndex;
-                    visible.MeshletIndex = meshlet;
-                    Cull.VisibleMeshlets.Values[bucketBase + drawSlot + meshlet] = visible;
+                    MeshletRange range = Cull.MeshletRanges.Values[instance.MeshletOffset + meshlet];
+                    command.FirstIndex = instance.FirstIndex + range.FirstIndex;
+                    command.IndexCount = range.TriangleCount * 3u;
+                    Cull.OutArgs.Values[bucketBase + drawSlot + meshlet] = command;
                 }
             }
             else

@@ -2,9 +2,6 @@
 
 #include "../Common/VertexPulling.glsl"
 #include "../Common/InstanceData.glsl"
-#include "../Common/MeshletData.glsl"
-#include "../Common/IndexBuffer.glsl"
-#include "../Common/ClusterDraw.glsl"
 
 layout(std140, set = 0, binding = 0) uniform CameraData
 {
@@ -16,18 +13,11 @@ layout(std140, set = 0, binding = 0) uniform CameraData
 
 // Same shape as PreDepth.vert's/Shadow.vert's -- see DrawStreamPushConstants
 // in GraphicsCommandList.cpp. WorldTransform/MaterialIndex now live in
-// GPUInstanceData, read through Instances via gl_InstanceIndex. The cluster
-// fields are only valid when UseClusterDraw is set (design point C's
-// cluster-instanced draw); every other draw mode pushes them zeroed.
+// GPUInstanceData, read through Instances via gl_InstanceIndex.
 layout(push_constant) uniform u_Renderer
 {
     VertexFloatBuffer VertexBuffer;
     InstanceDataBuffer Instances;
-    IndexUIntBuffer IndexBuffer;
-    VisibleMeshletBuffer VisibleMeshlets;
-    MeshletRangeBuffer MeshletRanges;
-    uint UseClusterDraw;
-    uint _Padding;
 } Draw;
 
 layout(location = 0) out vec3 v_WorldPosition;
@@ -52,30 +42,8 @@ invariant gl_Position;
 
 void main()
 {
-    GPUInstanceData inst;
-    SurfaceVertex vertex;
-    if (Draw.UseClusterDraw != 0u)
-    {
-        bool discarded;
-        LoadClusterVertex(Draw.VisibleMeshlets, Draw.Instances, Draw.MeshletRanges, Draw.IndexBuffer, Draw.VertexBuffer, inst, vertex, discarded);
-        if (discarded)
-        {
-            gl_Position = CLUSTER_DISCARD_POSITION;
-            v_WorldPosition = vec3(0.0);
-            v_WorldNormal = vec3(0.0);
-            v_WorldTangent = vec3(0.0);
-            v_WorldBinormal = vec3(0.0);
-            v_TexCoord = vec2(0.0);
-            v_MaterialIndex = inst.MaterialIndex;
-            v_VertexIndex = uint(gl_VertexIndex);
-            return;
-        }
-    }
-    else
-    {
-        inst = Draw.Instances.Values[gl_InstanceIndex];
-        vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
-    }
+    GPUInstanceData inst = Draw.Instances.Values[gl_InstanceIndex];
+    SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
 
     vec4 worldPosition = inst.WorldTransform * vec4(vertex.Position, 1.0);
     mat3 normalMatrix = mat3(inst.NormalTransform);

@@ -3,10 +3,6 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// Meshlet triangle cap from the meshlet build step; must match
-// Asset/MeshletBuilder.cpp's MaxMeshletTriangles exactly.
-const uint MAX_MESHLET_TRIANGLES = 124u;
-
 // docs/tasks/T7-meshlets.md Step 2. Mirrors cerberus::GPUMeshlet
 // (Asset/MeshletData.h) exactly -- one entry per meshlet, in the owning
 // submesh's local space (see GPUMeshlet's own comment). No ConeApex: Step 3's
@@ -36,20 +32,6 @@ struct MeshletRange
 layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer MeshletRangeBuffer
 {
     MeshletRange Values[];
-};
-
-// Mirrors cerberus::VisibleMeshlet (Renderer/Culling/InstanceCulling.h)
-// exactly -- one visible meshlet, naming the instance it belongs to and
-// which of that instance's meshlets.
-struct VisibleMeshlet
-{
-    uint InstanceIndex;
-    uint MeshletIndex;
-};
-
-layout(buffer_reference, std430, buffer_reference_align = 4) buffer VisibleMeshletBuffer
-{
-    VisibleMeshlet Values[];
 };
 
 #endif // CERBERUS_COMMON_MESHLET_DATA_GLSL
