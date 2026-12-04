@@ -22,6 +22,7 @@ namespace cerberus
 		drawArea.DrawOffset = parameters.StreamOffset;
 		drawArea.VertexBufferAddress = parameters.VertexBufferAddress;
 		drawArea.InstanceBufferAddress = parameters.InstanceBufferAddress;
+		drawArea.VisibleMeshletBufferAddress = parameters.VisibleMeshletBufferAddress;
 		drawArea.IndexBuffer = parameters.IndexBuffer;
 
 		if (parameters.UseIndirect)

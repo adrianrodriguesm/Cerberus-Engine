@@ -854,6 +854,7 @@ namespace cerberus
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
+							0, // VisibleMeshletBufferAddress -- Forward never uses Granularity: Meshlet (Hybrid-only)
 							indexBuffer, useIndirect, indirectArgs, range.Count,
 							uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset });
 				}
@@ -888,6 +889,7 @@ namespace cerberus
 							RenderShadowPass(graphics,
 								ShadowPassResources{ m_ShadowBucketPipelines[bucket], shadowBindings[bucket] },
 								ShadowPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
+									0, // VisibleMeshletBufferAddress -- Forward never uses Granularity: Meshlet (Hybrid-only)
 									indexBuffer, useIndirect, indirectArgs, range.Count,
 									uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset }, cascade);
 						}
@@ -937,6 +939,7 @@ namespace cerberus
 					RenderForwardPass(graphics,
 						ForwardPassResources{ m_ForwardBucketPipelines[bucket], m_GeometryBindGroup },
 						ForwardPassParameters{ drawStream, range.Count, vertexBufferAddress, instanceBufferAddress,
+							0, // VisibleMeshletBufferAddress -- Forward never uses Granularity: Meshlet (Hybrid-only)
 							indexBuffer, useIndirect, indirectArgs, range.Count,
 							uint64_t(range.FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset });
 				}

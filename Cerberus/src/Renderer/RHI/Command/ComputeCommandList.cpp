@@ -72,6 +72,18 @@ namespace cerberus
 		}
 	}
 
+	void ComputeCommandList::DispatchIndirect(Handle<GPUBuffer> args, uint64_t byteOffset)
+	{
+		CORE_ASSERT(m_BoundPipelineLayout != VK_NULL_HANDLE, "Bind a compute pipeline before dispatch");
+		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(args);
+		CORE_ASSERT(gpuBuffer, "DispatchIndirect received an invalid buffer handle");
+		vkCmdDispatchIndirect(GetNative(), gpuBuffer->Buffer, byteOffset);
+		if (RendererFrameStatistics* statistics = GetStatistics())
+		{
+			++statistics->ComputeDispatchCount;
+		}
+	}
+
 	void ComputeCommandList::FillBuffer(Handle<GPUBuffer> buffer, VkDeviceSize offset, VkDeviceSize size, uint32_t value)
 	{
 		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(buffer);

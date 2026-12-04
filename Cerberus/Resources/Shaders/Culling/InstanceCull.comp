@@ -6,6 +6,7 @@
 #include "../Common/CullView.glsl"
 #include "../Common/IndirectDrawCommand.glsl"
 #include "../Common/MeshletData.glsl"
+#include "../Common/DispatchIndirectCommand.glsl"
 
 // One instance per invocation.x, one view per invocation.y -- see
 // docs/tasks/done/T6-gpu-instance-culling.md steps 2-3.
@@ -47,10 +48,16 @@ layout(push_constant) uniform u_Cull
     // the C++ struct's leading uint64 members force 8-byte alignment,
     // rounding its size up to 80 regardless; spelled out explicitly here too.
     uint _Padding;
-    // Zero disables meshlet submission. The address is populated only in Compact mode.
-    MeshletRangeBuffer MeshletRanges;
+    // Populated only when UseMeshletGranularity is set: visible instances
+    // append MeshletWorkItem chunks here instead of writing OutArgs directly.
+    MeshletWorkItemBuffer WorkItems;
+    DispatchIndirectCommandBuffer DispatchArgs;
     uint ArgsPerView;
-    uint UseMeshletDraws;
+    uint MaxChunksPerView;
+    uint UseMeshletGranularity;
+    // Matches InstanceCullPushConstants::TailPadding -- same reasoning as
+    // _Padding above, at the other end of the block.
+    uint _TailPadding;
 } Cull;
 
 void main()
@@ -64,11 +71,8 @@ void main()
     CullView view = Cull.Views.Values[viewIndex];
     bool culled = IsSphereOutsideFrustum(instance.WorldBoundingSphere, view);
 
-    // docs/tasks/T7-meshlets.md Step 2: GPUInstanceData now carries its own
-    // bucket (RenderScene::BuildInstanceBuffer), replacing the range search
-    // over BucketFirstInstance/BucketCount this used to need (those two
-    // arrays are still here for Compact mode's write-slot math below, which
-    // has no per-instance equivalent).
+    // BucketFirstInstance/BucketCount stay for Compact mode's write-slot
+    // math below, which has no per-instance equivalent.
     uint bucket = instance.BucketIndex;
 
     IndirectDrawCommand command;
@@ -92,27 +96,28 @@ void main()
         atomicAdd(Cull.OutCounts.Values[countersPerRegion + viewBucket], instance.IndexCount / 3u);
         if (Cull.CompactMode != 0u)
         {
-            uint bucketBase = viewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[bucket];
-            if (Cull.UseMeshletDraws != 0u)
+            if (Cull.UseMeshletGranularity != 0u)
             {
-                // Keep the original instance ID in FirstInstance. Only the
-                // index range changes when expanding this instance into draws.
-                uint drawCount = max(instance.MeshletCount, 1u);
-                uint drawSlot = atomicAdd(Cull.OutCounts.Values[2u * countersPerRegion + viewBucket], drawCount);
-                if (instance.MeshletCount == 0u)
+                // A submesh without meshlet data still gets exactly one
+                // chunk (MeshletCull falls back to the whole-instance draw
+                // for it, see that shader) -- same max(1, ...) convention
+                // RenderScene::BuildDrawStream's MeshletDrawCapacity uses.
+                uint meshletCount = max(instance.MeshletCount, 1u);
+                uint chunkCount = (meshletCount + 63u) / 64u;
+                uint chunkBase = atomicAdd(Cull.DispatchArgs.Values[viewIndex].x, chunkCount);
+                for (uint chunk = 0u; chunk < chunkCount; ++chunk)
                 {
-                    Cull.OutArgs.Values[bucketBase + drawSlot] = command;
-                }
-                for (uint meshlet = 0u; meshlet < instance.MeshletCount; ++meshlet)
-                {
-                    MeshletRange range = Cull.MeshletRanges.Values[instance.MeshletOffset + meshlet];
-                    command.FirstIndex = instance.FirstIndex + range.FirstIndex;
-                    command.IndexCount = range.TriangleCount * 3u;
-                    Cull.OutArgs.Values[bucketBase + drawSlot + meshlet] = command;
+                    uint firstMeshlet = chunk * 64u;
+                    MeshletWorkItem item;
+                    item.InstanceIndex = instanceIndex;
+                    item.FirstMeshlet = firstMeshlet;
+                    item.MeshletCount = min(64u, meshletCount - firstMeshlet);
+                    Cull.WorkItems.Values[viewIndex * Cull.MaxChunksPerView + chunkBase + chunk] = item;
                 }
             }
             else
             {
+                uint bucketBase = viewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[bucket];
                 Cull.OutArgs.Values[bucketBase + slot] = command;
             }
         }

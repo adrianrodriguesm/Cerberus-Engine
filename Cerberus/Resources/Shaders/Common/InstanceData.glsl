@@ -15,13 +15,15 @@ struct GPUInstanceData
     uint VertexOffset; // global, from GeometryPool
     uint FirstIndex;   // global
     uint IndexCount;
-    // docs/tasks/T7-meshlets.md Step 2. MeshletOffset/MeshletCount: global,
-    // from GeometryPool; unused until Step 3 has a GPU consumer.
-    // BucketIndex: this instance's raster bucket -- see InstanceCull.comp.
+    // MeshletOffset/MeshletCount: global, from GeometryPool. BucketIndex:
+    // this instance's raster bucket -- see InstanceCull.comp. DisableConeCulling:
+    // set on the CPU (RenderScene::BuildInstanceBuffer) when this instance's
+    // scale is non-uniform enough that a cone transformed by NormalTransform
+    // stops being a conservative backface test -- see MeshletCull.comp.
     uint MeshletOffset;
     uint MeshletCount;
     uint BucketIndex;
-    uint Reserved;
+    uint DisableConeCulling;
 };
 
 layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer InstanceDataBuffer

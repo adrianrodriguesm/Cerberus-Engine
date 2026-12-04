@@ -1,6 +1,6 @@
 # T13 — GPU instancing redesign: before/after
 
-Methodology: `--benchmark <scene> <out.csv>` (optionally `--gpu-instancing` to force `HybridDeferredSceneRenderer::SetGPUInstancing(true)` for the run), Hybrid renderer, GPU Culling on, Compact compaction (the only mode draw-level instancing applies to — see `docs/tasks/T13-gpu-instancing.md`'s problem statement). Debug build, Immediate present, NVIDIA GeForce RTX 3080, Vulkan 1.4.341. 1 run per scene/mode, per the task doc's own Step 0 allowance ("1 run is enough as a baseline") — not a substitute for Step 5's final 3-run measurement.
+Methodology: `--benchmark <scene> <out.csv>` (optionally `--gpu-instancing` to force `HybridDeferredSceneRenderer::SetGPUInstancing(true)` for the run), Hybrid renderer, GPU Culling on, Compact compaction (the only mode draw-level instancing applies to — see `docs/tasks/done/T13-gpu-instancing.md`'s problem statement). Debug build, Immediate present, NVIDIA GeForce RTX 3080, Vulkan 1.4.341. 1 run per scene/mode, per the task doc's own Step 0 allowance ("1 run is enough as a baseline") — not a substitute for Step 5's final 3-run measurement.
 
 ## Before (2026-12-01)
 
@@ -30,6 +30,8 @@ No Vulkan validation errors in either run. The `Emit Instanced Draws` compute pa
 
 Not yet measured. `tools/gpu-stress`'s `GPUStressTest_Medium` preset (10,000 instances, 4 reused meshes — the "many copies" case this feature targets) and a new minimal `T13FourCube.cscene` (4 cube instances, `Resources/Scenes/T13FourCube.cscene` + `.benchmark.yaml`, 3 cameras: "2 of 4", "4 of 4", "0 of 4") are ready to run with the same `--benchmark`/`--gpu-instancing` flags, but running them is being left to Adrian (see CLAUDE.md §10 — the user performs runtime validation and profiling) rather than run headlessly from here. **This is the one case expected to show a real improvement** (many instances sharing `(MeshSource, Submesh, Material)`), so these numbers matter for judging whether ON is worth keeping at all — fill this in once run.
 
-## After
+## After (closed 2026-12-03, not measured)
 
-*(empty until Step 6 — per-meshlet commands vs. the cluster-instanced draw, Adrian)*
+Step 6 was cancelled. The non-indexed cluster-instanced draw (T13 design point C) was observed slower than the indexed paths on Bistro by Adrian, but **no numbers were recorded**, and it was reverted (`docs/tasks/done/T13-gpu-instancing.md`, Recovery). No before/after table exists for it.
+
+Future submission measurements belong in `docs/benchmarks/meshlet-culling.md` (T7 Step 6): Instance vs Meshlet granularity, both indexed, with the T6 per-instance path as the baseline.

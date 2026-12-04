@@ -19,6 +19,21 @@ layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Me
     GPUMeshletBounds Values[];
 };
 
+// Transforms a meshlet's local-space bounding sphere to world space for
+// frustum testing. Radius is scaled by the longest transformed basis vector
+// (conservative under non-uniform scale), same formula as the per-instance
+// WorldBoundingSphere (RenderScene::BuildInstanceBuffer).
+vec4 TransformMeshletSphereToWorld(vec4 localSphere, mat4 worldTransform)
+{
+    vec3 worldCenter = (worldTransform * vec4(localSphere.xyz, 1.0)).xyz;
+    mat3 linearPart = mat3(worldTransform);
+    float maxAxisScale = sqrt(max(max(
+        dot(linearPart[0], linearPart[0]),
+        dot(linearPart[1], linearPart[1])),
+        dot(linearPart[2], linearPart[2])));
+    return vec4(worldCenter, localSphere.w * maxAxisScale);
+}
+
 // Mirrors cerberus::MeshletRange (Asset/MeshletData.h) exactly -- a separate
 // parallel table from GPUMeshlet/MeshletBoundsBuffer above (see that struct's
 // comment for why), same indexing (MeshletRanges.Values[i] describes the same
@@ -32,6 +47,35 @@ struct MeshletRange
 layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer MeshletRangeBuffer
 {
     MeshletRange Values[];
+};
+
+// Mirrors cerberus::VisibleMeshlet (Renderer/Culling/InstanceCulling.h)
+// exactly -- one visible meshlet, naming the instance it belongs to and
+// which of that instance's meshlets.
+struct VisibleMeshlet
+{
+    uint InstanceIndex;
+    uint MeshletIndex;
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer VisibleMeshletBuffer
+{
+    VisibleMeshlet Values[];
+};
+
+// Up to 64 meshlets of one visible instance, appended by InstanceCull.comp
+// and consumed by MeshletCull.comp (one workgroup per chunk, one thread per
+// meshlet).
+struct MeshletWorkItem
+{
+    uint InstanceIndex;
+    uint FirstMeshlet;
+    uint MeshletCount; // <= 64
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer MeshletWorkItemBuffer
+{
+    MeshletWorkItem Values[];
 };
 
 #endif // CERBERUS_COMMON_MESHLET_DATA_GLSL

@@ -40,6 +40,10 @@ namespace cerberus
 		// with this flag instead of relying solely on ComputeShadowCascades'
 		// nearPlaneOffset push-back.
 		CullView_SkipNearPlane = 1u << 0,
+		// Orthographic (shadow cascade) view: the meshlet cone test uses a
+		// fixed view direction (ConeTestReference) instead of a camera
+		// position, since parallel rays have no single origin.
+		CullView_Orthographic = 1u << 1,
 	};
 
 	// One frustum (main camera or one shadow cascade) the instance-cull compute
@@ -52,6 +56,10 @@ namespace cerberus
 	{
 		glm::mat4 ViewProjection = glm::mat4(1.0f);
 		glm::vec4 FrustumPlanes[6]{};
+		// xyz: camera position (perspective) or a fixed unit view direction
+		// (orthographic, CullView_Orthographic) -- see Common/CullView.glsl's
+		// ConeTestReference comment.
+		glm::vec4 ConeTestReference{};
 		uint32_t Flags = CullView_None;
 		// std430 pads an array of this struct to a 16-byte stride (mat4/vec4
 		// members force 16-byte base alignment) whether or not this is
@@ -59,7 +67,41 @@ namespace cerberus
 		// exactly instead of relying on incidental compiler packing.
 		uint32_t Padding[3]{};
 	};
-	static_assert(sizeof(CullView) == 176, "CullView must match Common/CullView.glsl's std430 layout");
+	static_assert(sizeof(CullView) == 192, "CullView must match Common/CullView.glsl's std430 layout");
+
+	// One visible meshlet: which instance it belongs to and which of that
+	// instance's meshlets (indexes into GeometryPool's MeshletRange table via
+	// GPUInstanceData::MeshletOffset). Mirrors Common/MeshletData.glsl's
+	// VisibleMeshlet exactly.
+	struct VisibleMeshlet
+	{
+		uint32_t InstanceIndex = 0;
+		uint32_t MeshletIndex = 0;
+	};
+	static_assert(sizeof(VisibleMeshlet) == 8, "VisibleMeshlet must match Common/MeshletData.glsl's std430 layout");
+
+	// One InstanceCull-emitted work item for MeshletCull: up to 64 meshlets of
+	// one visible instance. Mirrors Common/MeshletData.glsl's MeshletWorkItem
+	// exactly.
+	struct MeshletWorkItem
+	{
+		uint32_t InstanceIndex = 0;
+		uint32_t FirstMeshlet = 0;
+		uint32_t MeshletCount = 0;
+	};
+	static_assert(sizeof(MeshletWorkItem) == 12, "MeshletWorkItem must match Common/MeshletData.glsl's std430 layout");
+
+	// Mirrors VkDispatchIndirectCommand's layout exactly (same field order and
+	// widths), same reasoning as IndirectDrawCommand mirroring
+	// VkDrawIndexedIndirectCommand. Written by InstanceCull.comp, consumed by
+	// vkCmdDispatchIndirect (ComputeCommandList::DispatchIndirect).
+	struct DispatchIndirectCommand
+	{
+		uint32_t X = 0;
+		uint32_t Y = 0;
+		uint32_t Z = 0;
+	};
+	static_assert(sizeof(DispatchIndirectCommand) == 12, "DispatchIndirectCommand must match VkDispatchIndirectCommand's layout");
 
 	// Gribb-Hartmann extraction of the 6 frustum half-space planes from a
 	// combined view-projection matrix, normalized so each plane's xyz is a
@@ -67,15 +109,18 @@ namespace cerberus
 	// is that point's signed distance to the plane, and a sphere with
 	// (distance < -radius) is fully outside it. Order is Left, Right, Bottom,
 	// Top, Near, Far -- CullView_SkipNearPlane refers to index 4 in that order.
-	CullView BuildCullView(const glm::mat4& viewProjection, uint32_t flags = CullView_None);
+	// coneTestReference is the camera position for a perspective view, or a
+	// fixed unit view direction for an orthographic one (pass
+	// CullView_Orthographic in flags) -- see CullView::ConeTestReference.
+	CullView BuildCullView(const glm::mat4& viewProjection, const glm::vec3& coneTestReference, uint32_t flags = CullView_None);
 
-	// Owns the InstanceCull compute pipeline and this renderer's per-frame-in-
-	// flight CullView/output-args buffers, and records the culling dispatch --
-	// see docs/tasks/done/T6-gpu-instance-culling.md step 1-2. Data +
-	// functions with real state/lifetime (the pipeline, the GPU buffers), so a
-	// concrete class rather than free functions (CLAUDE.md section 3); no
-	// inheritance, reusable by any SceneRenderer even though only
-	// HybridDeferredSceneRenderer constructs one today.
+	// Owns the InstanceCull/MeshletCull compute pipelines and this renderer's
+	// per-frame-in-flight CullView/output-args buffers, and records the
+	// two-stage culling dispatch. Data + functions with real state/lifetime
+	// (the pipeline, the GPU buffers), so a concrete class rather than free
+	// functions (CLAUDE.md section 3); no inheritance, reusable by any
+	// SceneRenderer even though only HybridDeferredSceneRenderer constructs
+	// one today.
 	class InstanceCulling
 	{
 	public:
@@ -103,11 +148,10 @@ namespace cerberus
 		// on top, exactly like RenderScene's single-view CPU args buffer.
 		static uint64_t GetViewByteOffset(uint32_t view, uint32_t argsPerView);
 
-		// Ensures this frame-in-flight's Count buffer -- viewCount *
-		// RasterBucketCount uint32 visible-instance counters, immediately
-		// followed by another viewCount * RasterBucketCount uint32
-		// visible-triangle counters and meshlet draw counters.
-		// All three regions use [view * RasterBucketCount + bucket] indexing
+		// Ensures this frame-in-flight's Count buffer -- five back-to-back
+		// regions of viewCount * RasterBucketCount uint32 counters each:
+		// visible-instance, visible-triangle, meshlet-draw, meshlet-frustum-
+		// culled, meshlet-cone-culled. All five use [view * RasterBucketCount + bucket] indexing
 		// and are copied to the host-visible readback buffer. Call before
 		// ClearCounts()/Dispatch().
 		void EnsureCountCapacity(uint32_t frameIndex, uint32_t viewCount);
@@ -133,10 +177,14 @@ namespace cerberus
 		// from GetCountBuffer(frameIndex) within their bucket's
 		// [bucketRanges[b].FirstInstance, +Count) region. Either way,
 		// GetCountBuffer(frameIndex) ends the dispatch holding each (view,
-		// bucket)'s visible-instance count. A nonzero meshlet range address expands
-		// visible instances into draws using ranges sized for meshlets. Call from inside an AddComputePass
-		// execute callback, after the pass has declared WriteBuffer on the
-		// args buffer and ReadWriteBuffer on the Count buffer.
+		// bucket)'s visible-instance count. When useMeshletGranularity, visible
+		// instances append MeshletWorkItem chunks to GetWorkItemBuffer and
+		// bump GetDispatchArgsBuffer's per-view chunk count, instead of
+		// writing OutArgs directly -- the later MeshletCull dispatch (below)
+		// does that. Call from inside an
+		// AddComputePass execute callback, after the pass has declared
+		// WriteBuffer on the args/work-item/dispatch-args buffers and
+		// ReadWriteBuffer on the Count buffer.
 		void Dispatch(
 			ComputeCommandList& compute,
 			uint32_t frameIndex,
@@ -146,7 +194,75 @@ namespace cerberus
 			CullCompactionMode compactionMode,
 			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
 			uint32_t argsPerView,
-			uint64_t meshletRangeBufferAddress) const;
+			bool useMeshletGranularity,
+			uint32_t maxChunksPerView) const;
+
+		// Ensures this frame-in-flight's work-item buffer holds
+		// viewCount * maxChunksPerView MeshletWorkItem slots. Only sized when
+		// Granularity: Meshlet is active.
+		void EnsureWorkItemCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t maxChunksPerView);
+		Handle<GPUBuffer> GetWorkItemBuffer(uint32_t frameIndex) const { return m_WorkItemBuffers[frameIndex]; }
+		// Byte offset of one view's region within GetWorkItemBuffer(frameIndex).
+		static uint64_t GetWorkItemViewByteOffset(uint32_t view, uint32_t maxChunksPerView);
+
+		// Ensures this frame-in-flight's dispatch-args buffer holds
+		// viewCount DispatchIndirectCommand slots, one per view -- what
+		// MeshletCull's vkCmdDispatchIndirect reads (ComputeCommandList::
+		// DispatchIndirect).
+		void EnsureDispatchArgsCapacity(uint32_t frameIndex, uint32_t viewCount);
+		Handle<GPUBuffer> GetDispatchArgsBuffer(uint32_t frameIndex) const { return m_DispatchArgsBuffers[frameIndex]; }
+		static uint64_t GetDispatchArgsByteOffset(uint32_t view);
+
+		// Zeroes this frame-in-flight's dispatch-args buffer to { x = 0 (the
+		// chunk count InstanceCull's Dispatch atomically adds to), y = 1,
+		// z = 1 }, one small FillBuffer per field per view (viewCount is at
+		// most 1 + ShadowCascadeCount, so this is a handful of calls) --
+		// vkCmdFillBuffer can only write one repeated 4-byte value per call,
+		// so x/y/z can't be cleared to different values in one call. Call
+		// from the same "CullClear" pass as ClearCounts, before Dispatch().
+		void ClearDispatchArgs(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const;
+
+		// Ensures this frame-in-flight's visible-meshlet buffer holds the same
+		// viewCount * argsPerView slots as GetArgsBuffer(frameIndex) -- every
+		// MeshletCull-written draw slot has a matching VisibleMeshlet entry at
+		// the same index, read by the raster vertex shaders through
+		// gl_InstanceIndex.
+		void EnsureVisibleMeshletCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView);
+		Handle<GPUBuffer> GetVisibleMeshletBuffer(uint32_t frameIndex) const { return m_VisibleMeshletBuffers[frameIndex]; }
+
+		// Records MeshletCull: one indirect dispatch per view (GetDispatchArgsBuffer's
+		// per-view slot gives that view's chunk count), one workgroup (64
+		// threads) per chunk, one thread per meshlet. Tests each meshlet's
+		// world-space bounding sphere (meshletBoundsBufferAddress, transformed
+		// by the instance's WorldTransform) against that view's frustum, then
+		// (when useConeCulling, and the instance's bucket isn't two-sided and
+		// its scale isn't flagged non-uniform) its cone against backface
+		// visibility. A surviving meshlet appends one VisibleMeshlet + one
+		// indexed IndirectDrawCommand to GetVisibleMeshletBuffer/GetArgsBuffer
+		// and bumps the (view, bucket) meshlet-draw counter in GetCountBuffer
+		// that DrawIndexedIndirectCount already reads (GetCountByteOffset's
+		// meshletViewCount region); a culled one only bumps the frustum- or
+		// cone-culled region instead. When useSubgroupCompaction, surviving
+		// threads reserve their output slot via one subgroupBallot-based
+		// atomicAdd per subgroup instead of one atomicAdd per thread -- same
+		// output, fewer atomics contending on the same counter. Call from
+		// inside an AddComputePass execute callback, after the pass has
+		// declared ReadIndirectArgs on the dispatch-args buffer, ReadBuffer
+		// on the work-item/meshlet-range/meshlet-bounds buffers, and
+		// WriteBuffer/ReadWriteBuffer on the args/visible-meshlet/count
+		// buffers.
+		void DispatchMeshletCull(
+			ComputeCommandList& compute,
+			uint32_t frameIndex,
+			uint64_t instanceBufferAddress,
+			uint64_t meshletRangeBufferAddress,
+			uint64_t meshletBoundsBufferAddress,
+			uint32_t viewCount,
+			uint32_t argsPerView,
+			uint32_t maxChunksPerView,
+			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
+			bool useSubgroupCompaction,
+			bool useConeCulling) const;
 
 		// Copies this frame-in-flight's Count buffer into its host-visible
 		// readback buffer. Call from a "InstanceCullReadback" compute pass's
@@ -172,6 +288,7 @@ namespace cerberus
 		static constexpr uint32_t FrameCount = 3;
 
 		Handle<ComputePipeline> m_Pipeline;
+		Handle<ComputePipeline> m_MeshletCullPipeline;
 		std::array<Handle<GPUBuffer>, FrameCount> m_CullViewBuffers;
 		std::array<uint32_t, FrameCount> m_CullViewCapacity{};
 		std::array<Handle<GPUBuffer>, FrameCount> m_ArgsBuffers;
@@ -180,6 +297,13 @@ namespace cerberus
 		std::array<Handle<GPUBuffer>, FrameCount> m_ReadbackBuffers;
 		mutable std::array<uint32_t, FrameCount> m_ReadbackViewCounts{};
 		std::array<uint32_t, FrameCount> m_CountCapacity{}; // viewCount, not slot count
+		// Only sized/used in Granularity: Meshlet mode.
+		std::array<Handle<GPUBuffer>, FrameCount> m_WorkItemBuffers;
+		std::array<uint32_t, FrameCount> m_WorkItemCapacity{}; // maxChunksPerView, not slot count
+		std::array<Handle<GPUBuffer>, FrameCount> m_DispatchArgsBuffers;
+		std::array<uint32_t, FrameCount> m_DispatchArgsCapacity{}; // viewCount
+		std::array<Handle<GPUBuffer>, FrameCount> m_VisibleMeshletBuffers;
+		std::array<uint32_t, FrameCount> m_VisibleMeshletCapacity{}; // slot count, same convention as m_ArgsCapacity
 		// Scratch buffer ReadVisibleCounts() reads the mapped readback memory
 		// into and returns a view of -- reused across calls instead of
 		// allocating every call, mutable since the span it returns is logically

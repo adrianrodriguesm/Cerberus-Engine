@@ -128,6 +128,14 @@ namespace cerberus
 			// Hybrid run, empty for Forward/PathTracer (culling doesn't apply).
 			std::string Culling;
 			std::string Compaction;
+			// Meshlet culling: "Instance"/"Meshlet" and (only when Meshlet)
+			// "On"/"Off", empty unless Hybrid + Compaction == "Compact". The
+			// two counts are the main view's meshlets culled by each test
+			// this sampled frame -- see HybridDeferredSceneRenderer::
+			// GetMeshletCullStats.
+			std::string Granularity;
+			std::string ConeCulling;
+			uint32_t MeshletsCulledByFrustum = 0, MeshletsCulledByCone = 0;
 		};
 
 		std::filesystem::path GetSidecarPath() const;

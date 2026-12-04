@@ -2,6 +2,7 @@
 
 #include "../Common/VertexPulling.glsl"
 #include "../Common/InstanceData.glsl"
+#include "../Common/MeshletData.glsl"
 
 layout(std140, set = 0, binding = 0) uniform CameraData
 {
@@ -17,6 +18,9 @@ layout(push_constant) uniform u_Renderer
 {
     VertexFloatBuffer VertexBuffer;
     InstanceDataBuffer Instances;
+    VisibleMeshletBuffer VisibleMeshlets;
+    uint UseMeshletGranularity;
+    uint _Padding;
 } Draw;
 
 // Must match ForwardPBR.vert's gl_Position expression exactly (same operand
@@ -29,7 +33,12 @@ layout(location = 1) flat out uint v_MaterialIndex;
 
 void main()
 {
-    GPUInstanceData inst = Draw.Instances.Values[gl_InstanceIndex];
+    uint instanceIndex = gl_InstanceIndex;
+    if (Draw.UseMeshletGranularity != 0u)
+    {
+        instanceIndex = Draw.VisibleMeshlets.Values[gl_InstanceIndex].InstanceIndex;
+    }
+    GPUInstanceData inst = Draw.Instances.Values[instanceIndex];
     SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
     v_TexCoord = vertex.TexCoord;
     v_MaterialIndex = inst.MaterialIndex;

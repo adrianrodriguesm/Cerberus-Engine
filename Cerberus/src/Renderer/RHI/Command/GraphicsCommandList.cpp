@@ -18,13 +18,19 @@ namespace cerberus
 		// members here are 8-byte buffer_reference handles, so this already
 		// lands on a 16-byte boundary with no padding -- Shadow.vert's
 		// trailing LightViewProjection push (ShadowPass.cpp) needs no gap.
+		// VisibleMeshletBufferAddress/UseMeshletGranularity (zero outside
+		// Granularity: Meshlet mode) grow this from 16 to 32 bytes, so
+		// Shadow.vert's LightViewProjectionOffset moves from 16 to 32.
 		struct DrawStreamPushConstants
 		{
 			uint64_t VertexBufferAddress = 0;
 			uint64_t InstanceBufferAddress = 0;
+			uint64_t VisibleMeshletBufferAddress = 0;
+			uint32_t UseMeshletGranularity = 0;
+			uint32_t Padding = 0;
 		};
 
-		static_assert(sizeof(DrawStreamPushConstants) == 16,
+		static_assert(sizeof(DrawStreamPushConstants) == 32,
 			"DrawStreamPushConstants must match the Forward/PreDepth/Shadow vertex shaders");
 	}
 
@@ -603,6 +609,8 @@ namespace cerberus
 		DrawStreamPushConstants pushConstants;
 		pushConstants.VertexBufferAddress = drawArea.VertexBufferAddress;
 		pushConstants.InstanceBufferAddress = drawArea.InstanceBufferAddress;
+		pushConstants.VisibleMeshletBufferAddress = drawArea.VisibleMeshletBufferAddress;
+		pushConstants.UseMeshletGranularity = drawArea.VisibleMeshletBufferAddress != 0 ? 1u : 0u;
 		PushConstants(
 			m_BoundPipelineLayout,
 			VK_SHADER_STAGE_VERTEX_BIT,
@@ -646,6 +654,8 @@ namespace cerberus
 		DrawStreamPushConstants pushConstants;
 		pushConstants.VertexBufferAddress = drawArea.VertexBufferAddress;
 		pushConstants.InstanceBufferAddress = drawArea.InstanceBufferAddress;
+		pushConstants.VisibleMeshletBufferAddress = drawArea.VisibleMeshletBufferAddress;
+		pushConstants.UseMeshletGranularity = drawArea.VisibleMeshletBufferAddress != 0 ? 1u : 0u;
 		PushConstants(
 			m_BoundPipelineLayout,
 			VK_SHADER_STAGE_VERTEX_BIT,

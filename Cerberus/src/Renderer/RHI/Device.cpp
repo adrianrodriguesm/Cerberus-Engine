@@ -319,6 +319,17 @@ namespace cerberus
 		supportedDeviceFeatures.pNext = &supportedVulkan13Features;
 		vkGetPhysicalDeviceFeatures2(m_PhysicalDevice->GetVulkanPhysicalDevice(), &supportedDeviceFeatures);
 
+		// Subgroup ballot is a core Vulkan 1.1+ property, not a toggleable
+		// feature -- queried via VkPhysicalDeviceSubgroupProperties, not the
+		// Features2 chain above. MeshletCull.comp's subgroup-compaction path
+		// needs it in the compute stage.
+		VkPhysicalDeviceSubgroupProperties supportedSubgroupProperties{};
+		supportedSubgroupProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES;
+		VkPhysicalDeviceProperties2 supportedDeviceProperties{};
+		supportedDeviceProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+		supportedDeviceProperties.pNext = &supportedSubgroupProperties;
+		vkGetPhysicalDeviceProperties2(m_PhysicalDevice->GetVulkanPhysicalDevice(), &supportedDeviceProperties);
+
 		CORE_ASSERT(supportedDeviceFeatures.features.samplerAnisotropy,
 			"The selected GPU does not support sampler anisotropy");
 		CORE_ASSERT(supportedDeviceFeatures.features.pipelineStatisticsQuery,
@@ -343,6 +354,10 @@ namespace cerberus
 			"The selected GPU does not support Vulkan 1.3 Dynamic Rendering");
 		CORE_ASSERT(supportedVulkan12Features.bufferDeviceAddress,
 			"The selected GPU does not support buffer device addresses");
+		CORE_ASSERT(
+			(supportedSubgroupProperties.supportedStages & VK_SHADER_STAGE_COMPUTE_BIT) &&
+			(supportedSubgroupProperties.supportedOperations & VK_SUBGROUP_FEATURE_BALLOT_BIT),
+			"The selected GPU does not support subgroup ballot operations in compute shaders");
 		CORE_ASSERT(supportedRayTracingPipelineFeatures.rayTracingPipeline,
 			"The selected GPU does not support ray tracing pipelines");
 		CORE_ASSERT(supportedAccelerationStructureFeatures.accelerationStructure,

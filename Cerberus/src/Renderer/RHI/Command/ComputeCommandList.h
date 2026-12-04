@@ -28,6 +28,12 @@ namespace cerberus
 		void SetPushConstants(std::span<const std::byte> data, uint32_t offset = 0);
 		void Dispatch(uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ);
 
+		// vkCmdDispatchIndirect: groupCount is read from a DispatchIndirectCommand
+		// (Common/DispatchIndirectCommand.glsl) at byteOffset within args.
+		// Barrier is RGAccessKind::ReadIndirectArgs, same as a graphics
+		// indirect draw -- see RenderGraph.h.
+		void DispatchIndirect(Handle<GPUBuffer> args, uint64_t byteOffset = 0);
+
 		// vkCmdFillBuffer: writes value (a uint32_t, repeated) over [offset,
 		// offset + size). No pipeline/descriptor state needed -- this is a
 		// transfer-class command recorded here only because ComputeCommandList

@@ -71,12 +71,23 @@ namespace cerberus
 		void SetCompactMode(bool compact) { m_UseCompactMode = compact; }
 		bool UsesMeshletDraws() const { return m_UseMeshletDraws; }
 		void SetMeshletDraws(bool enabled) { m_UseMeshletDraws = enabled; }
+		bool UsesSubgroupCompaction() const { return m_UseSubgroupCompaction; }
+		void SetSubgroupCompaction(bool enabled) { m_UseSubgroupCompaction = enabled; }
+		bool UsesConeCulling() const { return m_UseConeCulling; }
+		void SetConeCulling(bool enabled) { m_UseConeCulling = enabled; }
 		// A frozen culling view tests against a stale frustum from whatever
 		// camera was active when it was frozen -- the benchmark must force
 		// this off for the run's duration (see BenchmarkPanel::StartRun) or
 		// GPU culling would run against the wrong camera entirely.
 		bool IsCullingViewFrozen() const { return m_FreezeCullingView; }
 		void SetFreezeCullingView(bool frozen) { m_FreezeCullingView = frozen; }
+
+		// Main-view meshlet counts culled by the frustum/cone test, summed
+		// over all buckets, from the same m_CullStatsCache readback
+		// GetSubmittedGeometry reads -- feeds the benchmark CSV's
+		// meshlets_culled_by_frustum/_cone columns. Both 0 when Granularity:
+		// Meshlet isn't active or no readback has landed yet.
+		void GetMeshletCullStats(uint32_t& outCulledByFrustum, uint32_t& outCulledByCone) const;
 
 	private:
 		void CreateRasterResources();
@@ -116,6 +127,15 @@ namespace cerberus
 			Handle<GPUBuffer> IndirectBufferArgs{};
 			Handle<GPUBuffer> CullCountBuffer{};
 			uint64_t MainViewByteBase = 0;
+			// Zero outside Granularity: Meshlet mode -- see DrawArea's
+			// identical field.
+			uint64_t VisibleMeshletBufferAddress = 0;
+			// Invalid outside Granularity: Meshlet mode. Declared (ReadBuffer,
+			// ShaderStage::Vertex) by the raster passes below so the
+			// RenderGraph barriers MeshletCull's write before the vertex
+			// shader's raw-BDA read of VisibleMeshletBufferAddress -- unlike
+			// InstanceBufferAddress, this buffer is GPU-written, not CPU-written.
+			RGBufferHandle VisibleMeshletRG{};
 		};
 
 		// Computes Compact mode's meshlet-draw-capacity fallback, and -- when
@@ -151,6 +171,11 @@ namespace cerberus
 			uint32_t ArgsPerView = 0;
 			uint32_t MeshletCountViewOffset = 0;
 			uint64_t MainViewByteBase = 0;
+			// Zero outside Granularity: Meshlet mode -- see DrawArea's
+			// identical field.
+			uint64_t VisibleMeshletBufferAddress = 0;
+			// See CullingSubmissionPlan's identical field.
+			RGBufferHandle VisibleMeshletRG{};
 		};
 
 		void AddPreDepthPass(
@@ -210,6 +235,8 @@ namespace cerberus
 		void GetSubmittedGeometry(
 			bool useGPUCulling, uint32_t view, uint32_t bucket, const RasterDrawRange& range,
 			uint32_t& outInstances, uint32_t& outTriangles) const;
+
+
 
 	private:
 		struct CameraUB
@@ -349,6 +376,16 @@ namespace cerberus
 		// add indirect-command overhead with no culling benefit yet.
 		bool m_UseMeshletDraws = false;
 		bool m_MeshletDrawCapacitySupported = true;
+		// Only read when m_UseMeshletDraws: toggles MeshletCull's output-slot
+		// reservation between a plain atomic per surviving thread and
+		// subgroup-ballot compaction (one atomic per subgroup). Same visible
+		// output either way -- this exists to A/B the two paths.
+		bool m_UseSubgroupCompaction = false;
+		// Only read when m_UseMeshletDraws: toggles MeshletCull's backface
+		// cone test (skipped per-instance for two-sided buckets and
+		// non-uniform scale regardless). On by default -- cone culling only
+		// removes triangles backface culling would discard anyway.
+		bool m_UseConeCulling = true;
 		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
 		// returned, [view * RasterBucketCount + bucket] -- cached here so
 		// OnImGuiRender() can display them without re-reading GPU memory

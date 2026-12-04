@@ -16,10 +16,9 @@ namespace cerberus
 	{
 		// Offset of Shadow.vert's LightViewProjection push-constant member.
 		// ExecuteDrawStream pushes the shared DrawStreamPushConstants block
-		// (16 bytes: two buffer_reference handles, see GraphicsCommandList.cpp)
-		// at offset 0; that is already a 16-byte boundary, so mat4's alignment
-		// needs no further gap -- see docs/tasks/done/T4-instances-indirect.md.
-		constexpr uint32_t LightViewProjectionOffset = 16;
+		// (32 bytes -- see GraphicsCommandList.cpp) at offset 0; that is
+		// already a 16-byte boundary, so mat4's alignment needs no further gap.
+		constexpr uint32_t LightViewProjectionOffset = 32;
 	}
 
 	std::array<ShadowCascadeData, ShadowCascadeCount> ComputeShadowCascades(
@@ -178,6 +177,7 @@ namespace cerberus
 		drawArea.DrawOffset = parameters.StreamOffset;
 		drawArea.VertexBufferAddress = parameters.VertexBufferAddress;
 		drawArea.InstanceBufferAddress = parameters.InstanceBufferAddress;
+		drawArea.VisibleMeshletBufferAddress = parameters.VisibleMeshletBufferAddress;
 		drawArea.IndexBuffer = parameters.IndexBuffer;
 
 		if (parameters.UseIndirect)

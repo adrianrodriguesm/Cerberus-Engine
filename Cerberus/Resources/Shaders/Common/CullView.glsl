@@ -10,6 +10,11 @@ struct CullView
 {
     mat4 ViewProjection; // debug-only here; InstanceCull.comp only reads the rest
     vec4 FrustumPlanes[6]; // Left, Right, Bottom, Top, Near, Far; xyz = unit normal, w = distance
+    // xyz: for a perspective view (main camera), the camera position; for an
+    // orthographic view (CULL_VIEW_ORTHOGRAPHIC, shadow cascades), a fixed
+    // unit view direction instead (parallel rays have no single origin) --
+    // which one depends on the flag below. w unused.
+    vec4 ConeTestReference;
     uint Flags;
     uint _Padding0;
     uint _Padding1;
@@ -17,6 +22,7 @@ struct CullView
 };
 
 const uint CULL_VIEW_SKIP_NEAR_PLANE = 1u;
+const uint CULL_VIEW_ORTHOGRAPHIC = 2u;
 // Index of the Near plane in FrustumPlanes, matching BuildCullView's order.
 const uint CULL_VIEW_NEAR_PLANE_INDEX = 4u;
 
@@ -42,6 +48,22 @@ bool IsSphereOutsideFrustum(vec4 sphere, CullView view)
             return true;
     }
     return false;
+}
+
+// Apex-free backface cone test (meshoptimizer.h's own derivation -- avoids
+// needing to store/transform a separate cone apex). worldConeAxis must
+// already be unit length. Perspective views test against a fixed camera
+// position; orthographic views (parallel rays) test against a fixed view
+// direction instead, ignoring the sphere entirely.
+bool IsMeshletBackfaceCulled(vec4 worldSphere, vec3 worldConeAxis, float coneCutoff, CullView view)
+{
+    if ((view.Flags & CULL_VIEW_ORTHOGRAPHIC) != 0u)
+    {
+        return dot(view.ConeTestReference.xyz, worldConeAxis) >= coneCutoff;
+    }
+    vec3 toCenter = worldSphere.xyz - view.ConeTestReference.xyz;
+    float distance = length(toCenter);
+    return dot(toCenter, worldConeAxis) >= coneCutoff * distance + worldSphere.w;
 }
 
 #endif // CERBERUS_COMMON_CULL_VIEW_GLSL

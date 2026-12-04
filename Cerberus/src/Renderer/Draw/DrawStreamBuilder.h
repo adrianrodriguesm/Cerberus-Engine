@@ -53,6 +53,11 @@ namespace cerberus
 		// The scene's current-frame GPUInstanceData buffer address -- same
 		// reasoning as above. See docs/tasks/done/T4-instances-indirect.md.
 		uint64_t InstanceBufferAddress = 0;
+		// Zero outside Granularity: Meshlet mode. When set, the raster vertex
+		// shaders resolve gl_InstanceIndex through this list to get the real
+		// instance index, instead of reading Instances directly. Only
+		// ExecuteDrawIndirect/ExecuteDrawIndirectCount ever set this.
+		uint64_t VisibleMeshletBufferAddress = 0;
 	};
 
 	enum DrawStreamFlags : uint16_t

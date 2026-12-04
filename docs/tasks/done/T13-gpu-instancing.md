@@ -30,6 +30,8 @@ Adrian's call after reading the Step 1 code: the submesh-merge approach below (k
 
 This supersedes the original points 1–6 entirely (no cached CPU grouping, no device-local group-template buffer, no second culling pass to collapse into one, no grouping atomics to aggregate across a subgroup — none of that machinery exists once meshlets are the only unit). `tools/gpu-stress`'s "many copies" scene and the 4-cube scene are still useful for step checks below (meshlet counts, command counts, visibility combinations), just not for group-size stats, which no longer apply.
 
+> **Reverted 2026-12-03 (T13 recovery).** Design point C below was implemented (`673ee0f1`) and reverted: it traded hardware indexing and vertex reuse for a lower command count before meshlet culling existed, and Adrian observed it slower on Bistro. Kept as a record only. See Progress → Recovery and Result.
+
 **C. Draw the meshlets as instances of one draw, not one command per meshlet (revised 2026-12-02, after the meshlet-pipeline research).** (A) kept the right unit (the meshlet) but the wrong submission: it emits one `IndirectDrawCommand` per visible meshlet, so Bistro (52124 + 15497 meshlets) can reach tens of thousands of tiny commands per view, and the GPU front-end processes each one. None of the engines reviewed does this:
 
 | Engine | How the visible clusters are submitted |
@@ -58,6 +60,8 @@ Claude Code does not run benchmarks or write numbers: it prepares the tooling an
 0. **Baseline (done)** — see Progress below and `docs/benchmarks/gpu-instancing.md`'s "Before" section.
 1. **Remove the submesh-merge GPU Instancing machinery**, make "Draw by meshlet" the only path for GPU Culling + Compact (no toggle — always on in that mode): delete `BuildDrawStream`'s grouping/caching (`m_DrawGroupsDirty`, the material-free key, `stable_sort`), `InstanceCull.comp`'s `InstancingPhase == 1/2` branches, `GroupCounts`/`Instancing`/`DrawGroups` buffers, `m_GPUInstancing`/`UsesGPUInstancing`/`SetGPUInstancing`, and the `VisibleInstanceBuffer`/`ResolveInstanceIndex` indirection in `PreDepth.vert`/`PreDepthMasked.vert`/`Shadow.vert`/`ShadowMasked.vert`/`ForwardPBR.vert`. **Check:** identical image to today's "Draw by meshlet" toggle (diff = 0, since the behavior becomes unconditional, not new); 4-cube scene (RenderDoc/Nsight) shows exactly 2 of 4 / 4 of 4 / 0 of 4 commands per the saved cameras; Vulkan validation clean.
 2. **Simplify `HybridDeferredSceneRenderer::Render()`**: gate `BuildDrawStream`/`BuildInstanceBuffer`/`BuildIndirectArgs` on whether their output is actually read this frame under the active submission mode; remove branching left over from maintaining two parallel indirect paths. **Check:** identical image and behavior across Off / ZeroInstance / Compact; no regression when switching submission modes at runtime.
+*Steps 3–6 below were implemented (3–5) and then reverted with design point C; step 6 was cancelled. Kept as a record.*
+
 Steps 3–6 replace the old 3–5 (design point C). Before Step 3, Adrian validates and commits T14 (`Render()` readability): Step 3 builds on the refactored `Render()`.
 
 3. **RHI + data, no behaviour change**: add a non-indexed `DrawIndirect` (and `DrawIndirectCount` only if needed) to `GraphicsCommandList` if it does not exist, the `VisibleMeshlet` struct (C++ + GLSL, `static_assert` 8 B), the list buffer and the per-(view, bucket) `DrawIndirectCommand` buffer, allocated and tracked in the RenderGraph but not used yet. **Check:** build, Vulkan validation clean, image unchanged.
@@ -179,6 +183,23 @@ Nothing added in 4a is read by a draw yet (`ExecuteDrawIndirectCount` + the exis
 
 Wrote `docs/architecture/gpu-instancing.md` (all 6 points from the Documentation section above; point 6 is a pointer to the benchmark doc, pending Step 6). Updated `docs/architecture/gpu-driven-pipeline.md`: added an "Instancing" section (summary + link) and fixed two spots that still described the removed per-meshlet-command path as current (the culling-output line and the raster-path table row). Fixed a stale "until Step 5" in `docs/benchmarks/gpu-instancing.md`'s After placeholder to "until Step 6".
 
+
+### Recovery (2026-12-03) — design point C reverted
+
+Adrian's call after reviewing the cluster-instanced draw: the goal of T7 is a meshlet-based GPU-driven visibility system, not the minimum number of draw commands. Point C introduced a submission optimisation before meshlet culling existed, gave up hardware indexing, vertex reuse and geometric efficiency (estimated from T7 Step 1's averages, not measured: ~56 % / ~46 % padded invocations on Bistro Exterior / Interior, ~6× the VS invocations of an ideal indexed draw), and solved a problem whose impact had not been measured. Adrian observed Bistro slower with it; **the numbers were not recorded**.
+
+Recovery plan (one step per turn, Adrian commits):
+
+- **R1 (code):** `git revert --no-commit 673ee0f1` limited to `Cerberus/` (docs and `Cerberus-Editor/imgui.ini` restored to HEAD), then re-add only the `VisibleMeshlet` type (C++ `static_assert` 8 B + GLSL mirror), no buffers. Acceptance: `git diff 9a83555d -- Cerberus/` shows only those lines.
+- **R2 (docs):** this entry; T7 §4 and Steps 3–6 restored to the original indexed design; `docs/architecture/gpu-instancing.md` removed and summarised in `gpu-driven-pipeline.md`; TODO priorities and scope rules; this file moved to `docs/tasks/done/`.
+
+Kept from T13: Steps 0–2 (`50be3ee3`: submesh-merge removed, `Render()` build-skip in Hybrid and Forward, `m_ReadbackViewCounts` fix) and T14's opt-in "Draw by meshlet" (`9a83555d`, off by default). Found during point C and still open: `GLSLIncludeProcessor` resolves a relative `#include` two levels deep against the wrong base and returns empty content silently (TODO.md open questions).
+
 ## Result
 
-*(empty until it closes)*
+**Closed 2026-12-03.** Final state = commit `9a83555d` + the `VisibleMeshlet` type:
+
+- No draw-level instancing. GPU Culling + Compact draws one indexed command per visible instance (T6); the opt-in "Draw by meshlet" toggle draws one indexed command per meshlet of each visible instance. T7 Step 3 turns that toggle into `Granularity: Meshlet` with `MeshletCull` and the visible-meshlet list.
+- Kept: submesh-merge grouping removed (Bistro has no repeated submeshes: 3655 instances = 3655 groups); `Render()` skips CPU stream/args builds nobody reads; T14 readability.
+- Rejected, with reasons in Progress: submesh-merge grouping (v1) and the non-indexed cluster-instanced draw (point C).
+- Rule adopted (TODO.md → Scope rules): no submission-path change without a profile showing the problem, compared against the T6 indexed per-instance path.

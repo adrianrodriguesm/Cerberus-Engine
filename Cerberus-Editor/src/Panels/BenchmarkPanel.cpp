@@ -582,6 +582,19 @@ namespace cerberus
 			row.Samples = static_cast<uint32_t>(samples.size());
 			row.SceneInstances = m_ActiveSceneRenderer->GetMeshInstanceCount();
 			row.SceneTriangles = m_ActiveSceneRenderer->GetTotalTriangleCount();
+			// Granularity/ConeCulling/the two culled-by counts are only
+			// meaningful under Hybrid + Compact (meshlet draws are gated
+			// behind Compact mode regardless of this toggle) -- empty/0
+			// otherwise, same convention as Culling/Compaction above.
+			if (m_ActiveHybridRenderer && m_HybridCullingSubmode == HybridCullingSubmode::Compact)
+			{
+				row.Granularity = m_ActiveHybridRenderer->UsesMeshletDraws() ? "Meshlet" : "Instance";
+				if (m_ActiveHybridRenderer->UsesMeshletDraws())
+				{
+					row.ConeCulling = m_ActiveHybridRenderer->UsesConeCulling() ? "On" : "Off";
+					m_ActiveHybridRenderer->GetMeshletCullStats(row.MeshletsCulledByFrustum, row.MeshletsCulledByCone);
+				}
+			}
 			row.HasDrawCounts = hasDrawCounts;
 			if (hasDrawCounts && row.Samples > 0)
 			{
@@ -755,20 +768,25 @@ namespace cerberus
 			out << "# geometry_pool_vertex_capacity_bytes: " << poolStats.CapacityVertexBytes << "\n";
 			out << "# geometry_pool_index_used_bytes: " << poolStats.UsedIndexBytes << "\n";
 			out << "# geometry_pool_index_capacity_bytes: " << poolStats.CapacityIndexBytes << "\n";
+			out << "# geometry_pool_meshlet_used_bytes: " << poolStats.UsedMeshletBytes << "\n";
+			out << "# geometry_pool_meshlet_capacity_bytes: " << poolStats.CapacityMeshletBytes << "\n";
 			out << "# texture_registry_used: " << m_ActiveSceneRenderer->GetTextureRegistryUsedCount() << "\n";
 			out << "# texture_registry_capacity: " << m_ActiveSceneRenderer->GetTextureRegistryCapacity() << "\n";
 		}
 
-		out << "# schema_version: 4\n";
+		out << "# schema_version: 5\n";
 		out << "# draw_calls_semantics: mean CPU API submissions per sampled frame; indirect batches count once\n";
 		out << "# scene_counts_semantics: scene instances and triangles, not per-pass submitted totals\n";
 		out << "# submitted_semantics: mean actual geometry submitted per sampled frame for this pass; equals scene_instances/scene_triangles unless GPU culling (culling=GPU) is active, in which case it is the real visible count read back from InstanceCull\n";
 		out << "# cpu_frame_semantics: CPU time recording and submitting command buffers (Profiler's LayerUpdate+FrameSubmit scopes), excludes ImGui build and Present/vsync wait\n";
 		out << "# culling_semantics: Off (T4 CPU args) or GPU (InstanceCull frustum culling); empty for Forward/PathTracer rows\n";
 		out << "# compaction_semantics: only meaningful when culling=GPU -- ZeroInstance (deterministic, DrawIndexedIndirect) or Compact (DrawIndexedIndirectCount); see docs/tasks/done/T6-gpu-instance-culling.md\n";
+		out << "# granularity_semantics: only meaningful when compaction=Compact -- Instance (whole-instance draws) or Meshlet (per-meshlet draws, frustum-tested); empty otherwise\n";
+		out << "# cone_culling_semantics: only meaningful when granularity=Meshlet -- On or Off; empty otherwise\n";
+		out << "# meshlets_culled_by_frustum/_cone_semantics: main-view meshlet counts this sampled frame, summed over all buckets; both 0 unless granularity=Meshlet\n";
 		out.imbue(std::locale::classic());
 		out << std::setprecision(9);
-		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction\n";
+		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction,granularity,cone_culling,meshlets_culled_by_frustum,meshlets_culled_by_cone\n";
 		for (const CSVRow& row : m_PendingRows)
 		{
 			out << CSVText(row.Camera) << "," << CSVText(row.Pass) << "," << row.Type << ","
@@ -792,6 +810,8 @@ namespace cerberus
 				out << ",";
 			}
 			out << "," << row.Culling << "," << row.Compaction;
+			out << "," << row.Granularity << "," << row.ConeCulling
+				<< "," << row.MeshletsCulledByFrustum << "," << row.MeshletsCulledByCone;
 			out << "\n";
 		}
 

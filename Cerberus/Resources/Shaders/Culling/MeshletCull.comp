@@ -1,0 +1,147 @@
+#version 450
+
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_KHR_shader_subgroup_ballot : require
+
+#include "../Common/InstanceData.glsl"
+#include "../Common/IndirectDrawCommand.glsl"
+#include "../Common/MeshletData.glsl"
+#include "../Common/CullView.glsl"
+
+// One workgroup (64 threads) per MeshletWorkItem chunk, one thread per
+// meshlet in that chunk. Dispatched indirectly, once per view:
+// gl_WorkGroupID.x is the chunk index within this view's region,
+// gl_LocalInvocationID.x the meshlet slot within the chunk. A meshlet
+// survives unless the frustum test culls it, or (two-sided buckets and
+// non-uniform-scale instances exempt) the backface cone test does.
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
+{
+    uint Values[];
+};
+
+const uint RASTER_BUCKET_COUNT = 4u;
+
+layout(push_constant) uniform u_MeshletCull
+{
+    InstanceDataBuffer Instances;
+    MeshletWorkItemBuffer WorkItems;
+    MeshletRangeBuffer MeshletRanges;
+    MeshletBoundsBuffer MeshletBounds;
+    IndirectDrawCommandBuffer OutArgs;
+    VisibleMeshletBuffer OutVisibleMeshlets;
+    CullCountBuffer OutCounts;
+    CullViewBuffer Views;
+    uint ViewIndex;
+    uint ViewCount;
+    uint ArgsPerView;
+    // This view's base offset into WorkItems (ViewIndex * MaxChunksPerView).
+    uint WorkItemChunkBase;
+    uint BucketFirstInstance[RASTER_BUCKET_COUNT];
+    // 0 = every surviving thread does its own atomicAdd to reserve its
+    // output slot; 1 = subgroup-ballot compaction: one atomicAdd per
+    // subgroup for the whole subgroup's surviving count, then each thread's
+    // slot is that base plus its exclusive rank among survivors. Same
+    // output either way, fewer atomics contending on the same address.
+    uint UseSubgroupCompaction;
+    // Only read when the instance's bucket isn't two-sided and its scale
+    // isn't flagged non-uniform (GPUInstanceData::DisableConeCulling).
+    uint UseConeCulling;
+} Cull;
+
+void main()
+{
+    uint chunkIndex = gl_WorkGroupID.x;
+    uint slot = gl_LocalInvocationID.x;
+
+    MeshletWorkItem item = Cull.WorkItems.Values[Cull.WorkItemChunkBase + chunkIndex];
+    if (slot >= item.MeshletCount)
+        return;
+
+    GPUInstanceData instance = Cull.Instances.Values[item.InstanceIndex];
+    uint bucket = instance.BucketIndex;
+    uint meshletIndex = item.FirstMeshlet + slot;
+
+    IndirectDrawCommand command;
+    command.InstanceCount = 1u;
+    command.VertexOffset = int(instance.VertexOffset);
+
+    uint viewBucket = Cull.ViewIndex * RASTER_BUCKET_COUNT + bucket;
+    uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
+
+    // A submesh with no meshlet data (MeshletCount == 0) gets exactly one
+    // chunk of one "meshlet" -- fall back to the whole-instance range
+    // instead of indexing MeshletBounds/MeshletRanges. Already frustum-
+    // tested at instance granularity by InstanceCull, so it always survives.
+    if (instance.MeshletCount == 0u)
+    {
+        command.IndexCount = instance.IndexCount;
+        command.FirstIndex = instance.FirstIndex;
+        meshletIndex = 0u;
+    }
+    else
+    {
+        GPUMeshletBounds bounds = Cull.MeshletBounds.Values[instance.MeshletOffset + meshletIndex];
+        vec4 worldSphere = TransformMeshletSphereToWorld(bounds.BoundingSphere, instance.WorldTransform);
+        CullView view = Cull.Views.Values[Cull.ViewIndex];
+        if (IsSphereOutsideFrustum(worldSphere, view))
+        {
+            atomicAdd(Cull.OutCounts.Values[3u * countersPerRegion + viewBucket], 1u);
+            return;
+        }
+
+        bool twoSided = (bucket & 1u) != 0u;
+        if (Cull.UseConeCulling != 0u && !twoSided && instance.DisableConeCulling == 0u)
+        {
+            vec3 worldConeAxis = normalize(mat3(instance.NormalTransform) * bounds.ConeAxis);
+            if (IsMeshletBackfaceCulled(worldSphere, worldConeAxis, bounds.ConeCutoff, view))
+            {
+                atomicAdd(Cull.OutCounts.Values[4u * countersPerRegion + viewBucket], 1u);
+                return;
+            }
+        }
+
+        MeshletRange range = Cull.MeshletRanges.Values[instance.MeshletOffset + meshletIndex];
+        command.IndexCount = range.TriangleCount * 3u;
+        command.FirstIndex = instance.FirstIndex + range.FirstIndex;
+    }
+
+    uint visibleSlot;
+    if (Cull.UseSubgroupCompaction != 0u)
+    {
+        // Every thread still active here belongs to the same MeshletWorkItem
+        // chunk (one instance per chunk), so viewBucket is uniform across
+        // the subgroup -- all survivors in a subgroup target the same
+        // counter. subgroupBallot only sees invocations still active at
+        // this point: threads that already returned above (padding slots,
+        // frustum-culled) are excluded, so "true" here means "I survived".
+        uvec4 ballot = subgroupBallot(true);
+        uint rank = subgroupBallotExclusiveBitCount(ballot);
+        uint survivorCount = subgroupBallotBitCount(ballot);
+        uint baseSlot = 0u;
+        if (rank == 0u)
+        {
+            baseSlot = atomicAdd(Cull.OutCounts.Values[2u * countersPerRegion + viewBucket], survivorCount);
+        }
+        visibleSlot = subgroupBroadcastFirst(baseSlot) + rank;
+    }
+    else
+    {
+        visibleSlot = atomicAdd(Cull.OutCounts.Values[2u * countersPerRegion + viewBucket], 1u);
+    }
+
+    uint bucketBase = Cull.ViewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[bucket];
+    uint globalSlot = bucketBase + visibleSlot;
+    // firstInstance = this meshlet's slot in the view-wide VisibleMeshlets/
+    // OutArgs region, which the raster vertex shaders resolve
+    // gl_InstanceIndex through, instead of the raw instance ID.
+    command.FirstInstance = globalSlot;
+
+    VisibleMeshlet visibleMeshlet;
+    visibleMeshlet.InstanceIndex = item.InstanceIndex;
+    visibleMeshlet.MeshletIndex = meshletIndex;
+
+    Cull.OutArgs.Values[globalSlot] = command;
+    Cull.OutVisibleMeshlets.Values[globalSlot] = visibleMeshlet;
+}

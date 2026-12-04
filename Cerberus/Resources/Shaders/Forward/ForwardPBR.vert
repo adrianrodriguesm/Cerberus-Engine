@@ -2,6 +2,7 @@
 
 #include "../Common/VertexPulling.glsl"
 #include "../Common/InstanceData.glsl"
+#include "../Common/MeshletData.glsl"
 
 layout(std140, set = 0, binding = 0) uniform CameraData
 {
@@ -13,11 +14,16 @@ layout(std140, set = 0, binding = 0) uniform CameraData
 
 // Same shape as PreDepth.vert's/Shadow.vert's -- see DrawStreamPushConstants
 // in GraphicsCommandList.cpp. WorldTransform/MaterialIndex now live in
-// GPUInstanceData, read through Instances via gl_InstanceIndex.
+// GPUInstanceData, read through Instances via gl_InstanceIndex. When
+// UseMeshletGranularity is set, gl_InstanceIndex is resolved through
+// VisibleMeshlets first (see main()).
 layout(push_constant) uniform u_Renderer
 {
     VertexFloatBuffer VertexBuffer;
     InstanceDataBuffer Instances;
+    VisibleMeshletBuffer VisibleMeshlets;
+    uint UseMeshletGranularity;
+    uint _Padding;
 } Draw;
 
 layout(location = 0) out vec3 v_WorldPosition;
@@ -42,7 +48,12 @@ invariant gl_Position;
 
 void main()
 {
-    GPUInstanceData inst = Draw.Instances.Values[gl_InstanceIndex];
+    uint instanceIndex = gl_InstanceIndex;
+    if (Draw.UseMeshletGranularity != 0u)
+    {
+        instanceIndex = Draw.VisibleMeshlets.Values[gl_InstanceIndex].InstanceIndex;
+    }
+    GPUInstanceData inst = Draw.Instances.Values[instanceIndex];
     SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
 
     vec4 worldPosition = inst.WorldTransform * vec4(vertex.Position, 1.0);

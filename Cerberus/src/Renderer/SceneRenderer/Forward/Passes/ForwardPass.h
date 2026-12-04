@@ -28,6 +28,9 @@ namespace cerberus
 		// GPUInstanceData buffer address, read via Instances[gl_InstanceIndex]
 		// -- see docs/tasks/done/T4-instances-indirect.md.
 		uint64_t InstanceBufferAddress = 0;
+		// Zero outside Granularity: Meshlet mode -- see DrawArea's identical
+		// field (DrawStreamBuilder.h).
+		uint64_t VisibleMeshletBufferAddress = 0;
 		Handle<GPUBuffer> IndexBuffer;
 
 		bool UseIndirect = false;

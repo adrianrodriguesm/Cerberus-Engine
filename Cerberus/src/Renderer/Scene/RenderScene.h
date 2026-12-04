@@ -27,6 +27,11 @@ namespace cerberus
 		// count, which matters once culling (weeks 2-3) makes the two differ.
 		uint32_t TriangleCount = 0;
 		uint64_t MeshletDrawCapacity = 0;
+		// Worst-case number of InstanceCull's meshlet work-item chunks this
+		// bucket can produce: ceil(max(1, submesh.MeshletCount) / 64) summed
+		// per instance. Sized separately from MeshletDrawCapacity (one entry
+		// per meshlet) since a chunk covers up to 64 meshlets.
+		uint64_t MeshletChunkCapacity = 0;
 	};
 	constexpr uint32_t RasterBucketCount = 4;
 	// Opaque back/none, then masked back/none; shared with pipeline setup.
@@ -70,17 +75,20 @@ namespace cerberus
 		uint32_t VertexOffset = 0; // global, from GeometryPool
 		uint32_t FirstIndex = 0;   // global
 		uint32_t IndexCount = 0;
-		// docs/tasks/T7-meshlets.md Step 2. MeshletOffset/MeshletCount: global,
-		// from GeometryPool (MeshSourceProxy::GlobalFirstMeshlet), same
-		// reasoning as VertexOffset/FirstIndex -- unused until Step 3 has a
-		// GPU consumer. BucketIndex: this instance's raster bucket (opaque/
-		// masked x back/none, see GetRasterBucketIndex) -- lets a shader read
-		// it directly instead of searching BucketFirstInstance/BucketCount
-		// ranges (see InstanceCull.comp).
+		// MeshletOffset/MeshletCount: global, from GeometryPool
+		// (MeshSourceProxy::GlobalFirstMeshlet), same reasoning as
+		// VertexOffset/FirstIndex. BucketIndex: this instance's raster bucket
+		// (opaque/masked x back/none, see GetRasterBucketIndex) -- lets a
+		// shader read it directly instead of searching
+		// BucketFirstInstance/BucketCount ranges (see InstanceCull.comp).
+		// DisableConeCulling: set when this instance's scale is non-uniform
+		// enough that transforming a meshlet's cone axis by NormalTransform
+		// stops being a conservative backface test (see
+		// RenderScene::BuildInstanceBuffer/MeshletCull.comp).
 		uint32_t MeshletOffset = 0;
 		uint32_t MeshletCount = 0;
 		uint32_t BucketIndex = 0;
-		uint32_t Reserved = 0;
+		uint32_t DisableConeCulling = 0;
 	};
 
 	static_assert(sizeof(GPUInstanceData) == 176, "GPUInstanceData must match the std430 shader layout");

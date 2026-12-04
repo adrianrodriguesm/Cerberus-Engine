@@ -1,22 +1,36 @@
 Cameras:
-  - Name: Street view
-    Position: [-25, 1.7, -45]
-    Yaw: 49
-    Pitch: -1
-    FOV: 55
+  - Name: Camera 1
+    Position: [-26.9654999, 3.60306001, -11.4992046]
+    Yaw: 763.494751
+    Pitch: -1.21539187
+    FOV: 45
     Near: 0.100000001
     Far: 1000
-  - Name: Wide view (square)
-    Position: [-20, 15, 35]
-    Yaw: -47
-    Pitch: -22
-    FOV: 55
+  - Name: Camera 2
+    Position: [1.38420916, 1.46259117, -4.07757568]
+    Yaw: 796.02356
+    Pitch: -2.77461433
+    FOV: 45
     Near: 0.100000001
     Far: 1000
-  - Name: Close-up (foliage)
-    Position: [40, 1.6, -10]
-    Yaw: 164
-    Pitch: 3
-    FOV: 55
+  - Name: Camera 3
+    Position: [-13.9996872, 1.42891765, 8.65562534]
+    Yaw: 739.527466
+    Pitch: 2.56945419
+    FOV: 45
+    Near: 0.100000001
+    Far: 1000
+  - Name: Camera 4
+    Position: [-14.8518505, 19.2160645, -0.943653524]
+    Yaw: 672.229248
+    Pitch: -23.8282928
+    FOV: 45
+    Near: 0.100000001
+    Far: 1000
+  - Name: Camera 5
+    Position: [-14.1062584, 16.185854, 12.0970058]
+    Yaw: 677.679199
+    Pitch: -27.6015778
+    FOV: 45
     Near: 0.100000001
     Far: 1000

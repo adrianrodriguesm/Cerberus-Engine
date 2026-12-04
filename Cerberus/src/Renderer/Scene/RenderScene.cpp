@@ -141,7 +141,9 @@ namespace cerberus
 				}
 				range.TriangleCount += submesh.IndexCount / 3;
 				// A submesh without meshlet data still needs its original draw.
-				range.MeshletDrawCapacity += std::max(1u, submesh.MeshletCount);
+				const uint32_t meshletCount = std::max(1u, submesh.MeshletCount);
+				range.MeshletDrawCapacity += meshletCount;
+				range.MeshletChunkCapacity += (meshletCount + 63u) / 64u;
 				++instanceIndex;
 			}
 		}
@@ -211,11 +213,11 @@ namespace cerberus
 			// the longest transformed basis vector, rather than assuming
 			// uniform scale.
 			const glm::mat3 linearPart(meshInstance->WorldTransform);
-			const float maxAxisScale = glm::sqrt(glm::max(glm::max(
-				glm::dot(linearPart[0], linearPart[0]),
-				glm::dot(linearPart[1], linearPart[1])),
-				glm::dot(linearPart[2], linearPart[2])));
-			instance.WorldBoundingSphere = glm::vec4(worldCenter, submesh.LocalBoundingSphere.w * maxAxisScale);
+			const float axisLengthSq0 = glm::dot(linearPart[0], linearPart[0]);
+			const float axisLengthSq1 = glm::dot(linearPart[1], linearPart[1]);
+			const float axisLengthSq2 = glm::dot(linearPart[2], linearPart[2]);
+			const float maxAxisLengthSq = glm::max(glm::max(axisLengthSq0, axisLengthSq1), axisLengthSq2);
+			instance.WorldBoundingSphere = glm::vec4(worldCenter, submesh.LocalBoundingSphere.w * glm::sqrt(maxAxisLengthSq));
 
 			instance.MaterialIndex = materialProxy.GPUMaterialIndex;
 			instance.VertexOffset = meshSource->GlobalVertexOffset(submesh);
@@ -224,6 +226,14 @@ namespace cerberus
 			instance.MeshletOffset = meshSource->GlobalFirstMeshlet(submesh);
 			instance.MeshletCount = submesh.MeshletCount;
 			instance.BucketIndex = m_OrderedBucketIndices[orderedIndex];
+			// Meshlet cone culling transforms a meshlet's cone axis by
+			// NormalTransform and keeps the same cone cutoff, which is only
+			// angle-preserving under uniform scale -- disable it per instance
+			// once the axes disagree by more than a small tolerance, rather
+			// than silently over-culling.
+			const float minAxisLengthSq = glm::min(glm::min(axisLengthSq0, axisLengthSq1), axisLengthSq2);
+			constexpr float nonUniformToleranceSq = 1.02f * 1.02f;
+			instance.DisableConeCulling = maxAxisLengthSq > minAxisLengthSq * nonUniformToleranceSq ? 1u : 0u;
 			++orderedIndex;
 		}
 

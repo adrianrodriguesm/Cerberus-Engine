@@ -877,6 +877,25 @@ namespace cerberus
 		outTriangles = range.TriangleCount;
 	}
 
+	void HybridDeferredSceneRenderer::GetMeshletCullStats(uint32_t& outCulledByFrustum, uint32_t& outCulledByCone) const
+	{
+		outCulledByFrustum = 0;
+		outCulledByCone = 0;
+		if (!m_UseMeshletDraws || m_CullStatsCache.empty())
+		{
+			return;
+		}
+
+		const uint32_t countersPerRegion = m_CullStatsViewCount * RasterBucketCount;
+		const uint32_t frustumCulledBase = countersPerRegion * 3u;
+		const uint32_t coneCulledBase = countersPerRegion * 4u;
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+		{
+			outCulledByFrustum += m_CullStatsCache[frustumCulledBase + bucket];
+			outCulledByCone += m_CullStatsCache[coneCulledBase + bucket];
+		}
+	}
+
 	void HybridDeferredSceneRenderer::UpdateBuffersAndBindings()
 	{
 		CORE_PROFILE_SCOPE("UpdateBuffersAndBindings");
@@ -932,11 +951,17 @@ namespace cerberus
 		plan.ArgumentRanges = drawRanges;
 		plan.ArgsPerView = instanceCount;
 		uint64_t meshletRangeBufferAddress = 0;
+		uint64_t meshletBoundsBufferAddress = 0;
+		uint32_t maxChunksPerView = 0;
 		m_MeshletDrawCapacitySupported = true;
-		// Compact mode draws per-meshlet when enabled, falling back to
-		// whole-instance draws if disabled or if the meshlet draw count
-		// exceeds device limits.
-		if (plan.UseCompactMode && m_UseMeshletDraws && !m_SubmissionLockedForBenchmark)
+		// Compact mode culls at meshlet granularity when enabled, falling
+		// back to whole-instance draws if disabled or if the meshlet draw
+		// count exceeds device limits. m_SubmissionLockedForBenchmark only
+		// pins Direct/Indirect submission (see its own comment) and must not
+		// gate this -- it stays locked for an entire benchmark run, which
+		// would otherwise silently disable meshlet draws for the whole run
+		// regardless of the "Draw by meshlet" toggle.
+		if (plan.UseCompactMode && m_UseMeshletDraws)
 		{
 			const uint32_t maxDrawCount = Renderer::GetDeviceLimits().maxDrawIndirectCount;
 			uint64_t meshletDrawCapacity = 0;
@@ -950,16 +975,19 @@ namespace cerberus
 			if (m_MeshletDrawCapacitySupported)
 			{
 				meshletRangeBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletRangeBufferAddress();
+				meshletBoundsBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletBoundsBufferAddress();
 				plan.ArgsPerView = 0;
 				for (auto& range : plan.ArgumentRanges)
 				{
 					range.FirstInstance = plan.ArgsPerView;
 					range.Count = static_cast<uint32_t>(range.MeshletDrawCapacity);
 					plan.ArgsPerView += range.Count;
+					maxChunksPerView += static_cast<uint32_t>(range.MeshletChunkCapacity);
 				}
 			}
 		}
 		plan.MeshletCountViewOffset = meshletRangeBufferAddress != 0 ? cullViewCount : 0u;
+		const bool useMeshletGranularity = meshletRangeBufferAddress != 0;
 
 		if (useGPUCulling)
 		{
@@ -968,16 +996,23 @@ namespace cerberus
 			const glm::mat4 mainViewProjection = m_SceneRendererCamera.Camera.GetProjection() * m_SceneRendererCamera.ViewMatrix;
 			if (!m_FreezeCullingView)
 			{
-				m_FrozenMainCullView = BuildCullView(mainViewProjection);
+				m_FrozenMainCullView = BuildCullView(mainViewProjection, m_SceneRendererCamera.ViewPosition);
 			}
 			cullViews[0] = m_FrozenMainCullView;
 
 			if (hasShadowCastingLight)
 			{
+				// Shadow cascades are orthographic: the cone test needs the
+				// light's fixed view direction instead of a camera position
+				// (CullView_Orthographic) -- the light rays travel opposite
+				// DirectionalLight::Direction (which points toward the light,
+				// same convention ComputeShadowCascades' eye = center +
+				// lightDirection * radius already relies on).
+				const glm::vec3 lightViewDirection = -glm::normalize(m_RenderScene->GetDirectionalLights()[0].Direction);
 				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
 				{
-					cullViews[1 + cascadeIndex] = BuildCullView(m_ShadowCascades[cascadeIndex].ViewProjection,
-						m_DebugDisableNearPlaneSkip ? CullView_None : CullView_SkipNearPlane);
+					const uint32_t flags = (m_DebugDisableNearPlaneSkip ? CullView_None : CullView_SkipNearPlane) | CullView_Orthographic;
+					cullViews[1 + cascadeIndex] = BuildCullView(m_ShadowCascades[cascadeIndex].ViewProjection, lightViewDirection, flags);
 				}
 			}
 
@@ -996,6 +1031,15 @@ namespace cerberus
 			m_InstanceCulling->EnsureArgsCapacity(frameIndex, cullViewCount, plan.ArgsPerView);
 			m_InstanceCulling->EnsureCountCapacity(frameIndex, cullViewCount);
 			m_InstanceCulling->UploadViews(frameIndex, std::span<const CullView>(cullViews.data(), cullViewCount));
+			if (useMeshletGranularity)
+			{
+				m_InstanceCulling->EnsureWorkItemCapacity(frameIndex, cullViewCount, maxChunksPerView);
+				m_InstanceCulling->EnsureDispatchArgsCapacity(frameIndex, cullViewCount);
+				m_InstanceCulling->EnsureVisibleMeshletCapacity(frameIndex, cullViewCount, plan.ArgsPerView);
+				GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(frameIndex));
+				CORE_ASSERT(visibleMeshletBuffer, "Invalid VisibleMeshlet buffer");
+				plan.VisibleMeshletBufferAddress = visibleMeshletBuffer->GetDeviceAddress();
+			}
 
 			const Handle<GPUBuffer> cullArgsBuffer = m_InstanceCulling->GetArgsBuffer(frameIndex);
 			plan.CullArgsRG = m_RenderGraph.ImportBuffer(cullArgsBuffer, "InstanceCullArgs", RGAccessState{});
@@ -1004,41 +1048,92 @@ namespace cerberus
 
 			RGBufferHandle cullArgsRG = plan.CullArgsRG;
 			RGBufferHandle cullCountRG = plan.CullCountRG;
+			RGBufferHandle workItemRG{};
+			RGBufferHandle dispatchArgsRG{};
+			RGBufferHandle visibleMeshletRG{};
+			if (useMeshletGranularity)
+			{
+				workItemRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetWorkItemBuffer(frameIndex), "MeshletCullWorkItems", RGAccessState{});
+				dispatchArgsRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetDispatchArgsBuffer(frameIndex), "MeshletCullDispatchArgs", RGAccessState{});
+				visibleMeshletRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(frameIndex), "VisibleMeshlets", RGAccessState{});
+				// Single import reused both for MeshletCull's WriteBuffer
+				// declaration below and for the raster passes' ReadBuffer
+				// declaration (resources.VisibleMeshletRG) -- two separate
+				// ImportBuffer calls for the same GPUBuffer would register two
+				// independent RenderGraph resources with independent access
+				// history, breaking the barrier between them.
+				plan.VisibleMeshletRG = visibleMeshletRG;
+			}
 			m_RenderGraph.AddComputePass(
 				"CullClear",
-				[cullCountRG](RenderGraphBuilder& builder)
+				[cullCountRG, dispatchArgsRG, useMeshletGranularity](RenderGraphBuilder& builder)
 				{
 					builder.WriteTransfer(cullCountRG);
+					if (useMeshletGranularity)
+					{
+						builder.WriteTransfer(dispatchArgsRG);
+					}
 				},
-				[this, frameIndex, cullViewCount](ComputeCommandList& compute)
+				[this, frameIndex, cullViewCount, useMeshletGranularity](ComputeCommandList& compute)
 				{
 					m_InstanceCulling->ClearCounts(compute, frameIndex, cullViewCount);
+					if (useMeshletGranularity)
+					{
+						m_InstanceCulling->ClearDispatchArgs(compute, frameIndex, cullViewCount);
+					}
 				});
 
 			RGBufferHandle meshletRangeRG{};
+			RGBufferHandle meshletBoundsRG{};
 			if (meshletRangeBufferAddress != 0)
 			{
 				meshletRangeRG = m_RenderGraph.ImportBuffer(m_RenderScene->GetGeometryPool().GetMeshletRangeBuffer(),
 					"MeshletRanges", RGAccessState{ VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT });
+				meshletBoundsRG = m_RenderGraph.ImportBuffer(m_RenderScene->GetGeometryPool().GetMeshletBoundsBuffer(),
+					"MeshletBounds", RGAccessState{ VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT });
 			}
 			const uint32_t argsPerView = plan.ArgsPerView;
 			const CullCompactionMode compactionMode = plan.CompactionMode;
 			const std::array<RasterDrawRange, RasterBucketCount> argumentRanges = plan.ArgumentRanges;
 			m_RenderGraph.AddComputePass(
 				"InstanceCull",
-				[cullArgsRG, cullCountRG, meshletRangeRG, meshletRangeBufferAddress](RenderGraphBuilder& builder)
+				[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, useMeshletGranularity](RenderGraphBuilder& builder)
 				{
-					builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
 					builder.ReadWriteBuffer(cullCountRG, ShaderStage::Compute);
-					if (meshletRangeBufferAddress != 0)
+					if (useMeshletGranularity)
 					{
-						builder.ReadBuffer(meshletRangeRG, ShaderStage::Compute);
+						builder.WriteBuffer(workItemRG, ShaderStage::Compute);
+						builder.WriteBuffer(dispatchArgsRG, ShaderStage::Compute);
+					}
+					else
+					{
+						builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
 					}
 				},
-				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, meshletRangeBufferAddress](ComputeCommandList& compute)
+				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, useMeshletGranularity, maxChunksPerView](ComputeCommandList& compute)
 				{
-					m_InstanceCulling->Dispatch(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, meshletRangeBufferAddress);
+					m_InstanceCulling->Dispatch(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, useMeshletGranularity, maxChunksPerView);
 				});
+
+			if (useMeshletGranularity)
+			{
+				m_RenderGraph.AddComputePass(
+					"MeshletCull",
+					[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, visibleMeshletRG, meshletRangeRG, meshletBoundsRG](RenderGraphBuilder& builder)
+					{
+						builder.ReadIndirectArgs(dispatchArgsRG);
+						builder.ReadBuffer(workItemRG, ShaderStage::Compute);
+						builder.ReadBuffer(meshletRangeRG, ShaderStage::Compute);
+						builder.ReadBuffer(meshletBoundsRG, ShaderStage::Compute);
+						builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
+						builder.WriteBuffer(visibleMeshletRG, ShaderStage::Compute);
+						builder.ReadWriteBuffer(cullCountRG, ShaderStage::Compute);
+					},
+					[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, maxChunksPerView, argumentRanges](ComputeCommandList& compute)
+					{
+						m_InstanceCulling->DispatchMeshletCull(compute, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, maxChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling);
+					});
+			}
 
 			m_RenderGraph.AddComputePass(
 				"InstanceCullReadback",
@@ -1075,9 +1170,10 @@ namespace cerberus
 		const bool useCompactMode = resources.UseCompactMode;
 		const RGBufferHandle cullArgsRG = resources.CullArgsRG;
 		const RGBufferHandle cullCountRG = resources.CullCountRG;
+		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
 		m_RenderGraph.AddGraphicsPass(
 			"PreDepth",
-			[sceneDepthRG, cullArgsRG, cullCountRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
+			[sceneDepthRG, cullArgsRG, cullCountRG, visibleMeshletRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
 			{
 				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::CLEAR, STORE_OP::STORE);
 				if (useGPUCulling)
@@ -1086,6 +1182,15 @@ namespace cerberus
 					if (useCompactMode)
 					{
 						builder.ReadIndirectArgs(cullCountRG);
+						if (visibleMeshletRG.IsValid())
+						{
+							// MeshletCull wrote this; the vertex shader reads it
+							// through raw BDA (VisibleMeshletBufferAddress), not a
+							// bound descriptor, so this declared access is the
+							// only thing that gets the right barrier -- see
+							// FrameRasterResources::VisibleMeshletRG's comment.
+							builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
+						}
 					}
 				}
 			},
@@ -1101,6 +1206,7 @@ namespace cerberus
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ resources.DrawStream, range.Count, resources.VertexBufferAddress, resources.InstanceBufferAddress,
+							resources.VisibleMeshletBufferAddress,
 							resources.IndexBuffer, resources.UseIndirect, resources.IndirectBufferArgs, resources.ArgumentRanges[bucket].Count,
 							resources.MainViewByteBase + uint64_t(resources.ArgumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
 							resources.UseCompactMode, resources.CullCountBuffer,
@@ -1123,6 +1229,7 @@ namespace cerberus
 		const bool useCompactMode = resources.UseCompactMode;
 		const RGBufferHandle cullArgsRG = resources.CullArgsRG;
 		const RGBufferHandle cullCountRG = resources.CullCountRG;
+		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
 		for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
 		{
 			const RGTextureHandle shadowMap = shadowMapRG[cascadeIndex];
@@ -1136,7 +1243,7 @@ namespace cerberus
 			const std::string passName = fmt::format("Shadow[{}]", cascadeIndex);
 			m_RenderGraph.AddGraphicsPass(
 				passName.c_str(),
-				[shadowMap, cullArgsRG, cullCountRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
+				[shadowMap, cullArgsRG, cullCountRG, visibleMeshletRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
 				{
 					builder.WriteDepthAttachment(shadowMap, LOAD_OP::CLEAR, STORE_OP::STORE);
 					if (useGPUCulling)
@@ -1145,6 +1252,10 @@ namespace cerberus
 						if (useCompactMode)
 						{
 							builder.ReadIndirectArgs(cullCountRG);
+							if (visibleMeshletRG.IsValid())
+							{
+								builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
+							}
 						}
 					}
 				},
@@ -1160,6 +1271,7 @@ namespace cerberus
 						RenderShadowPass(graphics,
 							ShadowPassResources{ m_ShadowBucketPipelines[bucket], shadowBindings[bucket] },
 							ShadowPassParameters{ resources.DrawStream, range.Count, resources.VertexBufferAddress, resources.InstanceBufferAddress,
+								resources.VisibleMeshletBufferAddress,
 								resources.IndexBuffer, resources.UseIndirect, resources.IndirectBufferArgs, resources.ArgumentRanges[bucket].Count,
 								cascadeViewByteBase + uint64_t(resources.ArgumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
 								resources.UseCompactMode, resources.CullCountBuffer,
@@ -1232,9 +1344,10 @@ namespace cerberus
 		const bool useCompactMode = resources.UseCompactMode;
 		const RGBufferHandle cullArgsRG = resources.CullArgsRG;
 		const RGBufferHandle cullCountRG = resources.CullCountRG;
+		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
 		m_RenderGraph.AddGraphicsPass(
 			"ForwardGeometry",
-			[sceneColorRG, sceneDepthRG, shadowMapRG, hasShadowCastingLight, cullArgsRG, cullCountRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
+			[sceneColorRG, sceneDepthRG, shadowMapRG, hasShadowCastingLight, cullArgsRG, cullCountRG, visibleMeshletRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
 			{
 				builder.WriteColorAttachment(sceneColorRG, LOAD_OP::LOAD, STORE_OP::STORE);
 				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::LOAD, STORE_OP::STORE);
@@ -1251,6 +1364,10 @@ namespace cerberus
 					if (useCompactMode)
 					{
 						builder.ReadIndirectArgs(cullCountRG);
+						if (visibleMeshletRG.IsValid())
+						{
+							builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
+						}
 					}
 				}
 			},
@@ -1266,6 +1383,7 @@ namespace cerberus
 					RenderForwardPass(graphics,
 						ForwardPassResources{ m_ForwardBucketPipelines[bucket], m_GeometryBindGroup },
 						ForwardPassParameters{ resources.DrawStream, range.Count, resources.VertexBufferAddress, resources.InstanceBufferAddress,
+							resources.VisibleMeshletBufferAddress,
 							resources.IndexBuffer, resources.UseIndirect, resources.IndirectBufferArgs, resources.ArgumentRanges[bucket].Count,
 							resources.MainViewByteBase + uint64_t(resources.ArgumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
 							resources.UseCompactMode, resources.CullCountBuffer,
@@ -1412,6 +1530,8 @@ namespace cerberus
 		resources.ArgsPerView = plan.ArgsPerView;
 		resources.MeshletCountViewOffset = plan.MeshletCountViewOffset;
 		resources.MainViewByteBase = plan.MainViewByteBase;
+		resources.VisibleMeshletBufferAddress = plan.VisibleMeshletBufferAddress;
+		resources.VisibleMeshletRG = plan.VisibleMeshletRG;
 
 		AddPreDepthPass(resources, sceneDepthRG, preDepthBindings);
 		AddShadowPasses(resources, hasShadowCastingLight, shadowMapRG, shadowBindings);
@@ -1465,6 +1585,11 @@ namespace cerberus
 					if (m_UseMeshletDraws && !m_MeshletDrawCapacitySupported)
 					{
 						ImGui::TextUnformatted("Meshlet draw capacity exceeded. Drawing by instance.");
+					}
+					if (m_UseMeshletDraws)
+					{
+						ImGui::Checkbox("Subgroup compaction", &m_UseSubgroupCompaction);
+						ImGui::Checkbox("Cone culling", &m_UseConeCulling);
 					}
 				}
 				ImGui::Text("Submission: Indirect (GPU culling)");
@@ -1537,6 +1662,16 @@ namespace cerberus
 						emittedDraws += drawCount != 0 ? drawCount : m_CullStatsCache[bucket];
 					}
 					ImGui::Text("Indirect commands (main view): %u", emittedDraws);
+					if (m_UseMeshletDraws)
+					{
+						uint32_t meshletsCulledByFrustum = 0, meshletsCulledByCone = 0;
+						GetMeshletCullStats(meshletsCulledByFrustum, meshletsCulledByCone);
+						ImGui::Text("Meshlets culled by frustum (main view): %u", meshletsCulledByFrustum);
+						if (m_UseConeCulling)
+						{
+							ImGui::Text("Meshlets culled by cone (main view): %u", meshletsCulledByCone);
+						}
+					}
 				}
 				ImGui::Text("Visible triangles (main view): %u / %u", mainVisibleTriangles, totalTriangles);
 				for (uint32_t view = 1; view < m_CullStatsViewCount; ++view)
