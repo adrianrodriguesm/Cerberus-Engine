@@ -66,6 +66,18 @@ namespace cerberus
 			return (VkFilter)0;
 		}
 
+		static VkSamplerReductionMode VulkanSamplerReductionMode(SamplerReductionMode mode)
+		{
+			switch (mode)
+			{
+			case SamplerReductionMode::WeightedAverage: return VK_SAMPLER_REDUCTION_MODE_WEIGHTED_AVERAGE;
+			case SamplerReductionMode::Min:              return VK_SAMPLER_REDUCTION_MODE_MIN;
+			case SamplerReductionMode::Max:              return VK_SAMPLER_REDUCTION_MODE_MAX;
+			}
+			CORE_ASSERT(false, "Unknown sampler reduction mode");
+			return VK_SAMPLER_REDUCTION_MODE_WEIGHTED_AVERAGE;
+		}
+
 		static VkImageViewType VulkanImageViewType(ImageViewType viewType)
 		{
 			switch (viewType)
@@ -432,8 +444,16 @@ namespace cerberus
 			////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 			// CREATE TEXTURE SAMPLER
 			////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+			// Must outlive vkCreateSampler below.
+			VkSamplerReductionModeCreateInfo reductionModeCreateInfo{};
 			VkSamplerCreateInfo samplerCreateInfo{};
 			samplerCreateInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+			if (samplerSpec.ReductionMode != SamplerReductionMode::WeightedAverage)
+			{
+				reductionModeCreateInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_REDUCTION_MODE_CREATE_INFO;
+				reductionModeCreateInfo.reductionMode = utils::VulkanSamplerReductionMode(samplerSpec.ReductionMode);
+				samplerCreateInfo.pNext = &reductionModeCreateInfo;
+			}
 			samplerCreateInfo.magFilter = utils::VulkanSamplerFilter(samplerSpec.SamplerFilter);	// How to render when the image is magnified on screen
 			samplerCreateInfo.minFilter = utils::VulkanSamplerFilter(samplerSpec.SamplerFilter);	// How to render when the image is minified on screen
 			samplerCreateInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;

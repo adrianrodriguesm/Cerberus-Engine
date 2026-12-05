@@ -50,11 +50,21 @@ layout(push_constant) uniform u_Cull
     uint _Padding;
     // Populated only when UseMeshletGranularity is set: visible instances
     // append MeshletWorkItem chunks here instead of writing OutArgs directly.
+    // Phase1's buffers -- every view writes here, except the main view
+    // (viewIndex 0) when DebugForceMainViewToPhase2, which uses
+    // Phase2WorkItems/Phase2DispatchArgs/Phase2MaxChunksPerView instead (see
+    // InstanceCullPushConstants::Phase2WorkItemBufferAddress's comment).
+    // Cascades (viewIndex > 0) always write here regardless of the flag --
+    // Shadow never reads Phase2.
     MeshletWorkItemBuffer WorkItems;
     DispatchIndirectCommandBuffer DispatchArgs;
+    MeshletWorkItemBuffer Phase2WorkItems;
+    DispatchIndirectCommandBuffer Phase2DispatchArgs;
     uint ArgsPerView;
     uint MaxChunksPerView;
+    uint Phase2MaxChunksPerView;
     uint UseMeshletGranularity;
+    uint DebugForceMainViewToPhase2;
     // Matches InstanceCullPushConstants::TailPadding -- same reasoning as
     // _Padding above, at the other end of the block.
     uint _TailPadding;
@@ -104,7 +114,13 @@ void main()
                 // RenderScene::BuildDrawStream's MeshletDrawCapacity uses.
                 uint meshletCount = max(instance.MeshletCount, 1u);
                 uint chunkCount = (meshletCount + 63u) / 64u;
-                uint chunkBase = atomicAdd(Cull.DispatchArgs.Values[viewIndex].x, chunkCount);
+                // Main view only, see Phase2WorkItems' comment above --
+                // cascades always take the Phase1 branch.
+                bool routeToPhase2 = (Cull.DebugForceMainViewToPhase2 != 0u) && (viewIndex == 0u);
+                uint chunkStride = routeToPhase2 ? Cull.Phase2MaxChunksPerView : Cull.MaxChunksPerView;
+                uint chunkBase = routeToPhase2
+                    ? atomicAdd(Cull.Phase2DispatchArgs.Values[viewIndex].x, chunkCount)
+                    : atomicAdd(Cull.DispatchArgs.Values[viewIndex].x, chunkCount);
                 for (uint chunk = 0u; chunk < chunkCount; ++chunk)
                 {
                     uint firstMeshlet = chunk * 64u;
@@ -112,7 +128,15 @@ void main()
                     item.InstanceIndex = instanceIndex;
                     item.FirstMeshlet = firstMeshlet;
                     item.MeshletCount = min(64u, meshletCount - firstMeshlet);
-                    Cull.WorkItems.Values[viewIndex * Cull.MaxChunksPerView + chunkBase + chunk] = item;
+                    uint slotIndex = viewIndex * chunkStride + chunkBase + chunk;
+                    if (routeToPhase2)
+                    {
+                        Cull.Phase2WorkItems.Values[slotIndex] = item;
+                    }
+                    else
+                    {
+                        Cull.WorkItems.Values[slotIndex] = item;
+                    }
                 }
             }
             else

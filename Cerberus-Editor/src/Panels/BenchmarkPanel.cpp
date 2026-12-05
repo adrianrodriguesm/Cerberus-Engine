@@ -592,7 +592,9 @@ namespace cerberus
 				if (m_ActiveHybridRenderer->UsesMeshletDraws())
 				{
 					row.ConeCulling = m_ActiveHybridRenderer->UsesConeCulling() ? "On" : "Off";
-					m_ActiveHybridRenderer->GetMeshletCullStats(row.MeshletsCulledByFrustum, row.MeshletsCulledByCone);
+					// Occluded-by-HZB isn't a benchmark-row column yet (T8 step 5).
+					uint32_t occludedByHZB = 0;
+					m_ActiveHybridRenderer->GetMeshletCullStats(row.MeshletsCulledByFrustum, row.MeshletsCulledByCone, occludedByHZB);
 				}
 			}
 			row.HasDrawCounts = hasDrawCounts;

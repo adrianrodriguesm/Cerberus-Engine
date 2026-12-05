@@ -363,6 +363,8 @@ namespace cerberus
 		CORE_ASSERT(supportedAccelerationStructureFeatures.accelerationStructure,
 			"The selected GPU does not support acceleration structures");
 
+		m_SamplerFilterMinmaxSupported = (supportedVulkan12Features.samplerFilterMinmax == VK_TRUE);
+
 		// Merged descriptor indexing + buffer device address + drawIndirectCount
 		// into one Vulkan12Features struct -- see the matching comment on the
 		// supported/query side above (VUID-VkDeviceCreateInfo-pNext-02830).
@@ -374,6 +376,7 @@ namespace cerberus
 		enabledVulkan12Features.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
 		enabledVulkan12Features.bufferDeviceAddress = VK_TRUE;
 		enabledVulkan12Features.drawIndirectCount = VK_TRUE;
+		enabledVulkan12Features.samplerFilterMinmax = supportedVulkan12Features.samplerFilterMinmax;
 
 		VkPhysicalDeviceRayTracingPipelineFeaturesKHR enabledRayTracingPipelineFeatures{};
 		enabledRayTracingPipelineFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR;

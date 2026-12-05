@@ -107,6 +107,8 @@ namespace cerberus
 
 		VkPhysicalDeviceFeatures GetDeviceFeatures() { return m_Features; }
 
+		bool SupportsSamplerFilterMinmax() const { return m_SamplerFilterMinmaxSupported; }
+
 		inline const VkPhysicalDeviceLimits GetPhysicalDeviceLimits() const { return m_PhysicalDevice->m_Properties.limits; }
 		uint32_t GetBindlessTextureCapacity() const;
 
@@ -129,6 +131,7 @@ namespace cerberus
 		Ref<PhysicalDevice> m_PhysicalDevice;
 		VkQueue m_GraphicsQueue, m_ComputeQueue;
 		VkPhysicalDeviceFeatures m_Features;
+		bool m_SamplerFilterMinmaxSupported = false;
 
 		// Available features and properties
 		// -- It will obtain the maximum recursion depth (e.g the number of nested ray tracing calls that can be performed from a single ray)

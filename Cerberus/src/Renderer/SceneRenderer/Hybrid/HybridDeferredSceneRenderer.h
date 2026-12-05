@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Renderer/Culling/HZBBuilder.h"
 #include "Renderer/Culling/InstanceCulling.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Descriptor/BindGroup.h"
@@ -82,12 +83,23 @@ namespace cerberus
 		bool IsCullingViewFrozen() const { return m_FreezeCullingView; }
 		void SetFreezeCullingView(bool frozen) { m_FreezeCullingView = frozen; }
 
-		// Main-view meshlet counts culled by the frustum/cone test, summed
-		// over all buckets, from the same m_CullStatsCache readback
+		// Main-view meshlet counts culled by the frustum/cone/HZB test,
+		// summed over all buckets, from the same m_CullStatsCache readback
 		// GetSubmittedGeometry reads -- feeds the benchmark CSV's
-		// meshlets_culled_by_frustum/_cone columns. Both 0 when Granularity:
-		// Meshlet isn't active or no readback has landed yet.
-		void GetMeshletCullStats(uint32_t& outCulledByFrustum, uint32_t& outCulledByCone) const;
+		// meshlets_culled_by_frustum/_cone columns. All 0 when Granularity:
+		// Meshlet isn't active or no readback has landed yet. outOccludedByHZB
+		// is Phase1's count only -- i.e. meshlets Phase1's own HZB test
+		// rejected before forwarding them to Phase2, not Phase2's final
+		// occluded count (see GetMeshletDrawnByPhaseStats for that).
+		void GetMeshletCullStats(uint32_t& outCulledByFrustum, uint32_t& outCulledByCone, uint32_t& outOccludedByHZB) const;
+
+		// Main-view meshlet-draw counts (region 2 of each phase's CountBuffer,
+		// summed over buckets) actually submitted through Phase1 vs Phase2 --
+		// a debug aid for diagnosing HZB-occlusion bugs empirically, since
+		// screenshots/stats-only comparisons have proven ambiguous (see T8
+		// step 3's task doc notes). Both 0 when Granularity: Meshlet isn't
+		// active or no readback has landed yet.
+		void GetMeshletDrawnByPhaseStats(uint32_t& outPhase1Drawn, uint32_t& outPhase2Drawn) const;
 
 	private:
 		void CreateRasterResources();
@@ -136,17 +148,58 @@ namespace cerberus
 			// shader's raw-BDA read of VisibleMeshletBufferAddress -- unlike
 			// InstanceBufferAddress, this buffer is GPU-written, not CPU-written.
 			RGBufferHandle VisibleMeshletRG{};
+
+			// Phase2's counterparts of the fields above -- populated by
+			// "Debug: force all to phase 2" and by MeshletCull P1's real HZB
+			// rejects forwarded as singleton chunks. Invalid outside
+			// Granularity: Meshlet mode.
+			RGBufferHandle Phase2CullArgsRG{};
+			RGBufferHandle Phase2CullCountRG{};
+			RGBufferHandle Phase2VisibleMeshletRG{};
+			RGBufferHandle Phase2WorkItemRG{};
+			RGBufferHandle Phase2DispatchArgsRG{};
+			Handle<GPUBuffer> Phase2IndirectBufferArgs{};
+			Handle<GPUBuffer> Phase2CullCountBuffer{};
+			uint64_t Phase2VisibleMeshletBufferAddress = 0;
+
+			// T8 step 3: carried through to AddMeshletCullPhase2Pass, called
+			// separately from Render() after the Phase1-depth HZB build
+			// (unlike MeshletCull Phase1, which PrepareCullingAndSubmission
+			// itself still registers -- Phase2 needs a real HZB, Phase1 only
+			// needs last frame's). Zero/MeshletCountViewOffset == 0 when
+			// meshlet granularity is off, same signal as that field.
+			uint64_t MeshletRangeBufferAddress = 0;
+			uint64_t MeshletBoundsBufferAddress = 0;
+			uint32_t MaxChunksPerView = 0;
+			// Same RGBufferHandle MeshletCull Phase1 already declared
+			// ReadBuffer on -- reused here instead of a second ImportBuffer
+			// call, same reasoning as the HZB image's single ImportHZB().
+			RGBufferHandle MeshletRangeRG{};
+			RGBufferHandle MeshletBoundsRG{};
 		};
 
 		// Computes Compact mode's meshlet-draw-capacity fallback, and -- when
-		// useGPUCulling -- registers the CullClear/InstanceCull/
-		// InstanceCullReadback compute passes that produce this frame's
-		// GPU-culled args/count buffers. Mutates m_MeshletDrawCapacitySupported,
-		// m_LastFrameCullViews, m_FrozenMainCullView, m_CullStatsCache and
-		// m_CullStatsViewCount, same as the inline code this replaces did.
+		// useGPUCulling -- registers the CullClear/InstanceCull/MeshletCull
+		// (phase 1 only)/InstanceCullReadback compute passes that produce
+		// this frame's GPU-culled args/count buffers. hzbRG is phase 1's
+		// MeshletCull declaring a read on the HZB as it stood at the start of
+		// this frame (last frame's final build) for its occlusion test.
+		// Mutates m_MeshletDrawCapacitySupported, m_LastFrameCullViews,
+		// m_FrozenMainCullView, m_CullStatsCache and m_CullStatsViewCount,
+		// same as the inline code this replaces did.
 		CullingSubmissionPlan PrepareCullingAndSubmission(
 			uint32_t frameIndex, bool useGPUCulling, bool hasShadowCastingLight, uint32_t instanceCount,
-			uint64_t instanceBufferAddress, const std::array<RasterDrawRange, RasterBucketCount>& drawRanges);
+			uint64_t instanceBufferAddress, const std::array<RasterDrawRange, RasterBucketCount>& drawRanges,
+			RGTextureHandle hzbRG);
+
+		// Phase2's counterpart of the MeshletCull pass PrepareCullingAndSubmission
+		// registers: re-tests the meshlets phase 1's HZB test rejected (now
+		// singleton chunks in Phase2's work-item buffer) against hzbRG as it
+		// stands after the Phase1-depth HZB build. No-op (indirect dispatch
+		// count 0) when nothing was rejected, i.e. whenever the HZB test or
+		// meshlet granularity is off. Call from Render(), after that build.
+		void AddMeshletCullPhase2Pass(
+			const CullingSubmissionPlan& plan, uint32_t frameIndex, uint32_t cullViewCount, uint64_t instanceBufferAddress, RGTextureHandle hzbRG);
 
 		// Everything the PreDepth/Shadow/ForwardGeometry pass-registration
 		// methods below read: the geometry/instance addressing every bucket
@@ -176,9 +229,27 @@ namespace cerberus
 			uint64_t VisibleMeshletBufferAddress = 0;
 			// See CullingSubmissionPlan's identical field.
 			RGBufferHandle VisibleMeshletRG{};
+
+			// Phase2's counterparts -- see CullingSubmissionPlan's identical
+			// fields. Only PreDepth/ForwardGeometry read these; Shadow never
+			// does (cascades stay Phase1-only).
+			RGBufferHandle Phase2CullArgsRG{};
+			RGBufferHandle Phase2CullCountRG{};
+			RGBufferHandle Phase2VisibleMeshletRG{};
+			Handle<GPUBuffer> Phase2IndirectBufferArgs{};
+			Handle<GPUBuffer> Phase2CullCountBuffer{};
+			uint64_t Phase2VisibleMeshletBufferAddress = 0;
 		};
 
 		void AddPreDepthPass(
+			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
+			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
+
+		// Phase2's counterpart of AddPreDepthPass: draws only Phase2's range,
+		// accumulating on top of Phase1's depth (LOAD_OP::LOAD, not CLEAR).
+		// No-op (indirect count 0) when Phase2 is empty, i.e. whenever
+		// "Debug: force all to phase 2" is off.
+		void AddPreDepthPhase2Pass(
 			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
 			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
 
@@ -220,6 +291,22 @@ namespace cerberus
 		// Reads SceneColor and writes the LDR CompositeOutput that
 		// GetFinalPassImage() exposes.
 		void AddCompositePass(RGTextureHandle sceneColorRG, RGTextureHandle compositeOutputRG);
+
+		// Imports m_HZBBuilder's HZB image once per frame. Both HZB builds
+		// below (Phase1 depth, then final depth) read/write this same
+		// RGTextureHandle, so the graph sees one resource written twice in
+		// sequence, not two unrelated resources aliasing the same image.
+		RGTextureHandle ImportHZB();
+
+		// Builds m_HZBBuilder's HZB from sceneDepthRG's current contents.
+		// Call twice per frame (Phase1 depth, then final depth) with the
+		// same hzbRG from ImportHZB.
+		void AddHZBBuildPass(RGTextureHandle sceneDepthRG, RGTextureHandle hzbRG, const char* passName);
+
+		// "Debug: HZB" view: replaces the normal Composite output with a
+		// linearized visualization of one HZB mip. Mutually exclusive with
+		// AddCompositePass for the frame.
+		void AddHZBDebugPass(RGTextureHandle hzbRG, RGTextureHandle compositeOutputRG, uint32_t frameIndex);
 
 		// Compiles the graph built up by the Add*Pass calls above, then
 		// executes and submits it on the main command buffer.
@@ -348,6 +435,12 @@ namespace cerberus
 		// acceptance check for this step.
 		bool m_FreezeCullingView = false;
 		CullView m_FrozenMainCullView{};
+		// View/projection pair backing m_FrozenMainCullView (HZBTestView
+		// needs them separately, unlike CullView's combined ViewProjection)
+		// -- freezing the culling view also freezes which viewpoint the HZB
+		// occlusion test runs from, same reasoning as m_FrozenMainCullView.
+		glm::mat4 m_FrozenMainView{};
+		glm::mat4 m_FrozenMainProjection{};
 		// Debug-only: forces cascade CullViews to skip the CullView_SkipNearPlane
 		// flag, so a caster between the light and the cascade's near slice gets
 		// wrongly culled -- shows the shadow holes that flag normally prevents.
@@ -386,6 +479,11 @@ namespace cerberus
 		// non-uniform scale regardless). On by default -- cone culling only
 		// removes triangles backface culling would discard anyway.
 		bool m_UseConeCulling = true;
+		// Only read when m_UseMeshletDraws: master switch for the HZB
+		// occlusion test in MeshletCull P1/P2 (see m_PreviousMainHZBTestView
+		// below). Off by default until validated against Occlusion Off at
+		// all saved cameras (T8 spec section 5).
+		bool m_UseHZBOcclusion = false;
 		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
 		// returned, [view * RasterBucketCount + bucket] -- cached here so
 		// OnImGuiRender() can display them without re-reading GPU memory
@@ -393,6 +491,14 @@ namespace cerberus
 		// has run for FrameCount frames.
 		std::vector<uint32_t> m_CullStatsCache;
 		uint32_t m_CullStatsViewCount = 0;
+		// Same as m_CullStatsCache/m_CullStatsViewCount above, but for
+		// Phase2's own CountBuffer -- only the meshlet-draw/-culled/-occluded
+		// regions (2 onward) are meaningful, since Phase2 never gets its own
+		// InstanceCull dispatch (see CopyCountsToReadback's comment). Used by
+		// the "Debug: Phase1 vs Phase2 drawn meshlets" stat to narrow down
+		// HZB-occlusion bugs empirically.
+		std::vector<uint32_t> m_CullStatsCachePhase2;
+		uint32_t m_CullStatsViewCountPhase2 = 0;
 
 		// This frame's CullView[] (main view then shadow cascades, same
 		// order as PrepareCullingAndSubmission's local `cullViews`), kept
@@ -420,5 +526,31 @@ namespace cerberus
 		Handle<GraphicsPipeline> m_DebugLinePipeline;
 		Handle<BindGroupLayout> m_DebugLineBindGroupLayout;
 		Handle<BindGroup> m_DebugLineBindGroup;
+
+		Scope<HZBBuilder> m_HZBBuilder;
+		// "Debug: HZB" view; m_DebugHZBMip is clamped to
+		// [0, m_HZBBuilder->GetMipCount() - 1] when drawn.
+		bool m_DebugVisualizeHZB = false;
+		int32_t m_DebugHZBMip = 0;
+		Handle<GraphicsPipeline> m_HZBDebugPipeline;
+		Handle<BindGroupLayout> m_HZBDebugBindGroupLayout;
+		Handle<BindGroup> m_HZBDebugBindGroup;
+
+		// Routes the main view's InstanceCull meshlet work-item output into
+		// Phase2's buffers instead of Phase1's -- validates the whole Phase2
+		// pass path independently of the real occlusion test below. Shadow
+		// cascades always stay on Phase1 regardless (see InstanceCull.comp's
+		// DebugForceMainViewToPhase2 -- Shadow never reads Phase2).
+		bool m_DebugForceAllToPhase2 = false;
+
+		// Last frame's main-view HZBTestView, captured at the end of Render()
+		// for next frame's MeshletCull phase-1 occlusion test (see
+		// InstanceCulling.h's HZBTestView comment). m_HZBHistoryValid is
+		// false on the first frame after construction/resize, when the HZB
+		// hasn't been built from a real frame yet -- phase 1 skips the test
+		// entirely that frame rather than risk testing against stale/empty
+		// data.
+		HZBTestView m_PreviousMainHZBTestView{};
+		bool m_HZBHistoryValid = false;
 	};
 }

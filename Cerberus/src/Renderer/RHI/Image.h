@@ -219,10 +219,21 @@ namespace cerberus
 		Nearest
 	};
 
+	// Requires the samplerFilterMinmax device feature. Only meaningful with
+	// SamplerFilter::Linear: replaces the sampler's weighted blend with a
+	// min/max of the same texels.
+	enum class SamplerReductionMode
+	{
+		WeightedAverage = 0,
+		Min,
+		Max
+	};
+
 	struct SamplerSpecification
 	{
 		SamplerWrap SamplerWrap = SamplerWrap::Repeat;
 		SamplerFilter SamplerFilter = SamplerFilter::Linear;
+		SamplerReductionMode ReductionMode = SamplerReductionMode::WeightedAverage;
 		bool Anisotropy = false;
 		bool ShaderResource = true;
 		// Each LOD represent a mip level

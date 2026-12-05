@@ -165,6 +165,7 @@ Use full include paths from `src`, e.g. `#include "Renderer/RHI/Pipeline/Pipelin
 - Prefer composition, plain data, or functions over unnecessary inheritance and template metaprogramming.
 - Keep functions focused; avoid trivial wrappers and parallel naming conventions.
 - **Always brace `if`, `else`, `else if`, `for`, and `while` bodies, including single statements and same-line lookup chains. No exceptions.**
+- **Comments:** default to none. Add one only for a genuinely non-obvious invariant, in 1–2 lines max. Never reference a task ID (`T6`, `T13`, ...), a `docs/tasks/*.md` path, or `CLAUDE.md`, and never explain planning/process rationale — that belongs in the task doc or commit message, not the code.
 
 ## 9. Performance and change discipline
 

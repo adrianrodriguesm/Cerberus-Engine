@@ -191,12 +191,14 @@ namespace cerberus
 			return ResourceManager::GetImage(target->GetImage());
 		}
 
-		VkImageSubresourceRange SubresourceRangeFor(bool isDepthFormat)
+		// mipCount is the backing image's actual mip count, since an imported
+		// Image can have more than one mip.
+		VkImageSubresourceRange SubresourceRangeFor(bool isDepthFormat, uint32_t mipCount)
 		{
 			VkImageSubresourceRange range{};
 			range.aspectMask = isDepthFormat ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
 			range.baseMipLevel = 0;
-			range.levelCount = 1;
+			range.levelCount = mipCount;
 			range.baseArrayLayer = 0;
 			range.layerCount = 1;
 			return range;
@@ -218,7 +220,7 @@ namespace cerberus
 				resolved.NewLayout,
 				access.Before.Stage,
 				resolved.DstStage,
-				SubresourceRangeFor(resource.IsDepthFormat));
+				SubresourceRangeFor(resource.IsDepthFormat, image->GetSpecification().Mips));
 		}
 
 		const char* AccessKindName(RGAccessKind kind)
@@ -1040,7 +1042,7 @@ namespace cerberus
 				newLayout,
 				resource.FinalState.Stage,
 				VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-				SubresourceRangeFor(resource.IsDepthFormat));
+				SubresourceRangeFor(resource.IsDepthFormat, image->GetSpecification().Mips));
 		}
 	}
 

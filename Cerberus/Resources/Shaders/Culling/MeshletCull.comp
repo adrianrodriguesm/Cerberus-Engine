@@ -7,14 +7,24 @@
 #include "../Common/IndirectDrawCommand.glsl"
 #include "../Common/MeshletData.glsl"
 #include "../Common/CullView.glsl"
+#include "../Common/HZBTest.glsl"
+#include "../Common/DispatchIndirectCommand.glsl"
+
+layout(set = 0, binding = 0) uniform sampler2D HZB;
 
 // One workgroup (64 threads) per MeshletWorkItem chunk, one thread per
 // meshlet in that chunk. Dispatched indirectly, once per view:
 // gl_WorkGroupID.x is the chunk index within this view's region,
 // gl_LocalInvocationID.x the meshlet slot within the chunk. A meshlet
-// survives unless the frustum test culls it, or (two-sided buckets and
-// non-uniform-scale instances exempt) the backface cone test does.
+// survives unless the frustum test culls it, (two-sided buckets and
+// non-uniform-scale instances exempt) the backface cone test does, or
+// (Flags & FLAG_HZB_TEST_ENABLED, after both of the above) the HZB
+// occlusion test does.
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+const uint FLAG_HZB_TEST_ENABLED = 1u;
+const uint FLAG_USE_MINMAX_SAMPLER = 2u;
+const uint FLAG_FORWARD_REJECTS_TO_PHASE2 = 4u;
 
 layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
 {
@@ -48,6 +58,19 @@ layout(push_constant) uniform u_MeshletCull
     // Only read when the instance's bucket isn't two-sided and its scale
     // isn't flagged non-uniform (GPUInstanceData::DisableConeCulling).
     uint UseConeCulling;
+    // HZB occlusion test (T8 step 3). HZBTestView is last frame's main view
+    // for phase 1, this frame's for phase 2 (see InstanceCulling.h's
+    // HZBTestView comment). Phase2WorkItems/Phase2DispatchArgs are only
+    // valid when FLAG_FORWARD_REJECTS_TO_PHASE2 is set.
+    HZBTestViewBuffer HZBTestView;
+    MeshletWorkItemBuffer Phase2WorkItems;
+    DispatchIndirectCommandBuffer Phase2DispatchArgs;
+    float HZBMip0Width;
+    float HZBMip0Height;
+    uint HZBMipCount;
+    uint Phase2WorkItemChunkBase;
+    uint Flags;
+    uint _TailPadding;
 } Cull;
 
 void main()
@@ -98,6 +121,27 @@ void main()
             if (IsMeshletBackfaceCulled(worldSphere, worldConeAxis, bounds.ConeCutoff, view))
             {
                 atomicAdd(Cull.OutCounts.Values[4u * countersPerRegion + viewBucket], 1u);
+                return;
+            }
+        }
+
+        if ((Cull.Flags & FLAG_HZB_TEST_ENABLED) != 0u)
+        {
+            HZBTestView testView = Cull.HZBTestView.Values[0];
+            bool useMinmaxSampler = (Cull.Flags & FLAG_USE_MINMAX_SAMPLER) != 0u;
+            vec2 hzbMip0Size = vec2(Cull.HZBMip0Width, Cull.HZBMip0Height);
+            if (IsOccludedByHZB(worldSphere, testView, HZB, hzbMip0Size, Cull.HZBMipCount, useMinmaxSampler))
+            {
+                atomicAdd(Cull.OutCounts.Values[5u * countersPerRegion + viewBucket], 1u);
+                if ((Cull.Flags & FLAG_FORWARD_REJECTS_TO_PHASE2) != 0u)
+                {
+                    uint phase2ChunkIndex = atomicAdd(Cull.Phase2DispatchArgs.Values[Cull.ViewIndex].x, 1u);
+                    MeshletWorkItem phase2Item;
+                    phase2Item.InstanceIndex = item.InstanceIndex;
+                    phase2Item.FirstMeshlet = meshletIndex;
+                    phase2Item.MeshletCount = 1u;
+                    Cull.Phase2WorkItems.Values[Cull.Phase2WorkItemChunkBase + phase2ChunkIndex] = phase2Item;
+                }
                 return;
             }
         }

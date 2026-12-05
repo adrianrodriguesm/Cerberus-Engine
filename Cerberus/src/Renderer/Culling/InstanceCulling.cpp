@@ -3,6 +3,7 @@
 
 #include "Renderer/Core/RendererResources.h"
 #include "Renderer/Core/RenderQueueManager.h"
+#include "Renderer/Descriptor/BindGroup.h"
 #include "Renderer/Draw/DrawStreamBuilder.h"
 #include "Renderer/Memory/ResourceAllocator.h"
 #include "Renderer/RHI/Buffers/GPUBuffer.h"
@@ -36,22 +37,37 @@ namespace cerberus
 			uint32_t Padding = 0;
 			uint64_t WorkItemBufferAddress = 0;
 			uint64_t DispatchArgsBufferAddress = 0;
+			// T8 step 3 bugfix: this single dispatch covers every view (main
+			// + cascades) at once, so "Debug: force all to phase 2" can't
+			// just swap WorkItemBufferAddress/DispatchArgsBufferAddress
+			// wholesale -- that silently moved cascades' chunks into a
+			// buffer Shadow never reads (cascades stay Phase1-only by
+			// design), emptying every shadow map. Phase2's buffers are now
+			// always additionally bound; the shader picks per-view
+			// (viewIndex == 0 only) whether to use them, via
+			// DebugForceMainViewToPhase2.
+			uint64_t Phase2WorkItemBufferAddress = 0;
+			uint64_t Phase2DispatchArgsBufferAddress = 0;
 			uint32_t ArgsPerView = 0;
 			uint32_t MaxChunksPerView = 0;
+			uint32_t Phase2MaxChunksPerView = 0;
 			uint32_t UseMeshletGranularity = 0;
+			uint32_t DebugForceMainViewToPhase2 = 0;
 			// Same reasoning as Padding above: the struct's uint64 members force
 			// 8-byte alignment, so the compiler would otherwise pad the
-			// (logically 108-byte) end up to 112 anyway -- spelled out here to
+			// (logically 132-byte) end up to 136 anyway -- spelled out here to
 			// match the GLSL side exactly.
 			uint32_t TailPadding = 0;
 		};
-		static_assert(sizeof(InstanceCullPushConstants) == 112, "InstanceCullPushConstants must match InstanceCull.comp's push_constant block");
+		static_assert(sizeof(InstanceCullPushConstants) == 136, "InstanceCullPushConstants must match InstanceCull.comp's push_constant block");
 
 		static_assert(offsetof(InstanceCullPushConstants, WorkItemBufferAddress) == 80);
-		static_assert(offsetof(InstanceCullPushConstants, DispatchArgsBufferAddress) == 88);
-		static_assert(offsetof(InstanceCullPushConstants, ArgsPerView) == 96);
-		static_assert(offsetof(InstanceCullPushConstants, MaxChunksPerView) == 100);
-		static_assert(offsetof(InstanceCullPushConstants, UseMeshletGranularity) == 104);
+		static_assert(offsetof(InstanceCullPushConstants, Phase2WorkItemBufferAddress) == 96);
+		static_assert(offsetof(InstanceCullPushConstants, ArgsPerView) == 112);
+		static_assert(offsetof(InstanceCullPushConstants, MaxChunksPerView) == 116);
+		static_assert(offsetof(InstanceCullPushConstants, Phase2MaxChunksPerView) == 120);
+		static_assert(offsetof(InstanceCullPushConstants, UseMeshletGranularity) == 124);
+		static_assert(offsetof(InstanceCullPushConstants, DebugForceMainViewToPhase2) == 128);
 
 		// Mirrors MeshletCull.comp's push_constant block exactly.
 		struct MeshletCullPushConstants
@@ -72,17 +88,44 @@ namespace cerberus
 			uint32_t UseSubgroupCompaction = 0;
 			// Only read when the instance's bucket isn't two-sided and its
 			// scale isn't flagged non-uniform (GPUInstanceData::DisableConeCulling)
-			// -- see MeshletCull.comp. Lands exactly on the 8-byte boundary the
-			// struct's uint64 members already force (96 + 4 + 4 = 104), so no
-			// further padding is needed.
+			// -- see MeshletCull.comp.
 			uint32_t UseConeCulling = 0;
+			// T8 step 3: HZB occlusion test. HZBTestViewBufferAddress is last
+			// frame's main view for phase 1, this frame's for phase 2 (see
+			// InstanceCulling.h's HZBTestView comment); Phase2WorkItem/
+			// DispatchArgsBufferAddress are only valid (non-zero) when
+			// ForwardRejectsToPhase2 (Flags bit 2) is set.
+			uint64_t HZBTestViewBufferAddress = 0;
+			uint64_t Phase2WorkItemBufferAddress = 0;
+			uint64_t Phase2DispatchArgsBufferAddress = 0;
+			float HZBMip0Width = 0.0f;
+			float HZBMip0Height = 0.0f;
+			uint32_t HZBMipCount = 0;
+			uint32_t Phase2WorkItemChunkBase = 0;
+			// bit0 HZBTestEnabled, bit1 UseMinmaxSampler, bit2 ForwardRejectsToPhase2.
+			uint32_t Flags = 0;
+			// Explicit, not incidental -- same reasoning as
+			// InstanceCullPushConstants::TailPadding: the struct's uint64
+			// members force 8-byte alignment, rounding its size up to 152
+			// regardless, so this is spelled out and matched on the GLSL side.
+			uint32_t TailPadding = 0;
 		};
-		static_assert(sizeof(MeshletCullPushConstants) == 104, "MeshletCullPushConstants must match MeshletCull.comp's push_constant block");
+		static_assert(sizeof(MeshletCullPushConstants) == 152, "MeshletCullPushConstants must match MeshletCull.comp's push_constant block");
+		static_assert(offsetof(MeshletCullPushConstants, HZBTestViewBufferAddress) == 104);
+		static_assert(offsetof(MeshletCullPushConstants, HZBMip0Width) == 128);
+		static_assert(offsetof(MeshletCullPushConstants, Flags) == 144);
+
+		constexpr uint32_t MeshletCullFlagHZBTestEnabled = 1u;
+		constexpr uint32_t MeshletCullFlagUseMinmaxSampler = 2u;
+		constexpr uint32_t MeshletCullFlagForwardRejectsToPhase2 = 4u;
 
 		constexpr uint32_t InstanceCullGroupSizeX = 64;
+		constexpr uint32_t HZBBindingSetIndex = 0;
+		constexpr uint32_t HZBSamplerBinding = 0;
 		// Visible-instance, visible-triangle, meshlet-draw, meshlet-frustum-
-		// culled, meshlet-cone-culled -- see EnsureCountCapacity's comment.
-		constexpr uint32_t CountRegionCount = 5;
+		// culled, meshlet-cone-culled, meshlet-occluded-by-HZB -- see
+		// EnsureCountCapacity's comment.
+		constexpr uint32_t CountRegionCount = 6;
 	}
 
 	CullView BuildCullView(const glm::mat4& viewProjection, const glm::vec3& coneTestReference, uint32_t flags)
@@ -133,6 +176,22 @@ namespace cerberus
 		return view;
 	}
 
+	HZBTestView BuildHZBTestView(const glm::mat4& view, const glm::mat4& projection)
+	{
+		HZBTestView result{};
+		result.View = view;
+		result.P00 = projection[0][0];
+		result.P11 = projection[1][1];
+		result.Proj22 = projection[2][2];
+		result.Proj32 = projection[3][2];
+		// GLM_FORCE_DEPTH_ZERO_TO_ONE, right-handed perspective: solving
+		// clip.z = Proj22*view.z + Proj32 and clip.w = -view.z at the near
+		// plane (view.z = -zNear) gives zNear = Proj32 / Proj22, avoiding a
+		// second parameter just to carry the camera's raw near-clip value.
+		result.ZNear = projection[3][2] / projection[2][2];
+		return result;
+	}
+
 	InstanceCulling::InstanceCulling()
 	{
 		auto& shaderLibrary = RendererResources::GetShaderLibrary();
@@ -157,6 +216,13 @@ namespace cerberus
 		m_Pipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("InstanceCull"));
 		m_MeshletCullPipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("MeshletCull"));
 		RenderQueueManager::ExecuteRenderQueue();
+
+		BindGroupLayout::BindGroupLayoutInfo hzbLayoutInfo;
+		hzbLayoutInfo.Set = HZBBindingSetIndex;
+		hzbLayoutInfo.ImageSamplers = {
+			BindGroupLayout::ImageBinding{ "HZB", HZBSamplerBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT, false }
+		};
+		m_HZBBindGroupLayout = ResourceManager::CreateBindGroupLayout(hzbLayoutInfo);
 	}
 
 	InstanceCulling::~InstanceCulling()
@@ -169,6 +235,14 @@ namespace cerberus
 		{
 			ResourceManager::DestroyComputePipeline(m_MeshletCullPipeline);
 		}
+		if (m_HZBBindGroup.IsValid())
+		{
+			ResourceManager::DestroyBindGroup(m_HZBBindGroup);
+		}
+		if (m_HZBBindGroupLayout.IsValid())
+		{
+			ResourceManager::DestroyBindGroupLayout(m_HZBBindGroupLayout);
+		}
 
 		for (Handle<GPUBuffer>& buffer : m_CullViewBuffers)
 		{
@@ -177,46 +251,74 @@ namespace cerberus
 				ResourceManager::DestroyBuffer(buffer);
 			}
 		}
-		for (Handle<GPUBuffer>& buffer : m_ArgsBuffers)
+		for (auto& perPhase : m_HZBTestViewBuffers)
 		{
-			if (buffer.IsValid())
+			for (Handle<GPUBuffer>& buffer : perPhase)
 			{
-				ResourceManager::DestroyBuffer(buffer);
+				if (buffer.IsValid())
+				{
+					ResourceManager::DestroyBuffer(buffer);
+				}
 			}
 		}
-		for (Handle<GPUBuffer>& buffer : m_CountBuffers)
+		for (auto& perPhase : m_ArgsBuffers)
 		{
-			if (buffer.IsValid())
+			for (Handle<GPUBuffer>& buffer : perPhase)
 			{
-				ResourceManager::DestroyBuffer(buffer);
+				if (buffer.IsValid())
+				{
+					ResourceManager::DestroyBuffer(buffer);
+				}
 			}
 		}
-		for (Handle<GPUBuffer>& buffer : m_ReadbackBuffers)
+		for (auto& perPhase : m_CountBuffers)
 		{
-			if (buffer.IsValid())
+			for (Handle<GPUBuffer>& buffer : perPhase)
 			{
-				ResourceManager::DestroyBuffer(buffer);
+				if (buffer.IsValid())
+				{
+					ResourceManager::DestroyBuffer(buffer);
+				}
 			}
 		}
-		for (Handle<GPUBuffer>& buffer : m_WorkItemBuffers)
+		for (auto& perPhase : m_ReadbackBuffers)
 		{
-			if (buffer.IsValid())
+			for (Handle<GPUBuffer>& buffer : perPhase)
 			{
-				ResourceManager::DestroyBuffer(buffer);
+				if (buffer.IsValid())
+				{
+					ResourceManager::DestroyBuffer(buffer);
+				}
 			}
 		}
-		for (Handle<GPUBuffer>& buffer : m_DispatchArgsBuffers)
+		for (auto& perPhase : m_WorkItemBuffers)
 		{
-			if (buffer.IsValid())
+			for (Handle<GPUBuffer>& buffer : perPhase)
 			{
-				ResourceManager::DestroyBuffer(buffer);
+				if (buffer.IsValid())
+				{
+					ResourceManager::DestroyBuffer(buffer);
+				}
 			}
 		}
-		for (Handle<GPUBuffer>& buffer : m_VisibleMeshletBuffers)
+		for (auto& perPhase : m_DispatchArgsBuffers)
 		{
-			if (buffer.IsValid())
+			for (Handle<GPUBuffer>& buffer : perPhase)
 			{
-				ResourceManager::DestroyBuffer(buffer);
+				if (buffer.IsValid())
+				{
+					ResourceManager::DestroyBuffer(buffer);
+				}
+			}
+		}
+		for (auto& perPhase : m_VisibleMeshletBuffers)
+		{
+			for (Handle<GPUBuffer>& buffer : perPhase)
+			{
+				if (buffer.IsValid())
+				{
+					ResourceManager::DestroyBuffer(buffer);
+				}
 			}
 		}
 		RendererResources::GetShaderLibrary().Unload("InstanceCull");
@@ -259,7 +361,50 @@ namespace cerberus
 		allocator.UnmapMemory(gpuBuffer->Allocation);
 	}
 
-	void InstanceCulling::EnsureArgsCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView)
+	void InstanceCulling::UploadHZBTestView(CullPhase phase, uint32_t frameIndex, const HZBTestView& view)
+	{
+		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the HZBTestView buffer set");
+
+		Handle<GPUBuffer>& buffer = m_HZBTestViewBuffers[(size_t)phase][frameIndex];
+		if (!buffer.IsValid())
+		{
+			GPUBufferSpecification spec;
+			spec.DebugName = "HZBTestView";
+			spec.MemoryUsage = VMA_MEMORY_USAGE_CPU_TO_GPU;
+			spec.Size = static_cast<uint32_t>(sizeof(HZBTestView));
+			spec.Usage = GPUBufferUsage::StorageBufferUsage;
+			buffer = ResourceManager::CreateBuffer(spec);
+		}
+
+		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(buffer);
+		CORE_ASSERT(gpuBuffer, "Invalid HZBTestView buffer");
+
+		ResourceAllocator allocator("HZBTestView");
+		uint8_t* dest = allocator.MapMemory<uint8_t>(gpuBuffer->Allocation);
+		std::memcpy(dest, &view, sizeof(HZBTestView));
+		allocator.UnmapMemory(gpuBuffer->Allocation);
+	}
+
+	uint64_t InstanceCulling::GetHZBTestViewBufferAddress(CullPhase phase, uint32_t frameIndex) const
+	{
+		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(m_HZBTestViewBuffers[(size_t)phase][frameIndex]);
+		return gpuBuffer ? gpuBuffer->GetDeviceAddress() : 0;
+	}
+
+	void InstanceCulling::SetHZBView(Handle<ImageView> hzbFullChainSampledView)
+	{
+		if (!m_HZBBindGroup.IsValid())
+		{
+			m_HZBBindGroup = ResourceManager::CreateBindGroup({ m_HZBBindGroupLayout, DescriptorAllocationLifetime::Persistent });
+		}
+
+		BindGroup* bindGroup = ResourceManager::GetBindGroup(m_HZBBindGroup);
+		CORE_ASSERT(bindGroup, "Failed to create MeshletCull HZB bind group");
+		bindGroup->SetImageView(hzbFullChainSampledView, HZBSamplerBinding);
+		bindGroup->Update();
+	}
+
+	void InstanceCulling::EnsureArgsCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView)
 	{
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the InstanceCull args buffer set");
 
@@ -269,12 +414,13 @@ namespace cerberus
 		}
 
 		const uint32_t neededSlots = viewCount * argsPerView;
-		if (neededSlots <= m_ArgsCapacity[frameIndex])
+		const size_t phaseIndex = (size_t)phase;
+		if (neededSlots <= m_ArgsCapacity[phaseIndex][frameIndex])
 		{
 			return;
 		}
 
-		Handle<GPUBuffer>& buffer = m_ArgsBuffers[frameIndex];
+		Handle<GPUBuffer>& buffer = m_ArgsBuffers[phaseIndex][frameIndex];
 		if (buffer.IsValid())
 		{
 			ResourceManager::DestroyBuffer(buffer);
@@ -286,12 +432,12 @@ namespace cerberus
 		// buffer per frame-in-flight so reusing frameIndex's buffer every
 		// FrameCount frames is already synchronized by the frame-in-flight
 		// fence wait (CommandBuffer::SubmitRenderThread) -- avoids cross-frame
-		// WAR without further RenderGraph tracking. See docs/tasks/T6-...
+		// WAR without further RenderGraph tracking.
 		spec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
 		spec.Size = neededSlots * static_cast<uint32_t>(sizeof(IndirectDrawCommand));
 		spec.Usage = GPUBufferUsage::IndirectBufferUsage;
 		buffer = ResourceManager::CreateBuffer(spec);
-		m_ArgsCapacity[frameIndex] = neededSlots;
+		m_ArgsCapacity[phaseIndex][frameIndex] = neededSlots;
 	}
 
 	uint64_t InstanceCulling::GetViewByteOffset(uint32_t view, uint32_t argsPerView)
@@ -299,7 +445,7 @@ namespace cerberus
 		return uint64_t(view) * uint64_t(argsPerView) * sizeof(IndirectDrawCommand);
 	}
 
-	void InstanceCulling::EnsureWorkItemCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t maxChunksPerView)
+	void InstanceCulling::EnsureWorkItemCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t maxChunksPerView)
 	{
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the MeshletCull work-item buffer set");
 
@@ -308,12 +454,13 @@ namespace cerberus
 			return;
 		}
 
-		if (maxChunksPerView <= m_WorkItemCapacity[frameIndex])
+		const size_t phaseIndex = (size_t)phase;
+		if (maxChunksPerView <= m_WorkItemCapacity[phaseIndex][frameIndex])
 		{
 			return;
 		}
 
-		Handle<GPUBuffer>& buffer = m_WorkItemBuffers[frameIndex];
+		Handle<GPUBuffer>& buffer = m_WorkItemBuffers[phaseIndex][frameIndex];
 		if (buffer.IsValid())
 		{
 			ResourceManager::DestroyBuffer(buffer);
@@ -328,7 +475,7 @@ namespace cerberus
 		spec.Size = viewCount * maxChunksPerView * static_cast<uint32_t>(sizeof(MeshletWorkItem));
 		spec.Usage = GPUBufferUsage::StorageBufferUsage;
 		buffer = ResourceManager::CreateBuffer(spec);
-		m_WorkItemCapacity[frameIndex] = maxChunksPerView;
+		m_WorkItemCapacity[phaseIndex][frameIndex] = maxChunksPerView;
 	}
 
 	uint64_t InstanceCulling::GetWorkItemViewByteOffset(uint32_t view, uint32_t maxChunksPerView)
@@ -336,16 +483,17 @@ namespace cerberus
 		return uint64_t(view) * uint64_t(maxChunksPerView) * sizeof(MeshletWorkItem);
 	}
 
-	void InstanceCulling::EnsureDispatchArgsCapacity(uint32_t frameIndex, uint32_t viewCount)
+	void InstanceCulling::EnsureDispatchArgsCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount)
 	{
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the MeshletCull dispatch-args buffer set");
 
-		if (viewCount == 0 || viewCount <= m_DispatchArgsCapacity[frameIndex])
+		const size_t phaseIndex = (size_t)phase;
+		if (viewCount == 0 || viewCount <= m_DispatchArgsCapacity[phaseIndex][frameIndex])
 		{
 			return;
 		}
 
-		Handle<GPUBuffer>& buffer = m_DispatchArgsBuffers[frameIndex];
+		Handle<GPUBuffer>& buffer = m_DispatchArgsBuffers[phaseIndex][frameIndex];
 		if (buffer.IsValid())
 		{
 			ResourceManager::DestroyBuffer(buffer);
@@ -360,7 +508,7 @@ namespace cerberus
 		spec.Size = viewCount * static_cast<uint32_t>(sizeof(DispatchIndirectCommand));
 		spec.Usage = GPUBufferUsage::IndirectBufferUsage;
 		buffer = ResourceManager::CreateBuffer(spec);
-		m_DispatchArgsCapacity[frameIndex] = viewCount;
+		m_DispatchArgsCapacity[phaseIndex][frameIndex] = viewCount;
 	}
 
 	uint64_t InstanceCulling::GetDispatchArgsByteOffset(uint32_t view)
@@ -368,14 +516,14 @@ namespace cerberus
 		return uint64_t(view) * sizeof(DispatchIndirectCommand);
 	}
 
-	void InstanceCulling::ClearDispatchArgs(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const
+	void InstanceCulling::ClearDispatchArgs(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const
 	{
 		if (viewCount == 0)
 		{
 			return;
 		}
 
-		const Handle<GPUBuffer> buffer = m_DispatchArgsBuffers[frameIndex];
+		const Handle<GPUBuffer> buffer = m_DispatchArgsBuffers[(size_t)phase][frameIndex];
 		for (uint32_t view = 0; view < viewCount; ++view)
 		{
 			const uint64_t base = GetDispatchArgsByteOffset(view);
@@ -385,7 +533,7 @@ namespace cerberus
 		}
 	}
 
-	void InstanceCulling::EnsureVisibleMeshletCapacity(uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView)
+	void InstanceCulling::EnsureVisibleMeshletCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView)
 	{
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the MeshletCull visible-meshlet buffer set");
 
@@ -395,12 +543,13 @@ namespace cerberus
 		}
 
 		const uint32_t neededSlots = viewCount * argsPerView;
-		if (neededSlots <= m_VisibleMeshletCapacity[frameIndex])
+		const size_t phaseIndex = (size_t)phase;
+		if (neededSlots <= m_VisibleMeshletCapacity[phaseIndex][frameIndex])
 		{
 			return;
 		}
 
-		Handle<GPUBuffer>& buffer = m_VisibleMeshletBuffers[frameIndex];
+		Handle<GPUBuffer>& buffer = m_VisibleMeshletBuffers[phaseIndex][frameIndex];
 		if (buffer.IsValid())
 		{
 			ResourceManager::DestroyBuffer(buffer);
@@ -412,27 +561,28 @@ namespace cerberus
 		spec.Size = neededSlots * static_cast<uint32_t>(sizeof(VisibleMeshlet));
 		spec.Usage = GPUBufferUsage::StorageBufferUsage;
 		buffer = ResourceManager::CreateBuffer(spec);
-		m_VisibleMeshletCapacity[frameIndex] = neededSlots;
+		m_VisibleMeshletCapacity[phaseIndex][frameIndex] = neededSlots;
 	}
 
-	void InstanceCulling::EnsureCountCapacity(uint32_t frameIndex, uint32_t viewCount)
+	void InstanceCulling::EnsureCountCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount)
 	{
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the InstanceCull count buffer set");
 
-		if (viewCount == 0 || viewCount <= m_CountCapacity[frameIndex])
+		const size_t phaseIndex = (size_t)phase;
+		if (viewCount == 0 || viewCount <= m_CountCapacity[phaseIndex][frameIndex])
 		{
 			return;
 		}
 
-		// Five regions back to back: visible-instance counters (what
+		// Six regions back to back: visible-instance counters (what
 		// DrawIndexedIndirectCount's countBuffer reads, see GetCountByteOffset),
 		// visible-triangle counters, meshlet-draw counters, meshlet-
-		// frustum-culled counters, and meshlet-cone-culled counters -- all
-		// readback-only except the first, and all using the same
-		// [view * RasterBucketCount + bucket] indexing.
+		// frustum-culled counters, meshlet-cone-culled counters, and meshlet-
+		// occluded-by-HZB counters -- all readback-only except the first, and
+		// all using the same [view * RasterBucketCount + bucket] indexing.
 		const uint32_t byteSize = viewCount * RasterBucketCount * CountRegionCount * static_cast<uint32_t>(sizeof(uint32_t));
 
-		Handle<GPUBuffer>& countBuffer = m_CountBuffers[frameIndex];
+		Handle<GPUBuffer>& countBuffer = m_CountBuffers[phaseIndex][frameIndex];
 		if (countBuffer.IsValid())
 		{
 			ResourceManager::DestroyBuffer(countBuffer);
@@ -450,7 +600,7 @@ namespace cerberus
 		countSpec.Usage = GPUBufferUsage::IndirectBufferUsage;
 		countBuffer = ResourceManager::CreateBuffer(countSpec);
 
-		Handle<GPUBuffer>& readbackBuffer = m_ReadbackBuffers[frameIndex];
+		Handle<GPUBuffer>& readbackBuffer = m_ReadbackBuffers[phaseIndex][frameIndex];
 		if (readbackBuffer.IsValid())
 		{
 			ResourceManager::DestroyBuffer(readbackBuffer);
@@ -463,7 +613,7 @@ namespace cerberus
 		readbackSpec.Usage = GPUBufferUsage::ReadbackBufferUsage;
 		readbackBuffer = ResourceManager::CreateBuffer(readbackSpec);
 
-		m_CountCapacity[frameIndex] = viewCount;
+		m_CountCapacity[phaseIndex][frameIndex] = viewCount;
 	}
 
 	uint64_t InstanceCulling::GetCountByteOffset(uint32_t view, uint32_t bucket, uint32_t meshletViewCount)
@@ -471,7 +621,7 @@ namespace cerberus
 		return ((2ull * meshletViewCount + view) * RasterBucketCount + bucket) * sizeof(uint32_t);
 	}
 
-	void InstanceCulling::ClearCounts(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const
+	void InstanceCulling::ClearCounts(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const
 	{
 		if (viewCount == 0)
 		{
@@ -479,7 +629,7 @@ namespace cerberus
 		}
 
 		const uint32_t byteSize = viewCount * RasterBucketCount * CountRegionCount * static_cast<uint32_t>(sizeof(uint32_t));
-		compute.FillBuffer(m_CountBuffers[frameIndex], 0, byteSize, 0u);
+		compute.FillBuffer(m_CountBuffers[(size_t)phase][frameIndex], 0, byteSize, 0u);
 	}
 
 	void InstanceCulling::Dispatch(
@@ -492,7 +642,9 @@ namespace cerberus
 		const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
 		uint32_t argsPerView,
 		bool useMeshletGranularity,
-		uint32_t maxChunksPerView) const
+		uint32_t maxChunksPerView,
+		uint32_t phase2MaxChunksPerView,
+		bool debugForceMainViewToPhase2) const
 	{
 		if (instanceCount == 0 || viewCount == 0)
 		{
@@ -500,8 +652,8 @@ namespace cerberus
 		}
 
 		GPUBuffer* cullViewBuffer = ResourceManager::GetBuffer(m_CullViewBuffers[frameIndex]);
-		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(m_ArgsBuffers[frameIndex]);
-		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_CountBuffers[frameIndex]);
+		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(m_ArgsBuffers[(size_t)CullPhase::Phase1][frameIndex]);
+		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_CountBuffers[(size_t)CullPhase::Phase1][frameIndex]);
 		CORE_ASSERT(cullViewBuffer && argsBuffer && countBuffer, "InstanceCulling buffers are invalid");
 
 		InstanceCullPushConstants pushConstants;
@@ -516,12 +668,19 @@ namespace cerberus
 		pushConstants.CompactMode = compactionMode == CullCompactionMode::Compact ? 1u : 0u;
 		if (useMeshletGranularity)
 		{
-			GPUBuffer* workItemBuffer = ResourceManager::GetBuffer(m_WorkItemBuffers[frameIndex]);
-			GPUBuffer* dispatchArgsBuffer = ResourceManager::GetBuffer(m_DispatchArgsBuffers[frameIndex]);
-			CORE_ASSERT(workItemBuffer && dispatchArgsBuffer, "InstanceCulling meshlet work-item buffers are invalid");
+			GPUBuffer* workItemBuffer = ResourceManager::GetBuffer(m_WorkItemBuffers[(size_t)CullPhase::Phase1][frameIndex]);
+			GPUBuffer* dispatchArgsBuffer = ResourceManager::GetBuffer(m_DispatchArgsBuffers[(size_t)CullPhase::Phase1][frameIndex]);
+			GPUBuffer* phase2WorkItemBuffer = ResourceManager::GetBuffer(m_WorkItemBuffers[(size_t)CullPhase::Phase2][frameIndex]);
+			GPUBuffer* phase2DispatchArgsBuffer = ResourceManager::GetBuffer(m_DispatchArgsBuffers[(size_t)CullPhase::Phase2][frameIndex]);
+			CORE_ASSERT(workItemBuffer && dispatchArgsBuffer && phase2WorkItemBuffer && phase2DispatchArgsBuffer,
+				"InstanceCulling meshlet work-item buffers are invalid");
 			pushConstants.WorkItemBufferAddress = workItemBuffer->GetDeviceAddress();
 			pushConstants.DispatchArgsBufferAddress = dispatchArgsBuffer->GetDeviceAddress();
+			pushConstants.Phase2WorkItemBufferAddress = phase2WorkItemBuffer->GetDeviceAddress();
+			pushConstants.Phase2DispatchArgsBufferAddress = phase2DispatchArgsBuffer->GetDeviceAddress();
 			pushConstants.MaxChunksPerView = maxChunksPerView;
+			pushConstants.Phase2MaxChunksPerView = phase2MaxChunksPerView;
+			pushConstants.DebugForceMainViewToPhase2 = debugForceMainViewToPhase2 ? 1u : 0u;
 		}
 		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 		{
@@ -538,6 +697,7 @@ namespace cerberus
 
 	void InstanceCulling::DispatchMeshletCull(
 		ComputeCommandList& compute,
+		CullPhase phase,
 		uint32_t frameIndex,
 		uint64_t instanceBufferAddress,
 		uint64_t meshletRangeBufferAddress,
@@ -547,18 +707,20 @@ namespace cerberus
 		uint32_t maxChunksPerView,
 		const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
 		bool useSubgroupCompaction,
-		bool useConeCulling) const
+		bool useConeCulling,
+		const MeshletCullHZBParams& hzbParams) const
 	{
 		if (viewCount == 0 || argsPerView == 0)
 		{
 			return;
 		}
 
-		GPUBuffer* workItemBuffer = ResourceManager::GetBuffer(m_WorkItemBuffers[frameIndex]);
-		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(m_ArgsBuffers[frameIndex]);
-		GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_VisibleMeshletBuffers[frameIndex]);
-		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_CountBuffers[frameIndex]);
-		GPUBuffer* dispatchArgsBuffer = ResourceManager::GetBuffer(m_DispatchArgsBuffers[frameIndex]);
+		const size_t phaseIndex = (size_t)phase;
+		GPUBuffer* workItemBuffer = ResourceManager::GetBuffer(m_WorkItemBuffers[phaseIndex][frameIndex]);
+		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(m_ArgsBuffers[phaseIndex][frameIndex]);
+		GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_VisibleMeshletBuffers[phaseIndex][frameIndex]);
+		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_CountBuffers[phaseIndex][frameIndex]);
+		GPUBuffer* dispatchArgsBuffer = ResourceManager::GetBuffer(m_DispatchArgsBuffers[phaseIndex][frameIndex]);
 		GPUBuffer* cullViewBuffer = ResourceManager::GetBuffer(m_CullViewBuffers[frameIndex]);
 		CORE_ASSERT(workItemBuffer && argsBuffer && visibleMeshletBuffer && countBuffer && dispatchArgsBuffer && cullViewBuffer,
 			"InstanceCulling MeshletCull buffers are invalid");
@@ -581,7 +743,32 @@ namespace cerberus
 			pushConstants.BucketFirstInstance[bucket] = bucketRanges[bucket].FirstInstance;
 		}
 
+		pushConstants.HZBTestViewBufferAddress = hzbParams.TestViewBufferAddress;
+		pushConstants.HZBMip0Width = hzbParams.Mip0Size.x;
+		pushConstants.HZBMip0Height = hzbParams.Mip0Size.y;
+		pushConstants.HZBMipCount = hzbParams.MipCount;
+		uint32_t flags = 0;
+		if (hzbParams.Enabled)
+		{
+			flags |= MeshletCullFlagHZBTestEnabled;
+		}
+		if (hzbParams.UseMinmaxSampler)
+		{
+			flags |= MeshletCullFlagUseMinmaxSampler;
+		}
+		if (hzbParams.ForwardRejectsToPhase2)
+		{
+			GPUBuffer* phase2WorkItemBuffer = ResourceManager::GetBuffer(m_WorkItemBuffers[(size_t)CullPhase::Phase2][frameIndex]);
+			GPUBuffer* phase2DispatchArgsBuffer = ResourceManager::GetBuffer(m_DispatchArgsBuffers[(size_t)CullPhase::Phase2][frameIndex]);
+			CORE_ASSERT(phase2WorkItemBuffer && phase2DispatchArgsBuffer, "InstanceCulling Phase2 work-item buffers are invalid");
+			pushConstants.Phase2WorkItemBufferAddress = phase2WorkItemBuffer->GetDeviceAddress();
+			pushConstants.Phase2DispatchArgsBufferAddress = phase2DispatchArgsBuffer->GetDeviceAddress();
+			flags |= MeshletCullFlagForwardRejectsToPhase2;
+		}
+		pushConstants.Flags = flags;
+
 		compute.BindPipeline(m_MeshletCullPipeline);
+		compute.BindDescriptorSets(m_HZBBindGroup, HZBBindingSetIndex);
 
 		// One indirect dispatch per view: each view's chunk count (written by
 		// InstanceCull's Dispatch above) differs, and vkCmdDispatchIndirect
@@ -591,31 +778,34 @@ namespace cerberus
 		{
 			pushConstants.ViewIndex = view;
 			pushConstants.WorkItemChunkBase = view * maxChunksPerView;
+			pushConstants.Phase2WorkItemChunkBase = view * hzbParams.Phase2MaxChunksPerView;
 			compute.SetPushConstants(AsBytes(pushConstants));
-			compute.DispatchIndirect(m_DispatchArgsBuffers[frameIndex], GetDispatchArgsByteOffset(view));
+			compute.DispatchIndirect(m_DispatchArgsBuffers[phaseIndex][frameIndex], GetDispatchArgsByteOffset(view));
 		}
 	}
 
-	void InstanceCulling::CopyCountsToReadback(ComputeCommandList& compute, uint32_t frameIndex, uint32_t viewCount) const
+	void InstanceCulling::CopyCountsToReadback(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const
 	{
 		if (viewCount == 0)
 		{
 			return;
 		}
 
+		const size_t phaseIndex = (size_t)phase;
 		const uint32_t byteSize = viewCount * RasterBucketCount * CountRegionCount * static_cast<uint32_t>(sizeof(uint32_t));
-		compute.CopyBuffer(m_CountBuffers[frameIndex], m_ReadbackBuffers[frameIndex], byteSize);
-		m_ReadbackViewCounts[frameIndex] = viewCount;
+		compute.CopyBuffer(m_CountBuffers[phaseIndex][frameIndex], m_ReadbackBuffers[phaseIndex][frameIndex], byteSize);
+		m_ReadbackViewCounts[phaseIndex][frameIndex] = viewCount;
 	}
 
-	std::span<const uint32_t> InstanceCulling::ReadVisibleCounts(uint32_t frameIndex, uint32_t viewCount) const
+	std::span<const uint32_t> InstanceCulling::ReadVisibleCounts(CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const
 	{
-		if (viewCount == 0 || viewCount != m_ReadbackViewCounts[frameIndex] || !m_ReadbackBuffers[frameIndex].IsValid())
+		const size_t phaseIndex = (size_t)phase;
+		if (viewCount == 0 || viewCount != m_ReadbackViewCounts[phaseIndex][frameIndex] || !m_ReadbackBuffers[phaseIndex][frameIndex].IsValid())
 		{
 			return {};
 		}
 
-		GPUBuffer* readbackBuffer = ResourceManager::GetBuffer(m_ReadbackBuffers[frameIndex]);
+		GPUBuffer* readbackBuffer = ResourceManager::GetBuffer(m_ReadbackBuffers[phaseIndex][frameIndex]);
 		CORE_ASSERT(readbackBuffer, "Invalid InstanceCull readback buffer");
 
 		const uint32_t slotCount = viewCount * RasterBucketCount * CountRegionCount;
