@@ -40,7 +40,7 @@ namespace cerberus
 	// is populated either by the main view's HZB-occluded rejects (MeshletCull
 	// P1 forwarding them for a re-test against the current frame's own HZB)
 	// or by the "Debug: force all to phase 2" toggle (main view only, see
-	// InstanceCull.comp's DebugForceMainViewToPhase2) -- shadow cascades are
+	// InstanceCull.comp's DebugForceMainViewToRetest) -- shadow cascades are
 	// always Phase1.
 	enum class CullPhase : uint32_t
 	{
@@ -131,12 +131,7 @@ namespace cerberus
 	// CullView_Orthographic in flags) -- see CullView::ConeTestReference.
 	CullView BuildCullView(const glm::mat4& viewProjection, const glm::vec3& coneTestReference, uint32_t flags = CullView_None);
 
-	// The view+projection data MeshletCull's HZB occlusion test needs for
-	// whichever frame built the HZB it's testing against -- last frame's
-	// final camera for phase 1 (tested against the HZB as it stood before
-	// this frame's own builds), this frame's own camera for phase 2 (tested
-	// against the HZB phase 1 just rebuilt). Mirrors Common/HZBTest.glsl's
-	// HZBTestView exactly.
+	// Camera data matching the HZB being sampled; layout mirrors GLSL.
 	struct HZBTestView
 	{
 		glm::mat4 View{};
@@ -155,10 +150,6 @@ namespace cerberus
 	// GLM_FORCE_DEPTH_ZERO_TO_ONE, right-handed) projection matrix.
 	HZBTestView BuildHZBTestView(const glm::mat4& view, const glm::mat4& projection);
 
-	// Extra per-call data for DispatchMeshletCull's HZB occlusion test (T8
-	// step 3). Enabled false skips the test entirely (invalid HZB history --
-	// first frame, resize -- or no HZB this call) and treats every meshlet
-	// as visible, same as before this test existed.
 	struct MeshletCullHZBParams
 	{
 		bool Enabled = false;
@@ -166,23 +157,10 @@ namespace cerberus
 		bool UseMinmaxSampler = false;
 		glm::vec2 Mip0Size{};
 		uint32_t MipCount = 0;
-		// Only meaningful when phase == Phase1: a meshlet rejected only by
-		// the HZB test (already passed frustum/cone) is appended as a
-		// one-meshlet MeshletWorkItem chunk to Phase2's work-item buffer
-		// instead of being dropped, for Phase2's re-test against the
-		// current frame's own HZB.
-		bool ForwardRejectsToPhase2 = false;
-		// Phase2's WorkItem/DispatchArgs capacity -- needed to compute the
-		// forwarded chunk's offset (ViewIndex * this), same convention as
-		// WorkItemChunkBase.
-		uint32_t Phase2MaxChunksPerView = 0;
-		// Debug aid (T8 step 3's "is this really occluded" investigation):
-		// when true, a meshlet this call finally drops as HZB-occluded (i.e.
-		// ForwardRejectsToPhase2 is false for this call -- Phase2's own
-		// dispatch) is additionally appended to InstanceCulling's dedicated
-		// debug-reject buffers (GetDebugHZBReject*) instead of just being
-		// counted. Meaningless when ForwardRejectsToPhase2 is true (Phase1
-		// never finally drops anything, it only forwards).
+		// Queue initial HZB rejects for retest instead of discarding them.
+		bool QueueOccludedMeshletsForRetest = false;
+		uint32_t MaxRetestChunksPerView = 0;
+		// Capture final HZB rejects for the debug overlay only.
 		bool DebugCaptureRejects = false;
 	};
 
@@ -255,8 +233,8 @@ namespace cerberus
 		// instances append MeshletWorkItem chunks to Phase1's work-item/
 		// dispatch-args buffers instead of writing OutArgs directly -- the
 		// later MeshletCull dispatch does that -- except the main view
-		// (viewIndex 0) when debugForceMainViewToPhase2, which goes to
-		// Phase2's buffers instead (phase2MaxChunksPerView is that buffer's
+		// (viewIndex 0) when debugForceMainViewToRetest, which goes to
+		// Phase2's buffers instead (maxRetestChunksPerView is that buffer's
 		// per-view stride, see EnsureWorkItemCapacity's comment in
 		// HybridDeferredSceneRenderer::PrepareCullingAndSubmission). Shadow
 		// cascades (viewIndex > 0) always go to Phase1 regardless of the
@@ -280,8 +258,8 @@ namespace cerberus
 			uint32_t argsPerView,
 			bool useMeshletGranularity,
 			uint32_t maxChunksPerView,
-			uint32_t phase2MaxChunksPerView,
-			bool debugForceMainViewToPhase2 = false) const;
+			uint32_t maxRetestChunksPerView,
+			bool debugForceMainViewToRetest = false) const;
 
 		// Ensures this frame-in-flight's work-item buffer holds
 		// viewCount * maxChunksPerView MeshletWorkItem slots. Only sized when
@@ -340,7 +318,7 @@ namespace cerberus
 		// surviving meshlet's sphere against the HZB
 		// (hzbParams.TestViewBufferAddress's view); occluded ones bump the
 		// occluded-by-HZB count region instead of the meshlet-draw one, and
-		// (hzbParams.ForwardRejectsToPhase2) are appended as a one-meshlet
+		// (hzbParams.QueueOccludedMeshletsForRetest) are appended as a one-meshlet
 		// MeshletWorkItem chunk to Phase2's work-item buffer for a later
 		// re-test, instead of being dropped.
 		void DispatchMeshletCull(
@@ -448,8 +426,6 @@ namespace cerberus
 		// HZB test -- Phase1's slot holds last frame's main view, Phase2's
 		// this frame's (see HZBTestView's comment).
 		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_HZBTestViewBuffers;
-		// The rest are [CullPhase][frameIndex]: Phase1 is today's path,
-		// Phase2 only populated by the "Debug: force all to phase 2" toggle.
 		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_ArgsBuffers;
 		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_ArgsCapacity{};
 		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_CountBuffers;

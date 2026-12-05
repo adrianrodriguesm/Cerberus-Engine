@@ -1,8 +1,6 @@
 #version 450
 
-// Builds one HZB mip from either SceneDepth (mip 0) or the previous HZB mip.
-// No reverse-Z: farther depth is a larger value, so this is a max reduction
-// throughout.
+// Standard depth: max reduction preserves the farthest depth.
 
 layout(set = 0, binding = 0) uniform sampler2D Src;
 layout(r32f, set = 0, binding = 1) uniform image2D Dst;
@@ -13,10 +11,8 @@ layout(push_constant) uniform u_HZBBuild
     uint SrcHeight;
     uint DstWidth;
     uint DstHeight;
-    // 1: Src is SceneDepth, arbitrary ratio to DstSize. 0: Src is the
-    // previous HZB mip, always exactly 2x DstSize.
     uint IsFirstMip;
-    // Only read when IsFirstMip == 0.
+    //  
     uint UseMinmaxSampler;
 } HZBBuild;
 
@@ -24,51 +20,50 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 void main()
 {
-    uvec2 dstCoord = gl_GlobalInvocationID.xy;
-    if (dstCoord.x >= HZBBuild.DstWidth || dstCoord.y >= HZBBuild.DstHeight)
+    uvec2 destinationTexel = gl_GlobalInvocationID.xy;
+    if (destinationTexel.x >= HZBBuild.DstWidth || destinationTexel.y >= HZBBuild.DstHeight)
     {
         return;
     }
 
-    float result;
-    if (HZBBuild.IsFirstMip != 0u)
+    float maxDepth;
+    bool buildingBaseMip = HZBBuild.IsFirstMip != 0u;
+    if (buildingBaseMip)
     {
-        // Half-open source range [x0, x1) x [y0, y1) covering this
-        // destination texel's footprint, every source texel visited once.
-        uint x0 = (dstCoord.x * HZBBuild.SrcWidth) / HZBBuild.DstWidth;
-        uint x1 = ((dstCoord.x + 1u) * HZBBuild.SrcWidth + HZBBuild.DstWidth - 1u) / HZBBuild.DstWidth;
-        uint y0 = (dstCoord.y * HZBBuild.SrcHeight) / HZBBuild.DstHeight;
-        uint y1 = ((dstCoord.y + 1u) * HZBBuild.SrcHeight + HZBBuild.DstHeight - 1u) / HZBBuild.DstHeight;
+        // Cover the entire source footprint, including non-power-of-two edges.
+        uint x0 = (destinationTexel.x * HZBBuild.SrcWidth) / HZBBuild.DstWidth;
+        uint x1 = ((destinationTexel.x + 1u) * HZBBuild.SrcWidth + HZBBuild.DstWidth - 1u) / HZBBuild.DstWidth;
+        uint y0 = (destinationTexel.y * HZBBuild.SrcHeight) / HZBBuild.DstHeight;
+        uint y1 = ((destinationTexel.y + 1u) * HZBBuild.SrcHeight + HZBBuild.DstHeight - 1u) / HZBBuild.DstHeight;
         x1 = max(x1, x0 + 1u);
         y1 = max(y1, y0 + 1u);
 
-        result = 0.0;
+        maxDepth = 0.0;
         for (uint y = y0; y < y1; ++y)
         {
             uint sy = min(y, HZBBuild.SrcHeight - 1u);
             for (uint x = x0; x < x1; ++x)
             {
                 uint sx = min(x, HZBBuild.SrcWidth - 1u);
-                result = max(result, texelFetch(Src, ivec2(sx, sy), 0).r);
+                maxDepth = max(maxDepth, texelFetch(Src, ivec2(sx, sy), 0).r);
             }
         }
     }
     else if (HZBBuild.UseMinmaxSampler != 0u)
     {
-        // One bilinear fetch with a reduction-mode-max sampler bound to Src.
-        vec2 uv = (vec2(dstCoord) + 0.5) / vec2(HZBBuild.DstWidth, HZBBuild.DstHeight);
-        result = textureLod(Src, uv, 0.0).r;
+        vec2 uv = (vec2(destinationTexel) + 0.5) / vec2(HZBBuild.DstWidth, HZBBuild.DstHeight);
+        maxDepth = textureLod(Src, uv, 0.0).r;
     }
     else
     {
-        uint x0 = min(dstCoord.x * 2u, HZBBuild.SrcWidth - 1u);
-        uint x1 = min(dstCoord.x * 2u + 1u, HZBBuild.SrcWidth - 1u);
-        uint y0 = min(dstCoord.y * 2u, HZBBuild.SrcHeight - 1u);
-        uint y1 = min(dstCoord.y * 2u + 1u, HZBBuild.SrcHeight - 1u);
-        result = max(
+        uint x0 = min(destinationTexel.x * 2u, HZBBuild.SrcWidth - 1u);
+        uint x1 = min(destinationTexel.x * 2u + 1u, HZBBuild.SrcWidth - 1u);
+        uint y0 = min(destinationTexel.y * 2u, HZBBuild.SrcHeight - 1u);
+        uint y1 = min(destinationTexel.y * 2u + 1u, HZBBuild.SrcHeight - 1u);
+        maxDepth = max(
             max(texelFetch(Src, ivec2(x0, y0), 0).r, texelFetch(Src, ivec2(x1, y0), 0).r),
             max(texelFetch(Src, ivec2(x0, y1), 0).r, texelFetch(Src, ivec2(x1, y1), 0).r));
     }
 
-    imageStore(Dst, ivec2(dstCoord), vec4(result, 0.0, 0.0, 0.0));
+    imageStore(Dst, ivec2(destinationTexel), vec4(maxDepth, 0.0, 0.0, 0.0));
 }

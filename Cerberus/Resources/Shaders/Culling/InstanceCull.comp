@@ -8,21 +8,10 @@
 #include "../Common/MeshletData.glsl"
 #include "../Common/DispatchIndirectCommand.glsl"
 
-// One instance per invocation.x, one view per invocation.y -- see
-// docs/tasks/done/T6-gpu-instance-culling.md steps 2-3.
+// One invocation per instance/view pair.
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-// Visible-instance counter, one uint per (view, bucket) -- RasterBucketCount
-// (4) is fixed engine-wide (RenderScene.h), not passed as a constant. Used
-// both as ZeroInstance/Compact's shared atomic (see main()) and, in Compact
-// mode, as the compacted write-slot allocator: atomicAdd's return value is
-// this thread's slot, and the buffer's final value after the dispatch is
-// exactly the count DrawIndexedIndirectCount and the stats readback need.
-// Immediately followed (offset Cull.ViewCount * RASTER_BUCKET_COUNT) by a
-// second, same-shaped region of visible-triangle counters -- readback-only,
-// DrawIndexedIndirectCount never touches it (see InstanceCulling.h's
-// EnsureCountCapacity/ReadVisibleCounts).
-// A third region stores actual draw counts when expanding instances into meshlets.
+// Counter regions are indexed by view and raster bucket; draw and statistics counters are distinct.
 layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
 {
     uint Values[];
@@ -38,33 +27,20 @@ layout(push_constant) uniform u_Cull
     CullCountBuffer OutCounts;
     uint InstanceCount;
     uint ViewCount;
-    // 0 = ZeroInstance (every instance writes its fixed slot, visible or
-    // not); 1 = Compact (only visible instances write, to an atomically
-    // allocated slot within their bucket's region).
     uint CompactMode;
     uint BucketFirstInstance[RASTER_BUCKET_COUNT];
     uint BucketCount[RASTER_BUCKET_COUNT];
-    // Matches InstanceCulling.cpp's InstanceCullPushConstants::Padding --
-    // the C++ struct's leading uint64 members force 8-byte alignment,
-    // rounding its size up to 80 regardless; spelled out explicitly here too.
     uint _Padding;
-    // Populated only when UseMeshletGranularity is set: visible instances
-    // append MeshletWorkItem chunks here instead of writing OutArgs directly.
-    // Phase1's buffers -- every view writes here, except the main view
-    // (viewIndex 0) when DebugForceMainViewToPhase2, which uses
-    // Phase2WorkItems/Phase2DispatchArgs/Phase2MaxChunksPerView instead (see
-    // InstanceCullPushConstants::Phase2WorkItemBufferAddress's comment).
-    // Cascades (viewIndex > 0) always write here regardless of the flag --
-    // Shadow never reads Phase2.
-    MeshletWorkItemBuffer WorkItems;
-    DispatchIndirectCommandBuffer DispatchArgs;
-    MeshletWorkItemBuffer Phase2WorkItems;
-    DispatchIndirectCommandBuffer Phase2DispatchArgs;
+    // Shadow cascades always use initial work items; only the main camera can bypass to retest.
+    MeshletWorkItemBuffer InitialWorkItems;
+    DispatchIndirectCommandBuffer InitialDispatchArgs;
+    MeshletWorkItemBuffer RetestWorkItems;
+    DispatchIndirectCommandBuffer RetestDispatchArgs;
     uint ArgsPerView;
-    uint MaxChunksPerView;
-    uint Phase2MaxChunksPerView;
+    uint MaxInitialChunksPerView;
+    uint MaxRetestChunksPerView;
     uint UseMeshletGranularity;
-    uint DebugForceMainViewToPhase2;
+    uint DebugForceMainViewToRetest;
     // Matches InstanceCullPushConstants::TailPadding -- same reasoning as
     // _Padding above, at the other end of the block.
     uint _TailPadding;
@@ -75,14 +51,14 @@ void main()
     uint instanceIndex = gl_GlobalInvocationID.x;
     uint viewIndex = gl_GlobalInvocationID.y;
     if (instanceIndex >= Cull.InstanceCount || viewIndex >= Cull.ViewCount)
+    {
         return;
+    }
 
     GPUInstanceData instance = Cull.Instances.Values[instanceIndex];
     CullView view = Cull.Views.Values[viewIndex];
-    bool culled = IsSphereOutsideFrustum(instance.WorldBoundingSphere, view);
+    bool outsideFrustum = IsSphereOutsideFrustum(instance.WorldBoundingSphere, view);
 
-    // BucketFirstInstance/BucketCount stay for Compact mode's write-slot
-    // math below, which has no per-instance equivalent.
     uint bucket = instance.BucketIndex;
 
     IndirectDrawCommand command;
@@ -92,35 +68,25 @@ void main()
     command.VertexOffset = int(instance.VertexOffset);
     command.FirstInstance = instanceIndex;
 
-    if (!culled)
+    bool insideFrustum = !outsideFrustum;
+    if (insideFrustum)
     {
         uint viewBucket = viewIndex * RASTER_BUCKET_COUNT + bucket;
         uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
-        // Pre-increment value: this thread's compaction slot in Compact
-        // mode, unused otherwise. Post-dispatch value: the visible count for
-        // this (view, bucket) either way -- what DrawIndexedIndirectCount and
-        // the stats readback read.
         uint slot = atomicAdd(Cull.OutCounts.Values[viewBucket], 1u);
-        // Second region, same indexing -- visible-triangle counter
-        // (readback only, see CullCountBuffer's comment above).
         atomicAdd(Cull.OutCounts.Values[countersPerRegion + viewBucket], instance.IndexCount / 3u);
         if (Cull.CompactMode != 0u)
         {
             if (Cull.UseMeshletGranularity != 0u)
             {
-                // A submesh without meshlet data still gets exactly one
-                // chunk (MeshletCull falls back to the whole-instance draw
-                // for it, see that shader) -- same max(1, ...) convention
-                // RenderScene::BuildDrawStream's MeshletDrawCapacity uses.
+                // Instances without meshlets still emit one fallback work item.
                 uint meshletCount = max(instance.MeshletCount, 1u);
                 uint chunkCount = (meshletCount + 63u) / 64u;
-                // Main view only, see Phase2WorkItems' comment above --
-                // cascades always take the Phase1 branch.
-                bool routeToPhase2 = (Cull.DebugForceMainViewToPhase2 != 0u) && (viewIndex == 0u);
-                uint chunkStride = routeToPhase2 ? Cull.Phase2MaxChunksPerView : Cull.MaxChunksPerView;
-                uint chunkBase = routeToPhase2
-                    ? atomicAdd(Cull.Phase2DispatchArgs.Values[viewIndex].x, chunkCount)
-                    : atomicAdd(Cull.DispatchArgs.Values[viewIndex].x, chunkCount);
+                bool sendToRetest = (Cull.DebugForceMainViewToRetest != 0u) && (viewIndex == 0u);
+                uint workItemViewStride = sendToRetest ? Cull.MaxRetestChunksPerView : Cull.MaxInitialChunksPerView;
+                uint firstReservedChunk = sendToRetest
+                    ? atomicAdd(Cull.RetestDispatchArgs.Values[viewIndex].x, chunkCount)
+                    : atomicAdd(Cull.InitialDispatchArgs.Values[viewIndex].x, chunkCount);
                 for (uint chunk = 0u; chunk < chunkCount; ++chunk)
                 {
                     uint firstMeshlet = chunk * 64u;
@@ -128,14 +94,14 @@ void main()
                     item.InstanceIndex = instanceIndex;
                     item.FirstMeshlet = firstMeshlet;
                     item.MeshletCount = min(64u, meshletCount - firstMeshlet);
-                    uint slotIndex = viewIndex * chunkStride + chunkBase + chunk;
-                    if (routeToPhase2)
+                    uint slotIndex = viewIndex * workItemViewStride + firstReservedChunk + chunk;
+                    if (sendToRetest)
                     {
-                        Cull.Phase2WorkItems.Values[slotIndex] = item;
+                        Cull.RetestWorkItems.Values[slotIndex] = item;
                     }
                     else
                     {
-                        Cull.WorkItems.Values[slotIndex] = item;
+                        Cull.InitialWorkItems.Values[slotIndex] = item;
                     }
                 }
             }
@@ -149,9 +115,8 @@ void main()
 
     if (Cull.CompactMode == 0u)
     {
-        // ZeroInstance: every instance (visible or not) writes its own fixed
-        // slot; InstanceCount above is already 1, so zero it out when culled.
-        command.InstanceCount = culled ? 0u : 1u;
+        // Fixed-slot submission disables rejected instances by setting InstanceCount to zero.
+        command.InstanceCount = outsideFrustum ? 0u : 1u;
         Cull.OutArgs.Values[viewIndex * Cull.InstanceCount + instanceIndex] = command;
     }
 }

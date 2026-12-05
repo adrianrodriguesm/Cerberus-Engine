@@ -12,19 +12,12 @@
 
 layout(set = 0, binding = 0) uniform sampler2D HZB;
 
-// One workgroup (64 threads) per MeshletWorkItem chunk, one thread per
-// meshlet in that chunk. Dispatched indirectly, once per view:
-// gl_WorkGroupID.x is the chunk index within this view's region,
-// gl_LocalInvocationID.x the meshlet slot within the chunk. A meshlet
-// survives unless the frustum test culls it, (two-sided buckets and
-// non-uniform-scale instances exempt) the backface cone test does, or
-// (Flags & FLAG_HZB_TEST_ENABLED, after both of the above) the HZB
-// occlusion test does.
+// One workgroup per chunk; one invocation per meshlet.
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 const uint FLAG_HZB_TEST_ENABLED = 1u;
 const uint FLAG_USE_MINMAX_SAMPLER = 2u;
-const uint FLAG_FORWARD_REJECTS_TO_PHASE2 = 4u;
+const uint FLAG_QUEUE_OCCLUDED_FOR_RETEST = 4u;
 const uint FLAG_DEBUG_CAPTURE_HZB_REJECTS = 8u;
 
 layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
@@ -37,68 +30,51 @@ const uint RASTER_BUCKET_COUNT = 4u;
 layout(push_constant) uniform u_MeshletCull
 {
     InstanceDataBuffer Instances;
-    MeshletWorkItemBuffer WorkItems;
+    MeshletWorkItemBuffer InputWorkItems;
     MeshletRangeBuffer MeshletRanges;
     MeshletBoundsBuffer MeshletBounds;
-    IndirectDrawCommandBuffer OutArgs;
-    VisibleMeshletBuffer OutVisibleMeshlets;
-    CullCountBuffer OutCounts;
+    IndirectDrawCommandBuffer OutputDrawArgs;
+    VisibleMeshletBuffer OutputVisibleMeshlets;
+    CullCountBuffer OutputCounts;
     CullViewBuffer Views;
     uint ViewIndex;
     uint ViewCount;
     uint ArgsPerView;
-    // This view's base offset into WorkItems (ViewIndex * MaxChunksPerView).
+    // This view's base offset into InputWorkItems (ViewIndex * MaxChunksPerView).
     uint WorkItemChunkBase;
     uint BucketFirstInstance[RASTER_BUCKET_COUNT];
-    // 0 = every surviving thread does its own atomicAdd to reserve its
-    // output slot; 1 = subgroup-ballot compaction: one atomicAdd per
-    // subgroup for the whole subgroup's surviving count, then each thread's
-    // slot is that base plus its exclusive rank among survivors. Same
-    // output either way, fewer atomics contending on the same address.
+    // Subgroup compaction reserves one contiguous range per surviving subgroup.
     uint UseSubgroupCompaction;
-    // Only read when the instance's bucket isn't two-sided and its scale
-    // isn't flagged non-uniform (GPUInstanceData::DisableConeCulling).
     uint UseConeCulling;
-    // HZB occlusion test (T8 step 3). HZBTestView is last frame's main view
-    // for phase 1, this frame's for phase 2 (see InstanceCulling.h's
-    // HZBTestView comment). Phase2WorkItems/Phase2DispatchArgs are only
-    // valid when FLAG_FORWARD_REJECTS_TO_PHASE2 is set.
     HZBTestViewBuffer HZBTestView;
-    MeshletWorkItemBuffer Phase2WorkItems;
-    DispatchIndirectCommandBuffer Phase2DispatchArgs;
-    // Only valid (non-zero) when FLAG_DEBUG_CAPTURE_HZB_REJECTS is set --
-    // "Debug: visualize dropped-by-HZB meshlets" (T8 step 3). A meshlet this
-    // call finally drops (FLAG_FORWARD_REJECTS_TO_PHASE2 not set, i.e.
-    // Phase2's own dispatch) is appended here instead of just being counted,
-    // so the renderer can draw it with a separate overlay pipeline without
-    // touching the real culling/HZB data path.
+    MeshletWorkItemBuffer RetestWorkItems;
+    DispatchIndirectCommandBuffer RetestDispatchArgs;
+    // Debug output captures final rejects only, without modifying scene depth.
     IndirectDrawCommandBuffer DebugOutArgs;
     VisibleMeshletBuffer DebugOutVisibleMeshlets;
     CullCountBuffer DebugOutCount;
     float HZBMip0Width;
     float HZBMip0Height;
     uint HZBMipCount;
-    uint Phase2WorkItemChunkBase;
+    uint RetestWorkItemChunkBase;
     uint Flags;
-    // Only meaningful when FLAG_DEBUG_CAPTURE_HZB_REJECTS is set -- the
-    // debug buffers' real capacity, so an overloaded frame (occlusion
-    // misfiring across every view at once) drops captures past it instead
-    // of writing out of bounds. Was unused trailing padding.
     uint DebugCapacity;
 } Cull;
 
 void main()
 {
     uint chunkIndex = gl_WorkGroupID.x;
-    uint slot = gl_LocalInvocationID.x;
+    uint meshletSlot = gl_LocalInvocationID.x;
 
-    MeshletWorkItem item = Cull.WorkItems.Values[Cull.WorkItemChunkBase + chunkIndex];
-    if (slot >= item.MeshletCount)
+    MeshletWorkItem item = Cull.InputWorkItems.Values[Cull.WorkItemChunkBase + chunkIndex];
+    if (meshletSlot >= item.MeshletCount)
+    {
         return;
+    }
 
     GPUInstanceData instance = Cull.Instances.Values[item.InstanceIndex];
     uint bucket = instance.BucketIndex;
-    uint meshletIndex = item.FirstMeshlet + slot;
+    uint meshletIndex = item.FirstMeshlet + meshletSlot;
 
     IndirectDrawCommand command;
     command.InstanceCount = 1u;
@@ -107,10 +83,7 @@ void main()
     uint viewBucket = Cull.ViewIndex * RASTER_BUCKET_COUNT + bucket;
     uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
 
-    // A submesh with no meshlet data (MeshletCount == 0) gets exactly one
-    // chunk of one "meshlet" -- fall back to the whole-instance range
-    // instead of indexing MeshletBounds/MeshletRanges. Already frustum-
-    // tested at instance granularity by InstanceCull, so it always survives.
+    // Instances without meshlets use the whole-instance draw after instance frustum culling.
     if (instance.MeshletCount == 0u)
     {
         command.IndexCount = instance.IndexCount;
@@ -124,7 +97,7 @@ void main()
         CullView view = Cull.Views.Values[Cull.ViewIndex];
         if (IsSphereOutsideFrustum(worldSphere, view))
         {
-            atomicAdd(Cull.OutCounts.Values[3u * countersPerRegion + viewBucket], 1u);
+            atomicAdd(Cull.OutputCounts.Values[3u * countersPerRegion + viewBucket], 1u);
             return;
         }
 
@@ -134,39 +107,34 @@ void main()
             vec3 worldConeAxis = normalize(mat3(instance.NormalTransform) * bounds.ConeAxis);
             if (IsMeshletBackfaceCulled(worldSphere, worldConeAxis, bounds.ConeCutoff, view))
             {
-                atomicAdd(Cull.OutCounts.Values[4u * countersPerRegion + viewBucket], 1u);
+                atomicAdd(Cull.OutputCounts.Values[4u * countersPerRegion + viewBucket], 1u);
                 return;
             }
         }
 
-        if ((Cull.Flags & FLAG_HZB_TEST_ENABLED) != 0u)
+        bool occlusionCullingEnabled = (Cull.Flags & FLAG_HZB_TEST_ENABLED) != 0u;
+        if (occlusionCullingEnabled)
         {
             HZBTestView testView = Cull.HZBTestView.Values[0];
             bool useMinmaxSampler = (Cull.Flags & FLAG_USE_MINMAX_SAMPLER) != 0u;
             vec2 hzbMip0Size = vec2(Cull.HZBMip0Width, Cull.HZBMip0Height);
             if (IsOccludedByHZB(worldSphere, testView, HZB, hzbMip0Size, Cull.HZBMipCount, useMinmaxSampler))
             {
-                atomicAdd(Cull.OutCounts.Values[5u * countersPerRegion + viewBucket], 1u);
-                if ((Cull.Flags & FLAG_FORWARD_REJECTS_TO_PHASE2) != 0u)
+                atomicAdd(Cull.OutputCounts.Values[5u * countersPerRegion + viewBucket], 1u);
+                bool queueForRetest = (Cull.Flags & FLAG_QUEUE_OCCLUDED_FOR_RETEST) != 0u;
+                if (queueForRetest)
                 {
-                    uint phase2ChunkIndex = atomicAdd(Cull.Phase2DispatchArgs.Values[Cull.ViewIndex].x, 1u);
-                    MeshletWorkItem phase2Item;
-                    phase2Item.InstanceIndex = item.InstanceIndex;
-                    phase2Item.FirstMeshlet = meshletIndex;
-                    phase2Item.MeshletCount = 1u;
-                    Cull.Phase2WorkItems.Values[Cull.Phase2WorkItemChunkBase + phase2ChunkIndex] = phase2Item;
+                    uint retestChunkIndex = atomicAdd(Cull.RetestDispatchArgs.Values[Cull.ViewIndex].x, 1u);
+                    MeshletWorkItem retestWorkItem;
+                    retestWorkItem.InstanceIndex = item.InstanceIndex;
+                    retestWorkItem.FirstMeshlet = meshletIndex;
+                    retestWorkItem.MeshletCount = 1u;
+                    Cull.RetestWorkItems.Values[Cull.RetestWorkItemChunkBase + retestChunkIndex] = retestWorkItem;
                 }
                 else if ((Cull.Flags & FLAG_DEBUG_CAPTURE_HZB_REJECTS) != 0u)
                 {
-                    // Finally dropped -- this call never forwards further
-                    // (see FLAG_DEBUG_CAPTURE_HZB_REJECTS's push-constant
-                    // comment). Reuses `command`'s InstanceCount/VertexOffset
-                    // already set above.
                     uint debugSlot = atomicAdd(Cull.DebugOutCount.Values[0], 1u);
-                    // Hard bound regardless of how the host sized the
-                    // buffers -- a slot past capacity is dropped (lost
-                    // visualization fidelity) instead of writing out of
-                    // bounds (see DebugCapacity's push-constant comment).
+                    // Prevent debug capture writes beyond buffer capacity.
                     if (debugSlot < Cull.DebugCapacity)
                     {
                         MeshletRange range = Cull.MeshletRanges.Values[instance.MeshletOffset + meshletIndex];
@@ -192,38 +160,31 @@ void main()
     uint visibleSlot;
     if (Cull.UseSubgroupCompaction != 0u)
     {
-        // Every thread still active here belongs to the same MeshletWorkItem
-        // chunk (one instance per chunk), so viewBucket is uniform across
-        // the subgroup -- all survivors in a subgroup target the same
-        // counter. subgroupBallot only sees invocations still active at
-        // this point: threads that already returned above (padding slots,
-        // frustum-culled) are excluded, so "true" here means "I survived".
+        // Surviving lanes share the same view/bucket counter because each chunk belongs to one instance.
         uvec4 ballot = subgroupBallot(true);
         uint rank = subgroupBallotExclusiveBitCount(ballot);
         uint survivorCount = subgroupBallotBitCount(ballot);
         uint baseSlot = 0u;
         if (rank == 0u)
         {
-            baseSlot = atomicAdd(Cull.OutCounts.Values[2u * countersPerRegion + viewBucket], survivorCount);
+            baseSlot = atomicAdd(Cull.OutputCounts.Values[2u * countersPerRegion + viewBucket], survivorCount);
         }
         visibleSlot = subgroupBroadcastFirst(baseSlot) + rank;
     }
     else
     {
-        visibleSlot = atomicAdd(Cull.OutCounts.Values[2u * countersPerRegion + viewBucket], 1u);
+        visibleSlot = atomicAdd(Cull.OutputCounts.Values[2u * countersPerRegion + viewBucket], 1u);
     }
 
     uint bucketBase = Cull.ViewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[bucket];
     uint globalSlot = bucketBase + visibleSlot;
-    // firstInstance = this meshlet's slot in the view-wide VisibleMeshlets/
-    // OutArgs region, which the raster vertex shaders resolve
-    // gl_InstanceIndex through, instead of the raw instance ID.
+    // Raster shaders resolve this meshletSlot through VisibleMeshlets rather than the raw instance ID.
     command.FirstInstance = globalSlot;
 
     VisibleMeshlet visibleMeshlet;
     visibleMeshlet.InstanceIndex = item.InstanceIndex;
     visibleMeshlet.MeshletIndex = meshletIndex;
 
-    Cull.OutArgs.Values[globalSlot] = command;
-    Cull.OutVisibleMeshlets.Values[globalSlot] = visibleMeshlet;
+    Cull.OutputDrawArgs.Values[globalSlot] = command;
+    Cull.OutputVisibleMeshlets.Values[globalSlot] = visibleMeshlet;
 }

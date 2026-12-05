@@ -37,22 +37,14 @@ namespace cerberus
 			uint32_t Padding = 0;
 			uint64_t WorkItemBufferAddress = 0;
 			uint64_t DispatchArgsBufferAddress = 0;
-			// T8 step 3 bugfix: this single dispatch covers every view (main
-			// + cascades) at once, so "Debug: force all to phase 2" can't
-			// just swap WorkItemBufferAddress/DispatchArgsBufferAddress
-			// wholesale -- that silently moved cascades' chunks into a
-			// buffer Shadow never reads (cascades stay Phase1-only by
-			// design), emptying every shadow map. Phase2's buffers are now
-			// always additionally bound; the shader picks per-view
-			// (viewIndex == 0 only) whether to use them, via
-			// DebugForceMainViewToPhase2.
-			uint64_t Phase2WorkItemBufferAddress = 0;
-			uint64_t Phase2DispatchArgsBufferAddress = 0;
+			// Only the main camera may route directly to retest; shadow cascades use the initial buffers.
+			uint64_t RetestWorkItemBufferAddress = 0;
+			uint64_t RetestDispatchArgsBufferAddress = 0;
 			uint32_t ArgsPerView = 0;
 			uint32_t MaxChunksPerView = 0;
-			uint32_t Phase2MaxChunksPerView = 0;
+			uint32_t MaxRetestChunksPerView = 0;
 			uint32_t UseMeshletGranularity = 0;
-			uint32_t DebugForceMainViewToPhase2 = 0;
+			uint32_t DebugForceMainViewToRetest = 0;
 			// Same reasoning as Padding above: the struct's uint64 members force
 			// 8-byte alignment, so the compiler would otherwise pad the
 			// (logically 132-byte) end up to 136 anyway -- spelled out here to
@@ -62,12 +54,12 @@ namespace cerberus
 		static_assert(sizeof(InstanceCullPushConstants) == 136, "InstanceCullPushConstants must match InstanceCull.comp's push_constant block");
 
 		static_assert(offsetof(InstanceCullPushConstants, WorkItemBufferAddress) == 80);
-		static_assert(offsetof(InstanceCullPushConstants, Phase2WorkItemBufferAddress) == 96);
+		static_assert(offsetof(InstanceCullPushConstants, RetestWorkItemBufferAddress) == 96);
 		static_assert(offsetof(InstanceCullPushConstants, ArgsPerView) == 112);
 		static_assert(offsetof(InstanceCullPushConstants, MaxChunksPerView) == 116);
-		static_assert(offsetof(InstanceCullPushConstants, Phase2MaxChunksPerView) == 120);
+		static_assert(offsetof(InstanceCullPushConstants, MaxRetestChunksPerView) == 120);
 		static_assert(offsetof(InstanceCullPushConstants, UseMeshletGranularity) == 124);
-		static_assert(offsetof(InstanceCullPushConstants, DebugForceMainViewToPhase2) == 128);
+		static_assert(offsetof(InstanceCullPushConstants, DebugForceMainViewToRetest) == 128);
 
 		// Mirrors MeshletCull.comp's push_constant block exactly.
 		struct MeshletCullPushConstants
@@ -90,14 +82,10 @@ namespace cerberus
 			// scale isn't flagged non-uniform (GPUInstanceData::DisableConeCulling)
 			// -- see MeshletCull.comp.
 			uint32_t UseConeCulling = 0;
-			// T8 step 3: HZB occlusion test. HZBTestViewBufferAddress is last
-			// frame's main view for phase 1, this frame's for phase 2 (see
-			// InstanceCulling.h's HZBTestView comment); Phase2WorkItem/
-			// DispatchArgsBufferAddress are only valid (non-zero) when
-			// ForwardRejectsToPhase2 (Flags bit 2) is set.
+			// The HZB camera must match the frame that generated its depth.
 			uint64_t HZBTestViewBufferAddress = 0;
-			uint64_t Phase2WorkItemBufferAddress = 0;
-			uint64_t Phase2DispatchArgsBufferAddress = 0;
+			uint64_t RetestWorkItemBufferAddress = 0;
+			uint64_t RetestDispatchArgsBufferAddress = 0;
 			// Only valid (non-zero) when DebugCaptureRejects is set -- see
 			// MeshletCullHZBParams::DebugCaptureRejects's comment.
 			uint64_t DebugArgsBufferAddress = 0;
@@ -106,8 +94,8 @@ namespace cerberus
 			float HZBMip0Width = 0.0f;
 			float HZBMip0Height = 0.0f;
 			uint32_t HZBMipCount = 0;
-			uint32_t Phase2WorkItemChunkBase = 0;
-			// bit0 HZBTestEnabled, bit1 UseMinmaxSampler, bit2 ForwardRejectsToPhase2,
+			uint32_t RetestWorkItemChunkBase = 0;
+			// bit0 HZBTestEnabled, bit1 UseMinmaxSampler, bit2 QueueOccludedMeshletsForRetest,
 			// bit3 DebugCaptureHZBRejects.
 			uint32_t Flags = 0;
 			// Only valid (meaningful) when DebugCaptureHZBRejects is set --
@@ -127,7 +115,7 @@ namespace cerberus
 
 		constexpr uint32_t MeshletCullFlagHZBTestEnabled = 1u;
 		constexpr uint32_t MeshletCullFlagUseMinmaxSampler = 2u;
-		constexpr uint32_t MeshletCullFlagForwardRejectsToPhase2 = 4u;
+		constexpr uint32_t MeshletCullFlagQueueOccludedForRetest = 4u;
 		constexpr uint32_t MeshletCullFlagDebugCaptureHZBRejects = 8u;
 
 		constexpr uint32_t InstanceCullGroupSizeX = 64;
@@ -675,8 +663,8 @@ namespace cerberus
 		uint32_t argsPerView,
 		bool useMeshletGranularity,
 		uint32_t maxChunksPerView,
-		uint32_t phase2MaxChunksPerView,
-		bool debugForceMainViewToPhase2) const
+		uint32_t maxRetestChunksPerView,
+		bool debugForceMainViewToRetest) const
 	{
 		if (instanceCount == 0 || viewCount == 0)
 		{
@@ -708,11 +696,11 @@ namespace cerberus
 				"InstanceCulling meshlet work-item buffers are invalid");
 			pushConstants.WorkItemBufferAddress = workItemBuffer->GetDeviceAddress();
 			pushConstants.DispatchArgsBufferAddress = dispatchArgsBuffer->GetDeviceAddress();
-			pushConstants.Phase2WorkItemBufferAddress = phase2WorkItemBuffer->GetDeviceAddress();
-			pushConstants.Phase2DispatchArgsBufferAddress = phase2DispatchArgsBuffer->GetDeviceAddress();
+			pushConstants.RetestWorkItemBufferAddress = phase2WorkItemBuffer->GetDeviceAddress();
+			pushConstants.RetestDispatchArgsBufferAddress = phase2DispatchArgsBuffer->GetDeviceAddress();
 			pushConstants.MaxChunksPerView = maxChunksPerView;
-			pushConstants.Phase2MaxChunksPerView = phase2MaxChunksPerView;
-			pushConstants.DebugForceMainViewToPhase2 = debugForceMainViewToPhase2 ? 1u : 0u;
+			pushConstants.MaxRetestChunksPerView = maxRetestChunksPerView;
+			pushConstants.DebugForceMainViewToRetest = debugForceMainViewToRetest ? 1u : 0u;
 		}
 		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 		{
@@ -788,14 +776,14 @@ namespace cerberus
 		{
 			flags |= MeshletCullFlagUseMinmaxSampler;
 		}
-		if (hzbParams.ForwardRejectsToPhase2)
+		if (hzbParams.QueueOccludedMeshletsForRetest)
 		{
 			GPUBuffer* phase2WorkItemBuffer = ResourceManager::GetBuffer(m_WorkItemBuffers[(size_t)CullPhase::Phase2][frameIndex]);
 			GPUBuffer* phase2DispatchArgsBuffer = ResourceManager::GetBuffer(m_DispatchArgsBuffers[(size_t)CullPhase::Phase2][frameIndex]);
 			CORE_ASSERT(phase2WorkItemBuffer && phase2DispatchArgsBuffer, "InstanceCulling Phase2 work-item buffers are invalid");
-			pushConstants.Phase2WorkItemBufferAddress = phase2WorkItemBuffer->GetDeviceAddress();
-			pushConstants.Phase2DispatchArgsBufferAddress = phase2DispatchArgsBuffer->GetDeviceAddress();
-			flags |= MeshletCullFlagForwardRejectsToPhase2;
+			pushConstants.RetestWorkItemBufferAddress = phase2WorkItemBuffer->GetDeviceAddress();
+			pushConstants.RetestDispatchArgsBufferAddress = phase2DispatchArgsBuffer->GetDeviceAddress();
+			flags |= MeshletCullFlagQueueOccludedForRetest;
 		}
 		if (hzbParams.DebugCaptureRejects)
 		{
@@ -822,7 +810,7 @@ namespace cerberus
 		{
 			pushConstants.ViewIndex = view;
 			pushConstants.WorkItemChunkBase = view * maxChunksPerView;
-			pushConstants.Phase2WorkItemChunkBase = view * hzbParams.Phase2MaxChunksPerView;
+			pushConstants.RetestWorkItemChunkBase = view * hzbParams.MaxRetestChunksPerView;
 			compute.SetPushConstants(AsBytes(pushConstants));
 			compute.DispatchIndirect(m_DispatchArgsBuffers[phaseIndex][frameIndex], GetDispatchArgsByteOffset(view));
 		}

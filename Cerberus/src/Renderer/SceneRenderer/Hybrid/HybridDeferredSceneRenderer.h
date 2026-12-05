@@ -162,12 +162,6 @@ namespace cerberus
 			Handle<GPUBuffer> Phase2CullCountBuffer{};
 			uint64_t Phase2VisibleMeshletBufferAddress = 0;
 
-			// T8 step 3: carried through to AddMeshletCullPhase2Pass, called
-			// separately from Render() after the Phase1-depth HZB build
-			// (unlike MeshletCull Phase1, which PrepareCullingAndSubmission
-			// itself still registers -- Phase2 needs a real HZB, Phase1 only
-			// needs last frame's). Zero/MeshletCountViewOffset == 0 when
-			// meshlet granularity is off, same signal as that field.
 			uint64_t MeshletRangeBufferAddress = 0;
 			uint64_t MeshletBoundsBufferAddress = 0;
 			uint32_t MaxChunksPerView = 0;
@@ -202,12 +196,7 @@ namespace cerberus
 			uint64_t instanceBufferAddress, const std::array<RasterDrawRange, RasterBucketCount>& drawRanges,
 			RGTextureHandle hzbRG);
 
-		// Phase2's counterpart of the MeshletCull pass PrepareCullingAndSubmission
-		// registers: re-tests the meshlets phase 1's HZB test rejected (now
-		// singleton chunks in Phase2's work-item buffer) against hzbRG as it
-		// stands after the Phase1-depth HZB build. No-op (indirect dispatch
-		// count 0) when nothing was rejected, i.e. whenever the HZB test or
-		// meshlet granularity is off. Call from Render(), after that build.
+		// Retest only pending meshlets against the current frame HZB.
 		void AddMeshletCullPhase2Pass(
 			const CullingSubmissionPlan& plan, uint32_t frameIndex, uint32_t cullViewCount, uint64_t instanceBufferAddress, RGTextureHandle hzbRG);
 
@@ -265,10 +254,7 @@ namespace cerberus
 			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
 			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
 
-		// Phase2's counterpart of AddPreDepthPass: draws only Phase2's range,
-		// accumulating on top of Phase1's depth (LOAD_OP::LOAD, not CLEAR).
-		// No-op (indirect count 0) when Phase2 is empty, i.e. whenever
-		// "Debug: force all to phase 2" is off.
+		// Append recovered geometry to existing SceneDepth without clearing it.
 		void AddPreDepthPhase2Pass(
 			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
 			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
@@ -567,12 +553,8 @@ namespace cerberus
 		Handle<BindGroupLayout> m_HZBDebugBindGroupLayout;
 		Handle<BindGroup> m_HZBDebugBindGroup;
 
-		// Routes the main view's InstanceCull meshlet work-item output into
-		// Phase2's buffers instead of Phase1's -- validates the whole Phase2
-		// pass path independently of the real occlusion test below. Shadow
-		// cascades always stay on Phase1 regardless (see InstanceCull.comp's
-		// DebugForceMainViewToPhase2 -- Shadow never reads Phase2).
-		bool m_DebugForceAllToPhase2 = false;
+		// Debug-only routing for the main camera; shadow cascades remain on the initial path.
+		bool m_DebugForceMainViewToRetest = false;
 
 		// "Debug: visualize dropped-by-HZB meshlets" -- draws every meshlet
 		// Phase2's dispatch finally drops as HZB-occluded with a translucent
@@ -584,13 +566,7 @@ namespace cerberus
 		bool m_DebugVisualizeHZBRejects = false;
 		Handle<GraphicsPipeline> m_HZBRejectDebugPipeline;
 
-		// Last frame's main-view HZBTestView, captured at the end of Render()
-		// for next frame's MeshletCull phase-1 occlusion test (see
-		// InstanceCulling.h's HZBTestView comment). m_HZBHistoryValid is
-		// false on the first frame after construction/resize, when the HZB
-		// hasn't been built from a real frame yet -- phase 1 skips the test
-		// entirely that frame rather than risk testing against stale/empty
-		// data.
+		// History is invalid after construction or resize until depth has been built.
 		HZBTestView m_PreviousMainHZBTestView{};
 		bool m_HZBHistoryValid = false;
 	};

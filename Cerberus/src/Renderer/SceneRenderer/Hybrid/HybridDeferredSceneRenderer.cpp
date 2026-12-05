@@ -755,8 +755,6 @@ namespace cerberus
 
 		m_HZBBuilder->Resize(sceneDepth->GetImageView(), width, height);
 		m_InstanceCulling->SetHZBView(m_HZBBuilder->GetFullChainSampledView());
-		// The rebuilt HZB has no meaningful contents yet -- skip phase 1's
-		// occlusion test for one frame rather than test against it.
 		m_HZBHistoryValid = false;
 	}
 
@@ -1007,9 +1005,6 @@ namespace cerberus
 			}
 		}
 
-		// Phase2's main view is always slot 0 regardless of cullViewCount --
-		// only the main view ever routes to Phase2 (see InstanceCull.comp's
-		// DebugForceMainViewToPhase2).
 		if (!m_CullStatsCachePhase2.empty())
 		{
 			const uint32_t drawBase = m_CullStatsViewCountPhase2 * RasterBucketCount * 2u;
@@ -1158,9 +1153,6 @@ namespace cerberus
 			m_CullStatsCache.assign(cullStats.begin(), cullStats.end());
 			m_CullStatsViewCount = cullViewCount;
 
-			// Phase2's readback was sized/copied the same way, keyed off the
-			// same frameIndex -- see MeshletCullPhase2Readback in
-			// AddMeshletCullPhase2Pass.
 			const std::span<const uint32_t> cullStatsPhase2 = m_InstanceCulling->ReadVisibleCounts(CullPhase::Phase2, frameIndex, cullViewCount);
 			m_CullStatsCachePhase2.assign(cullStatsPhase2.begin(), cullStatsPhase2.end());
 			m_CullStatsViewCountPhase2 = cullViewCount;
@@ -1169,12 +1161,7 @@ namespace cerberus
 			m_InstanceCulling->EnsureCountCapacity(CullPhase::Phase1, frameIndex, cullViewCount);
 			m_InstanceCulling->UploadViews(frameIndex, std::span<const CullView>(cullViews.data(), cullViewCount));
 
-			// Phase1's test reads whatever was uploaded to its slot *before*
-			// this overwrite -- last frame's view, matching the HZB image's
-			// own contents at this point (last frame's final build; this
-			// frame's builds haven't run yet). hzbHistoryValidForPhase1
-			// captures m_HZBHistoryValid before it flips true below, since
-			// that's this frame's answer, not next frame's.
+			// Save history validity before uploading the current camera for the next frame.
 			const bool hzbHistoryValidForPhase1 = m_HZBHistoryValid;
 			if (useMeshletGranularity)
 			{
@@ -1184,21 +1171,10 @@ namespace cerberus
 				m_PreviousMainHZBTestView = currentMainHZBTestView;
 				m_HZBHistoryValid = true;
 
-				// Both phases are sized every frame regardless of which one
-				// "Debug: force all to phase 2" targets this frame, so a
-				// toggle flip never races a stale capacity.
 				m_InstanceCulling->EnsureArgsCapacity(CullPhase::Phase2, frameIndex, cullViewCount, plan.ArgsPerView);
 				m_InstanceCulling->EnsureCountCapacity(CullPhase::Phase2, frameIndex, cullViewCount);
 				m_InstanceCulling->EnsureWorkItemCapacity(CullPhase::Phase1, frameIndex, cullViewCount, maxChunksPerView);
-				// Phase2's work-item buffer holds singleton (1 meshlet each)
-				// chunks forwarded by MeshletCull P1's HZB reject path, not
-				// Phase1's 64-meshlets-per-chunk ones -- worst case is every
-				// meshlet in the view individually rejected, so its per-view
-				// stride must be plan.ArgsPerView (one slot per meshlet), not
-				// maxChunksPerView (one slot per up-to-64). A too-small stride
-				// here previously let the HZB-reject forwarding below overrun
-				// into the next view's region once enough meshlets were
-				// occluded at once.
+				// Retest capacity must allow one work item per rejected meshlet, not per 64-meshlet chunk.
 				m_InstanceCulling->EnsureWorkItemCapacity(CullPhase::Phase2, frameIndex, cullViewCount, plan.ArgsPerView);
 				m_InstanceCulling->EnsureDispatchArgsCapacity(CullPhase::Phase1, frameIndex, cullViewCount);
 				m_InstanceCulling->EnsureDispatchArgsCapacity(CullPhase::Phase2, frameIndex, cullViewCount);
@@ -1305,9 +1281,7 @@ namespace cerberus
 					if (useMeshletGranularity)
 					{
 						m_InstanceCulling->ClearDispatchArgs(compute, CullPhase::Phase1, frameIndex, cullViewCount);
-						// Phase2 is cleared every frame too, even when the
-						// debug toggle is off, so a flip never leaves stale
-						// counts/dispatch args from a previous "on" frame.
+						// Clear both phase counters to prevent stale indirect work after toggling debug routing.
 						m_InstanceCulling->ClearCounts(compute, CullPhase::Phase2, frameIndex, cullViewCount);
 						m_InstanceCulling->ClearDispatchArgs(compute, CullPhase::Phase2, frameIndex, cullViewCount);
 						// "Debug: visualize dropped-by-HZB meshlets" -- only
@@ -1334,17 +1308,7 @@ namespace cerberus
 			const uint32_t argsPerView = plan.ArgsPerView;
 			const CullCompactionMode compactionMode = plan.CompactionMode;
 			const std::array<RasterDrawRange, RasterBucketCount> argumentRanges = plan.ArgumentRanges;
-			// InstanceCull always targets Phase1's buffers for every view now
-			// (bugfix: routing the whole dispatch's destination phase at
-			// once previously sent shadow cascades' chunks to Phase2 too
-			// whenever "Debug: force all to phase 2" was on, but Shadow
-			// never reads Phase2 -- every shadow map went empty). The
-			// main view alone (viewIndex 0) is redirected to Phase2 inside
-			// the shader when the debug toggle is on; cascades always stay
-			// on Phase1. Phase2's work-item buffer is strided by argsPerView
-			// (see EnsureWorkItemCapacity's comment above), not
-			// maxChunksPerView -- same reasoning as MeshletCull P1's HZB-
-			// reject forwarding below.
+			// Only the main camera may route directly to retest; shadow cascades use the initial buffers.
 			m_RenderGraph.AddComputePass(
 				"InstanceCull",
 				[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, phase2WorkItemRG, phase2DispatchArgsRG, useMeshletGranularity](RenderGraphBuilder& builder)
@@ -1364,7 +1328,7 @@ namespace cerberus
 				},
 				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, useMeshletGranularity, maxChunksPerView](ComputeCommandList& compute)
 				{
-					m_InstanceCulling->Dispatch(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, useMeshletGranularity, maxChunksPerView, argsPerView, m_DebugForceAllToPhase2);
+					m_InstanceCulling->Dispatch(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, useMeshletGranularity, maxChunksPerView, argsPerView, m_DebugForceMainViewToRetest);
 				});
 
 			if (useMeshletGranularity)
@@ -1380,13 +1344,8 @@ namespace cerberus
 						builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
 						builder.WriteBuffer(visibleMeshletRG, ShaderStage::Compute);
 						builder.ReadWriteBuffer(cullCountRG, ShaderStage::Compute);
-						// Rejects a meshlet occluded here into Phase2's
-						// work-item/dispatch-args buffers (see
-						// MeshletCullHZBParams::ForwardRejectsToPhase2).
 						builder.WriteBuffer(phase2WorkItemRG, ShaderStage::Compute);
 						builder.WriteBuffer(phase2DispatchArgsRG, ShaderStage::Compute);
-						// Last frame's final HZB -- this frame's own builds
-						// haven't run yet (see hzbHistoryValidForPhase1's comment).
 						builder.ReadTexture(hzbRG, ShaderStage::Compute);
 					},
 					[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, maxChunksPerView, argumentRanges, hzbHistoryValidForPhase1](ComputeCommandList& compute)
@@ -1397,11 +1356,9 @@ namespace cerberus
 						hzbParams.UseMinmaxSampler = m_HZBBuilder->UsesMinmaxSampler();
 						hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 						hzbParams.MipCount = m_HZBBuilder->GetMipCount();
-						hzbParams.ForwardRejectsToPhase2 = true;
-						// Phase2's buffer is strided by argsPerView, not
-						// maxChunksPerView -- see EnsureWorkItemCapacity's
-						// comment above.
-						hzbParams.Phase2MaxChunksPerView = argsPerView;
+						hzbParams.QueueOccludedMeshletsForRetest = true;
+						// Retest work items use the per-meshlet capacity as their view stride.
+						hzbParams.MaxRetestChunksPerView = argsPerView;
 						m_InstanceCulling->DispatchMeshletCull(compute, CullPhase::Phase1, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, maxChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
 					});
 			}
@@ -1461,10 +1418,7 @@ namespace cerberus
 		const RGBufferHandle debugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
 		const RGBufferHandle debugHZBRejectVisibleMeshletRG = plan.DebugHZBRejectVisibleMeshletRG;
 
-		// Re-tests the meshlets Phase1's HZB test rejected (now singleton
-		// chunks in phase2WorkItemRG) against hzbRG as it stands after the
-		// Phase1-depth build -- a true no-op (indirect dispatch count 0)
-		// whenever nothing was rejected.
+		// Retest initial HZB rejects against depth built in this frame.
 		m_RenderGraph.AddComputePass(
 			"MeshletCullPhase2",
 			[phase2CullArgsRG, phase2CullCountRG, phase2WorkItemRG, phase2DispatchArgsRG, phase2VisibleMeshletRG, meshletRangeRG, meshletBoundsRG, hzbRG,
@@ -1493,21 +1447,12 @@ namespace cerberus
 				hzbParams.UseMinmaxSampler = m_HZBBuilder->UsesMinmaxSampler();
 				hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 				hzbParams.MipCount = m_HZBBuilder->GetMipCount();
-				hzbParams.ForwardRejectsToPhase2 = false;
+				hzbParams.QueueOccludedMeshletsForRetest = false;
 				hzbParams.DebugCaptureRejects = m_DebugVisualizeHZBRejects && m_UseHZBOcclusion;
-				// Phase2's WorkItemChunkBase stride must match whichever
-				// stride actually wrote this frame's data -- debug-forced
-				// InstanceCull writes and MeshletCull P1's HZB-reject
-				// forwarding both now use argsPerView (see
-				// EnsureWorkItemCapacity's comment in PrepareCullingAndSubmission),
-				// never plan.MaxChunksPerView (that's Phase1's own stride).
+				// Use the same per-meshlet stride as the retest work-item producers.
 				m_InstanceCulling->DispatchMeshletCull(compute, CullPhase::Phase2, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, argsPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
 			});
 
-		// Copies out Phase2's CountBuffer the same way Phase1's
-		// InstanceCullReadback does, so GetMeshletDrawnByPhaseStats can read
-		// it back FrameCount frames from now (see Render()'s ReadVisibleCounts
-		// call).
 		m_RenderGraph.AddComputePass(
 			"MeshletCullPhase2Readback",
 			[phase2CullCountRG](RenderGraphBuilder& builder)
@@ -1791,10 +1736,6 @@ namespace cerberus
 							resources.UseCompactMode, resources.CullCountBuffer,
 							InstanceCulling::GetCountByteOffset(0, bucket, resources.MeshletCountViewOffset) });
 
-					// Phase2's range: a no-op draw (indirect count 0) unless
-					// "Debug: force all to phase 2" or the HZB occlusion
-					// test routed work here. Stats aren't tracked for this
-					// range yet (deferred to the benchmark step).
 					if (resources.Phase2VisibleMeshletRG.IsValid())
 					{
 						RenderForwardPass(graphics,
@@ -2171,10 +2112,7 @@ namespace cerberus
 				ImGui::SliderInt("HZB mip", &m_DebugHZBMip, 0, maxMip);
 			}
 			ImGui::Text("HZB mip reduction: %s", m_HZBBuilder->UsesMinmaxSampler() ? "VK_SAMPLER_REDUCTION_MODE_MAX" : "4 texel fetches (fallback)");
-			// Routes the main view's meshlet work into Phase2 so its draws/
-			// HZB build are exercised with the real image unchanged.
-			// Cascades always stay on Phase1 (Shadow never reads Phase2).
-			ImGui::Checkbox("Debug: force all to phase 2", &m_DebugForceAllToPhase2);
+			ImGui::Checkbox("Debug: force all to phase 2", &m_DebugForceMainViewToRetest);
 			// Draws every meshlet Phase2's dispatch finally drops as HZB-
 			// occluded with a translucent red overlay (AddHZBRejectDebugPass),
 			// depth-tested against the real SceneDepth but never writing it --

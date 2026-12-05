@@ -1,7 +1,6 @@
 #version 450
 
-// Shows one HZB mip, linearized. Reads it as a storage image since the
-// HZB stays in GENERAL layout. Reuses Composite.vert's fullscreen triangle.
+// Read the selected HZB mip as a storage image in GENERAL layout.
 
 layout(r32f, set = 0, binding = 0) uniform image2D HZB;
 

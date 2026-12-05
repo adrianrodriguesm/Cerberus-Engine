@@ -3,10 +3,7 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// Mirrors cerberus::HZBTestView (Renderer/Culling/InstanceCulling.h) exactly
-// -- the view+projection data an HZB occlusion test needs for whichever
-// frame built the HZB it's testing against (last frame's for phase 1, this
-// frame's own phase-1 build for phase 2).
+// Camera data must match the frame that generated the sampled HZB.
 struct HZBTestView
 {
     mat4 View; // world -> view space
@@ -25,88 +22,73 @@ layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer HZ
     HZBTestView Values[];
 };
 
-// Mara & McGuire, "2D Polyhedral Bounds of a Clipped, Perspective-Projected
-// 3D Sphere" (JCGT 2013), as used by zeux/niagara's projectSphere -- the
-// exact screen-space (uv-space here, not clip-space) AABB of a view-space
-// sphere's silhouette. viewPos must already have forward-positive Z
-// (Cerberus's view space looks down -Z, so callers pass -viewPos.z).
-// Returns false when the sphere crosses or is in front of the near plane;
-// callers must then skip the HZB test and treat the sphere as visible.
-bool ProjectSphereToHZBUV(vec3 viewPos, float radius, float zNear, float P00, float P11, out vec4 uvAABB)
+// Projected sphere bounds (Mara & McGuire, 2013); skip spheres crossing the near plane.
+bool ProjectSphereToHZBUV(vec3 viewSpaceCenter, float radius, float zNear, float P00, float P11, out vec4 screenBoundsUV)
 {
-    vec3 c = vec3(viewPos.x, viewPos.y, -viewPos.z);
-    if (c.z < radius + zNear)
+    vec3 forwardPositiveCenter = vec3(viewSpaceCenter.x, viewSpaceCenter.y, -viewSpaceCenter.z);
+    if (forwardPositiveCenter.z < radius + zNear)
     {
         return false;
     }
 
-    vec3 cr = c * radius;
-    float czr2 = c.z * c.z - radius * radius;
+    vec3 centerTimesRadius = forwardPositiveCenter * radius;
+    float depthSquaredMinusRadiusSquared = forwardPositiveCenter.z * forwardPositiveCenter.z - radius * radius;
 
-    float vx = sqrt(c.x * c.x + czr2);
-    float minx = (vx * c.x - cr.z) / (vx * c.z + cr.x);
-    float maxx = (vx * c.x + cr.z) / (vx * c.z - cr.x);
+    float vx = sqrt(forwardPositiveCenter.x * forwardPositiveCenter.x + depthSquaredMinusRadiusSquared);
+    float minx = (vx * forwardPositiveCenter.x - centerTimesRadius.z) / (vx * forwardPositiveCenter.z + centerTimesRadius.x);
+    float maxx = (vx * forwardPositiveCenter.x + centerTimesRadius.z) / (vx * forwardPositiveCenter.z - centerTimesRadius.x);
 
-    float vy = sqrt(c.y * c.y + czr2);
-    float miny = (vy * c.y - cr.z) / (vy * c.z + cr.y);
-    float maxy = (vy * c.y + cr.z) / (vy * c.z - cr.y);
+    float vy = sqrt(forwardPositiveCenter.y * forwardPositiveCenter.y + depthSquaredMinusRadiusSquared);
+    float miny = (vy * forwardPositiveCenter.y - centerTimesRadius.z) / (vy * forwardPositiveCenter.z + centerTimesRadius.y);
+    float maxy = (vy * forwardPositiveCenter.y + centerTimesRadius.z) / (vy * forwardPositiveCenter.z - centerTimesRadius.y);
 
-    vec4 clipAABB = vec4(minx * P00, miny * P11, maxx * P00, maxy * P11);
-    // Clip space [-1, 1] -> uv space [0, 1]; y flips (Vulkan NDC y is down).
-    uvAABB = clipAABB.xwzy * vec4(0.5, -0.5, 0.5, -0.5) + vec4(0.5);
+    vec4 projectedBounds = vec4(minx * P00, miny * P11, maxx * P00, maxy * P11);
+    // Convert projected bounds to UVs using the existing Y convention.
+    screenBoundsUV = projectedBounds.xwzy * vec4(0.5, -0.5, 0.5, -0.5) + vec4(0.5);
     return true;
 }
 
-// Samples the HZB (a single far-wins max reduction over its footprint) at
-// uv/mip, using one bilinear fetch (hardware VK_SAMPLER_REDUCTION_MODE_MAX)
-// or 4 explicit texelFetch + max otherwise -- same two paths HZBBuild.comp
-// uses to build each mip, needed here too since a plain bilinear fetch
-// without the reduction sampler could average in a nearer depth and make
-// something seem occluded when it isn't.
-float SampleHZBMax(sampler2D hzb, vec2 uv, int mip, vec2 mipSize, bool useMinmaxSampler)
+// Use maximum depth, never an interpolated average, for conservative occlusion.
+float SampleHZBMax(sampler2D hzb, vec2 uv, int selectedMip, vec2 selectedMipSize, bool useMinmaxSampler)
 {
     if (useMinmaxSampler)
     {
-        return textureLod(hzb, uv, float(mip)).r;
+        return textureLod(hzb, uv, float(selectedMip)).r;
     }
 
-    vec2 texCoord = uv * mipSize - 0.5;
-    ivec2 maxCoord = ivec2(mipSize) - ivec2(1);
+    vec2 texCoord = uv * selectedMipSize - 0.5;
+    ivec2 maxCoord = ivec2(selectedMipSize) - ivec2(1);
     ivec2 i0 = clamp(ivec2(floor(texCoord)), ivec2(0), maxCoord);
     ivec2 i1 = clamp(i0 + ivec2(1), ivec2(0), maxCoord);
     return max(
-        max(texelFetch(hzb, ivec2(i0.x, i0.y), mip).r, texelFetch(hzb, ivec2(i1.x, i0.y), mip).r),
-        max(texelFetch(hzb, ivec2(i0.x, i1.y), mip).r, texelFetch(hzb, ivec2(i1.x, i1.y), mip).r));
+        max(texelFetch(hzb, ivec2(i0.x, i0.y), selectedMip).r, texelFetch(hzb, ivec2(i1.x, i0.y), selectedMip).r),
+        max(texelFetch(hzb, ivec2(i0.x, i1.y), selectedMip).r, texelFetch(hzb, ivec2(i1.x, i1.y), selectedMip).r));
 }
 
-// True when worldSphere is fully hidden behind geometry already in the HZB.
-// testView/hzb describe whichever frame's HZB build is being tested against.
-// Never occluded (returns false) when the sphere crosses the near plane --
-// any doubt there must resolve towards visible.
 bool IsOccludedByHZB(vec4 worldSphere, HZBTestView testView, sampler2D hzb, vec2 hzbMip0Size, uint hzbMipCount, bool useMinmaxSampler)
 {
-    vec3 viewPos = (testView.View * vec4(worldSphere.xyz, 1.0)).xyz;
+    vec3 viewSpaceCenter = (testView.View * vec4(worldSphere.xyz, 1.0)).xyz;
 
-    vec4 uvAABB;
-    if (!ProjectSphereToHZBUV(viewPos, worldSphere.w, testView.ZNear, testView.P00, testView.P11, uvAABB))
+    vec4 screenBoundsUV;
+    bool hasValidScreenBounds = ProjectSphereToHZBUV(viewSpaceCenter, worldSphere.w, testView.ZNear, testView.P00, testView.P11, screenBoundsUV);
+    if (!hasValidScreenBounds)
     {
         return false;
     }
 
-    vec2 uvSize = max(uvAABB.zw - uvAABB.xy, vec2(0.0));
-    float texelSize = max(uvSize.x * hzbMip0Size.x, uvSize.y * hzbMip0Size.y);
-    int mip = int(clamp(ceil(log2(max(texelSize, 1.0))), 0.0, float(hzbMipCount - 1u)));
-    vec2 mipSize = max(hzbMip0Size / float(1u << mip), vec2(1.0));
-    vec2 uvCenter = (uvAABB.xy + uvAABB.zw) * 0.5;
+    vec2 screenExtentUV = max(screenBoundsUV.zw - screenBoundsUV.xy, vec2(0.0));
+    float projectedExtentInTexels = max(screenExtentUV.x * hzbMip0Size.x, screenExtentUV.y * hzbMip0Size.y);
+    int selectedMip = int(clamp(ceil(log2(max(projectedExtentInTexels, 1.0))), 0.0, float(hzbMipCount - 1u)));
+    vec2 selectedMipSize = max(hzbMip0Size / float(1u << selectedMip), vec2(1.0));
+    vec2 screenCenterUV = (screenBoundsUV.xy + screenBoundsUV.zw) * 0.5;
 
-    float hzbDepth = SampleHZBMax(hzb, uvCenter, mip, mipSize, useMinmaxSampler);
+    float farthestOccluderDepth = SampleHZBMax(hzb, screenCenterUV, selectedMip, selectedMipSize, useMinmaxSampler);
 
-    // Nearest point of the sphere along the view axis, converted to the same
-    // clip-space depth convention SceneDepth (and so the HZB) stores.
-    float nearestViewZ = viewPos.z + worldSphere.w;
-    float nearestDepth = (testView.Proj22 * nearestViewZ + testView.Proj32) / max(-nearestViewZ, 1e-4);
+    // Convert the nearest sphere depth to the same projected depth convention as SceneDepth.
+    float nearestSphereViewZ = viewSpaceCenter.z + worldSphere.w;
+    float nearestSphereDepth = (testView.Proj22 * nearestSphereViewZ + testView.Proj32) / max(-nearestSphereViewZ, 1e-4);
 
-    return nearestDepth > hzbDepth;
+    return nearestSphereDepth > farthestOccluderDepth;
 }
 
 #endif // CERBERUS_COMMON_HZB_TEST_GLSL

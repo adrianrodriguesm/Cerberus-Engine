@@ -165,7 +165,10 @@ Use full include paths from `src`, e.g. `#include "Renderer/RHI/Pipeline/Pipelin
 - Prefer composition, plain data, or functions over unnecessary inheritance and template metaprogramming.
 - Keep functions focused; avoid trivial wrappers and parallel naming conventions.
 - **Always brace `if`, `else`, `else if`, `for`, and `while` bodies, including single statements and same-line lookup chains. No exceptions.**
-- **Comments:** default to none. Add one only for a genuinely non-obvious invariant, in 1–2 lines max. Never reference a task ID (`T6`, `T13`, ...), a `docs/tasks/*.md` path, or `CLAUDE.md`, and never explain planning/process rationale — that belongs in the task doc or commit message, not the code.
+- **Naming:** use descriptive, domain-specific names that explain a value's purpose, unit or coordinate space where relevant. Distinguish inputs, pending work, accepted output, indirect dispatch arguments and indirect draw arguments. Avoid vague names, unnecessary abbreviations and unexplained numbered phases when a meaningful role is available. Keep established mathematical notation and engine/API terms where they are clearer.
+- **Conditions:** prefer readable predicates and positive names such as `occlusionCullingEnabled` or `outsideFrustum`. Extract meaningful boolean expressions when this improves clarity; retain early exits and short-circuit evaluation. Do not duplicate work, extend GPU value lifetimes unnecessarily, or change branching, divergence or synchronization merely for style.
+- **Comments:** write self-explanatory code first. Default to no comment; add concise English comments (normally 1–2 lines) only for non-obvious invariants, mathematical assumptions, resource ownership, synchronization, layout contracts or performance constraints. Explain why a constraint exists, not what the next line already says. Never reference task IDs, task paths, `CLAUDE.md`, implementation history or planning rationale in code comments; keep those in task documentation or commit messages. Update or remove misleading comments when changing code.
+- **Readability refactors:** preserve behavior, buffer layouts, bindings and GPU execution. Do not assume identical ISA or register pressure from a source-only change; verify with shader compilation/profiling when authorized.
 
 ## 9. Performance and change discipline
 
