@@ -176,6 +176,16 @@ namespace cerberus
 			// call, same reasoning as the HZB image's single ImportHZB().
 			RGBufferHandle MeshletRangeRG{};
 			RGBufferHandle MeshletBoundsRG{};
+
+			// "Debug: visualize dropped-by-HZB meshlets" -- only valid when
+			// m_DebugVisualizeHZBRejects && m_UseHZBOcclusion this frame (see
+			// InstanceCulling.h's EnsureDebugHZBRejectCapacity comment).
+			RGBufferHandle DebugHZBRejectArgsRG{};
+			RGBufferHandle DebugHZBRejectCountRG{};
+			RGBufferHandle DebugHZBRejectVisibleMeshletRG{};
+			Handle<GPUBuffer> DebugHZBRejectArgsBuffer{};
+			Handle<GPUBuffer> DebugHZBRejectCountBuffer{};
+			uint64_t DebugHZBRejectVisibleMeshletBufferAddress = 0;
 		};
 
 		// Computes Compact mode's meshlet-draw-capacity fallback, and -- when
@@ -239,6 +249,16 @@ namespace cerberus
 			Handle<GPUBuffer> Phase2IndirectBufferArgs{};
 			Handle<GPUBuffer> Phase2CullCountBuffer{};
 			uint64_t Phase2VisibleMeshletBufferAddress = 0;
+
+			// "Debug: visualize dropped-by-HZB meshlets" -- see
+			// CullingSubmissionPlan's identical fields. Only
+			// AddHZBRejectDebugPass reads these.
+			RGBufferHandle DebugHZBRejectArgsRG{};
+			RGBufferHandle DebugHZBRejectCountRG{};
+			RGBufferHandle DebugHZBRejectVisibleMeshletRG{};
+			Handle<GPUBuffer> DebugHZBRejectArgsBuffer{};
+			Handle<GPUBuffer> DebugHZBRejectCountBuffer{};
+			uint64_t DebugHZBRejectVisibleMeshletBufferAddress = 0;
 		};
 
 		void AddPreDepthPass(
@@ -287,6 +307,17 @@ namespace cerberus
 		void AddDebugLinePass(
 			RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG, uint32_t frameIndex,
 			uint32_t debugLineVertexCount, bool useGPUCulling);
+
+		// "Debug: visualize dropped-by-HZB meshlets" overlay -- drawn in the
+		// same attachment set as Sky/ForwardGeometry/DebugLines so RenderGraph
+		// folds it into the same scope. No-op (and the underlying debug
+		// buffers untouched) unless m_DebugVisualizeHZBRejects and
+		// m_UseHZBOcclusion are both on. See InstanceCulling.h's
+		// EnsureDebugHZBRejectCapacity comment for why this is safe to add
+		// without touching the real culling/HZB data path.
+		void AddHZBRejectDebugPass(
+			RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG, uint32_t frameIndex,
+			const FrameRasterResources& resources);
 
 		// Reads SceneColor and writes the LDR CompositeOutput that
 		// GetFinalPassImage() exposes.
@@ -542,6 +573,16 @@ namespace cerberus
 		// cascades always stay on Phase1 regardless (see InstanceCull.comp's
 		// DebugForceMainViewToPhase2 -- Shadow never reads Phase2).
 		bool m_DebugForceAllToPhase2 = false;
+
+		// "Debug: visualize dropped-by-HZB meshlets" -- draws every meshlet
+		// Phase2's dispatch finally drops as HZB-occluded with a translucent
+		// red overlay (HZBRejectDebugOverlay pass), depth-tested against the
+		// real final SceneDepth but never writing it, so it can't affect the
+		// real culling/HZB/shadow pipeline. A visible patch with nothing
+		// really in front of it is a false-positive occlusion. Only
+		// meaningful alongside m_UseHZBOcclusion.
+		bool m_DebugVisualizeHZBRejects = false;
+		Handle<GraphicsPipeline> m_HZBRejectDebugPipeline;
 
 		// Last frame's main-view HZBTestView, captured at the end of Render()
 		// for next frame's MeshletCull phase-1 occlusion test (see

@@ -176,6 +176,14 @@ namespace cerberus
 		// forwarded chunk's offset (ViewIndex * this), same convention as
 		// WorkItemChunkBase.
 		uint32_t Phase2MaxChunksPerView = 0;
+		// Debug aid (T8 step 3's "is this really occluded" investigation):
+		// when true, a meshlet this call finally drops as HZB-occluded (i.e.
+		// ForwardRejectsToPhase2 is false for this call -- Phase2's own
+		// dispatch) is additionally appended to InstanceCulling's dedicated
+		// debug-reject buffers (GetDebugHZBReject*) instead of just being
+		// counted. Meaningless when ForwardRejectsToPhase2 is true (Phase1
+		// never finally drops anything, it only forwards).
+		bool DebugCaptureRejects = false;
 	};
 
 	// Owns the InstanceCull/MeshletCull compute pipelines and this renderer's
@@ -390,6 +398,40 @@ namespace cerberus
 		// (first FrameCount frames).
 		std::span<const uint32_t> ReadVisibleCounts(CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const;
 
+		// "Debug: visualize dropped-by-HZB meshlets" (T8 step 3). A dedicated,
+		// phase-independent side channel DispatchMeshletCull's Phase2 call
+		// additionally writes to (MeshletCullHZBParams::DebugCaptureRejects)
+		// instead of touching the real culling/HZB data path at all: one
+		// IndirectDrawCommand + one VisibleMeshlet per finally-dropped
+		// meshlet, plus a single draw-count scalar, so the renderer can draw
+		// them with a separate, depth-tested-but-not-depth-writing overlay
+		// pipeline without affecting this frame's real SceneDepth/HZB.
+		// Capacity is a flat slot count; the write isn't segregated by view
+		// inside MeshletCull.comp (Flags, and so DebugCaptureHZBRejects,
+		// apply uniformly across DispatchMeshletCull's per-view loop -- main
+		// camera and every shadow cascade), so callers must pass
+		// cullViewCount * argsPerView (every view's worst case at once), not
+		// just argsPerView -- passing too little under-sizes the buffer
+		// relative to what MeshletCull.comp can actually write, which the
+		// shader's own DebugCapacity bounds check turns into dropped debug
+		// captures instead of an out-of-bounds GPU write, but still loses
+		// visualization fidelity under heavy false-occlusion.
+		void EnsureDebugHZBRejectCapacity(uint32_t frameIndex, uint32_t capacity);
+		Handle<GPUBuffer> GetDebugHZBRejectArgsBuffer(uint32_t frameIndex) const { return m_DebugHZBRejectArgsBuffers[frameIndex]; }
+		Handle<GPUBuffer> GetDebugHZBRejectVisibleMeshletBuffer(uint32_t frameIndex) const { return m_DebugHZBRejectVisibleMeshletBuffers[frameIndex]; }
+		Handle<GPUBuffer> GetDebugHZBRejectCountBuffer(uint32_t frameIndex) const { return m_DebugHZBRejectCountBuffers[frameIndex]; }
+		// Upper bound for the overlay pass's indirect draw count (see
+		// RenderPreDepthPass's IndirectDrawCount) -- the slot count last
+		// passed to EnsureDebugHZBRejectCapacity for this frame slot.
+		uint32_t GetDebugHZBRejectCapacity(uint32_t frameIndex) const { return m_DebugHZBRejectCapacity[frameIndex]; }
+		// Zeroes the single draw-count scalar -- call once per frame before
+		// DispatchMeshletCull's Phase2 call, gated the same way the debug
+		// RG buffers are imported (debug toggle on and HZB occlusion on):
+		// the writer (Phase2's dispatch) and reader (the overlay draw) are
+		// gated identically, so a stale count left from the last "on" frame
+		// is always overwritten before anything reads it again.
+		void ClearDebugHZBRejectCount(ComputeCommandList& compute, uint32_t frameIndex) const;
+
 	private:
 		static constexpr uint32_t FrameCount = 3;
 
@@ -421,6 +463,12 @@ namespace cerberus
 		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_DispatchArgsCapacity{}; // viewCount
 		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_VisibleMeshletBuffers;
 		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_VisibleMeshletCapacity{}; // slot count, same convention as m_ArgsCapacity
+		// "Debug: visualize dropped-by-HZB meshlets" -- phase-independent,
+		// see EnsureDebugHZBRejectCapacity's comment.
+		std::array<Handle<GPUBuffer>, FrameCount> m_DebugHZBRejectArgsBuffers;
+		std::array<Handle<GPUBuffer>, FrameCount> m_DebugHZBRejectVisibleMeshletBuffers;
+		std::array<Handle<GPUBuffer>, FrameCount> m_DebugHZBRejectCountBuffers;
+		std::array<uint32_t, FrameCount> m_DebugHZBRejectCapacity{}; // slot count
 		// Scratch buffer ReadVisibleCounts() reads the mapped readback memory
 		// into and returns a view of -- reused across calls instead of
 		// allocating every call, mutable since the span it returns is logically

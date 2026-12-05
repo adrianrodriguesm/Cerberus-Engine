@@ -25,6 +25,7 @@ layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 const uint FLAG_HZB_TEST_ENABLED = 1u;
 const uint FLAG_USE_MINMAX_SAMPLER = 2u;
 const uint FLAG_FORWARD_REJECTS_TO_PHASE2 = 4u;
+const uint FLAG_DEBUG_CAPTURE_HZB_REJECTS = 8u;
 
 layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
 {
@@ -65,12 +66,25 @@ layout(push_constant) uniform u_MeshletCull
     HZBTestViewBuffer HZBTestView;
     MeshletWorkItemBuffer Phase2WorkItems;
     DispatchIndirectCommandBuffer Phase2DispatchArgs;
+    // Only valid (non-zero) when FLAG_DEBUG_CAPTURE_HZB_REJECTS is set --
+    // "Debug: visualize dropped-by-HZB meshlets" (T8 step 3). A meshlet this
+    // call finally drops (FLAG_FORWARD_REJECTS_TO_PHASE2 not set, i.e.
+    // Phase2's own dispatch) is appended here instead of just being counted,
+    // so the renderer can draw it with a separate overlay pipeline without
+    // touching the real culling/HZB data path.
+    IndirectDrawCommandBuffer DebugOutArgs;
+    VisibleMeshletBuffer DebugOutVisibleMeshlets;
+    CullCountBuffer DebugOutCount;
     float HZBMip0Width;
     float HZBMip0Height;
     uint HZBMipCount;
     uint Phase2WorkItemChunkBase;
     uint Flags;
-    uint _TailPadding;
+    // Only meaningful when FLAG_DEBUG_CAPTURE_HZB_REJECTS is set -- the
+    // debug buffers' real capacity, so an overloaded frame (occlusion
+    // misfiring across every view at once) drops captures past it instead
+    // of writing out of bounds. Was unused trailing padding.
+    uint DebugCapacity;
 } Cull;
 
 void main()
@@ -141,6 +155,30 @@ void main()
                     phase2Item.FirstMeshlet = meshletIndex;
                     phase2Item.MeshletCount = 1u;
                     Cull.Phase2WorkItems.Values[Cull.Phase2WorkItemChunkBase + phase2ChunkIndex] = phase2Item;
+                }
+                else if ((Cull.Flags & FLAG_DEBUG_CAPTURE_HZB_REJECTS) != 0u)
+                {
+                    // Finally dropped -- this call never forwards further
+                    // (see FLAG_DEBUG_CAPTURE_HZB_REJECTS's push-constant
+                    // comment). Reuses `command`'s InstanceCount/VertexOffset
+                    // already set above.
+                    uint debugSlot = atomicAdd(Cull.DebugOutCount.Values[0], 1u);
+                    // Hard bound regardless of how the host sized the
+                    // buffers -- a slot past capacity is dropped (lost
+                    // visualization fidelity) instead of writing out of
+                    // bounds (see DebugCapacity's push-constant comment).
+                    if (debugSlot < Cull.DebugCapacity)
+                    {
+                        MeshletRange range = Cull.MeshletRanges.Values[instance.MeshletOffset + meshletIndex];
+                        command.IndexCount = range.TriangleCount * 3u;
+                        command.FirstIndex = instance.FirstIndex + range.FirstIndex;
+                        command.FirstInstance = debugSlot;
+                        VisibleMeshlet debugVisibleMeshlet;
+                        debugVisibleMeshlet.InstanceIndex = item.InstanceIndex;
+                        debugVisibleMeshlet.MeshletIndex = meshletIndex;
+                        Cull.DebugOutArgs.Values[debugSlot] = command;
+                        Cull.DebugOutVisibleMeshlets.Values[debugSlot] = debugVisibleMeshlet;
+                    }
                 }
                 return;
             }

@@ -131,7 +131,7 @@ namespace cerberus
 		auto& shaderLibrary = RendererResources::GetShaderLibrary();
 		CORE_ASSERT(!shaderLibrary.Contains("ForwardPBR") && !shaderLibrary.Contains("ForwardSky")
 			&& !shaderLibrary.Contains("PreDepth") && !shaderLibrary.Contains("Shadow") && !shaderLibrary.Contains("Composite")
-			&& !shaderLibrary.Contains("HZBDebug"),
+			&& !shaderLibrary.Contains("HZBDebug") && !shaderLibrary.Contains("HZBRejectDebug"),
 			"Forward/Hybrid shaders are already owned by another renderer");
 
 		// Reuses the Forward shader programs verbatim. Forward and Hybrid are
@@ -154,6 +154,17 @@ namespace cerberus
 			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/Debug/HZBDebug.frag" }
 		};
 		shaderLibrary.Load(hzbDebugShaderSpecification, true);
+
+		// "Debug: visualize dropped-by-HZB meshlets" overlay -- reuses
+		// PreDepth's vertex shader unchanged (same vertex pulling/meshlet
+		// resolution), own fragment shader.
+		ShaderSpecification hzbRejectDebugShaderSpecification;
+		hzbRejectDebugShaderSpecification.Name = "HZBRejectDebug";
+		hzbRejectDebugShaderSpecification.Stages = {
+			{ VK_SHADER_STAGE_VERTEX_BIT, "engine://Shaders/PreDepth/PreDepth.vert" },
+			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/Debug/HZBRejectDebug.frag" }
+		};
+		shaderLibrary.Load(hzbRejectDebugShaderSpecification, true);
 
 		ShaderSpecification shadowShaderSpecification;
 		shadowShaderSpecification.Name = "Shadow";
@@ -396,6 +407,25 @@ namespace cerberus
 		debugLinePipelineSpecification.DepthOperator = DepthCompareOperator::LessOrEqual;
 		m_DebugLinePipeline = ResourceManager::CreateGraphicsPipeline(debugLinePipelineSpecification);
 
+		// "Debug: visualize dropped-by-HZB meshlets" overlay (T8 step 3) --
+		// drawn into the same scope as Sky/ForwardGeometry/DebugLines
+		// (writes SceneColor with LOAD_OP::LOAD, see Render()'s
+		// "HZBRejectDebugOverlay" pass). Depth-tested LessOrEqual against
+		// the real SceneDepth but never writes it, and blends translucently
+		// instead of replacing color, so it can never affect the real
+		// culling/HZB/shadow pipeline or occlude real geometry drawn after
+		// it -- see HZBRejectDebug.frag's comment.
+		PipelineSpecification hzbRejectDebugPipelineSpecification;
+		hzbRejectDebugPipelineSpecification.DebugName = "Hybrid HZB Reject Debug";
+		hzbRejectDebugPipelineSpecification.Shader = shaderLibrary.Get("HZBRejectDebug");
+		hzbRejectDebugPipelineSpecification.ColorAttachments = { { ImageFormat::RGBA16F, BlendMode::SrcAlphaOneMinusSrcAlpha, true } };
+		hzbRejectDebugPipelineSpecification.DepthAttachmentFormat = ImageFormat::DEPTH32F;
+		hzbRejectDebugPipelineSpecification.CullMode = CullMode::Back;
+		hzbRejectDebugPipelineSpecification.DepthTest = true;
+		hzbRejectDebugPipelineSpecification.DepthWrite = false;
+		hzbRejectDebugPipelineSpecification.DepthOperator = DepthCompareOperator::LessOrEqual;
+		m_HZBRejectDebugPipeline = ResourceManager::CreateGraphicsPipeline(hzbRejectDebugPipelineSpecification);
+
 		BindGroupLayout::BindGroupLayoutInfo debugLineLayout;
 		debugLineLayout.Set = 0;
 		debugLineLayout.UniformBuffers = {
@@ -634,6 +664,10 @@ namespace cerberus
 		{
 			ResourceManager::DestroyGraphicsPipeline(m_HZBDebugPipeline);
 		}
+		if (m_HZBRejectDebugPipeline.IsValid())
+		{
+			ResourceManager::DestroyGraphicsPipeline(m_HZBRejectDebugPipeline);
+		}
 		if (m_SceneColor.IsValid())
 		{
 			ResourceManager::DestroyRenderTarget(m_SceneColor);
@@ -678,6 +712,7 @@ namespace cerberus
 		m_CompositePipeline = {};
 		m_DebugLinePipeline = {};
 		m_HZBDebugPipeline = {};
+		m_HZBRejectDebugPipeline = {};
 		m_SceneColor = {};
 		m_SceneDepth = {};
 		m_CompositeOutput = {};
@@ -689,6 +724,7 @@ namespace cerberus
 		shaderLibrary.Unload("PreDepth");
 		shaderLibrary.Unload("Composite");
 		shaderLibrary.Unload("HZBDebug");
+		shaderLibrary.Unload("HZBRejectDebug");
 		shaderLibrary.Unload("Shadow");
 		shaderLibrary.Unload("PreDepthMasked");
 		shaderLibrary.Unload("ShadowMasked");
@@ -1173,6 +1209,22 @@ namespace cerberus
 				CORE_ASSERT(visibleMeshletBuffer && visibleMeshletBuffer2, "Invalid VisibleMeshlet buffer");
 				plan.VisibleMeshletBufferAddress = visibleMeshletBuffer->GetDeviceAddress();
 				plan.Phase2VisibleMeshletBufferAddress = visibleMeshletBuffer2->GetDeviceAddress();
+
+				// "Debug: visualize dropped-by-HZB meshlets" -- sized every
+				// frame the toggle is on, mirroring Phase1/Phase2's capacity
+				// calls above. cullViewCount * argsPerView, not just
+				// argsPerView -- the debug write isn't segregated by view
+				// (see EnsureDebugHZBRejectCapacity's comment); sizing this
+				// for one view's worth while MeshletCull.comp writes from
+				// every view (main + shadow cascades) at once previously
+				// overran the buffer and triggered VK_ERROR_DEVICE_LOST.
+				if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
+				{
+					m_InstanceCulling->EnsureDebugHZBRejectCapacity(frameIndex, cullViewCount * plan.ArgsPerView);
+					GPUBuffer* debugVisibleMeshletBuffer = ResourceManager::GetBuffer(m_InstanceCulling->GetDebugHZBRejectVisibleMeshletBuffer(frameIndex));
+					CORE_ASSERT(debugVisibleMeshletBuffer, "Invalid debug HZB-reject VisibleMeshlet buffer");
+					plan.DebugHZBRejectVisibleMeshletBufferAddress = debugVisibleMeshletBuffer->GetDeviceAddress();
+				}
 			}
 
 			const Handle<GPUBuffer> cullArgsBuffer = m_InstanceCulling->GetArgsBuffer(CullPhase::Phase1, frameIndex);
@@ -1215,10 +1267,25 @@ namespace cerberus
 				plan.Phase2VisibleMeshletRG = phase2VisibleMeshletRG;
 				plan.Phase2WorkItemRG = phase2WorkItemRG;
 				plan.Phase2DispatchArgsRG = phase2DispatchArgsRG;
+
+				// "Debug: visualize dropped-by-HZB meshlets" -- imported only
+				// when the toggle and HZB occlusion are both on, matching
+				// EnsureDebugHZBRejectCapacity's gating above. Phase-
+				// independent (see InstanceCulling.h's comment), so no
+				// CullPhase parameter.
+				if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
+				{
+					plan.DebugHZBRejectArgsBuffer = m_InstanceCulling->GetDebugHZBRejectArgsBuffer(frameIndex);
+					plan.DebugHZBRejectCountBuffer = m_InstanceCulling->GetDebugHZBRejectCountBuffer(frameIndex);
+					plan.DebugHZBRejectArgsRG = m_RenderGraph.ImportBuffer(plan.DebugHZBRejectArgsBuffer, "DebugHZBRejectArgs", RGAccessState{});
+					plan.DebugHZBRejectCountRG = m_RenderGraph.ImportBuffer(plan.DebugHZBRejectCountBuffer, "DebugHZBRejectCount", RGAccessState{});
+					plan.DebugHZBRejectVisibleMeshletRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetDebugHZBRejectVisibleMeshletBuffer(frameIndex), "DebugHZBRejectVisibleMeshlets", RGAccessState{});
+				}
 			}
+			const RGBufferHandle debugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
 			m_RenderGraph.AddComputePass(
 				"CullClear",
-				[cullCountRG, dispatchArgsRG, phase2CullCountRG, phase2DispatchArgsRG, useMeshletGranularity](RenderGraphBuilder& builder)
+				[cullCountRG, dispatchArgsRG, phase2CullCountRG, phase2DispatchArgsRG, debugHZBRejectCountRG, useMeshletGranularity](RenderGraphBuilder& builder)
 				{
 					builder.WriteTransfer(cullCountRG);
 					if (useMeshletGranularity)
@@ -1226,6 +1293,10 @@ namespace cerberus
 						builder.WriteTransfer(dispatchArgsRG);
 						builder.WriteTransfer(phase2CullCountRG);
 						builder.WriteTransfer(phase2DispatchArgsRG);
+						if (debugHZBRejectCountRG.IsValid())
+						{
+							builder.WriteTransfer(debugHZBRejectCountRG);
+						}
 					}
 				},
 				[this, frameIndex, cullViewCount, useMeshletGranularity](ComputeCommandList& compute)
@@ -1239,6 +1310,13 @@ namespace cerberus
 						// counts/dispatch args from a previous "on" frame.
 						m_InstanceCulling->ClearCounts(compute, CullPhase::Phase2, frameIndex, cullViewCount);
 						m_InstanceCulling->ClearDispatchArgs(compute, CullPhase::Phase2, frameIndex, cullViewCount);
+						// "Debug: visualize dropped-by-HZB meshlets" -- only
+						// when its RG buffer was imported this frame (see
+						// ClearDebugHZBRejectCount's comment).
+						if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
+						{
+							m_InstanceCulling->ClearDebugHZBRejectCount(compute, frameIndex);
+						}
 					}
 				});
 
@@ -1379,6 +1457,9 @@ namespace cerberus
 		const uint64_t meshletBoundsBufferAddress = plan.MeshletBoundsBufferAddress;
 		const uint32_t argsPerView = plan.ArgsPerView;
 		const std::array<RasterDrawRange, RasterBucketCount> argumentRanges = plan.ArgumentRanges;
+		const RGBufferHandle debugHZBRejectArgsRG = plan.DebugHZBRejectArgsRG;
+		const RGBufferHandle debugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
+		const RGBufferHandle debugHZBRejectVisibleMeshletRG = plan.DebugHZBRejectVisibleMeshletRG;
 
 		// Re-tests the meshlets Phase1's HZB test rejected (now singleton
 		// chunks in phase2WorkItemRG) against hzbRG as it stands after the
@@ -1386,7 +1467,8 @@ namespace cerberus
 		// whenever nothing was rejected.
 		m_RenderGraph.AddComputePass(
 			"MeshletCullPhase2",
-			[phase2CullArgsRG, phase2CullCountRG, phase2WorkItemRG, phase2DispatchArgsRG, phase2VisibleMeshletRG, meshletRangeRG, meshletBoundsRG, hzbRG](RenderGraphBuilder& builder)
+			[phase2CullArgsRG, phase2CullCountRG, phase2WorkItemRG, phase2DispatchArgsRG, phase2VisibleMeshletRG, meshletRangeRG, meshletBoundsRG, hzbRG,
+				debugHZBRejectArgsRG, debugHZBRejectCountRG, debugHZBRejectVisibleMeshletRG](RenderGraphBuilder& builder)
 			{
 				builder.ReadIndirectArgs(phase2DispatchArgsRG);
 				builder.ReadBuffer(phase2WorkItemRG, ShaderStage::Compute);
@@ -1396,6 +1478,12 @@ namespace cerberus
 				builder.WriteBuffer(phase2VisibleMeshletRG, ShaderStage::Compute);
 				builder.ReadWriteBuffer(phase2CullCountRG, ShaderStage::Compute);
 				builder.ReadTexture(hzbRG, ShaderStage::Compute);
+				if (debugHZBRejectArgsRG.IsValid())
+				{
+					builder.WriteBuffer(debugHZBRejectArgsRG, ShaderStage::Compute);
+					builder.WriteBuffer(debugHZBRejectVisibleMeshletRG, ShaderStage::Compute);
+					builder.ReadWriteBuffer(debugHZBRejectCountRG, ShaderStage::Compute);
+				}
 			},
 			[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, argumentRanges](ComputeCommandList& compute)
 			{
@@ -1406,6 +1494,7 @@ namespace cerberus
 				hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 				hzbParams.MipCount = m_HZBBuilder->GetMipCount();
 				hzbParams.ForwardRejectsToPhase2 = false;
+				hzbParams.DebugCaptureRejects = m_DebugVisualizeHZBRejects && m_UseHZBOcclusion;
 				// Phase2's WorkItemChunkBase stride must match whichever
 				// stride actually wrote this frame's data -- debug-forced
 				// InstanceCull writes and MeshletCull P1's HZB-reject
@@ -1745,6 +1834,40 @@ namespace cerberus
 			});
 	}
 
+	void HybridDeferredSceneRenderer::AddHZBRejectDebugPass(
+		RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG, uint32_t frameIndex,
+		const FrameRasterResources& resources)
+	{
+		if (!m_DebugVisualizeHZBRejects || !m_UseHZBOcclusion || !resources.DebugHZBRejectArgsRG.IsValid())
+		{
+			return;
+		}
+
+		const RGBufferHandle debugArgsRG = resources.DebugHZBRejectArgsRG;
+		const RGBufferHandle debugCountRG = resources.DebugHZBRejectCountRG;
+		const RGBufferHandle debugVisibleMeshletRG = resources.DebugHZBRejectVisibleMeshletRG;
+		const uint32_t capacity = m_InstanceCulling->GetDebugHZBRejectCapacity(frameIndex);
+		m_RenderGraph.AddGraphicsPass(
+			"HZBRejectDebugOverlay",
+			[sceneColorRG, sceneDepthRG, debugArgsRG, debugCountRG, debugVisibleMeshletRG](RenderGraphBuilder& builder)
+			{
+				builder.WriteColorAttachment(sceneColorRG, LOAD_OP::LOAD, STORE_OP::STORE);
+				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::LOAD, STORE_OP::STORE);
+				builder.ReadIndirectArgs(debugArgsRG);
+				builder.ReadIndirectArgs(debugCountRG);
+				builder.ReadBuffer(debugVisibleMeshletRG, ShaderStage::Vertex);
+			},
+			[this, resources, capacity](GraphicsCommandList& graphics)
+			{
+				RenderPreDepthPass(graphics,
+					PreDepthPassResources{ m_HZBRejectDebugPipeline, m_PreDepthBindGroup },
+					PreDepthPassParameters{ {}, 0, resources.VertexBufferAddress, resources.InstanceBufferAddress,
+						resources.DebugHZBRejectVisibleMeshletBufferAddress,
+						resources.IndexBuffer, true, resources.DebugHZBRejectArgsBuffer, capacity, 0, 0,
+						true, resources.DebugHZBRejectCountBuffer, 0 });
+			});
+	}
+
 	void HybridDeferredSceneRenderer::AddCompositePass(RGTextureHandle sceneColorRG, RGTextureHandle compositeOutputRG)
 	{
 		m_RenderGraph.AddGraphicsPass(
@@ -1929,6 +2052,12 @@ namespace cerberus
 		resources.Phase2IndirectBufferArgs = plan.Phase2IndirectBufferArgs;
 		resources.Phase2CullCountBuffer = plan.Phase2CullCountBuffer;
 		resources.Phase2VisibleMeshletBufferAddress = plan.Phase2VisibleMeshletBufferAddress;
+		resources.DebugHZBRejectArgsRG = plan.DebugHZBRejectArgsRG;
+		resources.DebugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
+		resources.DebugHZBRejectVisibleMeshletRG = plan.DebugHZBRejectVisibleMeshletRG;
+		resources.DebugHZBRejectArgsBuffer = plan.DebugHZBRejectArgsBuffer;
+		resources.DebugHZBRejectCountBuffer = plan.DebugHZBRejectCountBuffer;
+		resources.DebugHZBRejectVisibleMeshletBufferAddress = plan.DebugHZBRejectVisibleMeshletBufferAddress;
 
 		const uint32_t cullViewCount = hasShadowCastingLight ? 1u + ShadowCascadeCount : 1u;
 
@@ -1950,6 +2079,7 @@ namespace cerberus
 		AddSkyPass(sceneColorRG, sceneDepthRG);
 		AddForwardGeometryPass(resources, sceneColorRG, sceneDepthRG, hasShadowCastingLight, shadowMapRG);
 		AddDebugLinePass(sceneColorRG, sceneDepthRG, frameIndex, debugLineVertexCount, useGPUCulling);
+		AddHZBRejectDebugPass(sceneColorRG, sceneDepthRG, frameIndex, resources);
 
 		if (m_DebugVisualizeHZB)
 		{
@@ -2045,6 +2175,17 @@ namespace cerberus
 			// HZB build are exercised with the real image unchanged.
 			// Cascades always stay on Phase1 (Shadow never reads Phase2).
 			ImGui::Checkbox("Debug: force all to phase 2", &m_DebugForceAllToPhase2);
+			// Draws every meshlet Phase2's dispatch finally drops as HZB-
+			// occluded with a translucent red overlay (AddHZBRejectDebugPass),
+			// depth-tested against the real SceneDepth but never writing it --
+			// a visible patch with nothing really in front of it is a
+			// false-positive occlusion. Only meaningful alongside "Occlusion
+			// culling (HZB)" above.
+			ImGui::Checkbox("Debug: visualize HZB rejects", &m_DebugVisualizeHZBRejects);
+			if (m_DebugVisualizeHZBRejects && !m_UseHZBOcclusion)
+			{
+				ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.2f, 1.0f), "No effect: enable \"Occlusion culling (HZB)\" too.");
+			}
 			if (ImGui::TreeNode("Shadow cascades (debug view)"))
 			{
 				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)

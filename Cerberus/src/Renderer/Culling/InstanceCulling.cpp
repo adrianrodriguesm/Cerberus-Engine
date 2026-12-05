@@ -98,26 +98,37 @@ namespace cerberus
 			uint64_t HZBTestViewBufferAddress = 0;
 			uint64_t Phase2WorkItemBufferAddress = 0;
 			uint64_t Phase2DispatchArgsBufferAddress = 0;
+			// Only valid (non-zero) when DebugCaptureRejects is set -- see
+			// MeshletCullHZBParams::DebugCaptureRejects's comment.
+			uint64_t DebugArgsBufferAddress = 0;
+			uint64_t DebugVisibleMeshletBufferAddress = 0;
+			uint64_t DebugCountBufferAddress = 0;
 			float HZBMip0Width = 0.0f;
 			float HZBMip0Height = 0.0f;
 			uint32_t HZBMipCount = 0;
 			uint32_t Phase2WorkItemChunkBase = 0;
-			// bit0 HZBTestEnabled, bit1 UseMinmaxSampler, bit2 ForwardRejectsToPhase2.
+			// bit0 HZBTestEnabled, bit1 UseMinmaxSampler, bit2 ForwardRejectsToPhase2,
+			// bit3 DebugCaptureHZBRejects.
 			uint32_t Flags = 0;
-			// Explicit, not incidental -- same reasoning as
-			// InstanceCullPushConstants::TailPadding: the struct's uint64
-			// members force 8-byte alignment, rounding its size up to 152
-			// regardless, so this is spelled out and matched on the GLSL side.
-			uint32_t TailPadding = 0;
+			// Only valid (meaningful) when DebugCaptureHZBRejects is set --
+			// the debug buffers' real capacity (EnsureDebugHZBRejectCapacity's
+			// argument), so MeshletCull.comp can bounds-check its write
+			// instead of trusting every view's worth of drops to fit. Was
+			// unused trailing padding (the struct's uint64 members force
+			// 8-byte alignment, rounding its size up to 176 regardless) --
+			// repurposed instead of growing the struct.
+			uint32_t DebugCapacity = 0;
 		};
-		static_assert(sizeof(MeshletCullPushConstants) == 152, "MeshletCullPushConstants must match MeshletCull.comp's push_constant block");
+		static_assert(sizeof(MeshletCullPushConstants) == 176, "MeshletCullPushConstants must match MeshletCull.comp's push_constant block");
 		static_assert(offsetof(MeshletCullPushConstants, HZBTestViewBufferAddress) == 104);
-		static_assert(offsetof(MeshletCullPushConstants, HZBMip0Width) == 128);
-		static_assert(offsetof(MeshletCullPushConstants, Flags) == 144);
+		static_assert(offsetof(MeshletCullPushConstants, DebugArgsBufferAddress) == 128);
+		static_assert(offsetof(MeshletCullPushConstants, HZBMip0Width) == 152);
+		static_assert(offsetof(MeshletCullPushConstants, Flags) == 168);
 
 		constexpr uint32_t MeshletCullFlagHZBTestEnabled = 1u;
 		constexpr uint32_t MeshletCullFlagUseMinmaxSampler = 2u;
 		constexpr uint32_t MeshletCullFlagForwardRejectsToPhase2 = 4u;
+		constexpr uint32_t MeshletCullFlagDebugCaptureHZBRejects = 8u;
 
 		constexpr uint32_t InstanceCullGroupSizeX = 64;
 		constexpr uint32_t HZBBindingSetIndex = 0;
@@ -319,6 +330,27 @@ namespace cerberus
 				{
 					ResourceManager::DestroyBuffer(buffer);
 				}
+			}
+		}
+		for (Handle<GPUBuffer>& buffer : m_DebugHZBRejectArgsBuffers)
+		{
+			if (buffer.IsValid())
+			{
+				ResourceManager::DestroyBuffer(buffer);
+			}
+		}
+		for (Handle<GPUBuffer>& buffer : m_DebugHZBRejectVisibleMeshletBuffers)
+		{
+			if (buffer.IsValid())
+			{
+				ResourceManager::DestroyBuffer(buffer);
+			}
+		}
+		for (Handle<GPUBuffer>& buffer : m_DebugHZBRejectCountBuffers)
+		{
+			if (buffer.IsValid())
+			{
+				ResourceManager::DestroyBuffer(buffer);
 			}
 		}
 		RendererResources::GetShaderLibrary().Unload("InstanceCull");
@@ -765,6 +797,18 @@ namespace cerberus
 			pushConstants.Phase2DispatchArgsBufferAddress = phase2DispatchArgsBuffer->GetDeviceAddress();
 			flags |= MeshletCullFlagForwardRejectsToPhase2;
 		}
+		if (hzbParams.DebugCaptureRejects)
+		{
+			GPUBuffer* debugArgsBuffer = ResourceManager::GetBuffer(m_DebugHZBRejectArgsBuffers[frameIndex]);
+			GPUBuffer* debugVisibleMeshletBuffer = ResourceManager::GetBuffer(m_DebugHZBRejectVisibleMeshletBuffers[frameIndex]);
+			GPUBuffer* debugCountBuffer = ResourceManager::GetBuffer(m_DebugHZBRejectCountBuffers[frameIndex]);
+			CORE_ASSERT(debugArgsBuffer && debugVisibleMeshletBuffer && debugCountBuffer, "InstanceCulling debug-reject buffers are invalid");
+			pushConstants.DebugArgsBufferAddress = debugArgsBuffer->GetDeviceAddress();
+			pushConstants.DebugVisibleMeshletBufferAddress = debugVisibleMeshletBuffer->GetDeviceAddress();
+			pushConstants.DebugCountBufferAddress = debugCountBuffer->GetDeviceAddress();
+			pushConstants.DebugCapacity = m_DebugHZBRejectCapacity[frameIndex];
+			flags |= MeshletCullFlagDebugCaptureHZBRejects;
+		}
 		pushConstants.Flags = flags;
 
 		compute.BindPipeline(m_MeshletCullPipeline);
@@ -822,5 +866,65 @@ namespace cerberus
 		allocator.UnmapMemory(readbackBuffer->Allocation);
 
 		return m_VisibleCountsScratch;
+	}
+
+	void InstanceCulling::EnsureDebugHZBRejectCapacity(uint32_t frameIndex, uint32_t capacity)
+	{
+		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the debug HZB-reject buffer set");
+
+		if (capacity == 0 || capacity <= m_DebugHZBRejectCapacity[frameIndex])
+		{
+			return;
+		}
+
+		Handle<GPUBuffer>& argsBuffer = m_DebugHZBRejectArgsBuffers[frameIndex];
+		if (argsBuffer.IsValid())
+		{
+			ResourceManager::DestroyBuffer(argsBuffer);
+		}
+		GPUBufferSpecification argsSpec;
+		argsSpec.DebugName = "DebugHZBRejectArgs";
+		argsSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+		argsSpec.Size = capacity * static_cast<uint32_t>(sizeof(IndirectDrawCommand));
+		argsSpec.Usage = GPUBufferUsage::IndirectBufferUsage;
+		argsBuffer = ResourceManager::CreateBuffer(argsSpec);
+
+		Handle<GPUBuffer>& visibleMeshletBuffer = m_DebugHZBRejectVisibleMeshletBuffers[frameIndex];
+		if (visibleMeshletBuffer.IsValid())
+		{
+			ResourceManager::DestroyBuffer(visibleMeshletBuffer);
+		}
+		GPUBufferSpecification visibleMeshletSpec;
+		visibleMeshletSpec.DebugName = "DebugHZBRejectVisibleMeshlets";
+		visibleMeshletSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+		visibleMeshletSpec.Size = capacity * static_cast<uint32_t>(sizeof(VisibleMeshlet));
+		visibleMeshletSpec.Usage = GPUBufferUsage::StorageBufferUsage;
+		visibleMeshletBuffer = ResourceManager::CreateBuffer(visibleMeshletSpec);
+
+		Handle<GPUBuffer>& countBuffer = m_DebugHZBRejectCountBuffers[frameIndex];
+		if (countBuffer.IsValid())
+		{
+			ResourceManager::DestroyBuffer(countBuffer);
+		}
+		GPUBufferSpecification countSpec;
+		countSpec.DebugName = "DebugHZBRejectCount";
+		// Single uint32: DrawIndexedIndirectCount's countBuffer, same
+		// IndirectBufferUsage reasoning as EnsureCountCapacity's.
+		countSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+		countSpec.Size = static_cast<uint32_t>(sizeof(uint32_t));
+		countSpec.Usage = GPUBufferUsage::IndirectBufferUsage;
+		countBuffer = ResourceManager::CreateBuffer(countSpec);
+
+		m_DebugHZBRejectCapacity[frameIndex] = capacity;
+	}
+
+	void InstanceCulling::ClearDebugHZBRejectCount(ComputeCommandList& compute, uint32_t frameIndex) const
+	{
+		const Handle<GPUBuffer> countBuffer = m_DebugHZBRejectCountBuffers[frameIndex];
+		if (!countBuffer.IsValid())
+		{
+			return;
+		}
+		compute.FillBuffer(countBuffer, 0, sizeof(uint32_t), 0u);
 	}
 }
