@@ -3,11 +3,7 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// MeshSource::Vertex is a tightly packed stream of 14 floats:
-// position, normal, tangent, binormal and UV. Shared by every raster pass
-// (PreDepth, Shadow, Forward) and the ray tracer -- see
-// docs/tasks/done/T3-geometry-pool.md. Both pull from the same GeometryPool
-// buffers, so this is the one place the layout is defined.
+// Matches the packed 14-float MeshSource::Vertex layout shared by raster and ray tracing.
 layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer VertexFloatBuffer
 {
     float Values[];

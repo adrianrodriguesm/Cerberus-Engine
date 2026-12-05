@@ -69,6 +69,8 @@ namespace cerberus
 		void UI_RenderTittleBar();
 		void UI_Viewport();
 		void UI_DockSpace();
+		// FPS and per-pass GPU times, undocked so it stays visible with the viewport maximized.
+		void UI_PerformanceOverlay();
 
 	private:
 		bool BuildViewportRay(const ImVec2& viewportPosition, const ImVec2& viewportSize, ViewportRay& ray) const;

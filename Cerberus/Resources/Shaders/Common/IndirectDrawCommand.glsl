@@ -3,10 +3,7 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// Mirrors cerberus::IndirectDrawCommand (Renderer/Draw/DrawStreamBuilder.h)
-// exactly, which itself mirrors VkDrawIndexedIndirectCommand's layout. Written
-// by InstanceCull.comp instead of RenderScene::BuildIndirectArgs on the CPU --
-// see docs/tasks/done/T6-gpu-instance-culling.md.
+// Matches cerberus::IndirectDrawCommand and VkDrawIndexedIndirectCommand.
 struct IndirectDrawCommand
 {
     uint IndexCount;

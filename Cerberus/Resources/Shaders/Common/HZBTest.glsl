@@ -43,8 +43,7 @@ bool ProjectSphereToHZBUV(vec3 viewSpaceCenter, float radius, float zNear, float
     float maxy = (vy * forwardPositiveCenter.y + centerTimesRadius.z) / (vy * forwardPositiveCenter.z - centerTimesRadius.y);
 
     vec4 projectedBounds = vec4(minx * P00, miny * P11, maxx * P00, maxy * P11);
-    // Convert projected bounds to UVs using the existing Y convention.
-    screenBoundsUV = projectedBounds.xwzy * vec4(0.5, -0.5, 0.5, -0.5) + vec4(0.5);
+    screenBoundsUV = projectedBounds * 0.5 + vec4(0.5);
     return true;
 }
 

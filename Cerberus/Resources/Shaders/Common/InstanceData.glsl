@@ -3,9 +3,7 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// Mirrors cerberus::GPUInstanceData (RenderScene.h) exactly -- one entry per
-// raster mesh instance, indexed by gl_InstanceIndex. See
-// docs/tasks/done/T4-instances-indirect.md.
+// Matches the CPU GPUInstanceData layout.
 struct GPUInstanceData
 {
     mat4 WorldTransform;
@@ -15,11 +13,7 @@ struct GPUInstanceData
     uint VertexOffset; // global, from GeometryPool
     uint FirstIndex;   // global
     uint IndexCount;
-    // MeshletOffset/MeshletCount: global, from GeometryPool. BucketIndex:
-    // this instance's raster bucket -- see InstanceCull.comp. DisableConeCulling:
-    // set on the CPU (RenderScene::BuildInstanceBuffer) when this instance's
-    // scale is non-uniform enough that a cone transformed by NormalTransform
-    // stops being a conservative backface test -- see MeshletCull.comp.
+    // Meshlet ranges use GeometryPool indices. Non-uniform scale disables cone culling.
     uint MeshletOffset;
     uint MeshletCount;
     uint BucketIndex;

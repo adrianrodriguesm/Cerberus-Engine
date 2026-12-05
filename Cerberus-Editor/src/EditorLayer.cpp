@@ -234,6 +234,7 @@ namespace cerberus
 			UI_DockSpace();
 		}
 		UI_Viewport();
+		UI_PerformanceOverlay();
 		if (m_IsViewportMaximized)
 		{
 			return;
@@ -1423,6 +1424,35 @@ namespace cerberus
 			ImGui::PopStyleVar(2);
 		}
 	}
+	void EditorLayer::UI_PerformanceOverlay()
+	{
+		const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
+		ImGui::SetNextWindowPos(ImVec2(mainViewport->Pos.x + mainViewport->Size.x - 10.0f, mainViewport->Pos.y + 10.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+		ImGui::SetNextWindowBgAlpha(0.6f);
+		constexpr ImGuiWindowFlags overlayWindowFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking
+			| ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing
+			| ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove;
+
+		if (!ImGui::Begin("PerformanceOverlay", nullptr, overlayWindowFlags))
+		{
+			ImGui::End();
+			return;
+		}
+
+		ImGui::Text("%.1f FPS (%.3f ms)", ImGui::GetIO().Framerate, 1000.0f / ImGui::GetIO().Framerate);
+
+		if (m_SceneRenderer && ImGui::TreeNode("GPU Pass Times"))
+		{
+			for (const RGPassTiming& timing : m_SceneRenderer->GetLastFramePassTimings())
+			{
+				ImGui::Text("%.*s: %.3f ms", static_cast<int>(timing.Name.size()), timing.Name.data(), timing.GPUTimeMs);
+			}
+			ImGui::TreePop();
+		}
+
+		ImGui::End();
+	}
+
 	void EditorLayer::UI_DockSpace()
 	{
 		static bool opt_fullscreen_persistant = true;

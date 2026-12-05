@@ -31,6 +31,14 @@ In order: correctness and stability; explicit ownership and lifetime; minimal fo
 
 Prefer incremental, independently compilable changes. Preserve existing behavior and output unless the task explicitly changes them. Reuse existing Cerberus types and conventions. Do not optimize for fewer lines of code at the expense of clarity, ownership, or GPU execution.
 
+### Readability (mandatory)
+
+- Readability is a correctness and maintainability requirement, not an optional cosmetic improvement. Code must be understandable without relying on comments or external task documentation.
+- It applies to all C++ and shader code: variable names, method names, parameters, resource names, boolean conditions and control flow.
+- Prefer self-explanatory code over explanatory comments. If a comment is needed to understand what a variable or method does, reconsider its naming first.
+- Readability improvements must preserve correctness, performance and architectural consistency.
+- Apply this standard during implementation, not as an optional cleanup step afterwards. The concrete naming, condition and comment rules are in §8.
+
 ## 3. Renderer architecture
 
 Use persistent objects for meaningful identity, state, ownership, or lifetime: Renderer, SceneRenderer, concrete scene renderers, RenderScene, RenderGraph, command buffers, pipelines, GPU resources, and allocators.

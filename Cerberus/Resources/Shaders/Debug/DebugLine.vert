@@ -2,8 +2,7 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// Mirrors cerberus::DebugLineVertex (Renderer/Debug/DebugLineRenderer.h)
-// exactly, including the explicit padding.
+// Matches the CPU DebugLineVertex layout, including padding.
 struct DebugLineVertex
 {
     vec3 Position;

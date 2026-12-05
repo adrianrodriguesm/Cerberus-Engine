@@ -3,10 +3,7 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// docs/tasks/T7-meshlets.md Step 2. Mirrors cerberus::GPUMeshlet
-// (Asset/MeshletData.h) exactly -- one entry per meshlet, in the owning
-// submesh's local space (see GPUMeshlet's own comment). No ConeApex: Step 3's
-// cone test is meshopt's apex-free formulation, which doesn't need it.
+// Matches the CPU GPUMeshlet layout; bounds and cone are in submesh-local space.
 struct GPUMeshletBounds
 {
     vec4 BoundingSphere; // xyz center, w radius
@@ -19,10 +16,7 @@ layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Me
     GPUMeshletBounds Values[];
 };
 
-// Transforms a meshlet's local-space bounding sphere to world space for
-// frustum testing. Radius is scaled by the longest transformed basis vector
-// (conservative under non-uniform scale), same formula as the per-instance
-// WorldBoundingSphere (RenderScene::BuildInstanceBuffer).
+// Scale the radius by the longest transformed basis vector, matching the CPU instance bounds.
 vec4 TransformMeshletSphereToWorld(vec4 localSphere, mat4 worldTransform)
 {
     vec3 worldCenter = (worldTransform * vec4(localSphere.xyz, 1.0)).xyz;
@@ -34,10 +28,7 @@ vec4 TransformMeshletSphereToWorld(vec4 localSphere, mat4 worldTransform)
     return vec4(worldCenter, localSphere.w * maxAxisScale);
 }
 
-// Mirrors cerberus::MeshletRange (Asset/MeshletData.h) exactly -- a separate
-// parallel table from GPUMeshlet/MeshletBoundsBuffer above (see that struct's
-// comment for why), same indexing (MeshletRanges.Values[i] describes the same
-// meshlet as MeshletBounds.Values[i]).
+// Matches the CPU MeshletRange layout and shares indexing with MeshletBounds.
 struct MeshletRange
 {
     uint FirstIndex;    // local to the owning submesh, same convention as Submesh::BaseIndex
@@ -49,9 +40,7 @@ layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer Mes
     MeshletRange Values[];
 };
 
-// Mirrors cerberus::VisibleMeshlet (Renderer/Culling/InstanceCulling.h)
-// exactly -- one visible meshlet, naming the instance it belongs to and
-// which of that instance's meshlets.
+// Matches the CPU VisibleMeshlet layout.
 struct VisibleMeshlet
 {
     uint InstanceIndex;
@@ -63,9 +52,7 @@ layout(buffer_reference, std430, buffer_reference_align = 4) buffer VisibleMeshl
     VisibleMeshlet Values[];
 };
 
-// Up to 64 meshlets of one visible instance, appended by InstanceCull.comp
-// and consumed by MeshletCull.comp (one workgroup per chunk, one thread per
-// meshlet).
+// One work item covers up to 64 meshlets of a single instance.
 struct MeshletWorkItem
 {
     uint InstanceIndex;

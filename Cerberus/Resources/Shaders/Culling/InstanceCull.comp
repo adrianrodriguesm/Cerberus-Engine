@@ -41,8 +41,7 @@ layout(push_constant) uniform u_Cull
     uint MaxRetestChunksPerView;
     uint UseMeshletGranularity;
     uint DebugForceMainViewToRetest;
-    // Matches InstanceCullPushConstants::TailPadding -- same reasoning as
-    // _Padding above, at the other end of the block.
+    // Keep the push constant block aligned with its CPU layout.
     uint _TailPadding;
 } Cull;
 
@@ -59,22 +58,22 @@ void main()
     CullView view = Cull.Views.Values[viewIndex];
     bool outsideFrustum = IsSphereOutsideFrustum(instance.WorldBoundingSphere, view);
 
-    uint bucket = instance.BucketIndex;
+    uint rasterBucket = instance.BucketIndex;
 
-    IndirectDrawCommand command;
-    command.IndexCount = instance.IndexCount;
-    command.InstanceCount = 1u;
-    command.FirstIndex = instance.FirstIndex;
-    command.VertexOffset = int(instance.VertexOffset);
-    command.FirstInstance = instanceIndex;
+    IndirectDrawCommand drawCommand;
+    drawCommand.IndexCount = instance.IndexCount;
+    drawCommand.InstanceCount = 1u;
+    drawCommand.FirstIndex = instance.FirstIndex;
+    drawCommand.VertexOffset = int(instance.VertexOffset);
+    drawCommand.FirstInstance = instanceIndex;
 
     bool insideFrustum = !outsideFrustum;
     if (insideFrustum)
     {
-        uint viewBucket = viewIndex * RASTER_BUCKET_COUNT + bucket;
+        uint viewBucketIndex = viewIndex * RASTER_BUCKET_COUNT + rasterBucket;
         uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
-        uint slot = atomicAdd(Cull.OutCounts.Values[viewBucket], 1u);
-        atomicAdd(Cull.OutCounts.Values[countersPerRegion + viewBucket], instance.IndexCount / 3u);
+        uint visibleInstanceSlot = atomicAdd(Cull.OutCounts.Values[viewBucketIndex], 1u);
+        atomicAdd(Cull.OutCounts.Values[countersPerRegion + viewBucketIndex], instance.IndexCount / 3u);
         if (Cull.CompactMode != 0u)
         {
             if (Cull.UseMeshletGranularity != 0u)
@@ -90,25 +89,25 @@ void main()
                 for (uint chunk = 0u; chunk < chunkCount; ++chunk)
                 {
                     uint firstMeshlet = chunk * 64u;
-                    MeshletWorkItem item;
-                    item.InstanceIndex = instanceIndex;
-                    item.FirstMeshlet = firstMeshlet;
-                    item.MeshletCount = min(64u, meshletCount - firstMeshlet);
-                    uint slotIndex = viewIndex * workItemViewStride + firstReservedChunk + chunk;
+                    MeshletWorkItem workItem;
+                    workItem.InstanceIndex = instanceIndex;
+                    workItem.FirstMeshlet = firstMeshlet;
+                    workItem.MeshletCount = min(64u, meshletCount - firstMeshlet);
+                    uint workItemIndex = viewIndex * workItemViewStride + firstReservedChunk + chunk;
                     if (sendToRetest)
                     {
-                        Cull.RetestWorkItems.Values[slotIndex] = item;
+                        Cull.RetestWorkItems.Values[workItemIndex] = workItem;
                     }
                     else
                     {
-                        Cull.InitialWorkItems.Values[slotIndex] = item;
+                        Cull.InitialWorkItems.Values[workItemIndex] = workItem;
                     }
                 }
             }
             else
             {
-                uint bucketBase = viewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[bucket];
-                Cull.OutArgs.Values[bucketBase + slot] = command;
+                uint bucketBase = viewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[rasterBucket];
+                Cull.OutArgs.Values[bucketBase + visibleInstanceSlot] = drawCommand;
             }
         }
     }
@@ -116,7 +115,7 @@ void main()
     if (Cull.CompactMode == 0u)
     {
         // Fixed-slot submission disables rejected instances by setting InstanceCount to zero.
-        command.InstanceCount = outsideFrustum ? 0u : 1u;
-        Cull.OutArgs.Values[viewIndex * Cull.InstanceCount + instanceIndex] = command;
+        drawCommand.InstanceCount = outsideFrustum ? 0u : 1u;
+        Cull.OutArgs.Values[viewIndex * Cull.InstanceCount + instanceIndex] = drawCommand;
     }
 }

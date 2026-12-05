@@ -12,7 +12,6 @@ layout(push_constant) uniform u_HZBBuild
     uint DstWidth;
     uint DstHeight;
     uint IsFirstMip;
-    //  
     uint UseMinmaxSampler;
 } HZBBuild;
 
