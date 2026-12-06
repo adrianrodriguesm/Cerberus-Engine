@@ -142,17 +142,10 @@ namespace cerberus
 
 	void CommandBuffer::BeginRenderThread()
 	{
-		// Reset the timestamp cursor here too -- Begin() does this for the
-		// queued path (see its comment), and this is the immediate path's
-		// equivalent point: the start of a fresh recording for this frame's
-		// command-buffer slot.
+		// Reserve the first two timestamp queries for the whole-frame interval.
 		m_TimestampNextAvailableQuery = 2;
 
-		// Gated on Profiler::IsEnabled() so the switch actually removes every
-		// query-related Vulkan call this frame (pool reset, the whole-frame
-		// timestamp pair, pipeline-statistics begin/end, and the readback in
-		// SubmitRenderThread below) -- not just the per-pass ones RenderGraph
-		// separately gates in Execute().
+		// Disable all recording and readback of profiling queries when profiling is off.
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
 		BeginInternal(frameIndex, Profiler::IsEnabled());
 	}
@@ -287,10 +280,7 @@ namespace cerberus
 		submitInfo.pCommandBuffers = &commandBuffer;
 
 		{
-			// This is the CPU stalling until the GPU finishes this
-			// frame-in-flight slot's *previous* use -- isolated in its own
-			// scope so a large Render()/FrameSubmit total can be attributed
-			// to an actual GPU-completion wait rather than guessed at.
+			// Wait for the previous submission using this frame slot.
 			CORE_PROFILE_SCOPE("WaitForFence");
 			VK_CHECK_RESULT(vkWaitForFences(vulkanDevice, 1, &m_WaitFences[frameIndex], VK_TRUE, UINT64_MAX));
 		}

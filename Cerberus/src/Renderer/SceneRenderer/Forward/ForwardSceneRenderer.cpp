@@ -202,10 +202,7 @@ namespace cerberus
 		compositeTarget.ShaderResource = true;
 		m_CompositeOutput = ResourceManager::CreateRenderTarget(compositeTarget);
 
-		// Four independent depth targets rather than one layered/array image:
-		// Image/ImageView/ResourceManager have no 2D-array view type today, and
-		// four separate RenderTargetTexture handles reach the same shader-side
-		// result (a fixed-size sampler array) without adding one.
+		// Separate depth targets avoid requiring 2D-array image views.
 		RenderTargetProperties shadowMapTarget;
 		shadowMapTarget.Format = ImageFormat::DEPTH32F;
 		shadowMapTarget.Width = Renderer::GetRendererConfig().ShadowMapResolution;
@@ -248,10 +245,7 @@ namespace cerberus
 		skyPipelineSpecification.DebugName = "Forward Sky";
 		skyPipelineSpecification.Shader = shaderLibrary.Get("ForwardSky");
 		skyPipelineSpecification.ColorAttachments = { { ImageFormat::RGBA16F, BlendMode::OneZero, false } };
-		// Dynamic Rendering requires every pipeline drawn inside a rendering scope
-		// to declare the same depth format as the scope's bound depth attachment
-		// (VUID-vkCmdDraw-pDepthAttachment-06181), even when that pipeline itself
-		// has depth test/write disabled and never touches the depth buffer.
+		// Dynamic rendering requires matching depth formats even when depth testing is disabled.
 		skyPipelineSpecification.DepthAttachmentFormat = ImageFormat::DEPTH32F;
 		skyPipelineSpecification.CullMode = CullMode::None;
 		skyPipelineSpecification.DepthTest = false;
@@ -897,12 +891,7 @@ namespace cerberus
 			}
 		}
 
-		// Sky and Forward are separate logical passes, registered as separate
-		// graph passes here -- they declare the same SceneColor/SceneDepth
-		// attachment set, so RenderGraph::Compile() detects that consecutive,
-		// identical-attachment run and Execute() folds them into one Dynamic
-		// Rendering scope automatically (see RenderGraph.md). There is no
-		// dependency between them that requires a scope boundary.
+		// Consecutive passes with identical attachments share one dynamic rendering scope.
 		m_RenderGraph.AddGraphicsPass(
 			"Sky",
 			[sceneColorRG, sceneDepthRG](RenderGraphBuilder& builder)
@@ -1023,7 +1012,7 @@ namespace cerberus
 			ImGui::TextUnformatted("Active renderer: Forward");
 			ImGui::Text("Mesh instances: %zu",
 				m_RenderScene ? m_RenderScene->GetRasterMeshInstances().size() : size_t{ 0 });
-			ImGui::Text("Triangles: %u",
+			ImGui::Text("Scene triangles: %u",
 				m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u);
 			if (m_RenderScene)
 			{
@@ -1042,8 +1031,8 @@ namespace cerberus
 			const GPUMemoryStats memoryStats = ResourceAllocator::GetStats();
 			const std::string used = utils::BytesToString(memoryStats.Used);
 			const std::string free = utils::BytesToString(memoryStats.Free);
-			ImGui::Text("Used VRAM: %s", used.c_str());
-			ImGui::Text("Free VRAM: %s", free.c_str());
+			ImGui::Text("Allocator used VRAM: %s", used.c_str());
+			ImGui::Text("Allocator free VRAM: %s", free.c_str());
 			ui::EndTreeNode();
 		}
 

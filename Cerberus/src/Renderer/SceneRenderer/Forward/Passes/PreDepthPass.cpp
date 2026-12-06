@@ -25,21 +25,20 @@ namespace cerberus
 		drawArea.VisibleMeshletBufferAddress = parameters.VisibleMeshletBufferAddress;
 		drawArea.IndexBuffer = parameters.IndexBuffer;
 
-		if (parameters.UseIndirect)
+		if (!parameters.UseIndirect)
 		{
-			if (parameters.UseIndirectCount)
-			{
-				commandList.ExecuteDrawIndirectCount(drawArea, parameters.IndirectArgs, parameters.IndirectByteOffset,
-					parameters.IndirectCount, parameters.IndirectCountByteOffset, parameters.IndirectDrawCount);
-			}
-			else
-			{
-				commandList.ExecuteDrawIndirect(drawArea, parameters.IndirectArgs, parameters.IndirectDrawCount, parameters.IndirectByteOffset);
-			}
+			commandList.ExecuteDrawStream(drawArea, parameters.DrawStream);
+			return;
+		}
+
+		if (parameters.UseIndirectCount)
+		{
+			commandList.ExecuteDrawIndirectCount(drawArea, parameters.IndirectArgs, parameters.IndirectByteOffset,
+				parameters.IndirectCount, parameters.IndirectCountByteOffset, parameters.IndirectDrawCount);
 		}
 		else
 		{
-			commandList.ExecuteDrawStream(drawArea, parameters.DrawStream);
+			commandList.ExecuteDrawIndirect(drawArea, parameters.IndirectArgs, parameters.IndirectDrawCount, parameters.IndirectByteOffset);
 		}
 	}
 }

@@ -62,9 +62,7 @@ namespace cerberus
 		CORE_ASSERT(UsedElements >= count, "GeometryPool free list underflow");
 		UsedElements -= count;
 
-		// Insertion point keeps Regions ordered by offset, which is what makes
-		// the adjacency checks below (coalescing with the immediate
-		// neighbours) sufficient instead of needing a full merge pass.
+		// Sorted regions allow coalescing with adjacent neighbors only.
 		const auto insertAt = std::lower_bound(Regions.begin(), Regions.end(), offset,
 			[](const FreeRegion& region, uint32_t value) { return region.Offset < value; });
 
@@ -145,13 +143,7 @@ namespace cerberus
 		allocation.IndexCount = indexCount;
 		allocation.MeshletCount = meshletCount;
 
-		// Out of vertex/index/meshlet space is a content/runtime limit (the
-		// pool has a fixed capacity, no growth in this task -- see
-		// docs/tasks/done/T3-geometry-pool.md), not a programmer error, so
-		// it's handled below (log + clean up + return an empty allocation)
-		// rather than asserted; an assert here would stop a Debug build just
-		// for loading a scene over the current capacity, which is routine
-		// while iterating on content.
+		// Capacity exhaustion is a runtime/content limit; roll back partial allocations and return empty.
 		const bool vertexOk = m_VertexFreeList.Allocate(vertexCount, allocation.VertexOffset);
 		if (!vertexOk)
 		{
@@ -234,8 +226,7 @@ namespace cerberus
 			transfer.CopyBuffer(staging->Buffer, meshletRangeBuffer->Buffer, meshletRangeDataSize, vertexDataSize + indexDataSize + meshletBoundsDataSize,
 				static_cast<VkDeviceSize>(allocation.MeshletOffset) * sizeof(MeshletRange));
 		}
-		// SubmitAndWait's fence wait fully serializes this copy ahead of
-		// anything recorded afterward -- see this method's header comment.
+		// SubmitAndWait completes the upload before subsequent GPU work.
 		copyCmd.SubmitAndWait();
 
 		ResourceManager::DestroyBuffer(stagingHandle);

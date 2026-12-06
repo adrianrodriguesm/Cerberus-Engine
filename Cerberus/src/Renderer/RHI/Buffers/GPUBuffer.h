@@ -22,15 +22,9 @@ namespace cerberus
 		StorageBufferUsage,
 		// Instance data read via buffer_reference (BDA) in the vertex shader
 		InstanceBufferUsage,
-		// VkDrawIndexedIndirectCommand arrays, read by vkCmdDrawIndexedIndirect(Count);
-		// also the compacted-count buffer vkCmdDrawIndexedIndirectCount's countBuffer
-		// reads (Vulkan requires INDIRECT_BUFFER_BIT there too), which the T6 instance-
-		// culling compute pass also copies out via vkCmdCopyBuffer -- see
-		// docs/tasks/done/T6-gpu-instance-culling.md.
+		// Indirect draw commands and count buffers, including GPU counter readback sources.
 		IndirectBufferUsage,
-		// Host-visible destination for a GPU->CPU buffer copy (e.g. reading the
-		// culling Count buffer back for ImGui/benchmark stats). Transfer-destination
-		// only; nothing reads it as a descriptor or via BDA.
+		// Host-visible transfer destination for GPU readback; no shader access.
 		ReadbackBufferUsage,
 	};
 

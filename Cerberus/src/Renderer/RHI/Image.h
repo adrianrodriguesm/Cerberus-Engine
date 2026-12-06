@@ -13,11 +13,7 @@ namespace cerberus
 		NONE = 0,
 		CUBE_COMPATIBLE = BIT(1),
 		SAMPLE_COMPATIBLE = BIT(2),
-		// Adds VK_IMAGE_USAGE_TRANSFER_SRC_BIT -- opt-in because most
-		// Attachment-usage images (every render target except one a debug
-		// tool reads back, see Renderer/RHI/ImageReadback.h) never need it,
-		// and ImageUsage::Attachment doesn't set it by default (unlike
-		// Sampler/Storage, which always do -- see Image::Invalidate()).
+		// Opt in to transfer-source usage for attachment images that require readback.
 		TRANSFER_SOURCE_COMPATIBLE = BIT(3)
 	};
 	enum class ImageUsage : uint8_t
@@ -65,9 +61,7 @@ namespace cerberus
 
 	namespace utils
 	{
-		// Single canonical ImageFormat -> VkFormat converter. Defined in Image.cpp;
-		// callers that need the native format (pipeline formats, attachment info)
-		// include this header instead of keeping a private copy.
+		// Canonical conversion from ImageFormat to VkFormat.
 		VkFormat VulkanImageFormat(ImageFormat format);
 	}
 
@@ -162,10 +156,7 @@ namespace cerberus
 
 		static inline uint32_t CalculateMipCount(uint32_t width, uint32_t height)
 		{
-			// The max function selects the largest dimension.
-			// The log2 function calculates how many times that dimension can be divided by 2. 
-			// The floor function handles cases where the largest dimension is not a power of 2. 
-			// 1 is added so that the original image has a mip level.
+			// Include the base level when counting mips from the largest dimension.
 			return (uint32_t)std::floor(std::log2(glm::max(width, height))) + 1;
 		}
 

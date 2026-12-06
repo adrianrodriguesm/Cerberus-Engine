@@ -15,8 +15,7 @@ namespace cerberus
 			uint64_t VertexBufferAddress = 0;
 		};
 
-		// Edges of a box given its 8 corners in the order AddAABB/AddFrustum
-		// below build them (bottom face 0-3, top face 4-7, verticals last).
+		// Edges connecting corners 0-3 and 4-7 of the box.
 		constexpr uint32_t BoxEdges[12][2] = {
 			{ 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 0 },
 			{ 4, 5 }, { 5, 6 }, { 6, 7 }, { 7, 4 },
@@ -39,9 +38,7 @@ namespace cerberus
 		{
 			commandList.BindDescriptorSets(resources.BindGroup, 0);
 		}
-		// The pipeline's Lines topology makes line width a dynamic state
-		// (Pipeline.cpp), undefined until set at least once per command
-		// buffer after binding -- see GraphicsCommandList::SetLineWidth.
+		// Set the dynamic line width before drawing.
 		commandList.SetLineWidth(1.0f);
 
 		DebugLinePushConstants pushConstants;
@@ -97,10 +94,10 @@ namespace cerberus
 			{ -1.0f, -1.0f, 1.0f }, { 1.0f, -1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f }, { -1.0f, 1.0f, 1.0f },
 		};
 		glm::vec3 worldCorners[8];
-		for (uint32_t i = 0; i < 8; ++i)
+		for (uint32_t cornerIndex = 0; cornerIndex < 8; ++cornerIndex)
 		{
-			const glm::vec4 world = inverseViewProjection * glm::vec4(ndcCorners[i], 1.0f);
-			worldCorners[i] = glm::vec3(world) / world.w;
+			const glm::vec4 homogeneousWorldPosition = inverseViewProjection * glm::vec4(ndcCorners[cornerIndex], 1.0f);
+			worldCorners[cornerIndex] = glm::vec3(homogeneousWorldPosition) / homogeneousWorldPosition.w;
 		}
 		for (const auto& edge : BoxEdges)
 		{
@@ -128,8 +125,7 @@ namespace cerberus
 
 			GPUBufferSpecification spec;
 			spec.DebugName = "DebugLineVertices";
-			// Host-visible, CPU-written before the submit each frame-in-flight
-			// uses its own copy -- same reasoning as RenderScene::BuildInstanceBuffer.
+			// Each frame slot has its own CPU-writable vertex buffer.
 			spec.MemoryUsage = VMA_MEMORY_USAGE_CPU_TO_GPU;
 			spec.Size = vertexCount * static_cast<uint32_t>(sizeof(DebugLineVertex));
 			spec.Usage = GPUBufferUsage::StorageBufferUsage;
@@ -141,8 +137,8 @@ namespace cerberus
 		CORE_ASSERT(gpuBuffer, "Invalid debug-line vertex buffer");
 
 		ResourceAllocator allocator("DebugLineVertices");
-		uint8_t* dest = allocator.MapMemory<uint8_t>(gpuBuffer->Allocation);
-		std::memcpy(dest, m_PendingVertices.data(), m_PendingVertices.size() * sizeof(DebugLineVertex));
+		uint8_t* mappedDestination = allocator.MapMemory<uint8_t>(gpuBuffer->Allocation);
+		std::memcpy(mappedDestination, m_PendingVertices.data(), m_PendingVertices.size() * sizeof(DebugLineVertex));
 		allocator.UnmapMemory(gpuBuffer->Allocation);
 
 		return vertexCount;

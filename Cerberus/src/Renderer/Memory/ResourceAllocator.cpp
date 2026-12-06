@@ -137,7 +137,7 @@ namespace cerberus
 
 		VmaAllocationInfo allocInfo{};
 		vmaGetAllocationInfo(s_Data->Allocator, allocation, &allocInfo);
-		ALLOCATOR_LOG("ResourceAllocator ({0}): allocating buffer; size = {1}", m_Tag, utils::BytesToString(allocInfo.size));
+		ALLOCATOR_LOG("ResourceAllocator ({0}): allocating image; size = {1}", m_Tag, utils::BytesToString(allocInfo.size));
 		{
 			s_Data->TotalAllocatedBytes += allocInfo.size;
 			ALLOCATOR_LOG("ResourceAllocator ({0}): total allocated since start is {1}", m_Tag, utils::BytesToString(s_Data->TotalAllocatedBytes));
@@ -155,7 +155,7 @@ namespace cerberus
 
 	void ResourceAllocator::DestroyImage(VkImage image, VmaAllocation allocation)
 	{
-		CORE_ASSERT(image, "Null buffer");
+		CORE_ASSERT(image, "Null image");
 		CORE_ASSERT(allocation, "Null memory allocation");
 		vmaDestroyImage(s_Data->Allocator, image, allocation);
 	}

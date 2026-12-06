@@ -90,11 +90,7 @@ namespace cerberus
 				radius = glm::max(radius, glm::length(corner - frustumCenter));
 			}
 
-			// Quantize so tiny frame-to-frame float differences (camera
-			// micro-movement, matrix-math noise) don't change the ortho scale.
-			// Without this, the world-space size of one shadow-map texel shifts
-			// every frame even though the texel-origin snapping below assumes a
-			// fixed scale, which is what produces visible shimmering/flicker.
+			// Quantize the radius to keep the texel scale stable under small camera movements.
 			radius = std::ceil(radius * 16.0f) / 16.0f;
 
 			const glm::vec3 maxExtents(radius);
@@ -102,20 +98,8 @@ namespace cerberus
 
 			const glm::vec3 eye = frustumCenter + lightDirection * radius;
 			const glm::mat4 lightView = glm::lookAt(eye, frustumCenter, glm::vec3(0.0f, 1.0f, 0.0f));
-			// nearPlaneOffset/farPlaneOffset alone are a fixed margin in world
-			// units; a caster taller than that margin above/below the cascade's
-			// own fitted box still gets clipped by this projection's near/far
-			// planes during the actual shadow draw -- a separate, real clip
-			// distinct from CullView_SkipNearPlane (which only affects the GPU
-			// culling test, never this matrix). A margin of just this cascade's
-			// own radius (tried first) still clips tall geometry once the light
-			// comes in at a grazing angle, where the light-space depth a caster
-			// needs grows well past its own world-space height. This is an
-			// orthographic projection, so a generous near/far range costs
-			// nothing but depth precision (plenty to spare in DEPTH32F) --
-			// using the camera's own full view range instead of this one
-			// cascade's radius covers any caster relevant to this shadow system
-			// at all, regardless of light angle.
+			// Extend the light-space depth range to retain tall casters at grazing light angles.
+			// Skipping the culling near plane cannot prevent clipping during rasterization.
 			const float nearZ = nearPlaneOffset - rangeZ;
 			const float farZ = maxExtents.z - minExtents.z + farPlaneOffset + rangeZ;
 			glm::mat4 lightProjection = math::MatFactory::CreateOrthographicProjectionMatrix(
@@ -180,21 +164,20 @@ namespace cerberus
 		drawArea.VisibleMeshletBufferAddress = parameters.VisibleMeshletBufferAddress;
 		drawArea.IndexBuffer = parameters.IndexBuffer;
 
-		if (parameters.UseIndirect)
+		if (!parameters.UseIndirect)
 		{
-			if (parameters.UseIndirectCount)
-			{
-				commandList.ExecuteDrawIndirectCount(drawArea, parameters.IndirectArgs, parameters.IndirectByteOffset,
-					parameters.IndirectCount, parameters.IndirectCountByteOffset, parameters.IndirectDrawCount);
-			}
-			else
-			{
-				commandList.ExecuteDrawIndirect(drawArea, parameters.IndirectArgs, parameters.IndirectDrawCount, parameters.IndirectByteOffset);
-			}
+			commandList.ExecuteDrawStream(drawArea, parameters.DrawStream);
+			return;
+		}
+
+		if (parameters.UseIndirectCount)
+		{
+			commandList.ExecuteDrawIndirectCount(drawArea, parameters.IndirectArgs, parameters.IndirectByteOffset,
+				parameters.IndirectCount, parameters.IndirectCountByteOffset, parameters.IndirectDrawCount);
 		}
 		else
 		{
-			commandList.ExecuteDrawStream(drawArea, parameters.DrawStream);
+			commandList.ExecuteDrawIndirect(drawArea, parameters.IndirectArgs, parameters.IndirectDrawCount, parameters.IndirectByteOffset);
 		}
 	}
 }

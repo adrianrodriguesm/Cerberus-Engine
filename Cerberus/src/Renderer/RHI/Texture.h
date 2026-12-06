@@ -139,10 +139,7 @@ namespace cerberus
 		uint32_t Width, Height;
  
 		bool Resizable = true, ShaderResource = true;
-		// Adds VK_IMAGE_USAGE_TRANSFER_SRC_BIT to the underlying image, for a
-		// render target a debug tool reads back via Renderer/RHI/ImageReadback.h
-		// (e.g. the editor's screenshot capture). Off by default -- see
-		// ImageFlags::TRANSFER_SOURCE_COMPATIBLE.
+		// Enable transfer-source usage for render-target readback.
 		bool TransferSource = false;
 
 		uint32_t BaseMip = 0, MipCount = 1;

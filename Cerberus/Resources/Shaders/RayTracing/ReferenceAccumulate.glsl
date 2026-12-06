@@ -1,9 +1,7 @@
 #type compute
 #version 450 core
 
-// Reference-mode progressive accumulation. Consumes the raygen's raw per-frame
-// linear radiance and maintains an unbiased running mean, exactly the math the
-// raygen used to perform inline before CL-B split it out.
+// Maintain an unbiased running mean of linear per-frame radiance.
 
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
@@ -22,7 +20,9 @@ void main()
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     ivec2 size = imageSize(u_Accumulation);
     if (pixel.x >= size.x || pixel.y >= size.y)
+    {
         return;
+    }
 
     vec3 radiance = imageLoad(u_Radiance, pixel).rgb;
 

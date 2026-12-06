@@ -24,13 +24,7 @@ namespace cerberus
 		// mirroring the finalLayout behaviour the legacy VkRenderPass used to provide.
 		void EndRendering();
 
-		// Same vkCmdBeginRendering/vkCmdEndRendering pair as BeginRendering/
-		// EndRendering, without inserting any barrier: the caller (RenderGraph)
-		// has already recorded the exact barrier it computed for every
-		// attachment beforehand, from real per-frame access history rather than
-		// BeginRendering's conservative guess. Only RenderGraph::Execute calls
-		// these; anything not recorded through the graph should keep using
-		// BeginRendering/EndRendering.
+		// Open or close dynamic rendering without barriers; the caller must transition attachments first.
 		void BeginRenderingAttachments(const RenderingInfo& renderingInfo);
 		void EndRenderingAttachments();
 
@@ -94,10 +88,7 @@ namespace cerberus
 			uint64_t offset,
 			uint32_t drawCount,
 			uint32_t stride = sizeof(IndirectDrawCommand));
-		// Same as above, but the actual draw count is read from count (a
-		// single uint32_t at countOffset) at execution time, capped at
-		// maxDrawCount -- for when the count itself is GPU-written (week 2 /
-		// T5 GPU culling). In T4 count is just a CPU-filled upper bound.
+		// Read the GPU draw count at countOffset, capped at maxDrawCount.
 		void DrawIndexedIndirectCount(
 			Handle<GPUBuffer> args,
 			uint64_t offset,
@@ -105,26 +96,14 @@ namespace cerberus
 			uint64_t countOffset,
 			uint32_t maxDrawCount,
 			uint32_t stride = sizeof(IndirectDrawCommand));
-		// Replays a stream encoded by DrawStreamBuilder, pushing { WorldTransform,
-		// MaterialIndex } once per draw. Every vertex shader that consumes a
-		// DrawStream (PreDepth, Shadow, Forward) declares the identical
-		// push_constant block shape, even where a stage ignores MaterialIndex, so
-		// pipeline-layout reflection produces the same range everywhere and this
-		// can push unconditionally without special-casing per pipeline.
+		// Replay indexed draws using shared buffer-address push constants and per-draw firstInstance.
 		void ExecuteDrawStream(const DrawArea& drawArea, std::span<const uint32_t> drawStream);
 
-		// Same binding + push-constant setup as ExecuteDrawStream, but issues
-		// one vkCmdDrawIndexedIndirect instead of replaying a CPU-side
-		// stream. args must hold drawCount IndirectDrawCommand entries
-		// (RenderScene::BuildIndirectArgs), each already carrying its own
-		// firstInstance -- see docs/tasks/done/T4-instances-indirect.md.
+		// Submit drawCount indexed indirect commands containing their own firstInstance.
 		void ExecuteDrawIndirect(const DrawArea& drawArea, Handle<GPUBuffer> args, uint32_t drawCount, uint64_t byteOffset = 0);
 
-		// Same binding + push-constant setup as ExecuteDrawIndirect, but issues
-		// vkCmdDrawIndexedIndirectCount: the actual draw count is read from
-		// count (a GPU-written uint32 at countOffset), capped at maxDrawCount
-		// -- the T6 GPU-culling Compact mode's consumption path. args must
-		// still hold up to maxDrawCount IndirectDrawCommand entries.
+		// Submit indexed indirect commands using a GPU-written count capped at maxDrawCount.
+		// The argument buffer must accommodate maxDrawCount commands.
 		void ExecuteDrawIndirectCount(
 			const DrawArea& drawArea,
 			Handle<GPUBuffer> args,

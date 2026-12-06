@@ -31,8 +31,7 @@ namespace cerberus
 				maxArgs = std::max(maxArgs, entry.InlineData.size());
 			}
 
-			// A shader record is the shader group handle plus optional inline data.
-			// Each record stride must be aligned to shaderGroupHandleAlignment.
+			// Align each shader record stride to shaderGroupHandleAlignment.
 			return RoundUp(
 				rayTracingProperties.shaderGroupHandleSize + maxArgs,
 				rayTracingProperties.shaderGroupHandleAlignment);
@@ -56,8 +55,7 @@ namespace cerberus
 
 			for (const auto& entry : entries)
 			{
-				// Copy the shader identifier that was previously obtained with
-				// vkGetRayTracingShaderGroupHandlesKHR.
+				// Copy the shader group handle into its record.
 				std::memcpy(pDst, shaderHandleStorage + entry.GroupIndex * handleSize, handleSize);
 
 				if (!entry.InlineData.empty())
@@ -120,9 +118,7 @@ namespace cerberus
 
 		const size_t baseAlignment = rtProperties.shaderGroupBaseAlignment;
 
-		// Region base addresses used by vkCmdTraceRaysKHR must be aligned to
-		// shaderGroupBaseAlignment. Therefore each SBT region must also be padded to
-		// shaderGroupBaseAlignment, even when it only contains one shader record.
+		// Pad each SBT region to shaderGroupBaseAlignment for aligned trace-ray addresses.
 		const size_t rayGenOffset = 0;
 		const size_t rayGenRegionSize = utils::RoundUp(rayGenEntrySize * m_Spec.RayGenPrograms.size(), baseAlignment);
 
@@ -139,8 +135,7 @@ namespace cerberus
 		CORE_ASSERT((missOffset % baseAlignment) == 0, "SBT miss region is not base-aligned");
 		CORE_ASSERT((hitGroupOffset % baseAlignment) == 0, "SBT hit region is not base-aligned");
 
-		// We need enough handles to cover the highest shader group index referenced by
-		// the SBT entries. This is safer than assuming the entries are contiguous.
+		// Fetch handles through the highest referenced shader group index.
 		const uint32_t handleSize = rtProperties.shaderGroupHandleSize;
 		const uint32_t shaderGroupHandleCount = utils::GetRequiredShaderGroupHandleCount(m_Spec);
 		std::vector<uint8_t> shaderHandleStorage(shaderGroupHandleCount * handleSize);
@@ -195,8 +190,7 @@ namespace cerberus
 		uint8_t* mappedData = allocator.MapMemory<uint8_t>(sbtBuffer->Allocation);
 		CORE_ASSERT(mappedData, "Failed to map SBT buffer");
 
-		// Important: zero the padded regions. The command buffer reads miss/hit from
-		// base-aligned offsets, so we must copy shader handles to those exact offsets.
+		// Zero padding and copy handles into their base-aligned region offsets.
 		std::memset(mappedData, 0, sbtSize);
 
 		utils::CopyShaderData(

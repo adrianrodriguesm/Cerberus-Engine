@@ -36,32 +36,46 @@ vec2 SampleHammersley(uint i, uint samples)
 	return vec2(i * invSamples, RadicalInverse_VdC(i));
 }
 
-// Uniformly sample point on a hemisphere.
-// Cosine-weighted sampling would be a better fit for Lambertian BRDF but since this
-// compute shader runs only once as a pre-processing step performance is not *that* important.
-// See: "Physically Based Rendering" 2nd ed., section 13.6.1.
+// Uniform hemisphere sampling; cosine weighting is applied during integration.
 vec3 SampleHemisphere(float u1, float u2)
 {
 	const float u1p = sqrt(max(0.0, 1.0 - u1*u1));
 	return vec3(cos(TwoPI*u2) * u1p, sin(TwoPI*u2) * u1p, u1);
 }
 
-vec3 GetCubeMapTexCoord()
+vec3 GetCubeMapDirection()
 {
-    vec2 st = gl_GlobalInvocationID.xy / vec2(imageSize(o_IrradianceMap));
-    vec2 uv = 2.0 * vec2(st.x, 1.0 - st.y) - vec2(1.0);
+    vec2 textureUV = gl_GlobalInvocationID.xy / vec2(imageSize(o_IrradianceMap));
+    vec2 uv = 2.0 * vec2(textureUV.x, 1.0 - textureUV.y) - vec2(1.0);
 
-    vec3 ret;
-    if (gl_GlobalInvocationID.z == 0)      ret = vec3(  1.0, uv.y, -uv.x);
-    else if (gl_GlobalInvocationID.z == 1) ret = vec3( -1.0, uv.y,  uv.x);
-    else if (gl_GlobalInvocationID.z == 2) ret = vec3( uv.x,  1.0, -uv.y);
-    else if (gl_GlobalInvocationID.z == 3) ret = vec3( uv.x, -1.0,  uv.y);
-    else if (gl_GlobalInvocationID.z == 4) ret = vec3( uv.x, uv.y,   1.0);
-    else if (gl_GlobalInvocationID.z == 5) ret = vec3(-uv.x, uv.y,  -1.0);
-    return normalize(ret);
+    vec3 cubeDirection;
+    if (gl_GlobalInvocationID.z == 0)
+    {
+        cubeDirection = vec3(  1.0, uv.y, -uv.x);
+    }
+    else if (gl_GlobalInvocationID.z == 1)
+    {
+        cubeDirection = vec3( -1.0, uv.y,  uv.x);
+    }
+    else if (gl_GlobalInvocationID.z == 2)
+    {
+        cubeDirection = vec3( uv.x,  1.0, -uv.y);
+    }
+    else if (gl_GlobalInvocationID.z == 3)
+    {
+        cubeDirection = vec3( uv.x, -1.0,  uv.y);
+    }
+    else if (gl_GlobalInvocationID.z == 4)
+    {
+        cubeDirection = vec3( uv.x, uv.y,   1.0);
+    }
+    else if (gl_GlobalInvocationID.z == 5)
+    {
+        cubeDirection = vec3(-uv.x, uv.y,  -1.0);
+    }
+    return normalize(cubeDirection);
 }
 
-// Compute orthonormal basis for converting from tanget/shading space to world space.
 void ComputeBasisVectors(const vec3 N, out vec3 S, out vec3 T)
 {
 	// Branchless select non-degenerate T.
@@ -72,7 +86,6 @@ void ComputeBasisVectors(const vec3 N, out vec3 S, out vec3 T)
 	S = normalize(cross(N, T));
 }
 
-// Convert point from tangent/shading space to world space.
 vec3 TangentToWorld(const vec3 v, const vec3 N, const vec3 S, const vec3 T)
 {
 	return S * v.x + T * v.y + N * v.z;
@@ -81,18 +94,16 @@ vec3 TangentToWorld(const vec3 v, const vec3 N, const vec3 S, const vec3 T)
 layout(local_size_x=32, local_size_y=32, local_size_z=1) in;
 void main(void)
 {
-	vec3 N = GetCubeMapTexCoord();
+	vec3 N = GetCubeMapDirection();
 
 	vec3 S, T;
 	ComputeBasisVectors(N, S, T);
 
 	uint samples = 64 * u_Uniforms.Samples;
 
-	// Monte Carlo integration of hemispherical irradiance.
-	// As a small optimization this also includes Lambertian BRDF assuming perfectly white surface (albedo of 1.0)
-	// so we don't need to normalize in PBR fragment shader (so technically it encodes exitant radiance rather than irradiance).
+	// Includes the white Lambertian BRDF, yielding exitant radiance.
 	vec3 irradiance = vec3(0);
-	for(uint i = 0; i < samples; i++)
+	for (uint i = 0; i < samples; i++)
 	{
 		vec2 u  = SampleHammersley(i, samples);
 		vec3 Li = TangentToWorld(SampleHemisphere(u.x, u.y), N, S, T);

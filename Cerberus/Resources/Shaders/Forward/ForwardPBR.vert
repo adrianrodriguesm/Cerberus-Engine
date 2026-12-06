@@ -12,11 +12,7 @@ layout(std140, set = 0, binding = 0) uniform CameraData
     vec4 Presentation;
 } Camera;
 
-// Same shape as PreDepth.vert's/Shadow.vert's -- see DrawStreamPushConstants
-// in GraphicsCommandList.cpp. WorldTransform/MaterialIndex now live in
-// GPUInstanceData, read through Instances via gl_InstanceIndex. When
-// UseMeshletGranularity is set, gl_InstanceIndex is resolved through
-// VisibleMeshlets first (see main()).
+// Matches DrawStreamPushConstants in GraphicsCommandList.cpp.
 layout(push_constant) uniform u_Renderer
 {
     VertexFloatBuffer VertexBuffer;
@@ -32,18 +28,10 @@ layout(location = 2) out vec3 v_WorldTangent;
 layout(location = 3) out vec3 v_WorldBinormal;
 layout(location = 4) out vec2 v_TexCoord;
 layout(location = 5) flat out uint v_MaterialIndex;
-// docs/tasks/T7-meshlets.md Step 2 debug view only (MeshletDebugColor in
-// ForwardPBR.glsl) -- not gl_PrimitiveID, which needs the SPIR-V Geometry
-// capability (the engine doesn't enable that device feature) when read in a
-// fragment shader with no geometry stage in the pipeline. flat + the default
-// first-vertex provoking convention means every fragment of one triangle
-// reads the same value (that triangle's first vertex's global index), a
-// cheap stand-in for "which triangle, approximately" without that capability.
+// Flat provoking-vertex index approximates meshlet membership without the Geometry capability.
 layout(location = 6) flat out uint v_VertexIndex;
 
-// Must match PreDepth.vert's gl_Position expression exactly (same operand
-// order too -- floating point is not associative) so PreDepth and Forward
-// agree bit-for-bit and early-Z (LessOrEqual) behaves as intended.
+// Keep the position expression and operand order identical to PreDepth for invariant depth.
 invariant gl_Position;
 
 void main()
@@ -53,18 +41,18 @@ void main()
     {
         instanceIndex = Draw.VisibleMeshlets.Values[gl_InstanceIndex].InstanceIndex;
     }
-    GPUInstanceData inst = Draw.Instances.Values[instanceIndex];
+    GPUInstanceData instance = Draw.Instances.Values[instanceIndex];
     SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
 
-    vec4 worldPosition = inst.WorldTransform * vec4(vertex.Position, 1.0);
-    mat3 normalMatrix = mat3(inst.NormalTransform);
+    vec4 worldPosition = instance.WorldTransform * vec4(vertex.Position, 1.0);
+    mat3 normalMatrix = mat3(instance.NormalTransform);
 
     v_WorldPosition = worldPosition.xyz;
     v_WorldNormal = normalize(normalMatrix * vertex.Normal);
-    v_WorldTangent = normalize(mat3(inst.WorldTransform) * vertex.Tangent);
-    v_WorldBinormal = normalize(mat3(inst.WorldTransform) * vertex.Binormal);
+    v_WorldTangent = normalize(mat3(instance.WorldTransform) * vertex.Tangent);
+    v_WorldBinormal = normalize(mat3(instance.WorldTransform) * vertex.Binormal);
     v_TexCoord = vertex.TexCoord;
-    v_MaterialIndex = inst.MaterialIndex;
+    v_MaterialIndex = instance.MaterialIndex;
     v_VertexIndex = uint(gl_VertexIndex);
     gl_Position = Camera.ViewProjection * worldPosition;
 }

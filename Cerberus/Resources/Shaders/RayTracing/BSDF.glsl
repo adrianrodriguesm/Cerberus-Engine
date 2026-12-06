@@ -9,9 +9,7 @@ struct BSDFSample
 {
     vec3 Direction;
     vec3 Weight;
-    // Which lobe produced Direction. The denoiser split routes the whole
-    // indirect contribution of a primary path into the diffuse or the specular
-    // signal based on the primary hit's value of this.
+    // Which lobe generated Direction; the primary lobe routes indirect radiance.
     bool IsSpecular;
 };
 
@@ -87,13 +85,7 @@ vec3 FresnelSchlick(float directionDotHalf, vec3 reflectanceAtNormalIncidence)
         (vec3(1.0) - reflectanceAtNormalIncidence) * fresnel;
 }
 
-// Analytic preintegrated environment BRDF (Karis 2013 split-sum, Lazarov's
-// mobile fit). Returns the RGB factor that a perfectly denoised specular
-// *illumination* signal must be multiplied by to reconstruct specular radiance:
-//   specularRadiance ~= specularIllumination * EnvBRDFApprox(F0, roughness, NdotV)
-// This is the specular analogue of the diffuse albedo used for demodulation, so
-// the denoiser can filter a signal that is free of the BRDF's angular/Fresnel
-// variation. No LUT needed.
+// Analytic environment BRDF (Karis 2013, Lazarov fit) for specular demodulation.
 vec3 EnvBRDFApprox(vec3 reflectanceAtNormalIncidence, float roughness, float normalDotView)
 {
     const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
@@ -118,10 +110,7 @@ vec3 SampleGGXHalfVector(vec2 randomSample, vec3 normal, float alpha)
         normal);
 }
 
-// Evaluates the BRDF for an explicitly chosen light direction, returning the
-// diffuse and specular terms separately (the caller applies the cosine). Used by
-// next-event estimation: the combined form for the path radiance, the split
-// terms for the denoiser's diffuse/specular demodulation. Returns f(view, light).
+// Evaluate diffuse and specular BRDF terms separately; the caller applies the cosine.
 void EvaluatePBRBSDFSeparate(
     vec3 viewDirection,
     vec3 lightDirection,
@@ -150,7 +139,9 @@ void EvaluatePBRBSDFSeparate(
     vec3 halfVectorSum = viewDirection + lightDirection;
     float halfVectorLengthSquared = dot(halfVectorSum, halfVectorSum);
     if (halfVectorLengthSquared <= CERBERUS_BSDF_EPSILON)
+    {
         return;
+    }
 
     vec3 halfVector = halfVectorSum * inversesqrt(halfVectorLengthSquared);
     float normalDotHalf = max(dot(normal, halfVector), 0.0);
@@ -174,9 +165,11 @@ void EvaluatePBRBSDFSeparate(
         (1.0 - metalness) *
         albedo * CERBERUS_INV_PI;
 
-    bool bad = any(isnan(spec)) || any(isinf(spec)) || any(isnan(diff)) || any(isinf(diff));
-    if (bad)
+    bool hasInvalidBRDF = any(isnan(spec)) || any(isinf(spec)) || any(isnan(diff)) || any(isinf(diff));
+    if (hasInvalidBRDF)
+    {
         return;
+    }
 
     diffuseBRDF = diff;
     specularBRDF = spec;
@@ -212,7 +205,9 @@ bool SamplePBRBSDF(
 
     float normalDotView = max(dot(normal, viewDirection), 0.0);
     if (normalDotView <= CERBERUS_BSDF_EPSILON)
+    {
         return false;
+    }
 
     vec3 reflectanceAtNormalIncidence = mix(vec3(0.04), albedo, metalness);
     float specularProbability = metalness >= 0.999
@@ -226,7 +221,9 @@ bool SamplePBRBSDF(
         vec3 halfVector = SampleGGXHalfVector(randomSample, normal, alpha);
         float viewDotHalf = dot(viewDirection, halfVector);
         if (viewDotHalf <= CERBERUS_BSDF_EPSILON)
+        {
             return false;
+        }
 
         bsdfResult.Direction = normalize(reflect(-viewDirection, halfVector));
         bsdfResult.IsSpecular = true;
@@ -239,12 +236,16 @@ bool SamplePBRBSDF(
 
     float normalDotLight = max(dot(normal, bsdfResult.Direction), 0.0);
     if (normalDotLight <= CERBERUS_BSDF_EPSILON)
+    {
         return false;
+    }
 
     vec3 halfVectorSum = viewDirection + bsdfResult.Direction;
     float halfVectorLengthSquared = dot(halfVectorSum, halfVectorSum);
     if (halfVectorLengthSquared <= CERBERUS_BSDF_EPSILON)
+    {
         return false;
+    }
 
     vec3 halfVector = halfVectorSum * inversesqrt(halfVectorLengthSquared);
     float normalDotHalf = max(dot(normal, halfVector), 0.0);
@@ -272,7 +273,9 @@ bool SamplePBRBSDF(
         max(4.0 * viewDotHalf, CERBERUS_BSDF_EPSILON);
     float pdf = mix(diffusePdf, specularPdf, specularProbability);
     if (pdf <= CERBERUS_BSDF_EPSILON)
+    {
         return false;
+    }
 
     bsdfResult.Weight = (diffuseBRDF + specularBRDF) * normalDotLight / pdf;
     return !any(isnan(bsdfResult.Weight)) && !any(isinf(bsdfResult.Weight));

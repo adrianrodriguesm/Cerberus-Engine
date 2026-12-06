@@ -19,18 +19,7 @@
 
 namespace cerberus
 {
-	// GPU-driven renderer: the renderer that evolves towards the hybrid deferred
-	// pipeline (RenderGraph buffer tracking, GPU instance culling, meshlets,
-	// eventually a deferred shading path) for the rest of the project.
-	//
-	// Starts as a functional copy of ForwardSceneRenderer's frame (PreDepth ->
-	// Shadow CSM -> Sky/Forward -> Composite), reusing the same logical pass
-	// functions (RenderPreDepthPass/RenderShadowPass/RenderSkyPass/
-	// RenderForwardPass/RenderCompositePass) and the same Forward shaders --
-	// only this class's own resource ownership/orchestration is duplicated, not
-	// any pass body. ForwardSceneRenderer itself is left untouched and stays the
-	// frozen CPU-args baseline; GPU-driven work (starting with instance culling)
-	// is added only here.
+	// GPU-driven renderer sharing raster pass implementations with the CPU-driven Forward baseline.
 	class HybridDeferredSceneRenderer final : public SceneRenderer
 	{
 	public:
@@ -83,22 +72,11 @@ namespace cerberus
 		bool IsCullingViewFrozen() const { return m_FreezeCullingView; }
 		void SetFreezeCullingView(bool frozen) { m_FreezeCullingView = frozen; }
 
-		// Main-view meshlet counts culled by the frustum/cone/HZB test,
-		// summed over all buckets, from the same m_CullStatsCache readback
-		// GetSubmittedGeometry reads -- feeds the benchmark CSV's
-		// meshlets_culled_by_frustum/_cone columns. All 0 when Granularity:
-		// Meshlet isn't active or no readback has landed yet. outOccludedByHZB
-		// is Phase1's count only -- i.e. meshlets Phase1's own HZB test
-		// rejected before forwarding them to Phase2, not Phase2's final
-		// occluded count (see GetMeshletDrawnByPhaseStats for that).
+		// Main-view frustum/cone/HZB rejection counts, summed over buckets.
+		// HZB count includes initial rejects, not final occlusion after retest.
 		void GetMeshletCullStats(uint32_t& outCulledByFrustum, uint32_t& outCulledByCone, uint32_t& outOccludedByHZB) const;
 
-		// Main-view meshlet-draw counts (region 2 of each phase's CountBuffer,
-		// summed over buckets) actually submitted through Phase1 vs Phase2 --
-		// a debug aid for diagnosing HZB-occlusion bugs empirically, since
-		// screenshots/stats-only comparisons have proven ambiguous (see T8
-		// step 3's task doc notes). Both 0 when Granularity: Meshlet isn't
-		// active or no readback has landed yet.
+		// Main-view submitted meshlet counts for initial culling and retest.
 		void GetMeshletDrawnByPhaseStats(uint32_t& outPhase1Drawn, uint32_t& outPhase2Drawn) const;
 
 	private:
@@ -309,10 +287,7 @@ namespace cerberus
 		// GetFinalPassImage() exposes.
 		void AddCompositePass(RGTextureHandle sceneColorRG, RGTextureHandle compositeOutputRG);
 
-		// Imports m_HZBBuilder's HZB image once per frame. Both HZB builds
-		// below (Phase1 depth, then final depth) read/write this same
-		// RGTextureHandle, so the graph sees one resource written twice in
-		// sequence, not two unrelated resources aliasing the same image.
+		// Import the HZB once so both builds share the same graph resource and access history.
 		RGTextureHandle ImportHZB();
 
 		// Builds m_HZBBuilder's HZB from sceneDepthRG's current contents.
@@ -480,10 +455,7 @@ namespace cerberus
 		// statistically indistinguishable, so Compact's real draw-count
 		// reduction is the better default.
 		bool m_UseCompactMode = true;
-		// Only read in Compact mode; off expands each visible instance into
-		// one whole-instance indirect command instead of one per meshlet.
-		// Defaults off: culling is still per-instance, so per-meshlet draws
-		// add indirect-command overhead with no culling benefit yet.
+		// In Compact mode, select per-meshlet rather than whole-instance indirect draws.
 		bool m_UseMeshletDraws = false;
 		bool m_MeshletDrawCapacitySupported = true;
 		// Only read when m_UseMeshletDraws: toggles MeshletCull's output-slot
@@ -496,10 +468,7 @@ namespace cerberus
 		// non-uniform scale regardless). On by default -- cone culling only
 		// removes triangles backface culling would discard anyway.
 		bool m_UseConeCulling = true;
-		// Only read when m_UseMeshletDraws: master switch for the HZB
-		// occlusion test in MeshletCull P1/P2 (see m_PreviousMainHZBTestView
-		// below). Off by default until validated against Occlusion Off at
-		// all saved cameras (T8 spec section 5).
+		// Enable HZB occlusion in both meshlet culling stages.
 		bool m_UseHZBOcclusion = false;
 		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
 		// returned, [view * RasterBucketCount + bucket] -- cached here so

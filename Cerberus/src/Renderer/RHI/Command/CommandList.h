@@ -18,9 +18,7 @@ namespace cerberus
 		uint32_t MaskedDrawCallCount = 0;
 		uint32_t ComputeDispatchCount = 0;
 		uint32_t RayTracingDispatchCount = 0;
-		// Actual geometry submitted, independent of Direct-vs-Indirect batching
-		// (unlike DrawCallCount above) -- see
-		// GraphicsCommandList::RecordSubmittedGeometry.
+		// Submitted geometry counts are independent of draw batching.
 		uint32_t InstancesSubmitted = 0;
 		uint32_t TrianglesSubmitted = 0;
 	};
@@ -52,13 +50,7 @@ namespace cerberus
 			std::span<const std::byte> data,
 			uint32_t offset = 0) const;
 
-		// Whole-range buffer memory barrier -- the buffer equivalent of
-		// Image::InsertImageMemoryBarrier, used by RenderGraph for its buffer
-		// accesses (RGAccessKind::ReadBuffer/WriteBuffer/ReadWriteBuffer/
-		// ReadIndirectArgs/WriteTransfer). Lives here rather than on GPUBuffer
-		// itself: unlike Image, a buffer has no current-layout state to track,
-		// so there is nothing for GPUBuffer to own -- this just resolves the
-		// handle and records a VkBufferMemoryBarrier.
+		// Record a whole-buffer memory barrier; buffers have no image layout to track.
 		void InsertBufferBarrier(
 			Handle<GPUBuffer> buffer,
 			VkAccessFlags srcAccessMask,

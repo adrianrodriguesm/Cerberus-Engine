@@ -22,10 +22,7 @@ namespace cerberus
 	class RenderTargetTexture;
 	struct GPUBuffer;
 
-	// Per-graph resource handle. Distinct from Handle<RenderTargetTexture>/
-	// Handle<Image>: the graph tracks its own per-frame access history keyed by
-	// these, separate from ResourceManager's generational pools. Only valid for
-	// the RenderGraph instance and frame that produced it.
+	// Graph-local texture handle, valid only for the graph and frame that created it.
 	struct RGTextureHandle
 	{
 		static constexpr uint32_t InvalidIndex = std::numeric_limits<uint32_t>::max();
@@ -33,11 +30,7 @@ namespace cerberus
 		bool IsValid() const { return Index != InvalidIndex; }
 	};
 
-	// Same pattern as RGTextureHandle, for an imported Handle<GPUBuffer> --
-	// textures and buffers are tracked as separate resource/index spaces (see
-	// RenderGraph::m_Resources vs m_BufferResources), not a shared table, since
-	// a texture access always carries image-layout information a buffer access
-	// never has.
+	// Graph-local buffer handle; buffer and texture indices occupy separate namespaces.
 	struct RGBufferHandle
 	{
 		static constexpr uint32_t InvalidIndex = std::numeric_limits<uint32_t>::max();
@@ -119,15 +112,8 @@ namespace cerberus
 
 	class RenderGraph;
 
-	// Passed to a pass's setup callback. Declares which already-imported
-	// resources the pass touches and how; Compile() derives pass ordering and
-	// barriers from these declarations instead of a call site hand-writing
-	// either. Resources are imported once per frame on RenderGraph itself (see
-	// RenderGraph::ImportRenderTarget/ImportImage), not through this builder --
-	// a builder instance is scoped to one pass's setup call, and the same
-	// underlying resource is typically read/written by several passes, so
-	// importing it per-pass would hand out a distinct handle to each and break
-	// dependency tracking between them.
+	// Declare accesses to derive dependencies and barriers.
+	// Import each underlying resource once per frame and reuse its handle across passes.
 	class RenderGraphBuilder
 	{
 	public:
@@ -161,12 +147,7 @@ namespace cerberus
 	using RGComputeExecuteFn = std::function<void(ComputeCommandList&)>;
 	using RGRayTracingExecuteFn = std::function<void(RayTracingCommandList&)>;
 
-	// Increment 1: pass ordering and precise, per-resource barrier computation
-	// from declared reads/writes. Every imported resource is externally owned
-	// (SceneRenderer keeps its Handle<RenderTargetTexture>/Handle<Image> members
-	// exactly as before) -- transient/aliased resource allocation is a later,
-	// separate increment. One RenderGraph is kept alive per SceneRenderer and
-	// Reset() between frames rather than reconstructed.
+	// Compiles dependencies and barriers for externally owned resources; reset once per frame.
 	class RenderGraph
 	{
 	public:
@@ -191,35 +172,12 @@ namespace cerberus
 		void AddComputePass(const char* name, RGSetupFn setup, RGComputeExecuteFn execute);
 		void AddRayTracingPass(const char* name, RGSetupFn setup, RGRayTracingExecuteFn execute);
 
-		// Builds the dependency graph from declared accesses, culls any pass
-		// that isn't reachable from a pass writing an imported resource (see
-		// the culling comment on Pass::Culled below), topo-sorts the survivors
-		// from their resource dependencies (a pass depends on every earlier
-		// pass that wrote a resource it reads or writes), and resolves each
-		// access's exact Before/After synchronization scope by walking
-		// resources in that order. Ties are broken by registration order, so
-		// passes with no cross-dependency (e.g. the shadow cascades, which
-		// each write a different target) keep the order they were added.
-		// Finally marks consecutive graphics passes with an identical
-		// attachment set as mergeable (Pass::MergesWithPrevious) so Execute()
-		// opens one Dynamic Rendering scope for the whole run instead of one
-		// per pass.
+		// Resolve dependencies, cull unreachable passes and topologically sort with registration-order ties.
+		// Compute barriers and mark consecutive compatible graphics passes for scope merging.
 		void Compile();
 
-		// Records every surviving pass's barriers, then its execute callback
-		// wrapped in a GPU timestamp query pair, into commandBuffer's current
-		// recording, in compiled order -- still one BeginRenderThread/
-		// EndRenderThread/SubmitRenderThread per frame at the call site,
-		// exactly like before the graph existed. Consecutive passes marked
-		// MergesWithPrevious record all their barriers up front and share one
-		// BeginRenderingAttachments/EndRenderingAttachments pair -- a barrier
-		// cannot legally target an image that's currently bound as an active
-		// Dynamic Rendering attachment, so every merged pass's barriers must
-		// land before the shared scope opens. Resources flagged shader-readable
-		// that no pass reads back (e.g. the final composite output the editor
-		// samples outside this graph) get one closing transition to a
-		// shader-read layout after the last pass, mirroring what
-		// GraphicsCommandList::EndRendering used to do unconditionally.
+		// Record barriers and callbacks in compiled order, with optional GPU timestamps.
+		// Merged scopes record barriers first; shader-readable exports receive final layout transitions.
 		void Execute(CommandBuffer& commandBuffer, uint32_t frameIndex, RendererFrameStatistics* statistics);
 
 		// Clears the pass/resource lists so the graph can be rebuilt next frame.
@@ -295,13 +253,7 @@ namespace cerberus
 			RGRayTracingExecuteFn RayTracingExecute;
 			std::vector<uint32_t> DependsOnPasses;
 
-			// Set by Compile(). True when nothing reachable from a pass that
-			// writes an imported resource depends on this one -- excluded from
-			// m_ExecutionOrder entirely, so it gets no barriers and never runs.
-			// Every access today writes an imported resource (increment 1 has
-			// no transient/graph-created resources yet), so this is currently
-			// always false; it becomes load-bearing once a transient resource
-			// exists that a pass can produce without anything depending on it.
+			// Unreachable passes are excluded from execution; currently all passes are roots.
 			bool Culled = false;
 			// Set by Compile(). True when this pass shares its full attachment
 			// set (same color + depth resources) with the immediately
@@ -317,6 +269,12 @@ namespace cerberus
 			uint32_t InstancesSubmitted = 0;
 			uint32_t TrianglesSubmitted = 0;
 		};
+
+		void BuildPassDependencies(uint32_t passCount);
+		uint32_t CullUnreachablePasses(uint32_t passCount);
+		void BuildExecutionOrder(uint32_t passCount, uint32_t retainedPassCount);
+		void MarkMergedRenderingScopes();
+		void ResolveResourceAccesses();
 
 		void RecordAccess(uint32_t passIndex, RGResourceAccess access);
 

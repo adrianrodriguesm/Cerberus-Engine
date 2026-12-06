@@ -21,9 +21,9 @@ namespace cerberus
 		s_DeferredResourceDeletionQueueData->FramesInFlight = framesInFlight;
 		s_DeferredResourceDeletionQueueData->Queues.resize(framesInFlight);
 
-		for (uint32_t i = 0; i < framesInFlight; i++)
+		for (uint32_t frameIndex = 0; frameIndex < framesInFlight; ++frameIndex)
 		{
-			s_DeferredResourceDeletionQueueData->Queues[i] = new RenderQueue();
+			s_DeferredResourceDeletionQueueData->Queues[frameIndex] = new RenderQueue();
 		}
 	}
 
@@ -34,9 +34,7 @@ namespace cerberus
 			return;
 		}
 
-		// Renderer::Shutdown() is responsible for calling FlushAll() while Vulkan,
-		// ResourceManager and ResourceAllocator are still alive. Do not Execute()
-		// queued deletions here; at this stage the backing systems may already be gone.
+		// Flush deferred deletions before Vulkan and allocator shutdown, not here.
 		s_DeferredResourceDeletionQueueData->ShuttingDown = true;
 
 		for (RenderQueue*& queue : s_DeferredResourceDeletionQueueData->Queues)

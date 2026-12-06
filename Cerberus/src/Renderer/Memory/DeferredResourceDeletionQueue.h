@@ -20,16 +20,16 @@ namespace cerberus
 			CORE_ASSERT(IsInitialized(), "DeferredResourceDeletionQueue is not initialized");
 			CORE_ASSERT(!IsShuttingDown(), "Cannot submit deferred deletions while DeferredResourceDeletionQueue is shutting down");
 
-			auto resourceFreeCommand = [](void* ptr)
+			auto executeDeletion = [](void* commandMemory)
 			{
-				auto pFunction = reinterpret_cast<CommandT*>(ptr);
-				(*pFunction)();
-				pFunction->~CommandT();
+				auto* deletionCommand = reinterpret_cast<CommandT*>(commandMemory);
+				(*deletionCommand)();
+				deletionCommand->~CommandT();
 			};
 
 			RenderQueue& queue = GetQueue(frameIndex);
-			void* functionMemoryAllocation = queue.Allocate(resourceFreeCommand, sizeof(CommandT));
-			new (functionMemoryAllocation) CommandT(std::forward<FuncT>(func));
+			void* commandMemory = queue.Allocate(executeDeletion, sizeof(CommandT));
+			new (commandMemory) CommandT(std::forward<FuncT>(func));
 		}
 
 		template<typename FuncT>

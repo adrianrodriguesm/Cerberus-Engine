@@ -24,20 +24,12 @@ namespace cerberus
 			case GPUBufferUsage::UniformBufferUsage:
 				return VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
 			case GPUBufferUsage::StorageBufferUsage:
-				// Device address too: the T6 CullView buffer (Renderer/Culling/
-				// InstanceCulling) is a StorageBufferUsage buffer read via BDA
-				// from the instance-cull compute shader, same as
-				// InstanceBufferUsage below. TRANSFER_DST too: GeometryPool's
-				// meshlet bounds/range buffers (T7) are StorageBufferUsage and
-				// are populated via a one-time staging-buffer CopyBuffer, same
-				// as the Vertex/IndexBuffer upload path.
+				// Support shader device-address reads and uploads from staging buffers.
 				return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 			case GPUBufferUsage::InstanceBufferUsage:
 				return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 			case GPUBufferUsage::IndirectBufferUsage:
-				// TRANSFER_SRC too: the T6 Count buffer (also IndirectBufferUsage,
-				// since vkCmdDrawIndexedIndirectCount's countBuffer requires
-				// INDIRECT_BUFFER_BIT) is the source of a readback copy.
+				// Indirect count buffers also serve as transfer sources for CPU readback.
 				return VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
 					VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 			case GPUBufferUsage::ReadbackBufferUsage:
@@ -45,7 +37,7 @@ namespace cerberus
 			case GPUBufferUsage::ShaderBindingTableUsage:
 				return VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_SHADER_BINDING_TABLE_BIT_KHR;
 			default:
-				CORE_ASSERT(false, "Unknow buffer usage type");
+				CORE_ASSERT(false, "Unknown buffer usage type");
 				break;
 			}
 			return 0;

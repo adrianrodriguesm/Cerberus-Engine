@@ -10,17 +10,8 @@ namespace cerberus
 {
 	namespace
 	{
-		// Shared vertex-stage push-constant shape for every DrawStream consumer
-		// (PreDepth, Shadow, Forward -- each declares this same block, pipeline
-		// push-constant ranges are derived from it by shader reflection).
-		// WorldTransform/MaterialIndex moved into GPUInstanceData (read via
-		// InstanceBufferAddress[gl_InstanceIndex] in the shader) in T4; both
-		// members here are 8-byte buffer_reference handles, so this already
-		// lands on a 16-byte boundary with no padding -- Shadow.vert's
-		// trailing LightViewProjection push (ShadowPass.cpp) needs no gap.
-		// VisibleMeshletBufferAddress/UseMeshletGranularity (zero outside
-		// Granularity: Meshlet mode) grow this from 16 to 32 bytes, so
-		// Shadow.vert's LightViewProjectionOffset moves from 16 to 32.
+		// Shared 32-byte vertex push constants matching PreDepth, Shadow and Forward shaders.
+		// Shadow's light view-projection matrix begins at byte offset 32.
 		struct DrawStreamPushConstants
 		{
 			uint64_t VertexBufferAddress = 0;
@@ -557,13 +548,7 @@ namespace cerberus
 			CORE_ASSERT(draw.IndexBuffer.IsValid(), "Draw stream has no index-buffer state");
 			CORE_ASSERT(draw.IndexCount > 0, "Draw stream has no index-count state");
 
-			// Every DrawStream-consuming vertex shader declares this same
-			// push_constant block shape (see the ExecuteDrawStream declaration), so
-			// this push is valid against whichever pipeline is currently bound.
-			// Both addresses are constant across the whole draw area (one
-			// GeometryPool / one GPUInstanceData buffer per RenderScene), so
-			// this re-pushes the same 16 bytes every draw rather than only
-			// once per area -- cheap, and keeps this loop simple.
+			// Push the shared buffer addresses for this indexed draw.
 			DrawStreamPushConstants pushConstants;
 			pushConstants.VertexBufferAddress = drawArea.VertexBufferAddress;
 			pushConstants.InstanceBufferAddress = drawArea.InstanceBufferAddress;
@@ -571,9 +556,7 @@ namespace cerberus
 				m_BoundPipelineLayout,
 				VK_SHADER_STAGE_VERTEX_BIT,
 				AsBytes(pushConstants));
-			// firstInstance = this draw's index into GPUInstanceData -- the VS
-			// reads Instances[gl_InstanceIndex] instead of taking
-			// WorldTransform/MaterialIndex as push constants.
+			// firstInstance selects GPUInstanceData through gl_InstanceIndex.
 			DrawIndexed(draw.IndexCount, 1, draw.IndexOffset, static_cast<int32_t>(draw.VertexOffset), draw.FirstInstance);
 		}
 	}
@@ -602,10 +585,7 @@ namespace cerberus
 		CORE_ASSERT(drawArea.IndexBuffer.IsValid(), "ExecuteDrawIndirect requires drawArea.IndexBuffer");
 		BindIndexBuffer(drawArea.IndexBuffer);
 
-		// Same push-constant shape as ExecuteDrawStream -- see its comment.
-		// Each IndirectDrawCommand already carries its own firstInstance
-		// (RenderScene::BuildIndirectArgs), so there is nothing per-draw left
-		// to push here.
+		// Indirect commands already contain firstInstance; push shared addresses once.
 		DrawStreamPushConstants pushConstants;
 		pushConstants.VertexBufferAddress = drawArea.VertexBufferAddress;
 		pushConstants.InstanceBufferAddress = drawArea.InstanceBufferAddress;

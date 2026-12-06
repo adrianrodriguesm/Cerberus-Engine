@@ -22,14 +22,11 @@ namespace cerberus
 	{
 		std::span<const uint32_t> DrawStream;
 		uint32_t DrawCount = 0;
-		// GeometryPool vertex buffer address, for vertex pulling -- see
-		// docs/tasks/done/T3-geometry-pool.md.
+		// Vertex pulling uses the shared geometry buffer.
 		uint64_t VertexBufferAddress = 0;
-		// GPUInstanceData buffer address, read via Instances[gl_InstanceIndex]
-		// -- see docs/tasks/done/T4-instances-indirect.md.
+		// Instance data addressed by the vertex shader.
 		uint64_t InstanceBufferAddress = 0;
-		// Zero outside Granularity: Meshlet mode -- see DrawArea's identical
-		// field (DrawStreamBuilder.h).
+		// Zero for whole-instance draws.
 		uint64_t VisibleMeshletBufferAddress = 0;
 		Handle<GPUBuffer> IndexBuffer;
 
@@ -39,8 +36,7 @@ namespace cerberus
 		uint64_t IndirectByteOffset = 0;
 		uint32_t StreamOffset = 0;
 
-		// T6 GPU-culling Compact mode -- see PreDepthPassParameters' identical
-		// fields and GraphicsCommandList::ExecuteDrawIndirectCount.
+		// IndirectDrawCount is the maximum; the actual count is read from the GPU buffer.
 		bool UseIndirectCount = false;
 		Handle<GPUBuffer> IndirectCount;
 		uint64_t IndirectCountByteOffset = 0;

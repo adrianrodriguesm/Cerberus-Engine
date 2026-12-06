@@ -14,10 +14,7 @@ namespace cerberus
 		Zero_SrcColor
 	};
 
-	// One VkPipelineColorBlendAttachmentState's worth of description. Dynamic
-	// Rendering pipelines describe the formats/blend state of the attachments
-	// they will be used with directly; they are no longer compiled against a
-	// RenderPass object.
+	// Describes the format and blend state of a dynamic rendering color attachment.
 	struct PipelineColorAttachment
 	{
 		ImageFormat Format = ImageFormat::RGBA;

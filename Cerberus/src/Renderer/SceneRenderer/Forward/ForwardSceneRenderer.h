@@ -146,10 +146,7 @@ namespace cerberus
 		// then re-added) every Render() call rather than reconstructed.
 		RenderGraph m_RenderGraph;
 
-		// Direct (DrawStream replay, one vkCmdDrawIndexed per instance) vs
-		// Indirect (one vkCmdDrawIndexedIndirect per nonempty pipeline range, args filled by the
-		// CPU) -- toggle exposed in OnImGuiRender(). Both must produce the
-		// same image; see docs/tasks/done/T4-instances-indirect.md.
+		// Direct replays indexed draws; indirect submits CPU-generated commands per pipeline range.
 		bool m_UseIndirectSubmission = false;
 		bool m_SubmissionLockedForBenchmark = false;
 		// Debug-only: ForwardPBR.glsl replaces the shaded color with a flat

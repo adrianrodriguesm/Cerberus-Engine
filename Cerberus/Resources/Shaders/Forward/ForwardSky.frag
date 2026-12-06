@@ -36,7 +36,6 @@ void main()
         direction,
         max(Lighting.SkyLightParameters.y, 0.0)).rgb;
     radiance *= max(Lighting.SkyLightParameters.x, 0.0);
-    // SceneColor stays linear HDR; tonemap/exposure/gamma happen once in the
-    // Composite pass instead of being duplicated in every shading shader.
+    // Composite handles exposure, tone mapping and gamma.
     o_Color = vec4(radiance, 1.0);
 }

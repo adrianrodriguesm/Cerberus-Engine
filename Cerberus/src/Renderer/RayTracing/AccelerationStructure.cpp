@@ -30,9 +30,7 @@ namespace cerberus
 
 		inline VkTransformMatrixKHR TransformFromGLMToKHRMatrix(const glm::mat4& matrix)
 		{
-			// VkTransformMatrixKHR uses a row-major memory layout, while glm::mat4
-			// uses a column-major memory layout. We transpose the matrix so we can
-			// memcpy the matrix's data directly.
+			// Transpose GLM's column-major matrix to match VkTransformMatrixKHR's row-major layout.
 			glm::mat4 temp = glm::transpose(matrix);
 			VkTransformMatrixKHR out_matrix;
 			memcpy(&out_matrix, &temp, sizeof(VkTransformMatrixKHR));
@@ -94,8 +92,7 @@ namespace cerberus
 	}
 	void AccelerationStructureBuilder::EndTLASBuild(Handle<AccelerationStructure>& outTLAS)
 	{
-		// For now, always rebuild the TLAS from scratch.
-		// Updating is only safe once we track whether the instance count/capacity changed.
+		// Rebuild the TLAS until instance-count and capacity changes are tracked for updates.
 		if (outTLAS.IsValid())
 		{
 			ResourceManager::DestroyAccelerationStructure(outTLAS);
@@ -163,11 +160,7 @@ namespace cerberus
 			return;
 		}
 		MeshSourceProxy* meshProxy = ResourceManager::GetMeshSourceProxy(mesh);
-		// Convert Mesh geometry to VkGeometryKHR
-		// BLAS builder requires raw device addresses. Geometry lives in this
-		// mesh's RenderScene GeometryPool now, addressed by the pool's single
-		// base address plus this mesh's own allocation offset -- see
-		// docs/tasks/done/T3-geometry-pool.md.
+		// Resolve mesh geometry addresses from the geometry pool base and allocation offsets.
 		CORE_ASSERT(meshProxy->Pool, "MeshSourceProxy has no owning GeometryPool");
 		const GeometryAllocation& allocation = meshProxy->Allocation;
 
@@ -180,9 +173,7 @@ namespace cerberus
 		triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;  // vec3 vertex position data.
 		triangles.vertexData.deviceAddress = vertexAddress;
 		triangles.vertexStride = vertexBufferStride;
-		// Highest index (from vertexData.deviceAddress) this mesh's BLAS build
-		// may reference -- bounded by this mesh's own allocation within the
-		// pool, not the pool's total capacity.
+		// Limit maxVertex to the mesh allocation, not the entire geometry pool.
 		triangles.maxVertex = allocation.VertexCount > 0 ? allocation.VertexOffset + allocation.VertexCount - 1 : 0;
 		// Describe index data (32-bit unsigned int)
 		triangles.indexType = VK_INDEX_TYPE_UINT32;
@@ -194,8 +185,7 @@ namespace cerberus
 		{
 			SubmeshSourceProxy submesh = meshProxy->Submeshes[submeshIndex];
 			BLAStructureInputData blas;
-			// Identify the above data as containing opaque triangles.
-			// NOTE: Our blas is made from only one geometry, but could be made of many geometries
+			// Mark the BLAS geometry as opaque.
 			blas.ASGeometry = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR };
 			blas.ASGeometry.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
 			blas.ASGeometry.flags = VK_GEOMETRY_OPAQUE_BIT_KHR;
@@ -231,8 +221,7 @@ namespace cerberus
 			{
 				buildAs[blasIndex].MeshSourceProxy = meshSourcePrxy;
 				buildAs[blasIndex].SubmeshIndex = SubmeshIndex;
-				// Filling partially the VkAccelerationStructureBuildGeometryInfoKHR for querying the build sizes.
-				// Other information will be filled in the createBlas (see #2)
+				// Populate the build parameters needed to query allocation sizes.
 				buildAs[blasIndex].BuildInfo.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
 				buildAs[blasIndex].BuildInfo.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
 				buildAs[blasIndex].BuildInfo.flags = m_Flags;
@@ -302,8 +291,7 @@ namespace cerberus
 				cmdBuf.SubmitAndWait();
 				if (queryPool)
 				{
-					// After creation, the real space can be smaller, and it is possible to copy the acceleration structure 
-					// to one that is using exactly what is needed. This could save over 50% of the device memory usage
+					// Query the compacted size before allocating the replacement BLAS.
 					TransientCommandBuffer cmdBuf = Renderer::GetTransientCommandExecutor().BeginGraphics();
 					RayTracingCommandList rayTracing(cmdBuf.GetRecordingView());
 					CompactBlas(rayTracing, indices, buildAs, queryPool);
@@ -340,8 +328,7 @@ namespace cerberus
 	VmaAllocation AccelerationStructureBuilder::CreateInstanceBuffer(std::span<const VkAccelerationStructureInstanceKHR> asInstances, ResourceAllocator& allocator, VkBuffer& outIntanceBuffer)
 	{
 		uint32_t bufferSize = static_cast<uint32_t>(asInstances.size_bytes());
-		// CREATE STAGING BUFFER
-		// Information to create a buffer (doesn't include assigning memory)
+		// Create the staging buffer for TLAS instance data.
 		VkBufferCreateInfo stagingBufferCreateInfo = {};
 		stagingBufferCreateInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 		stagingBufferCreateInfo.size = bufferSize;									// Size of buffer (size of 1 vertex * number of vertices)
@@ -353,16 +340,14 @@ namespace cerberus
 		// Allocation is the piece of memory associate with the buffer
 		VmaAllocation stagingBufferAllocation = allocator.AllocateBuffer(stagingBufferCreateInfo, VMA_MEMORY_USAGE_CPU_TO_GPU, stagingBuffer);
 
-		// Copy data to staging buffer
-		// 1. Create pointer to a point in normal memory and  "Map" the staging buffer memory to that point
+		// Map the staging allocation and copy instance data.
 		uint8_t* destData = allocator.MapMemory<uint8_t>(stagingBufferAllocation);
 		// 2. Copy memory from vertices vector to the point
 		memcpy(destData, asInstances.data(), bufferSize);
 		// 3. Unmap the vertex buffer memory
 		allocator.UnmapMemory(stagingBufferAllocation);
 
-		// CREATE INSTANCE BUFFER
-		// Create a buffer holding the actual instance data (matrices++) for use by the AS builder
+		// Allocate the GPU instance buffer consumed by the TLAS builder.
 		VkBufferCreateInfo bufferInfo = {};
 		bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 		bufferInfo.usage = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT
@@ -370,8 +355,7 @@ namespace cerberus
 		bufferInfo.size = bufferSize;
 		// Create Intance Buffer
 		VmaAllocation instanceAllocation = allocator.AllocateBuffer(bufferInfo, VMA_MEMORY_USAGE_GPU_ONLY, outIntanceBuffer);
-		// Get a copy command buffer to tranfer the data 
-		// from the staging buffer to the vertex buffer
+		// Copy instance data from staging to the GPU instance buffer.
 		TransientCommandBuffer copyCmd = Renderer::GetTransientCommandExecutor().BeginGraphics();
 		TransferCommandList transfer(copyCmd.GetRecordingView());
 		transfer.CopyBuffer(stagingBuffer, outIntanceBuffer, bufferSize);
@@ -444,8 +428,7 @@ namespace cerberus
 			meshProxy->Submeshes[buildAs[idx].SubmeshIndex].BLAS = buildAs[idx].AStructure;
 
 			AccelerationStructure* blas = ResourceManager::GetAccelerationStructure(buildAs[idx].AStructure);
-			// BuildInfo #2 part
-			// -- Setting where the build lands
+			// Set the destination acceleration structure.
 			buildAs[idx].BuildInfo.dstAccelerationStructure = blas->GetVulkanAStructure();
 			// -- All build are using the same scratch buffer
 			buildAs[idx].BuildInfo.scratchData.deviceAddress = scratchAddress; 
@@ -453,8 +436,7 @@ namespace cerberus
 			// Building the bottom-level-acceleration-structure
 			commandList.BuildAccelerationStructure(buildAs[idx].BuildInfo, *buildAs[idx].RangeInfo);
 
-			// Since the scratch buffer is reused across builds, we need a barrier to ensure one build
-			// is finished before starting the next one.
+			// Serialize builds that reuse the same scratch buffer.
 			VkMemoryBarrier barrier{ VK_STRUCTURE_TYPE_MEMORY_BARRIER };
 			barrier.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
 			barrier.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;

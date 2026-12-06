@@ -14,12 +14,8 @@ namespace cerberus
 	class Image;
 	class ImageView;
 
-	// Hierarchical Z-Buffer: single-channel float image with a full mip
-	// chain, built from SceneDepth via max reduction (no reverse-Z, farther
-	// wins). Mip 0 is the previous power of two of SceneDepth's size; every
-	// later mip is an exact 2x reduction of the previous one, using a
-	// VK_SAMPLER_REDUCTION_MODE_MAX sampler when supported, else 4 texel
-	// fetches.
+	// Hierarchical depth pyramid using max reduction for standard Z.
+	// Mip 0 uses the largest power of two per SceneDepth axis; later mips reduce 2x.
 	class HZBBuilder
 	{
 	public:
@@ -45,10 +41,7 @@ namespace cerberus
 		// Raw (no sampler) single-mip view, written by RecordBuild.
 		Handle<ImageView> GetMipStorageView(uint32_t mip) const { return m_MipStorageViews[mip]; }
 
-		// Sampled view over the whole mip chain (MinLOD/MaxLOD span every
-		// mip), for callers that pick their own mip via textureLod -- unlike
-		// GetMipStorageView/the per-mip sampled views RecordBuild uses
-		// internally, which are each pinned to one mip.
+		// Full-chain sampled view allows explicit mip selection with textureLod.
 		Handle<ImageView> GetFullChainSampledView() const { return m_FullChainSampledView; }
 
 		bool UsesMinmaxSampler() const { return m_UseMinmaxSampler; }
@@ -57,8 +50,7 @@ namespace cerberus
 		void Destroy();
 
 		Handle<Image> m_Image;
-		// Index = mip. Sampled views feed the next mip's dispatch, so the
-		// last mip's sampled view is created but never bound.
+		// Each sampled mip feeds the next dispatch; the last sampled view is unused.
 		std::vector<Handle<ImageView>> m_MipStorageViews;
 		std::vector<Handle<ImageView>> m_MipSampledViews;
 		Handle<ImageView> m_FullChainSampledView;

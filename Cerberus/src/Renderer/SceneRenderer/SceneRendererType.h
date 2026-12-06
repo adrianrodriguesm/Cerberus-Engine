@@ -9,9 +9,7 @@ namespace cerberus
 	{
 		Forward = 0,
 		PathTracer,
-		// GPU-driven renderer; see docs/tasks/done/T6-gpu-instance-culling.md.
-		// Forward stays frozen as the CPU-args baseline -- all GPU-driven work
-		// (instance culling and onward) goes into Hybrid instead.
+		// Hybrid owns GPU-driven submission; Forward remains the CPU-driven baseline.
 		Hybrid
 	};
 

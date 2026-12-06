@@ -100,16 +100,10 @@ namespace cerberus
 		}
 
 		DrawStreamBuilder builder;
-		// One global pool index buffer for every draw now, instead of one
-		// per mesh source -- set once, outside the per-instance loop.
-		// PreDepth/Shadow/Forward pull vertices through BDA (see
-		// docs/tasks/done/T3-geometry-pool.md), so there is no vertex buffer to
-		// bind -- only the fixed-function index buffer stays bound.
+		// Bind the shared geometry-pool index buffer; vertex shaders pull vertices through BDA.
 		builder.SetIndexBuffer(m_GeometryPool.GetIndexBuffer());
 
-		// Instance index assigned in the same order BuildInstanceBuffer()
-		// uploads GPUInstanceData -- the two must agree, since this is what
-		// firstInstance/gl_InstanceIndex looks up into that buffer.
+		// Keep firstInstance in the same order as the uploaded GPUInstanceData.
 		uint32_t instanceIndex = 0;
 		for (auto& range : m_DrawRanges)
 		{
@@ -125,12 +119,8 @@ namespace cerberus
 
 				const SubmeshSourceProxy& submesh = meshSource->Submeshes[meshInstance->SubmeshIndex];
 
-				// Vertex pulling reads through gl_VertexIndex, which vkCmdDrawIndexed
-				// already offsets by this same value -- see ExecuteDrawStream.
-				// T13 Step 2: skip the actual stream encoding (nothing but the
-				// range stats below) when the caller already knows this frame's
-				// active submission mode will never call ExecuteDrawStream --
-				// see this method's header comment.
+				// Vertex pulling uses gl_VertexIndex, including the indexed draw's vertexOffset.
+				// Skip stream encoding when the submission path only consumes draw ranges.
 				if (buildStream)
 				{
 					builder.SetVertexBufferOffset(meshSource->GlobalVertexOffset(submesh));
@@ -202,9 +192,7 @@ namespace cerberus
 
 			GPUInstanceData& instance = instances.emplace_back();
 			instance.WorldTransform = meshInstance->WorldTransform;
-			// Non-uniform scale needs the inverse-transpose; computed here once
-			// per instance per frame instead of per vertex (ForwardPBR.vert used
-			// to call inverse() every invocation -- removed in T4).
+			// Compute the inverse-transpose normal transform once per instance for non-uniform scale.
 			instance.NormalTransform = glm::mat4(glm::transpose(glm::inverse(glm::mat3(meshInstance->WorldTransform))));
 
 			const glm::vec3 localCenter(submesh.LocalBoundingSphere);
@@ -226,11 +214,7 @@ namespace cerberus
 			instance.MeshletOffset = meshSource->GlobalFirstMeshlet(submesh);
 			instance.MeshletCount = submesh.MeshletCount;
 			instance.BucketIndex = m_OrderedBucketIndices[orderedIndex];
-			// Meshlet cone culling transforms a meshlet's cone axis by
-			// NormalTransform and keeps the same cone cutoff, which is only
-			// angle-preserving under uniform scale -- disable it per instance
-			// once the axes disagree by more than a small tolerance, rather
-			// than silently over-culling.
+			// Disable cone culling when non-uniform scale makes the transformed cone non-conservative.
 			const float minAxisLengthSq = glm::min(glm::min(axisLengthSq0, axisLengthSq1), axisLengthSq2);
 			constexpr float nonUniformToleranceSq = 1.02f * 1.02f;
 			instance.DisableConeCulling = maxAxisLengthSq > minAxisLengthSq * nonUniformToleranceSq ? 1u : 0u;
@@ -634,13 +618,8 @@ namespace cerberus
 			MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
 			CORE_ASSERT(meshInstance, "Invalid MeshInstanceProxy");
 
-			// When filtered to a single submesh, the caller's entity transform
-			// already bakes in that submesh's own node transform (its editor
-			// TransformComponent is set from it at creation time) -- applying it
-			// again here would double it up and desync the gizmo from the
-			// rendered position. The whole-mesh (unfiltered) case still needs it:
-			// every submesh instance shares one entity transform and relies on
-			// its own node transform to reproduce the imported model's structure.
+			// Filtered submesh entities already include the node transform.
+			// Whole-mesh instances still need each submesh's node transform.
 			meshInstance->WorldTransform = (submeshFilter >= 0)
 				? transform
 				: transform * submeshesProxy[submeshIndex].Transform;
@@ -887,9 +866,7 @@ namespace cerberus
 		}
 		else if (asInfo.TLASNeedsSafeUpdate && asInfo.TLAS.IsValid())
 		{
-			// TODO RT:
-			// Debug-safe only. This stalls the GPU.
-			// Replace with frame-fence based TLAS double/triple buffering later.
+			// Wait for the GPU before replacing the TLAS; frame-local TLAS buffering would avoid this stall.
 			vkDeviceWaitIdle(RendererContext::GetCurrentVulkanDevice());
 			DeferredResourceDeletionQueue::FlushAll();
 		}
@@ -971,15 +948,11 @@ namespace cerberus
 			return;
 		}
 
-		// TODO: Debug-safe version. This guarantees that no command buffer still references
-		// the old TLAS/BLAS before we destroy them. Replace this later with a proper
-		// frame-fence deferred deletion queue.
+		// Wait for GPU references to the old acceleration structures before destroying them.
 		vkDeviceWaitIdle(RendererContext::GetCurrentVulkanDevice());
 		DeferredResourceDeletionQueue::FlushAll();
 
-		// If BLAS were invalidated by unregistering a mesh source, the current TLAS may
-		// still contain instance records pointing at those BLAS. Destroy the TLAS first,
-		// then rebuild it from the remaining live instances in PrepareRayTracing().
+		// Destroy the TLAS before removing BLAS that its instances may reference.
 		if (asInfo.TLAS.IsValid())
 		{
 			ResourceManager::DestroyAccelerationStructure(asInfo.TLAS);
@@ -1135,12 +1108,7 @@ namespace cerberus
 
 		DestroyAllMeshProxies();
 
-		// DestroyAllMeshProxies() just queued each MeshSourceProxy's
-		// GeometryPool::Free() (deferred -- see its comment). m_GeometryPool
-		// is a member and is about to be destroyed right after this
-		// function returns (reverse declaration order, once ~RenderScene()'s
-		// body finishes), so those callbacks must run now, not on some later
-		// frame that would find a dangling GeometryPool*.
+		// Flush deferred mesh allocation frees before the owning geometry pool is destroyed.
 		DeferredResourceDeletionQueue::FlushAll();
 
 		asInfo.BLASToBuild.clear();

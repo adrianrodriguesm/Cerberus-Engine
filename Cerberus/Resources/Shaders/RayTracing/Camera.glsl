@@ -10,8 +10,7 @@ layout(set = 0, binding = 2) uniform CameraData
     mat4 InverseProjection;
     mat4 InverseViewReverseProjection;
 
-    // Previous frame's ViewProjection, for denoiser temporal reprojection.
-    // Equals the current ViewProjection on the first rendered frame.
+    // Previous view projection equals the current one on the first frame.
     mat4 PreviousViewProjection;
 
     vec4 Position;
@@ -19,9 +18,7 @@ layout(set = 0, binding = 2) uniform CameraData
     vec4 Right;
     vec4 Up;
 
-    // x = tanHalfFovY
-    // y = aspect
-    // z/w = unused
+    // x = tanHalfFovY, y = aspect; z/w unused.
     vec4 Params;
 } Camera;
 

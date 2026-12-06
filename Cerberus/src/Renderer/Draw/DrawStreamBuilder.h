@@ -8,11 +8,7 @@
 #include <type_traits>
 namespace cerberus
 {
-	// Mirrors VkDrawIndexedIndirectCommand's layout exactly (same field order
-	// and widths), so an array of these can be uploaded straight into an
-	// IndirectBufferUsage buffer and read by vkCmdDrawIndexedIndirect(Count)
-	// with no raw Vulkan type above the RHI. See
-	// docs/tasks/done/T4-instances-indirect.md.
+	// Matches VkDrawIndexedIndirectCommand's binary layout without exposing Vulkan types above RHI.
 	struct IndirectDrawCommand
 	{
 		uint32_t IndexCount = 0;
@@ -38,25 +34,15 @@ namespace cerberus
 		uint32_t DrawOffset = 0;
 		uint32_t DrawCount = 0;
 
-		// The scene's GeometryPool index buffer -- constant across every draw
-		// in the area, same reasoning as VertexBufferAddress below. Bound by
-		// both ExecuteDrawStream (already was, via the stream's own
-		// INDEX_BUFFER flag) and ExecuteDrawIndirect (which has no stream to
-		// read it from).
+		// Shared geometry-pool index buffer bound for direct and indirect draws.
 		Handle<GPUBuffer> IndexBuffer;
 
-		// The scene's GeometryPool vertex buffer address, for vertex pulling --
-		// constant across every draw in the area (one pool per RenderScene), so
-		// it lives here rather than in the per-draw stream. See
-		// docs/tasks/done/T3-geometry-pool.md and ExecuteDrawStream.
+		// Shared geometry-pool vertex address for vertex pulling.
 		uint64_t VertexBufferAddress = 0;
 		// The scene's current-frame GPUInstanceData buffer address -- same
 		// reasoning as above. See docs/tasks/done/T4-instances-indirect.md.
 		uint64_t InstanceBufferAddress = 0;
-		// Zero outside Granularity: Meshlet mode. When set, the raster vertex
-		// shaders resolve gl_InstanceIndex through this list to get the real
-		// instance index, instead of reading Instances directly. Only
-		// ExecuteDrawIndirect/ExecuteDrawIndirectCount ever set this.
+		// When nonzero, resolve gl_InstanceIndex through the visible-meshlet list to find the instance.
 		uint64_t VisibleMeshletBufferAddress = 0;
 	};
 
@@ -64,23 +50,14 @@ namespace cerberus
 	{
 		SHADER = BIT(1),
 
-		// No VERTEX_BUFFER bind -- PreDepth/Shadow/Forward pull vertices
-		// through BDA now (see docs/tasks/done/T3-geometry-pool.md); VERTEX_OFFSET
-		// still matters, since vkCmdDrawIndexed's vertexOffset feeds
-		// gl_VertexIndex regardless of whether a vertex buffer is bound.
+		// Vertex pulling uses BDA; vertexOffset still contributes to gl_VertexIndex.
 		VERTEX_OFFSET = BIT(3),
 
 		INDEX_BUFFER = BIT(4),
 		INDEX_OFFSET = BIT(5),
 		INDEX_COUNT = BIT(6),
 
-		// Index into the scene's GPUInstanceData buffer this draw's instance
-		// reads (gl_InstanceIndex, via vkCmdDrawIndexed's firstInstance --
-		// see docs/tasks/done/T4-instances-indirect.md). Replaces the old
-		// per-draw WorldTransform/MaterialIndex push constants: the shader
-		// now reads both from Instances[gl_InstanceIndex] instead. Differs
-		// on essentially every draw, so SetFirstInstance() always marks the
-		// stream dirty rather than diffing.
+		// firstInstance selects GPUInstanceData; SetFirstInstance always marks the stream state dirty.
 		FIRST_INSTANCE = BIT(7),
 	};
 
@@ -93,9 +70,7 @@ namespace cerberus
 		uint32_t FirstInstance = 0;
 	};
 
-	// Reads the uint32_t-word stream produced by DrawStreamBuilder. Values are
-	// copied byte-for-byte so 64-bit generational handles keep both their index
-	// and generation without relying on pointer casts or strict-aliasing UB.
+	// Decode uint32_t words by copying bytes to preserve generational handles without aliasing.
 	class DrawStreamReader final
 	{
 	public:

@@ -21,16 +21,10 @@ namespace cerberus
 		uint32_t FirstInstance = 0;
 		uint32_t Count = 0;
 		uint32_t StreamOffset = 0; // uint32 words, independently decodable
-		// Sum of this range's instances' submesh.IndexCount / 3, computed once
-		// in BuildDrawStream() -- lets a benchmark report what was actually
-		// submitted per pass instead of the whole scene's static triangle
-		// count, which matters once culling (weeks 2-3) makes the two differ.
+		// Total triangles in this draw range, counted once per submesh instance.
 		uint32_t TriangleCount = 0;
 		uint64_t MeshletDrawCapacity = 0;
-		// Worst-case number of InstanceCull's meshlet work-item chunks this
-		// bucket can produce: ceil(max(1, submesh.MeshletCount) / 64) summed
-		// per instance. Sized separately from MeshletDrawCapacity (one entry
-		// per meshlet) since a chunk covers up to 64 meshlets.
+		// Maximum work-item chunks across instances: sum of ceil(max(1, MeshletCount) / 64).
 		uint64_t MeshletChunkCapacity = 0;
 	};
 	constexpr uint32_t RasterBucketCount = 4;
@@ -60,12 +54,7 @@ namespace cerberus
 
 	static_assert(sizeof(RayTracingInstanceData) == 32, "RayTracingInstanceData must match the std430 shader layout");
 
-	// GPU-facing data indexed by gl_InstanceIndex in the raster vertex shaders
-	// (PreDepth, Shadow, Forward), one entry per raster mesh instance -- see
-	// docs/tasks/done/T4-instances-indirect.md. NormalTransform is the
-	// inverse-transpose of WorldTransform, computed here instead of per-vertex
-	// in the shader. WorldBoundingSphere (xyz center, w radius) is for GPU
-	// culling (T5); unused by anything in T4.
+	// Per-instance GPU data indexed by gl_InstanceIndex; includes transforms and world-space bounds.
 	struct GPUInstanceData
 	{
 		glm::mat4 WorldTransform = math::MatFactory::CreateIdentityMat4();
@@ -145,68 +134,29 @@ namespace cerberus
 		{
 			return m_MeshRegister.RasterMeshInstances;
 		}
-		// Total triangles across every registered submesh instance -- scene
-		// geometric complexity, not a per-frame rasterization count. A raster
-		// pass may draw the same instance several times a frame (PreDepth,
-		// each shadow cascade, Forward), which would inflate a draw-time sum
-		// well past what the scene actually contains; this instead reflects
-		// each instance's own submesh IndexCount exactly once, the same way
-		// for both scene renderers regardless of how many passes they run.
+		// Total scene triangles counted once per registered submesh instance, independent of render passes.
 		uint32_t GetTotalTriangleCount() const;
 		const MaterialProxy* GetMaterialProxy(uint32_t materialProxyIndex) const;
 		const GlobalTextureRegistry& GetTextureRegistry() const { return m_TextureRegistry; }
 
-		// Classifies/scatters every registered raster mesh instance into
-		// GetDrawRanges()'s contiguous per-bucket ranges (needed by every
-		// submission mode, to size GPU-culled args and meshlet capacity among
-		// other things) and, when buildStream is true, also encodes them into
-		// one DrawStreamBuilder stream (see DrawStreamBuilder.h) for
-		// ExecuteDrawStream to replay. Pass false when this frame's active
-		// submission mode only reads the ranges (GPU-culled or CPU-indirect)
-		// and will never call ExecuteDrawStream -- see
-		// docs/tasks/T13-gpu-instancing.md Step 2. Rebuilt once per frame by
-		// the raster SceneRenderer and then replayed as many times as needed
-		// (PreDepth, each shadow cascade, Forward) instead of each pass
-		// re-walking mesh instances.
+		// Build contiguous raster bucket ranges and optionally encode the direct draw stream.
+		// Ranges are required by all submission modes; the stream is only needed for direct draws.
 		void BuildDrawStream(bool buildStream = true);
 		std::span<const uint32_t> GetDrawStream() const { return m_DrawStream; }
 		uint32_t GetDrawStreamCount() const { return m_DrawStreamCount; }
 		const std::array<RasterDrawRange, RasterBucketCount>& GetDrawRanges() const { return m_DrawRanges; }
 
-		// Rewrites the current frame-in-flight's GPUInstanceData buffer from
-		// RasterMeshInstances, in the same order BuildDrawStream() walks them
-		// (both Direct and Indirect submission rely on that order matching).
-		// Written every frame unconditionally rather than only on scene/
-		// transform changes -- simpler, and the task this is from (T4) allows
-		// it as long as it doesn't show up in the profile. TODO: dirty
-		// tracking if it does.
-		//
-		// Host-visible, CPU-written before the submit each frame-in-flight
-		// uses its own copy of this buffer, so the write is visible to the
-		// device with no barrier -- see docs/tasks/done/T4-instances-indirect.md.
-		// Do not add buffer tracking to RenderGraph for this in T4; that is a
-		// week-2 TODO, once compute writes it instead of the host.
+		// Upload GPUInstanceData in draw-stream order into the current frame slot's host-visible buffer.
 		void BuildInstanceBuffer(uint32_t frameIndex);
 		uint64_t GetInstanceBufferAddress(uint32_t frameIndex) const;
 		uint32_t GetInstanceCount() const { return static_cast<uint32_t>(m_MeshRegister.RasterMeshInstances.size()); }
 
-		// When enabled, BuildInstanceBuffer additionally keeps its CPU-side
-		// GPUInstanceData array around (normally a function-local temporary,
-		// discarded once uploaded) for debug tooling -- see
-		// docs/tasks/T7-meshlets.md Step 0 (sphere sanity stats, visualize-
-		// culling debug draw). Off by default: the array is small (~650 KB
-		// for Bistro) but copying/keeping it every frame is pure waste when
-		// nothing is reading it.
+		// Optionally retain CPU instance data for debug visualization; disabled by default.
 		void SetCacheInstanceDataForDebug(bool enabled) { m_CacheInstanceDataForDebug = enabled; }
 		std::span<const GPUInstanceData> GetLastInstanceDataCPU() const { return m_LastInstanceDataCPU; }
 
-		// One IndirectDrawCommand per raster mesh instance, same order as
-		// BuildInstanceBuffer()/BuildDrawStream() (instanceCount=1,
-		// firstInstance=that instance's slot, so each indirect draw reads
-		// its own GPUInstanceData exactly like the Direct path's per-draw
-		// firstInstance does). BuildDrawStream prepares the shared bucket order
-		// first. GetDrawRanges returns contiguous Opaque/Masked ranges, each
-		// subdivided by culling state. Indirect offsets are FirstInstance * 20.
+		// Build one indirect command per raster instance in bucket order, matching GPUInstanceData.
+		// Each command uses instanceCount=1 and firstInstance equal to its instance-data index.
 		void BuildIndirectArgs(uint32_t frameIndex);
 		Handle<GPUBuffer> GetIndirectArgsBuffer(uint32_t frameIndex) const { return m_IndirectArgsBuffers[frameIndex]; }
 
@@ -242,26 +192,15 @@ namespace cerberus
 		void ResetRayTracingDirtyFlags();
 
 	private:
-		// Declared first so it outlives every MeshSourceProxy allocated from
-		// it; Shutdown() destroys those (and flushes their deferred Free()
-		// callbacks) explicitly before returning regardless, but this keeps
-		// the member order itself consistent with that lifetime requirement.
+		// The geometry pool must outlive its mesh proxies and deferred frees.
 		GeometryPool m_GeometryPool;
 		std::vector<Handle<MeshInstanceProxy>> m_OrderedRasterInstances;
 		std::vector<uint32_t> m_RasterBucketIndices;
-		// docs/tasks/T7-meshlets.md Step 2: same bucket classification as
-		// m_RasterBucketIndices, but indexed by the *ordered* (post-scatter)
-		// position -- i.e. m_OrderedBucketIndices[dest] is
-		// m_OrderedRasterInstances[dest]'s own bucket, which
-		// BuildInstanceBuffer needs to fill GPUInstanceData::BucketIndex
-		// without re-deriving it.
+		// Raster bucket indices in post-scatter order, matching m_OrderedRasterInstances.
 		std::vector<uint32_t> m_OrderedBucketIndices;
 		std::array<RasterDrawRange, RasterBucketCount> m_DrawRanges{};
 
-		// One GPUInstanceData buffer per frame-in-flight -- see
-		// BuildInstanceBuffer()'s comment. Capacity tracks each slot's current
-		// element count so BuildInstanceBuffer only recreates the buffer when
-		// the instance count grows past it, not on every call.
+		// One instance buffer per frame slot, recreated only when the instance count exceeds capacity.
 		static constexpr uint32_t InstanceBufferFrameCount = 3;
 		std::array<Handle<GPUBuffer>, InstanceBufferFrameCount> m_InstanceBuffers;
 		std::array<uint32_t, InstanceBufferFrameCount> m_InstanceBufferCapacity{};

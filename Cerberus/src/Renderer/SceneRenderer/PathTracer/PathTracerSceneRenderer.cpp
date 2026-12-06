@@ -755,13 +755,7 @@ namespace cerberus
 				m_RT_HistoryGBufferImage[slot], m_RT_HistoryGBufferImageView[slot]);
 		}
 
-		// Diffuse/specular split denoiser chains (Step 3): one full set of
-		// ColorHistory[2] / Moments[2] / TemporalColor / ATrous[2] per signal.
-		// Not wired to any pass yet -- Steps 4-5 do that. HistoryGBuffer is shared
-		// with the single-signal chain above. RGBA16F (half the VRAM of the
-		// single-signal chain's RGBA32F, standard for SVGF-family denoisers):
-		// demodulated illumination, luminance moments and variance all fit its
-		// precision, and two full chains at 32F would not fit alongside the rest.
+		// Use RGBA16F for per-signal illumination buffers to limit memory usage; share the history G-buffer.
 		{
 			const char* signalTag[2] = { "Diffuse", "Specular" };
 			for (uint32_t signal = 0; signal < 2; ++signal)
@@ -771,10 +765,7 @@ namespace cerberus
 					const std::string suffix = std::string(signalTag[signal]) + (slot == 0 ? " A" : " B");
 					createGBufferImage(("RT Split ColorHistory " + suffix).c_str(), ImageFormat::RGBA16F,
 						m_RT_SplitColorHistoryImage[signal][slot], m_RT_SplitColorHistoryImageView[signal][slot]);
-					// Moments carry E[luma^2]. Demodulated specular illumination
-					// reaches ~300 even after the firefly clamp, so its square
-					// (~1e5) overflows RGBA16F (max 65504) -> Inf -> NaN that the
-					// ping-pong then spreads permanently. Keep this one at 32F.
+					// Squared specular luminance can exceed FP16 range; keep moments in RGBA32F.
 					createGBufferImage(("RT Split Moments " + suffix).c_str(), ImageFormat::RGBA32F,
 						m_RT_SplitMomentsImage[signal][slot], m_RT_SplitMomentsImageView[signal][slot]);
 					createGBufferImage(("RT Split ATrous " + suffix).c_str(), ImageFormat::RGBA16F,
@@ -909,12 +900,7 @@ namespace cerberus
 			bg->Update();
 		}
 
-		// Split a-trous bind group [parity][channel][iteration]. Chain shape per
-		// signal, moments from that signal's slot:
-		//   iter 0 : SplitTemporalColor[ch]  -> SplitColorHistory[ch][parity]
-		//   iter 1 : SplitColorHistory[ch]   -> SplitATrous[ch][0]
-		//   iter 2 : SplitATrous[ch][0]      -> SplitATrous[ch][1]
-		//   iter 3+: ping-pong SplitATrous[ch]
+		// Iteration 0 writes temporal history; subsequent iterations ping-pong the per-signal scratch images.
 		for (uint32_t parity = 0; parity < 2; ++parity)
 		{
 			for (uint32_t channel = 0; channel < 2; ++channel)
@@ -1308,20 +1294,8 @@ namespace cerberus
 		CommandBuffer* commandBuffer = Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget);
 		CORE_ASSERT(commandBuffer, "Invalid main command buffer");
 
-		// Pipeline, all in one command buffer:
-		//   PathTrace (ray tracing) -> RTRadiance + G-buffer (normal/depth,
-		//                              position/meshid, albedo, motion vector)
-		//   then one of:
-		//     reference: ReferenceAccumulate -> RTAccumulation (running mean)
-		//     denoiser:  SVGFTemporal -> RTTemporalColor (reprojected EMA), then
-		//                SVGFAtrous x5: iter 0 writes RTColorHistory[curr] (fed
-		//                back next frame), iters 1..4 bounce the ATrous scratch
-		//   Finalize -> RTOutput  tone-mapped image, or a DebugView visualisation
-		// Every image stays GENERAL across passes and frames; the graph resolves
-		// the RT->compute and compute->compute memory dependencies from the
-		// declared accesses. ImportImage's initialAccess describes what the
-		// previous frame left each image in so the first barrier each frame is
-		// correct.
+		// Ray tracing feeds reference accumulation or denoising, then Finalize.
+		// Images remain GENERAL; imported initial accesses must match the preceding frame for graph barriers.
 		const bool denoiser = m_DenoiserEnabled;
 		const uint32_t curr = m_DenoiserFrameIndex & 1u;
 		const uint32_t prev = curr ^ 1u;
@@ -1593,11 +1567,7 @@ namespace cerberus
 					compute.Dispatch(groupsX, groupsY, 1);
 				});
 
-			// History-fix: spatial bootstrap for short-history pixels (disocclusion
-			// / moving leading edge) before the a-trous. Reads the temporal result
-			// from the SplitColorHistory[curr] copy, writes the fixed result back
-			// into SplitTemporalColor (a-trous iteration 0's input). Passthrough for
-			// converged pixels -> no effect on a still camera.
+			// Bootstrap short histories from the history copy into temporal color; converged pixels pass through.
 			m_RenderGraph.AddComputePass(
 				"SVGFHistoryFix",
 				[splitTemporalDiffRG, splitTemporalSpecRG, splitColorHistDiffCurrRG, splitColorHistSpecCurrRG,
@@ -1739,10 +1709,7 @@ namespace cerberus
 			++m_AccumulatedFrames;
 		}
 
-		// Advances every rendered frame. Reset only on resize, structural scene
-		// edits, and denoiser toggle -- NOT on camera motion (reprojection
-		// handles that). Zero this frame means "no valid history" to SVGFTemporal.
-		// Wrapping is harmless (used only for ping-pong parity + RNG decorrelation).
+		// Reset the denoiser frame index on resize, structural edits or mode changes, not camera motion.
 		++m_DenoiserFrameIndex;
 	}
 

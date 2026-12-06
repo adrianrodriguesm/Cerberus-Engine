@@ -261,17 +261,11 @@ namespace cerberus
 		compositeTarget.Height = m_ViewportResolution.y;
 		compositeTarget.Resizable = true;
 		compositeTarget.ShaderResource = true;
-		// Lets the editor's screenshot capture (ScreenshotCapture.cpp) read
-		// this image back via Renderer/RHI/ImageReadback.h --
-		// ImageUsage::Attachment doesn't add VK_IMAGE_USAGE_TRANSFER_SRC_BIT
-		// by default (see ImageFlags::TRANSFER_SOURCE_COMPATIBLE).
+		// Enable transfer-source usage for editor screenshot readback.
 		compositeTarget.TransferSource = true;
 		m_CompositeOutput = ResourceManager::CreateRenderTarget(compositeTarget);
 
-		// Four independent depth targets rather than one layered/array image:
-		// Image/ImageView/ResourceManager have no 2D-array view type today, and
-		// four separate RenderTargetTexture handles reach the same shader-side
-		// result (a fixed-size sampler array) without adding one.
+		// Separate depth targets avoid requiring 2D-array image views.
 		RenderTargetProperties shadowMapTarget;
 		shadowMapTarget.Format = ImageFormat::DEPTH32F;
 		shadowMapTarget.Width = Renderer::GetRendererConfig().ShadowMapResolution;
@@ -314,10 +308,7 @@ namespace cerberus
 		skyPipelineSpecification.DebugName = "Hybrid Sky";
 		skyPipelineSpecification.Shader = shaderLibrary.Get("ForwardSky");
 		skyPipelineSpecification.ColorAttachments = { { ImageFormat::RGBA16F, BlendMode::OneZero, false } };
-		// Dynamic Rendering requires every pipeline drawn inside a rendering scope
-		// to declare the same depth format as the scope's bound depth attachment
-		// (VUID-vkCmdDraw-pDepthAttachment-06181), even when that pipeline itself
-		// has depth test/write disabled and never touches the depth buffer.
+		// Dynamic rendering requires matching depth formats even when depth testing is disabled.
 		skyPipelineSpecification.DepthAttachmentFormat = ImageFormat::DEPTH32F;
 		skyPipelineSpecification.CullMode = CullMode::None;
 		skyPipelineSpecification.DepthTest = false;
@@ -407,14 +398,7 @@ namespace cerberus
 		debugLinePipelineSpecification.DepthOperator = DepthCompareOperator::LessOrEqual;
 		m_DebugLinePipeline = ResourceManager::CreateGraphicsPipeline(debugLinePipelineSpecification);
 
-		// "Debug: visualize dropped-by-HZB meshlets" overlay (T8 step 3) --
-		// drawn into the same scope as Sky/ForwardGeometry/DebugLines
-		// (writes SceneColor with LOAD_OP::LOAD, see Render()'s
-		// "HZBRejectDebugOverlay" pass). Depth-tested LessOrEqual against
-		// the real SceneDepth but never writes it, and blends translucently
-		// instead of replacing color, so it can never affect the real
-		// culling/HZB/shadow pipeline or occlude real geometry drawn after
-		// it -- see HZBRejectDebug.frag's comment.
+		// Blend rejected meshlets against scene depth without writing depth or affecting HZB.
 		PipelineSpecification hzbRejectDebugPipelineSpecification;
 		hzbRejectDebugPipelineSpecification.DebugName = "Hybrid HZB Reject Debug";
 		hzbRejectDebugPipelineSpecification.Shader = shaderLibrary.Get("HZBRejectDebug");
@@ -1074,13 +1058,8 @@ namespace cerberus
 		uint64_t meshletBoundsBufferAddress = 0;
 		uint32_t maxChunksPerView = 0;
 		m_MeshletDrawCapacitySupported = true;
-		// Compact mode culls at meshlet granularity when enabled, falling
-		// back to whole-instance draws if disabled or if the meshlet draw
-		// count exceeds device limits. m_SubmissionLockedForBenchmark only
-		// pins Direct/Indirect submission (see its own comment) and must not
-		// gate this -- it stays locked for an entire benchmark run, which
-		// would otherwise silently disable meshlet draws for the whole run
-		// regardless of the "Draw by meshlet" toggle.
+		// Meshlet submission falls back to instance draws when disabled or beyond device limits.
+		// Benchmark submission locking must not disable meshlet draws.
 		if (plan.UseCompactMode && m_UseMeshletDraws)
 		{
 			const uint32_t maxDrawCount = Renderer::GetDeviceLimits().maxDrawIndirectCount;
@@ -1127,12 +1106,7 @@ namespace cerberus
 
 			if (hasShadowCastingLight)
 			{
-				// Shadow cascades are orthographic: the cone test needs the
-				// light's fixed view direction instead of a camera position
-				// (CullView_Orthographic) -- the light rays travel opposite
-				// DirectionalLight::Direction (which points toward the light,
-				// same convention ComputeShadowCascades' eye = center +
-				// lightDirection * radius already relies on).
+				// Orthographic cone tests use the light-ray direction, opposite DirectionalLight::Direction.
 				const glm::vec3 lightViewDirection = -glm::normalize(m_RenderScene->GetDirectionalLights()[0].Direction);
 				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
 				{
@@ -1143,12 +1117,7 @@ namespace cerberus
 
 			m_LastFrameCullViews.assign(cullViews.begin(), cullViews.begin() + cullViewCount);
 
-			// Stats InstanceCullReadback copied out FrameCount frames ago for
-			// this exact frameIndex -- read before EnsureCountCapacity/
-			// ClearCounts/Dispatch/CopyCountsToReadback below touch that slot
-			// again this frame (see ReadVisibleCounts' contract). Both
-			// compaction modes track these the same way, so they're directly
-			// comparable -- the "visible counts consistent" acceptance check.
+			// Read completed counters before reusing this frame-in-flight slot.
 			const std::span<const uint32_t> cullStats = m_InstanceCulling->ReadVisibleCounts(CullPhase::Phase1, frameIndex, cullViewCount);
 			m_CullStatsCache.assign(cullStats.begin(), cullStats.end());
 			m_CullStatsViewCount = cullViewCount;
@@ -1186,14 +1155,7 @@ namespace cerberus
 				plan.VisibleMeshletBufferAddress = visibleMeshletBuffer->GetDeviceAddress();
 				plan.Phase2VisibleMeshletBufferAddress = visibleMeshletBuffer2->GetDeviceAddress();
 
-				// "Debug: visualize dropped-by-HZB meshlets" -- sized every
-				// frame the toggle is on, mirroring Phase1/Phase2's capacity
-				// calls above. cullViewCount * argsPerView, not just
-				// argsPerView -- the debug write isn't segregated by view
-				// (see EnsureDebugHZBRejectCapacity's comment); sizing this
-				// for one view's worth while MeshletCull.comp writes from
-				// every view (main + shadow cascades) at once previously
-				// overran the buffer and triggered VK_ERROR_DEVICE_LOST.
+				// Reject capture uses a flat buffer shared by all views; allocate cullViewCount * argsPerView slots.
 				if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
 				{
 					m_InstanceCulling->EnsureDebugHZBRejectCapacity(frameIndex, cullViewCount * plan.ArgsPerView);
@@ -1223,12 +1185,7 @@ namespace cerberus
 				workItemRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetWorkItemBuffer(CullPhase::Phase1, frameIndex), "MeshletCullWorkItems", RGAccessState{});
 				dispatchArgsRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetDispatchArgsBuffer(CullPhase::Phase1, frameIndex), "MeshletCullDispatchArgs", RGAccessState{});
 				visibleMeshletRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::Phase1, frameIndex), "VisibleMeshlets", RGAccessState{});
-				// Single import reused both for MeshletCull's WriteBuffer
-				// declaration below and for the raster passes' ReadBuffer
-				// declaration (resources.VisibleMeshletRG) -- two separate
-				// ImportBuffer calls for the same GPUBuffer would register two
-				// independent RenderGraph resources with independent access
-				// history, breaking the barrier between them.
+				// Reuse the same graph buffer handle for compute writes and raster reads to preserve the barrier.
 				plan.VisibleMeshletRG = visibleMeshletRG;
 
 				const Handle<GPUBuffer> phase2ArgsBuffer = m_InstanceCulling->GetArgsBuffer(CullPhase::Phase2, frameIndex);
@@ -1487,11 +1444,7 @@ namespace cerberus
 						builder.ReadIndirectArgs(cullCountRG);
 						if (visibleMeshletRG.IsValid())
 						{
-							// MeshletCull wrote this; the vertex shader reads it
-							// through raw BDA (VisibleMeshletBufferAddress), not a
-							// bound descriptor, so this declared access is the
-							// only thing that gets the right barrier -- see
-							// FrameRasterResources::VisibleMeshletRG's comment.
+							// Declare the vertex-stage BDA read explicitly so the graph barriers the meshlet compute write.
 							builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
 						}
 					}
@@ -2011,12 +1964,7 @@ namespace cerberus
 
 		const uint32_t debugLineVertexCount = UpdateDebugCullingLines(frameIndex, useGPUCulling);
 
-		// Sky and ForwardGeometry declare the same SceneColor/SceneDepth
-		// attachment set as each other and as DebugLines below, so
-		// RenderGraph::Compile() folds this consecutive, identical-attachment
-		// run into one Dynamic Rendering scope automatically (see
-		// RenderGraph.md) -- registration order matters here, not just which
-		// methods get called.
+		// Keep these identical-attachment passes consecutive so the graph merges their rendering scopes.
 		AddSkyPass(sceneColorRG, sceneDepthRG);
 		AddForwardGeometryPass(resources, sceneColorRG, sceneDepthRG, hasShadowCastingLight, shadowMapRG);
 		AddDebugLinePass(sceneColorRG, sceneDepthRG, frameIndex, debugLineVertexCount, useGPUCulling);
@@ -2105,14 +2053,14 @@ namespace cerberus
 			// Approximate meshlet partition coloring (gl_PrimitiveID/124, see
 			// MeshletDebugColor).
 			ImGui::Checkbox("Debug: visualize meshlets", &m_DebugVisualizeMeshlets);
-			ImGui::Checkbox("Debug: HZB", &m_DebugVisualizeHZB);
+			ImGui::Checkbox("Debug: visualize HZB###Debug: HZB", &m_DebugVisualizeHZB);
 			if (m_DebugVisualizeHZB)
 			{
 				const int32_t maxMip = (int32_t)m_HZBBuilder->GetMipCount() - 1;
 				ImGui::SliderInt("HZB mip", &m_DebugHZBMip, 0, maxMip);
 			}
 			ImGui::Text("HZB mip reduction: %s", m_HZBBuilder->UsesMinmaxSampler() ? "VK_SAMPLER_REDUCTION_MODE_MAX" : "4 texel fetches (fallback)");
-			ImGui::Checkbox("Debug: force all to phase 2", &m_DebugForceMainViewToRetest);
+			ImGui::Checkbox("Debug: force main view to occlusion retest###Debug: force all to phase 2", &m_DebugForceMainViewToRetest);
 			// Draws every meshlet Phase2's dispatch finally drops as HZB-
 			// occluded with a translucent red overlay (AddHZBRejectDebugPass),
 			// depth-tested against the real SceneDepth but never writing it --
@@ -2163,27 +2111,27 @@ namespace cerberus
 						const uint32_t drawCount = m_CullStatsCache[drawBase + bucket];
 						emittedDraws += drawCount != 0 ? drawCount : m_CullStatsCache[bucket];
 					}
-					ImGui::Text("Indirect commands (main view): %u", emittedDraws);
+					ImGui::Text("Indirect draw commands (initial pass, estimated): %u", emittedDraws);
 					if (m_UseMeshletDraws)
 					{
 						uint32_t meshletsCulledByFrustum = 0, meshletsCulledByCone = 0, meshletsOccludedByHZB = 0;
 						GetMeshletCullStats(meshletsCulledByFrustum, meshletsCulledByCone, meshletsOccludedByHZB);
-						ImGui::Text("Meshlets culled by frustum (main view): %u", meshletsCulledByFrustum);
+						ImGui::Text("Frustum-culled meshlets (main view): %u", meshletsCulledByFrustum);
 						if (m_UseConeCulling)
 						{
-							ImGui::Text("Meshlets culled by cone (main view): %u", meshletsCulledByCone);
+							ImGui::Text("Cone-culled meshlets (main view): %u", meshletsCulledByCone);
 						}
-						ImGui::Text("Meshlets occluded by HZB (main view): %u", meshletsOccludedByHZB);
+						ImGui::Text("Initially HZB-occluded meshlets (main view): %u", meshletsOccludedByHZB);
 						if (m_UseHZBOcclusion)
 						{
-							uint32_t meshletsDrawnPhase1 = 0, meshletsDrawnPhase2 = 0;
-							GetMeshletDrawnByPhaseStats(meshletsDrawnPhase1, meshletsDrawnPhase2);
-							ImGui::Text("Meshlets drawn via Phase1 (main view): %u", meshletsDrawnPhase1);
-							ImGui::Text("Meshlets drawn via Phase2 (main view): %u", meshletsDrawnPhase2);
+							uint32_t initiallyVisibleMeshlets = 0, retestAcceptedMeshlets = 0;
+							GetMeshletDrawnByPhaseStats(initiallyVisibleMeshlets, retestAcceptedMeshlets);
+							ImGui::Text("Initially visible meshlets (main view): %u", initiallyVisibleMeshlets);
+							ImGui::Text("Meshlets accepted after retest (main view): %u", retestAcceptedMeshlets);
 						}
 					}
 				}
-				ImGui::Text("Visible triangles (main view): %u / %u", mainVisibleTriangles, totalTriangles);
+				ImGui::Text("Visible instance triangles (main view): %u / %u", mainVisibleTriangles, totalTriangles);
 				for (uint32_t view = 1; view < m_CullStatsViewCount; ++view)
 				{
 					const uint32_t base = view * RasterBucketCount;
@@ -2268,7 +2216,7 @@ namespace cerberus
 			ImGui::TextUnformatted("Active renderer: Hybrid");
 			ImGui::Text("Mesh instances: %zu",
 				m_RenderScene ? m_RenderScene->GetRasterMeshInstances().size() : size_t{ 0 });
-			ImGui::Text("Triangles: %u",
+			ImGui::Text("Scene triangles: %u",
 				m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u);
 			if (m_RenderScene)
 			{
@@ -2290,8 +2238,8 @@ namespace cerberus
 			const GPUMemoryStats memoryStats = ResourceAllocator::GetStats();
 			const std::string used = utils::BytesToString(memoryStats.Used);
 			const std::string free = utils::BytesToString(memoryStats.Free);
-			ImGui::Text("Used VRAM: %s", used.c_str());
-			ImGui::Text("Free VRAM: %s", free.c_str());
+			ImGui::Text("Allocator used VRAM: %s", used.c_str());
+			ImGui::Text("Allocator free VRAM: %s", free.c_str());
 			ui::EndTreeNode();
 		}
 

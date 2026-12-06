@@ -522,13 +522,23 @@ namespace cerberus
 		CORE_ASSERT(!m_Compiled, "RenderGraph::Compile called twice without Reset()");
 
 		const uint32_t passCount = static_cast<uint32_t>(m_Passes.size());
+		BuildPassDependencies(passCount);
+		const uint32_t retainedPassCount = CullUnreachablePasses(passCount);
+		BuildExecutionOrder(passCount, retainedPassCount);
+		MarkMergedRenderingScopes();
+		ResolveResourceAccesses();
 
+		m_Compiled = true;
+	}
+
+	void RenderGraph::BuildPassDependencies(uint32_t passCount)
+	{
 		// A pass depends on every earlier pass that wrote a resource it reads or
 		// writes (RAW/WAW), and on every earlier reader of a resource it writes
 		// (WAR). Cerberus's frame graph is small, so this straightforward scan
 		// is fine; there is no need for a resource-indexed interval structure.
-		std::vector<std::vector<uint32_t>> resourceWriters(m_Resources.size());
-		std::vector<std::vector<uint32_t>> resourceReaders(m_Resources.size());
+		std::vector<std::vector<uint32_t>> textureWriters(m_Resources.size());
+		std::vector<std::vector<uint32_t>> textureReaders(m_Resources.size());
 		std::vector<std::vector<uint32_t>> bufferWriters(m_BufferResources.size());
 		std::vector<std::vector<uint32_t>> bufferReaders(m_BufferResources.size());
 
@@ -574,7 +584,7 @@ namespace cerberus
 				const uint32_t resourceIndex = access.Resource.Index;
 				const bool isWrite = access.Kind != RGAccessKind::ReadTexture;
 
-				for (uint32_t writer : resourceWriters[resourceIndex])
+				for (uint32_t writer : textureWriters[resourceIndex])
 				{
 					if (writer != passIndex)
 					{
@@ -583,7 +593,7 @@ namespace cerberus
 				}
 				if (isWrite)
 				{
-					for (uint32_t reader : resourceReaders[resourceIndex])
+					for (uint32_t reader : textureReaders[resourceIndex])
 					{
 						if (reader != passIndex)
 						{
@@ -594,41 +604,28 @@ namespace cerberus
 
 				if (isWrite)
 				{
-					resourceWriters[resourceIndex].push_back(passIndex);
+					textureWriters[resourceIndex].push_back(passIndex);
 				}
 				else
 				{
-					resourceReaders[resourceIndex].push_back(passIndex);
+					textureReaders[resourceIndex].push_back(passIndex);
 				}
 			}
 		}
+	}
 
-		// A pass is a root -- always kept, never subject to the reachability
-		// trim below -- if either:
-		//  - it writes anything, which today always means writing an
-		//    imported (externally-owned) resource, since increment 1 has no
-		//    graph-created transient resource a write could target instead
-		//    (a future transient resource would need its own case here); or
-		//  - it has NO write access at all. Nothing can ever "depend on" a
-		//    pure reader (DependsOnPasses only runs from a pass to its own
-		//    prerequisites, never the other way), so the backward walk below
-		//    could never reach one -- it would always be wrongly culled
-		//    otherwise. Its only reason to exist is an external side effect
-		//    the graph doesn't track (e.g. InstanceCullReadback's GPU->CPU
-		//    copy, see Culling/InstanceCulling.h, into a host buffer that is
-		//    never itself an imported resource); if it truly produced
-		//    nothing anyone needed, it would not have been registered.
-		// Both cases hold for every pass today, so nothing is actually culled
-		// yet -- expected, per the first bullet, until a transient resource
-		// exists for a write to legitimately target instead.
-		std::vector<bool> kept(passCount, m_PassCullingEnabled ? false : true);
+	uint32_t RenderGraph::CullUnreachablePasses(uint32_t passCount)
+	{
+		// Keep imported-resource writers and read-only passes with untracked side effects.
+		// Without transient resources, every registered pass is currently a root.
+		std::vector<bool> retainedPasses(passCount, m_PassCullingEnabled ? false : true);
 		if (m_PassCullingEnabled)
 		{
-			std::vector<uint32_t> toVisit;
+			std::vector<uint32_t> pendingPasses;
 			for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
 			{
-				kept[passIndex] = true;
-				toVisit.push_back(passIndex);
+				retainedPasses[passIndex] = true;
+				pendingPasses.push_back(passIndex);
 			}
 
 			// Reachability: DependsOnPasses already points from a pass to what
@@ -637,16 +634,16 @@ namespace cerberus
 			// root's output. Anything not reached is unreachable from anything
 			// the graph is actually required to produce this frame, and gets
 			// culled.
-			while (!toVisit.empty())
+			while (!pendingPasses.empty())
 			{
-				const uint32_t passIndex = toVisit.back();
-				toVisit.pop_back();
+				const uint32_t passIndex = pendingPasses.back();
+				pendingPasses.pop_back();
 				for (uint32_t dependency : m_Passes[passIndex].DependsOnPasses)
 				{
-					if (!kept[dependency])
+					if (!retainedPasses[dependency])
 					{
-						kept[dependency] = true;
-						toVisit.push_back(dependency);
+						retainedPasses[dependency] = true;
+						pendingPasses.push_back(dependency);
 					}
 				}
 			}
@@ -654,16 +651,16 @@ namespace cerberus
 
 		for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
 		{
-			m_Passes[passIndex].Culled = !kept[passIndex];
+			m_Passes[passIndex].Culled = !retainedPasses[passIndex];
 		}
 
-		// Kahn's algorithm over the surviving (non-culled) passes, ties broken
-		// by registration order so passes with no cross-dependency (e.g. the
-		// shadow cascades, each writing a different target) keep the order the
-		// SceneRenderer registered them in. The kept set is dependency-closed
-		// by construction, so a kept pass's dependencies are never culled --
-		// no extra filtering needed on the edges themselves.
-		std::vector<uint32_t> inDegree(passCount, 0);
+		return static_cast<uint32_t>(std::count(retainedPasses.begin(), retainedPasses.end(), true));
+	}
+
+	void RenderGraph::BuildExecutionOrder(uint32_t passCount, uint32_t retainedPassCount)
+	{
+		// Topologically sort surviving passes using Kahn's algorithm; break ties by registration order.
+		std::vector<uint32_t> remainingDependencyCounts(passCount, 0);
 		std::vector<std::vector<uint32_t>> dependents(passCount);
 		for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
 		{
@@ -672,56 +669,50 @@ namespace cerberus
 				continue;
 			}
 
-			std::vector<uint32_t>& deps = m_Passes[passIndex].DependsOnPasses;
-			std::sort(deps.begin(), deps.end());
-			deps.erase(std::unique(deps.begin(), deps.end()), deps.end());
-			inDegree[passIndex] = static_cast<uint32_t>(deps.size());
-			for (uint32_t dependency : deps)
+			std::vector<uint32_t>& dependencies = m_Passes[passIndex].DependsOnPasses;
+			std::sort(dependencies.begin(), dependencies.end());
+			dependencies.erase(std::unique(dependencies.begin(), dependencies.end()), dependencies.end());
+			remainingDependencyCounts[passIndex] = static_cast<uint32_t>(dependencies.size());
+			for (uint32_t dependency : dependencies)
 			{
 				dependents[dependency].push_back(passIndex);
 			}
 		}
 
-		std::vector<uint32_t> ready;
+		std::vector<uint32_t> readyPasses;
 		for (uint32_t passIndex = 0; passIndex < passCount; ++passIndex)
 		{
-			if (!m_Passes[passIndex].Culled && inDegree[passIndex] == 0)
+			if (!m_Passes[passIndex].Culled && remainingDependencyCounts[passIndex] == 0)
 			{
-				ready.push_back(passIndex);
+				readyPasses.push_back(passIndex);
 			}
 		}
 
 		m_ExecutionOrder.clear();
 		m_ExecutionOrder.reserve(passCount);
-		while (!ready.empty())
+		while (!readyPasses.empty())
 		{
-			std::sort(ready.begin(), ready.end());
-			const uint32_t passIndex = ready.front();
-			ready.erase(ready.begin());
+			std::sort(readyPasses.begin(), readyPasses.end());
+			const uint32_t passIndex = readyPasses.front();
+			readyPasses.erase(readyPasses.begin());
 			m_ExecutionOrder.push_back(passIndex);
 
 			for (uint32_t dependent : dependents[passIndex])
 			{
-				if (--inDegree[dependent] == 0)
+				if (--remainingDependencyCounts[dependent] == 0)
 				{
-					ready.push_back(dependent);
+					readyPasses.push_back(dependent);
 				}
 			}
 		}
 
-		const uint32_t keptCount = static_cast<uint32_t>(std::count(kept.begin(), kept.end(), true));
-		CORE_ASSERT(m_ExecutionOrder.size() == keptCount,
+		CORE_ASSERT(m_ExecutionOrder.size() == retainedPassCount,
 			"RenderGraph::Compile found a resource-dependency cycle");
+	}
 
-		// Mark consecutive graphics passes that share their full attachment
-		// set (same color + depth resources) as mergeable, so Execute() folds
-		// the whole run into one Dynamic Rendering scope instead of one per
-		// pass. A pass with no attachments (or a non-graphics pass) never
-		// merges. Equality of attachment signatures is transitive, so a run
-		// longer than two passes merges correctly from these pairwise checks
-		// alone. Skipped entirely when the debug panel's "Enable scope
-		// merging" toggle is off -- every Pass::MergesWithPrevious stays at
-		// its default false, so Execute() opens one scope per pass.
+	void RenderGraph::MarkMergedRenderingScopes()
+	{
+		// Merge consecutive graphics passes with identical nonempty attachment signatures when enabled.
 		if (m_ScopeMergingEnabled)
 		{
 			auto attachmentSignature = [this](uint32_t passIndex)
@@ -754,7 +745,10 @@ namespace cerberus
 				}
 			}
 		}
+	}
 
+	void RenderGraph::ResolveResourceAccesses()
+	{
 		// Walk resources in compiled order to resolve each access's exact
 		// Before/After synchronization scope from real history, instead of a
 		// per-call-site guess.
@@ -824,8 +818,6 @@ namespace cerberus
 			resource.NeedsExportTransition = true;
 			resource.FinalState = state[resourceIndex].Access;
 		}
-
-		m_Compiled = true;
 	}
 
 	void RenderGraph::Execute(CommandBuffer& commandBuffer, uint32_t frameIndex, RendererFrameStatistics* statistics)
@@ -855,12 +847,8 @@ namespace cerberus
 		RayTracingCommandList rayTracing(commandBuffer.GetRecordingView(frameIndex), statistics);
 		ComputeCommandList compute(commandBuffer.GetRecordingView(frameIndex), statistics);
 
-		// A group is one pass, or a run of consecutive graphics passes sharing
-		// one Dynamic Rendering scope (Pass::MergesWithPrevious, set by
-		// Compile()). A barrier cannot legally target an image that is
-		// currently bound as an active Dynamic Rendering attachment, so every
-		// group member's barriers are recorded up front, before the group's
-		// (possibly shared) scope opens.
+		// Record all group barriers before opening the shared dynamic rendering scope.
+		// Active attachments cannot be targeted by these barriers.
 		for (uint32_t orderIndex = 0; orderIndex < m_ExecutionOrder.size(); )
 		{
 			uint32_t groupEnd = orderIndex + 1;
@@ -886,24 +874,13 @@ namespace cerberus
 
 			if (m_Passes[m_ExecutionOrder[orderIndex]].Type == Pass::Type::Graphics)
 			{
-				// Build one RenderingInfo for the whole group: a resource
-				// shared by several members (Sky and Forward both target
-				// SceneColor/SceneDepth) appears once, taking its LoadOp from
-				// the first member that declared it and its StoreOp from the
-				// last -- exactly what "several logical passes, one scope"
-				// means for a Dynamic Rendering attachment.
+				// Each attachment uses its first declared load operation and last declared store operation.
 				RenderingInfo renderingInfo;
 				for (uint32_t member = orderIndex; member < groupEnd; ++member)
 				{
 					for (const RGResourceAccess& access : m_Passes[m_ExecutionOrder[member]].Accesses)
 					{
-						// Only the two attachment-write kinds index into
-						// m_Resources here; a buffer access in this group
-						// (e.g. a pass reading another's output as indirect
-						// args) never sets access.Resource and must be
-						// skipped, not just left unhandled by the ifs below --
-						// access.Resource.Index would otherwise be
-						// RGTextureHandle::InvalidIndex.
+						// Only attachment accesses index texture resources here; buffer handles use a separate index space.
 						if (access.Kind == RGAccessKind::WriteColorAttachment)
 						{
 							const Resource& resource = m_Resources[access.Resource.Index];
@@ -945,54 +922,34 @@ namespace cerberus
 					renderingInfo.Height = sizeTarget->GetHeight();
 
 					graphics.BeginRenderingAttachments(renderingInfo);
-					for (uint32_t member = orderIndex; member < groupEnd; ++member)
-					{
-						Pass& pass = m_Passes[m_ExecutionOrder[member]];
-						if (profilingEnabled)
-						{
-							pass.GPUTimeQueryID = commandBuffer.BeginTimestampQueryRenderThread();
-						}
-						const uint32_t drawsBefore = statistics->DrawCallCount;
-						const uint32_t maskedDrawsBefore = statistics->MaskedDrawCallCount;
-						const uint32_t instancesBefore = statistics->InstancesSubmitted;
-						const uint32_t trianglesBefore = statistics->TrianglesSubmitted;
-						graphics.SetMaskedDrawStatistics(false);
-						pass.GraphicsExecute(graphics);
-						pass.DrawCallCount = statistics->DrawCallCount - drawsBefore;
-						pass.MaskedDrawCallCount = statistics->MaskedDrawCallCount - maskedDrawsBefore;
-						pass.InstancesSubmitted = statistics->InstancesSubmitted - instancesBefore;
-						pass.TrianglesSubmitted = statistics->TrianglesSubmitted - trianglesBefore;
-						if (profilingEnabled)
-						{
-							commandBuffer.EndTimestampQueryRenderThread(pass.GPUTimeQueryID);
-						}
-					}
-					graphics.EndRenderingAttachments();
 				}
-				else
+
+				for (uint32_t member = orderIndex; member < groupEnd; ++member)
 				{
-					for (uint32_t member = orderIndex; member < groupEnd; ++member)
+					Pass& pass = m_Passes[m_ExecutionOrder[member]];
+					if (profilingEnabled)
 					{
-						Pass& pass = m_Passes[m_ExecutionOrder[member]];
-						if (profilingEnabled)
-						{
-							pass.GPUTimeQueryID = commandBuffer.BeginTimestampQueryRenderThread();
-						}
-						const uint32_t drawsBefore = statistics->DrawCallCount;
-						const uint32_t maskedDrawsBefore = statistics->MaskedDrawCallCount;
-						const uint32_t instancesBefore = statistics->InstancesSubmitted;
-						const uint32_t trianglesBefore = statistics->TrianglesSubmitted;
-						graphics.SetMaskedDrawStatistics(false);
-						pass.GraphicsExecute(graphics);
-						pass.DrawCallCount = statistics->DrawCallCount - drawsBefore;
-						pass.MaskedDrawCallCount = statistics->MaskedDrawCallCount - maskedDrawsBefore;
-						pass.InstancesSubmitted = statistics->InstancesSubmitted - instancesBefore;
-						pass.TrianglesSubmitted = statistics->TrianglesSubmitted - trianglesBefore;
-						if (profilingEnabled)
-						{
-							commandBuffer.EndTimestampQueryRenderThread(pass.GPUTimeQueryID);
-						}
+						pass.GPUTimeQueryID = commandBuffer.BeginTimestampQueryRenderThread();
 					}
+					const uint32_t drawsBefore = statistics->DrawCallCount;
+					const uint32_t maskedDrawsBefore = statistics->MaskedDrawCallCount;
+					const uint32_t instancesBefore = statistics->InstancesSubmitted;
+					const uint32_t trianglesBefore = statistics->TrianglesSubmitted;
+					graphics.SetMaskedDrawStatistics(false);
+					pass.GraphicsExecute(graphics);
+					pass.DrawCallCount = statistics->DrawCallCount - drawsBefore;
+					pass.MaskedDrawCallCount = statistics->MaskedDrawCallCount - maskedDrawsBefore;
+					pass.InstancesSubmitted = statistics->InstancesSubmitted - instancesBefore;
+					pass.TrianglesSubmitted = statistics->TrianglesSubmitted - trianglesBefore;
+					if (profilingEnabled)
+					{
+						commandBuffer.EndTimestampQueryRenderThread(pass.GPUTimeQueryID);
+					}
+				}
+
+				if (hasAttachments)
+				{
+					graphics.EndRenderingAttachments();
 				}
 			}
 			else
@@ -1092,7 +1049,7 @@ namespace cerberus
 
 		const uint32_t culledCount = static_cast<uint32_t>(
 			std::count_if(m_Passes.begin(), m_Passes.end(), [](const Pass& pass) { return pass.Culled; }));
-		ImGui::Text("%zu passes compiled, %u culled", m_ExecutionOrder.size(), culledCount);
+		ImGui::Text("%zu scheduled passes, %u culled", m_ExecutionOrder.size(), culledCount);
 
 		const std::span<const RGPassTiming> passTimings = GetPassTimings(commandBuffer);
 		ImGui::TextDisabled("Draw calls (?)");
@@ -1107,8 +1064,8 @@ namespace cerberus
 			ImGui::TableSetupColumn("Type");
 			ImGui::TableSetupColumn("Scope");
 			ImGui::TableSetupColumn("Draw calls");
-			ImGui::TableSetupColumn("Default");
-			ImGui::TableSetupColumn("Programmable (masked)");
+			ImGui::TableSetupColumn("Opaque");
+			ImGui::TableSetupColumn("Masked");
 			ImGui::TableSetupColumn("GPU Time");
 			ImGui::TableHeadersRow();
 

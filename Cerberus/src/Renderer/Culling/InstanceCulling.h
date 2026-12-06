@@ -19,11 +19,7 @@ namespace cerberus
 	class ImageView;
 	struct GPUBuffer;
 
-	// Compaction strategy for the InstanceCull compute pass's output args --
-	// see docs/tasks/done/T6-gpu-instance-culling.md steps 2-3. Both write
-	// the same per-view IndirectDrawCommand array (GetArgsBuffer); only
-	// Compact additionally allocates compacted slots via GetCountBuffer and
-	// is consumed with DrawIndexedIndirectCount instead of DrawIndexedIndirect.
+	// Fixed-slot or compacted indexed indirect submission; compact mode also uses a draw-count buffer.
 	enum class CullCompactionMode
 	{
 		// Deterministic, no compaction: every instance writes its own fixed
@@ -35,13 +31,7 @@ namespace cerberus
 		Compact,
 	};
 
-	// Which phase's buffers a meshlet-granularity cull call reads/writes.
-	// Phase1 is the frustum+cone(+HZB, main view only)-tested path; Phase2
-	// is populated either by the main view's HZB-occluded rejects (MeshletCull
-	// P1 forwarding them for a re-test against the current frame's own HZB)
-	// or by the "Debug: force all to phase 2" toggle (main view only, see
-	// InstanceCull.comp's DebugForceMainViewToRetest) -- shadow cascades are
-	// always Phase1.
+	// Initial culling tests all views; only the main view may enter the current-frame HZB retest.
 	enum class CullPhase : uint32_t
 	{
 		Phase1 = 0,
@@ -164,13 +154,7 @@ namespace cerberus
 		bool DebugCaptureRejects = false;
 	};
 
-	// Owns the InstanceCull/MeshletCull compute pipelines and this renderer's
-	// per-frame-in-flight CullView/output-args buffers, and records the
-	// two-stage culling dispatch. Data + functions with real state/lifetime
-	// (the pipeline, the GPU buffers), so a concrete class rather than free
-	// functions (CLAUDE.md section 3); no inheritance, reusable by any
-	// SceneRenderer even though only HybridDeferredSceneRenderer constructs
-	// one today.
+	// Owns culling pipelines, per-frame buffers and instance/meshlet dispatch recording.
 	class InstanceCulling
 	{
 	public:
@@ -189,14 +173,14 @@ namespace cerberus
 		// viewCount * argsPerView IndirectDrawCommand slots,
 		// recreating it only when it grows -- same capacity-tracking pattern
 		// as RenderScene::BuildIndirectArgs.
-		void EnsureArgsCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView);
+		void EnsureArgsCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t drawCommandCapacityPerView);
 
-		Handle<GPUBuffer> GetArgsBuffer(CullPhase phase, uint32_t frameIndex) const { return m_ArgsBuffers[(size_t)phase][frameIndex]; }
+		Handle<GPUBuffer> GetArgsBuffer(CullPhase phase, uint32_t frameIndex) const { return m_DrawCommandBuffers[(size_t)phase][frameIndex]; }
 
 		// Byte offset of one view's region within GetArgsBuffer(frameIndex).
 		// Consumers add a bucket's first argument slot * sizeof(IndirectDrawCommand)
 		// on top, exactly like RenderScene's single-view CPU args buffer.
-		static uint64_t GetViewByteOffset(uint32_t view, uint32_t argsPerView);
+		static uint64_t GetViewByteOffset(uint32_t view, uint32_t drawCommandCapacityPerView);
 
 		// Ensures this frame-in-flight's Count buffer -- six back-to-back
 		// regions of viewCount * RasterBucketCount uint32 counters each:
@@ -208,7 +192,7 @@ namespace cerberus
 		// which regions are meaningful per phase.
 		void EnsureCountCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount);
 
-		Handle<GPUBuffer> GetCountBuffer(CullPhase phase, uint32_t frameIndex) const { return m_CountBuffers[(size_t)phase][frameIndex]; }
+		Handle<GPUBuffer> GetCountBuffer(CullPhase phase, uint32_t frameIndex) const { return m_CullingCounterBuffers[(size_t)phase][frameIndex]; }
 		// Byte offset of one (view, bucket) pair's uint32 within
 		// GetCountBuffer(frameIndex) -- what DrawIndexedIndirectCount's
 		// countOffset needs. Pass the active view count to select the meshlet draw region.
@@ -222,31 +206,8 @@ namespace cerberus
 		// InstanceCull's Dispatch().
 		void ClearCounts(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const;
 
-		// Records the InstanceCull dispatch: one thread per (instance, view).
-		// In ZeroInstance mode every instance writes its own fixed slot in
-		// GetArgsBuffer(frameIndex) (InstanceCount 0 if culled, 1 if visible);
-		// in Compact mode only visible instances write, to a slot allocated
-		// from GetCountBuffer(frameIndex) within their bucket's
-		// [bucketRanges[b].FirstInstance, +Count) region. Either way,
-		// GetCountBuffer(frameIndex) ends the dispatch holding each (view,
-		// bucket)'s visible-instance count. When useMeshletGranularity, visible
-		// instances append MeshletWorkItem chunks to Phase1's work-item/
-		// dispatch-args buffers instead of writing OutArgs directly -- the
-		// later MeshletCull dispatch does that -- except the main view
-		// (viewIndex 0) when debugForceMainViewToRetest, which goes to
-		// Phase2's buffers instead (maxRetestChunksPerView is that buffer's
-		// per-view stride, see EnsureWorkItemCapacity's comment in
-		// HybridDeferredSceneRenderer::PrepareCullingAndSubmission). Shadow
-		// cascades (viewIndex > 0) always go to Phase1 regardless of the
-		// flag -- the Shadow pass never reads Phase2 (cascades stay
-		// occlusion-free by design), so routing them there would silently
-		// empty every shadow map. Args/Count stay Phase1's regardless of the
-		// flag, since they're ZeroInstance/Compact's direct-draw output and
-		// InstanceCull's own stats, neither of which is phase-specific. Call
-		// from inside an AddComputePass execute callback, after the pass has
-		// declared WriteBuffer on the args/work-item/dispatch-args buffers
-		// (both phases', when useMeshletGranularity) and ReadWriteBuffer on
-		// the Count buffer.
+		// One thread per instance/view; meshlet mode emits work items instead of draw commands.
+		// Declare output writes and counter read/write access before dispatch; shadow views always use initial buffers.
 		void Dispatch(
 			ComputeCommandList& compute,
 			uint32_t frameIndex,
@@ -255,7 +216,7 @@ namespace cerberus
 			uint32_t viewCount,
 			CullCompactionMode compactionMode,
 			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
-			uint32_t argsPerView,
+			uint32_t drawCommandCapacityPerView,
 			bool useMeshletGranularity,
 			uint32_t maxChunksPerView,
 			uint32_t maxRetestChunksPerView,
@@ -291,36 +252,11 @@ namespace cerberus
 		// MeshletCull-written draw slot has a matching VisibleMeshlet entry at
 		// the same index, read by the raster vertex shaders through
 		// gl_InstanceIndex.
-		void EnsureVisibleMeshletCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t argsPerView);
+		void EnsureVisibleMeshletCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t drawCommandCapacityPerView);
 		Handle<GPUBuffer> GetVisibleMeshletBuffer(CullPhase phase, uint32_t frameIndex) const { return m_VisibleMeshletBuffers[(size_t)phase][frameIndex]; }
 
-		// Records MeshletCull: one indirect dispatch per view (GetDispatchArgsBuffer's
-		// per-view slot gives that view's chunk count), one workgroup (64
-		// threads) per chunk, one thread per meshlet. Tests each meshlet's
-		// world-space bounding sphere (meshletBoundsBufferAddress, transformed
-		// by the instance's WorldTransform) against that view's frustum, then
-		// (when useConeCulling, and the instance's bucket isn't two-sided and
-		// its scale isn't flagged non-uniform) its cone against backface
-		// visibility. A surviving meshlet appends one VisibleMeshlet + one
-		// indexed IndirectDrawCommand to GetVisibleMeshletBuffer/GetArgsBuffer
-		// and bumps the (view, bucket) meshlet-draw counter in GetCountBuffer
-		// that DrawIndexedIndirectCount already reads (GetCountByteOffset's
-		// meshletViewCount region); a culled one only bumps the frustum- or
-		// cone-culled region instead. When useSubgroupCompaction, surviving
-		// threads reserve their output slot via one subgroupBallot-based
-		// atomicAdd per subgroup instead of one atomicAdd per thread -- same
-		// output, fewer atomics contending on the same counter. Call from
-		// inside an AddComputePass execute callback, after the pass has
-		// declared ReadIndirectArgs on the dispatch-args buffer, ReadBuffer
-		// on the work-item/meshlet-range/meshlet-bounds buffers, and
-		// WriteBuffer/ReadWriteBuffer on the args/visible-meshlet/count
-		// buffers. hzbParams.Enabled additionally tests each frustum/cone-
-		// surviving meshlet's sphere against the HZB
-		// (hzbParams.TestViewBufferAddress's view); occluded ones bump the
-		// occluded-by-HZB count region instead of the meshlet-draw one, and
-		// (hzbParams.QueueOccludedMeshletsForRetest) are appended as a one-meshlet
-		// MeshletWorkItem chunk to Phase2's work-item buffer for a later
-		// re-test, instead of being dropped.
+		// One indirect dispatch per view, with 64 threads per work item.
+		// Declare indirect/work-item/bounds reads and output writes; initial HZB rejects may be queued for retest.
 		void DispatchMeshletCull(
 			ComputeCommandList& compute,
 			CullPhase phase,
@@ -329,7 +265,7 @@ namespace cerberus
 			uint64_t meshletRangeBufferAddress,
 			uint64_t meshletBoundsBufferAddress,
 			uint32_t viewCount,
-			uint32_t argsPerView,
+			uint32_t drawCommandCapacityPerView,
 			uint32_t maxChunksPerView,
 			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges,
 			bool useSubgroupCompaction,
@@ -376,24 +312,8 @@ namespace cerberus
 		// (first FrameCount frames).
 		std::span<const uint32_t> ReadVisibleCounts(CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const;
 
-		// "Debug: visualize dropped-by-HZB meshlets" (T8 step 3). A dedicated,
-		// phase-independent side channel DispatchMeshletCull's Phase2 call
-		// additionally writes to (MeshletCullHZBParams::DebugCaptureRejects)
-		// instead of touching the real culling/HZB data path at all: one
-		// IndirectDrawCommand + one VisibleMeshlet per finally-dropped
-		// meshlet, plus a single draw-count scalar, so the renderer can draw
-		// them with a separate, depth-tested-but-not-depth-writing overlay
-		// pipeline without affecting this frame's real SceneDepth/HZB.
-		// Capacity is a flat slot count; the write isn't segregated by view
-		// inside MeshletCull.comp (Flags, and so DebugCaptureHZBRejects,
-		// apply uniformly across DispatchMeshletCull's per-view loop -- main
-		// camera and every shadow cascade), so callers must pass
-		// cullViewCount * argsPerView (every view's worst case at once), not
-		// just argsPerView -- passing too little under-sizes the buffer
-		// relative to what MeshletCull.comp can actually write, which the
-		// shader's own DebugCapacity bounds check turns into dropped debug
-		// captures instead of an out-of-bounds GPU write, but still loses
-		// visualization fidelity under heavy false-occlusion.
+		// Capture finally rejected meshlets for a depth-tested overlay without writing scene depth.
+		// Capacity must cover all views; the shader bounds-checks the flat output buffer.
 		void EnsureDebugHZBRejectCapacity(uint32_t frameIndex, uint32_t capacity);
 		Handle<GPUBuffer> GetDebugHZBRejectArgsBuffer(uint32_t frameIndex) const { return m_DebugHZBRejectArgsBuffers[frameIndex]; }
 		Handle<GPUBuffer> GetDebugHZBRejectVisibleMeshletBuffer(uint32_t frameIndex) const { return m_DebugHZBRejectVisibleMeshletBuffers[frameIndex]; }
@@ -413,7 +333,7 @@ namespace cerberus
 	private:
 		static constexpr uint32_t FrameCount = 3;
 
-		Handle<ComputePipeline> m_Pipeline;
+		Handle<ComputePipeline> m_InstanceCullPipeline;
 		Handle<ComputePipeline> m_MeshletCullPipeline;
 		// MeshletCull's HZB occlusion-test sampler binding (set 0) -- one
 		// BindGroup, rebuilt by SetHZBView whenever the HZB resizes.
@@ -426,9 +346,9 @@ namespace cerberus
 		// HZB test -- Phase1's slot holds last frame's main view, Phase2's
 		// this frame's (see HZBTestView's comment).
 		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_HZBTestViewBuffers;
-		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_ArgsBuffers;
-		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_ArgsCapacity{};
-		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_CountBuffers;
+		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_DrawCommandBuffers;
+		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_DrawCommandCapacity{};
+		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_CullingCounterBuffers;
 		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_ReadbackBuffers;
 		mutable std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_ReadbackViewCounts{};
 		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_CountCapacity{}; // viewCount, not slot count
@@ -438,7 +358,7 @@ namespace cerberus
 		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_DispatchArgsBuffers;
 		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_DispatchArgsCapacity{}; // viewCount
 		std::array<std::array<Handle<GPUBuffer>, FrameCount>, CullPhaseCount> m_VisibleMeshletBuffers;
-		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_VisibleMeshletCapacity{}; // slot count, same convention as m_ArgsCapacity
+		std::array<std::array<uint32_t, FrameCount>, CullPhaseCount> m_VisibleMeshletCapacity{}; // slot count, same convention as m_DrawCommandCapacity
 		// "Debug: visualize dropped-by-HZB meshlets" -- phase-independent,
 		// see EnsureDebugHZBRejectCapacity's comment.
 		std::array<Handle<GPUBuffer>, FrameCount> m_DebugHZBRejectArgsBuffers;

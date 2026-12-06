@@ -12,10 +12,8 @@ bool IsValidRTTextureIndex(uint textureIndex)
 
 vec4 SampleRTTexture(uint textureIndex, vec2 texCoord)
 {
-    // Ray-tracing stages have no implicit screen-space derivatives. LOD 0 is
-    // intentional for the first texture phase; ray cones can select mips later.
-    // Assimp UVs use a bottom-left V origin while stb_image keeps the first file
-    // row at the top. Flip only for RT sampling so mesh data stays canonical.
+    // Ray tracing has no implicit derivatives; sample LOD 0.
+    // Flip V for Assimp UVs and stb_image row ordering.
     vec2 samplingUV = vec2(texCoord.x, 1.0 - texCoord.y);
     return textureLod(RTTextures[nonuniformEXT(textureIndex)], samplingUV, 0.0);
 }

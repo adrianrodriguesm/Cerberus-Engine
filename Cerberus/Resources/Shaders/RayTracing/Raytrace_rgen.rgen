@@ -22,11 +22,7 @@ void main()
     uint maxBounces = max(PathTracer.Parameters.y, 1u);
     uint sampleCount = max(uint(PathTracer.Presentation.z), 1u);
 
-    // Per-frame contribution, accumulated over sampleCount independent primary
-    // paths. Split three ways for the denoiser (see Common.glsl): diffuse and
-    // specular are demodulated and written after the loop; emissive/sky is
-    // view-independent and kept raw. RTRadiance gets the un-split sum, so
-    // reference mode is unaffected.
+    // Accumulate diffuse, specular and emissive contributions independently; reference mode uses their sum.
     vec3 diffuseAccum  = vec3(0.0);
     vec3 specularAccum = vec3(0.0);
     vec3 emissiveAccum = vec3(0.0);
@@ -39,10 +35,7 @@ void main()
     float primaryMetalness = 0.0;
     float primaryNdotV     = 1.0;
 
-    // Hit distances for the denoiser's specular filtering (Step 8.1), captured on
-    // sub-sample 0. primaryHitDistance: camera -> first hit. specularVirtualDist:
-    // first hit -> first specular bounce hit (0 unless the primary lobe was
-    // specular, CERBERUS_HITDIST_MAX if the reflected ray escaped).
+    // Primary hit distance and first specular bounce length; a missed reflection uses CERBERUS_HITDIST_MAX.
     float primaryHitDistance      = 0.0;
     float specularVirtualDistance = 0.0;
     // Direct-lighting luminance at the primary hit (sub-sample 0), for the
@@ -63,14 +56,7 @@ void main()
             (frameSeed * sampleCount + subSample) * 2891336453u +
             0xA511E9B3u;
 
-        // Sub-sample 0 is fired dead centre: it is the one that writes the
-        // denoiser G-buffer (normal / depth / position / material). A jittered
-        // primary hit would sample a slightly different sub-pixel point every
-        // frame, so the G-buffer depth/normal would wobble, the a-trous edge
-        // stops would wobble, and its output (which feeds the history) would
-        // shimmer on a still camera. Extra sub-samples keep the jitter for
-        // anti-aliasing and decorrelation. (RandomFloat is still consumed so the
-        // rest of the path's RNG stream is identical either way.)
+        // Center the G-buffer-writing sample for temporal stability; preserve the RNG sequence.
         float jx = RandomFloat(randomState);
         float jy = RandomFloat(randomState);
         vec2 pixelJitter = (subSample == 0u)
@@ -123,11 +109,17 @@ void main()
         // bounces reached the eye through the primary lobe -> that lobe's channel.
         vec3 hitEmission = throughput * max(Payload.Emission, vec3(0.0));
         if (bounce == 0u)
+        {
             pathEmissive += hitEmission;
+        }
         else if (primaryLobeSpecular)
+        {
             pathSpecular += hitEmission;
+        }
         else
+        {
             pathDiffuse += hitEmission;
+        }
 
         if (bounce == 0u && Payload.Hit != 0u)
         {
@@ -136,43 +128,18 @@ void main()
                 0.0, 1.0);
         }
 
-        // Capture the primary hit into the denoiser G-buffer before the shadow
-        // traces below reuse payload location 0. Only the first path segment of
-        // the first sub-sample feeds the denoiser; indirect bounces and extra
-        // sub-samples are left untouched.
+        // Capture the first primary hit before shadow rays overwrite the payload.
         if (bounce == 0u && subSample == 0u)
         {
             if (Payload.Hit != 0u)
             {
-                // Geometric (un-normal-mapped) normal for the denoiser G-buffer.
-                // SVGF's a-trous normal weight is pow(dot, 128) -- built for
-                // smooth geometry. Feeding it normal-mapped shading normals makes
-                // it reject filtering across any textured surface, so per-pixel
-                // normal-map detail stays in the illumination signal instead.
+                // Use geometric normals so normal maps do not prevent spatial filtering.
                 vec3 primaryNormal = normalize(Payload.GeometricNormal);
                 float primaryLinearDepth =
                     -(Camera.View * vec4(Payload.WorldPosition, 1.0)).z;
 
-                // Screen-space motion vector: where this world point projected
-                // last frame minus where it projects now. Camera motion only in
-                // v1. The prevUV Y sign assumes Vulkan y-down clip space; if the
-                // debug view shows vertical motion inverted, flip prevUV.y.
-                //
-                // currUV MUST carry the same sub-pixel jitter as the primary ray
-                // (worldPos is the jittered hit): otherwise the jitter leaks into
-                // the motion vector as a random per-frame offset, the temporal
-                // pass reprojects history to a shifting sub-pixel location every
-                // frame, and detailed regions never converge. With the jitter in
-                // both terms it cancels -- a still camera yields exactly zero.
-                // If the camera did not move this frame, the reprojection MUST
-                // land on the exact same texel -> force zero. prevUV (forward
-                // projection) and currUV (from the inverse-projected primary ray)
-                // are different code paths, so otherwise ~1 px of FP-rounding
-                // noise stays in 'motion'; the bilinear reprojection then samples
-                // a different sub-pixel blend of the history every frame and the
-                // whole image shimmers on a still camera even after the temporal
-                // accumulation has converged. PreviousViewProjection is last
-                // frame's ViewProjection, so bit-equality == "camera is static".
+                // Motion = previous UV - current UV, with matching primary-ray jitter (camera motion only).
+                // Force zero for a static camera to avoid reprojection rounding noise.
                 vec2 motion = vec2(0.0);
                 if (Camera.PreviousViewProjection != Camera.ViewProjection)
                 {
@@ -186,7 +153,9 @@ void main()
                     }
                     // Still snap sub-pixel residue from a barely-moving camera.
                     if (length(motion * vec2(size)) < 0.5)
+                    {
                         motion = vec2(0.0);
+                    }
                 }
 
                 imageStore(RTGBufferNormalDepth, pixel,
@@ -198,12 +167,7 @@ void main()
                     vec4(Payload.Roughness, Payload.Metalness, 0.0, 0.0));
                 imageStore(RTMotionVector, pixel, vec4(motion, 0.0, 0.0));
 
-                // Demodulation params for the diffuse/specular split writes at
-                // the end of main(). NdotV MUST be temporally stable or the
-                // demod/remod round trip flickers: use the GEOMETRIC normal (the
-                // normal-mapped shading normal swings per-pixel as the jittered
-                // ray samples a slightly different texel each frame) and the view
-                // vector to the hit (its jitter is sub-pixel and cancels).
+                // Use the geometric normal for stable BRDF demodulation across frames.
                 primaryBaseColor = Payload.Albedo;
                 primaryRoughness = Payload.Roughness;
                 primaryMetalness = Payload.Metalness;
@@ -231,10 +195,7 @@ void main()
             }
         }
 
-        // Specular virtual depth (Step 8.1): length of the first specular bounce
-        // segment. Captured here -- the miss case is still visible in Payload.Hit,
-        // and before the shadow traces below reuse payload location 0.
-        // primaryLobeSpecular is set at the end of bounce 0, so it is valid now.
+        // Capture the first reflected segment before shadow rays overwrite the payload.
         if (bounce == 1u && subSample == 0u && primaryLobeSpecular)
         {
             specularVirtualDistance = (Payload.Hit != 0u)
@@ -244,7 +205,9 @@ void main()
 
         // A miss has already returned the environment radiance through Emission.
         if (Payload.Hit == 0u)
+        {
             break;
+        }
 
         // Preserve the surface payload before tracing visibility rays. Shadow
         // traces intentionally reuse location 0 and would otherwise overwrite it.
@@ -322,9 +285,13 @@ void main()
                         surfaceAlbedo, surfaceRoughness, surfaceMetalness);
                     vec3 contribution = lightThroughput * bsdf;
                     if (primaryLobeSpecular)
+                    {
                         pathSpecular += contribution;
+                    }
                     else
+                    {
                         pathDiffuse += contribution;
+                    }
                 }
             }
         }
@@ -352,11 +319,15 @@ void main()
         {
             primaryLobeSpecular = bsdfSample.IsSpecular;
             if (subSample == 0u)
+            {
                 primaryWasSpecular = bsdfSample.IsSpecular;
+            }
         }
 
         if (dot(geometricNormal, bsdfSample.Direction) <= 0.0)
+        {
             break;
+        }
 
         throughput *= bsdfSample.Weight;
 
@@ -368,7 +339,9 @@ void main()
                 0.05,
                 0.95);
             if (RandomFloat(randomState) > survivalProbability)
+            {
                 break;
+            }
             throughput /= survivalProbability;
         }
 
@@ -376,14 +349,8 @@ void main()
         direction = bsdfSample.Direction;
     }
 
-        // Firefly clamp (denoiser mode only), per path so one bad sub-sample
-        // cannot dominate the average. Diffuse and specular are clamped
-        // separately; the specular ceiling is 3x tighter for mirror-like
-        // primaries (primaryTightness) because a grazing GGX sample that catches
-        // the sun disc injects a spike the bounded denoiser history cannot
-        // average out. Emissive is exact and view-independent -> never clamped.
-        // Presentation.y <= 0 or Parameters.w == 0 disables it, so reference mode
-        // stays unbiased.
+        // Clamp diffuse/specular per path in denoiser mode, more tightly for mirror-like primaries.
+        // Keep emissive unclamped and reference accumulation unbiased.
         if (PathTracer.Parameters.w != 0u && PathTracer.Presentation.y > 0.0)
         {
             const vec3 lumaWeights = vec3(0.2126, 0.7152, 0.0722);
@@ -391,8 +358,14 @@ void main()
             float specularCeil = PathTracer.Presentation.y * mix(1.0, 0.35, primaryTightness);
             float diffuseLuma  = dot(pathDiffuse,  lumaWeights);
             float specularLuma = dot(pathSpecular, lumaWeights);
-            if (diffuseLuma  > diffuseCeil)  pathDiffuse  *= diffuseCeil  / diffuseLuma;
-            if (specularLuma > specularCeil) pathSpecular *= specularCeil / specularLuma;
+            if (diffuseLuma > diffuseCeil)
+            {
+                pathDiffuse *= diffuseCeil / diffuseLuma;
+            }
+            if (specularLuma > specularCeil)
+            {
+                pathSpecular *= specularCeil / specularLuma;
+            }
         }
 
         diffuseAccum  += pathDiffuse;
@@ -408,11 +381,7 @@ void main()
     imageStore(RTRadiance, pixel,
         vec4((diffuseAccum + specularAccum + emissiveAccum) * invSamples, 1.0));
 
-    // Demodulated split -> denoiser inputs. Divide by the same factors Finalize
-    // multiplies back: the diffuse albedo, and the preintegrated environment BRDF
-    // (specular's "albedo"). Floored so a near-black channel cannot blow up the
-    // illumination signal; the round trip stays exact because both sides use the
-    // clamped values.
+    // Demodulate with the same clamped factors used by Finalize to avoid division by near-zero values.
     const float CERBERUS_DEMOD_FLOOR = 0.05;
     vec3 diffuseAlbedo = max(primaryBaseColor * (1.0 - primaryMetalness),
         vec3(CERBERUS_DEMOD_FLOOR));
@@ -428,16 +397,11 @@ void main()
     // inputs); envBRDF depends on NdotV, so it has to come from here.
     imageStore(RTGBufferSpecularAlbedo, pixel, vec4(envBRDF, 1.0));
 
-    // Step 8.1: hit distances for the specular a-trous reach (Step 8.2).
     imageStore(RTGBufferHitDistance, pixel,
         vec4(primaryHitDistance, specularVirtualDistance, 0.0, 0.0));
 
-    // Virtual specular reprojection (NRD ReLAX style). Reconstruct the virtual
-    // reflection point and project it with last frame's view-projection; blend
-    // that motion vector with the surface one by roughness. RTSpecReflHistory
-    // carries the virtual point's view Z and the reflected-ray hit distance so
-    // SVGFTemporalSplit can validate the virtual reprojection against the
-    // reflection geometry -- not the surface G-buffer.
+    // Project the virtual reflection point into the previous frame and blend with surface motion by roughness.
+    // Store reflection depth and hit distance for temporal validation.
     vec2  specularMotion   = primarySurfaceMotion;
     float virtualViewZ     = 0.0;
     float virtualHitDist   = 0.0;

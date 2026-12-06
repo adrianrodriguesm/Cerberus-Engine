@@ -29,8 +29,7 @@ namespace cerberus
 			uint32_t SrcHeight = 0;
 			uint32_t DstWidth = 0;
 			uint32_t DstHeight = 0;
-			// 1 for mip 0 (Src = SceneDepth, arbitrary ratio, dynamic range
-			// loop); 0 for every later mip (Src = previous HZB mip, exact 2x).
+			// Mip 0 reduces SceneDepth at an arbitrary ratio; later mips reduce exactly 2x.
 			uint32_t IsFirstMip = 0;
 			// Only read when IsFirstMip == 0.
 			uint32_t UseMinmaxSampler = 0;
@@ -78,8 +77,7 @@ namespace cerberus
 		};
 		m_BindGroupLayout = ResourceManager::CreateBindGroupLayout(layoutInfo);
 
-		// R32_SFLOAT needs its own format feature bit on top of the device
-		// feature; either missing means no reduction sampler.
+		// R32_SFLOAT must support min/max filtering in addition to the device feature.
 		Ref<Device> device = RendererContext::GetCurrentDevice();
 		VkFormatProperties hzbFormatProperties{};
 		vkGetPhysicalDeviceFormatProperties(
@@ -174,8 +172,7 @@ namespace cerberus
 		CORE_ASSERT(image, "Failed to create HZB image");
 		image->Invalidate();
 
-		// Stays in GENERAL for its whole lifetime; this is the only layout
-		// transition it needs. Covers every mip explicitly.
+		// All mips remain in GENERAL after this initial transition.
 		VkImageSubresourceRange fullMipRange{};
 		fullMipRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		fullMipRange.baseMipLevel = 0;
@@ -258,8 +255,8 @@ namespace cerberus
 			BindGroup* bindGroupPtr = ResourceManager::GetBindGroup(bindGroup);
 			CORE_ASSERT(bindGroupPtr, "Failed to create HZB build bind group");
 
-			const Handle<ImageView> src = (mip == 0) ? sceneDepthView : m_MipSampledViews[mip - 1];
-			bindGroupPtr->SetImageView(src, HZBBuildSrcBinding);
+			const Handle<ImageView> sourceDepthView = (mip == 0) ? sceneDepthView : m_MipSampledViews[mip - 1];
+			bindGroupPtr->SetImageView(sourceDepthView, HZBBuildSrcBinding);
 			bindGroupPtr->SetImageView(m_MipStorageViews[mip], HZBBuildDstBinding);
 			bindGroupPtr->Update();
 
@@ -314,8 +311,7 @@ namespace cerberus
 			const uint32_t groupsY = (pushConstants.DstHeight + 7u) / 8u;
 			compute.Dispatch(groupsX, groupsY, 1u);
 
-			// Next mip's dispatch samples this one; needs the imageStore
-			// above to land first.
+			// Make this mip's storage writes visible to the next dispatch.
 			if (mip + 1 < m_MipCount)
 			{
 				VkImageSubresourceRange mipRange{};

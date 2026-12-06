@@ -7,36 +7,21 @@
 
 namespace cerberus
 {
-	// One sub-allocation out of a GeometryPool's vertex/index buffers. Offsets
-	// are in elements (vertices / individual indices), not bytes -- directly
-	// usable as vertex-pulling offsets (gl_VertexIndex already includes a
-	// vkCmdDrawIndexed vertexOffset) and as a BLAS build's firstVertex /
-	// primitiveOffset. See docs/tasks/done/T3-geometry-pool.md.
+	// Allocation offsets are element indices, not byte offsets.
 	struct GeometryAllocation
 	{
 		uint32_t VertexOffset = 0;
 		uint32_t VertexCount = 0;
 		uint32_t IndexOffset = 0;
 		uint32_t IndexCount = 0;
-		// docs/tasks/T7-meshlets.md Step 2. Same element-offset convention as
-		// Vertex/Index above -- directly usable as MeshSourceProxy::
-		// GlobalFirstMeshlet's base.
+		// Meshlet offsets also use element indices.
 		uint32_t MeshletOffset = 0;
 		uint32_t MeshletCount = 0;
 
 		bool IsValid() const { return VertexCount > 0; }
 	};
 
-	// Global vertex/index buffer pool, one per RenderScene. Replaces one
-	// VertexBuffer + IndexBuffer per MeshSourceProxy with sub-allocations out
-	// of two large, fixed-capacity buffers, so every mesh is addressable (and
-	// vertex-pullable) through the same base buffer device address instead of
-	// a per-draw buffer bind.
-	//
-	// Fixed capacity, no growth (T3 scope -- see docs/tasks/done/T3-geometry-pool.md).
-	// The vendored VMA predates virtual blocks (vmaCreateVirtualBlock, added in
-	// VMA 3.0), so sub-allocation is a first-fit free list with coalescing
-	// instead of vmaVirtualAllocate.
+	// Fixed-capacity scene-wide geometry (vertex and index) buffers with first-fit suballocation and coalescing.
 	class GeometryPool
 	{
 	public:
@@ -46,10 +31,7 @@ namespace cerberus
 
 		static constexpr uint32_t DefaultVertexCapacityBytes = 512u * 1024u * 1024u;
 		static constexpr uint32_t DefaultIndexCapacityBytes = 256u * 1024u * 1024u;
-		// ~419K meshlets (32B bounds + 8B range each) -- Bistro alone is
-		// ~67.6K (see docs/tasks/T7-meshlets.md Step 1's logged counts),
-		// generous headroom for more content without growth (T3/Step 2 scope:
-		// fixed capacity, same as vertex/index).
+		// Capacity is sized in bounds-buffer bytes; the range buffer has the same meshlet count.
 		static constexpr uint32_t DefaultMeshletCapacityBytes = 16u * 1024u * 1024u;
 
 		explicit GeometryPool(
@@ -61,21 +43,11 @@ namespace cerberus
 		GeometryPool(const GeometryPool&) = delete;
 		GeometryPool& operator=(const GeometryPool&) = delete;
 
-		// Asserts and logs clearly on overflow -- no growth in this task.
-		// meshletCount defaults to 0 for callers that don't have meshlets yet
-		// (none remain after T7 Step 2, but keeps the signature from forcing
-		// every caller to think about meshlets if a future non-mesh use ever
-		// allocates from this pool).
+		// Returns an empty allocation on capacity exhaustion; meshlets are optional.
 		GeometryAllocation Allocate(uint32_t vertexCount, uint32_t indexCount, uint32_t meshletCount = 0);
 
-		// Staging + TransferCommandList::CopyBuffer through the transient
-		// executor's SubmitAndWait(), exactly like VertexBuffer::Invalidate()
-		// did per-mesh before this -- no explicit post-copy barrier, since
-		// SubmitAndWait's fence wait already fully serializes the copy ahead
-		// of anything recorded afterward (same assumption every other
-		// transient upload in this engine already relies on). All sizes are
-		// in bytes and must match allocation's counts; the meshlet
-		// parameters default to null/0 for callers with no meshlets.
+		// Upload sizes are in bytes and must match allocation counts.
+		// SubmitAndWait completes the staging copy before subsequent GPU work.
 		void Upload(
 			const GeometryAllocation& allocation,
 			const void* vertexData, uint32_t vertexDataSize,
@@ -83,10 +55,7 @@ namespace cerberus
 			const void* meshletBoundsData = nullptr, uint32_t meshletBoundsDataSize = 0,
 			const void* meshletRangeData = nullptr, uint32_t meshletRangeDataSize = 0);
 
-		// Deferred via DeferredResourceDeletionQueue: the region only returns
-		// to the free list once every frame-in-flight that could still be
-		// reading it has retired, so it's never reused out from under an
-		// in-flight draw or BLAS build.
+		// Defer reuse until all in-flight draws and BLAS builds referencing the allocation retire.
 		void Free(const GeometryAllocation& allocation);
 
 		Handle<GPUBuffer> GetVertexBuffer() const { return m_VertexBuffer; }
@@ -113,9 +82,7 @@ namespace cerberus
 			uint32_t Count;
 		};
 
-		// First-fit-with-coalescing free list, shared by the vertex and index
-		// pools -- they differ only in element size/capacity, not in how
-		// regions are tracked.
+		// First-fit free list with adjacent-region coalescing.
 		struct FreeList
 		{
 			std::vector<FreeRegion> Regions;
@@ -129,9 +96,7 @@ namespace cerberus
 
 		FreeList m_VertexFreeList;
 		FreeList m_IndexFreeList;
-		// One FreeList for both meshlet buffers: they always grow/shrink
-		// together (one allocation covers both, see Allocate/Upload/Free), so
-		// there is no benefit to tracking their regions separately.
+		// Bounds and ranges share meshlet indices and one free list.
 		FreeList m_MeshletFreeList;
 		Handle<GPUBuffer> m_VertexBuffer;
 		Handle<GPUBuffer> m_IndexBuffer;

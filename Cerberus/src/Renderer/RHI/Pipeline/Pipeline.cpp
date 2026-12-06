@@ -241,9 +241,7 @@ namespace cerberus
 		multisampleCreateInfo.pSampleMask = nullptr;
 		multisampleCreateInfo.sampleShadingEnable = VK_FALSE;				// Enable multisample shading or not
 
-		// -- BLENDING -- (Blending fragments together)
-		// Blending decides how to blend a new colour being written to a fragment, with the old value
-		// We need one blend attachment state per color attachment (even if blending is not used)
+		// Provide one blend state per color attachment, even when blending is disabled.
 		std::vector<VkPipelineColorBlendAttachmentState> blendAttachmentStates;
 		blendAttachmentStates.reserve(m_Specification.ColorAttachments.size());
 		for (const PipelineColorAttachment& colorAttachment : m_Specification.ColorAttachments)
@@ -304,9 +302,7 @@ namespace cerberus
 		// Create Pipeline Layout
 		VK_CHECK_RESULT(vkCreatePipelineLayout(vulkanDevice, &pipelineLayoutCreateInfo, nullptr, &m_PipelineLayout))
 
-		// -- DEPTH STENCIL TESTING --
-		// Depth and stencil state containing depth and stencil compare and test operations
-		// We only use depth tests and want depth tests and writes to be enabled and compare with less or equal
+		// Configure depth and stencil state from the pipeline specification.
 		VkPipelineDepthStencilStateCreateInfo depthStencilState = {};
 		depthStencilState.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
 		// Enable checking depth to determine fragment write (Check the depth to verify if can write on that fragment)
@@ -322,10 +318,7 @@ namespace cerberus
 		depthStencilState.stencilTestEnable = VK_FALSE;					// Enable Stencil Test
 		depthStencilState.front = depthStencilState.back;
 
-		// -- DYNAMIC RENDERING -- (replaces render-pass compatibility)
-		// The pipeline no longer targets a VkRenderPass/subpass; it instead
-		// declares the attachment formats it is compatible with, chained via
-		// VkGraphicsPipelineCreateInfo::pNext.
+		// Dynamic rendering declares compatible attachment formats through the pipeline's pNext chain.
 		std::vector<VkFormat> colorAttachmentFormats;
 		colorAttachmentFormats.reserve(m_Specification.ColorAttachments.size());
 		for (const PipelineColorAttachment& colorAttachment : m_Specification.ColorAttachments)

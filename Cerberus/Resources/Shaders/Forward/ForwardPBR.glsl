@@ -25,10 +25,7 @@ layout(std140, set = 0, binding = 5) uniform ForwardLightingData
 {
     // x = SkyLight intensity, y = radiance display LOD.
     vec4 SkyLightParameters;
-    // x = active directional-light count, y = debug: != 0 replaces the final
-    // color with a flat tint per shadow cascade actually sampled (see
-    // CascadeDebugColor), so a frustum/clipping issue shows up as a visible
-    // wrong-cascade region instead of a guess from the shaded image.
+    // x = light count; y = cascade debug tint; z = approximate meshlet debug tint.
     uvec4 DirectionalLightParameters;
     DirectionalLight DirectionalLights[4];
 } Lighting;
@@ -39,8 +36,7 @@ layout(std140, set = 0, binding = 6) uniform ShadowData
     mat4 CascadeViewProjection[4];
     // One component per cascade; distance-from-camera thresholds.
     vec4 CascadeSplitDepths;
-    // One component per cascade; each cascade's own light-space near-to-far
-    // extent (world units) -- see ShadowCascadeData::DepthRange.
+    // Per-cascade light-space depth extent in world units.
     vec4 CascadeDepthRange;
 } Shadow;
 layout(set = 0, binding = 7) uniform sampler2D ShadowMaps[4];
@@ -89,7 +85,9 @@ vec3 EvaluatePBR(
     float normalDotView = max(dot(normal, viewDirection), 0.0);
     float normalDotLight = max(dot(normal, lightDirection), 0.0);
     if (normalDotView <= 0.0 || normalDotLight <= 0.0)
+    {
         return vec3(0.0);
+    }
 
     vec3 halfVector = normalize(viewDirection + lightDirection);
     float normalDotHalf = max(dot(normal, halfVector), 0.0);
@@ -110,11 +108,7 @@ vec3 EvaluatePBR(
     return diffuse + specular;
 }
 
-// 16-tap Poisson disk, subset of a larger distribution used for percentage-
-// closer filtering. Fixed filter radius rather than full PCSS blocker-search:
-// PCSS's penumbra-scaling formula assumes a perspective light projection, and
-// directional lights here are orthographic, so blocker-search distance doesn't
-// change the penumbra size the way it would for a spot/point light.
+// Fixed-radius 16-tap PCF for orthographic directional-light cascades.
 const vec2 PoissonDisk[16] = vec2[](
     vec2(-0.884081, 0.124488), vec2(-0.714377, 0.027940), vec2(-0.747945, 0.227922),
     vec2(-0.939609, 0.243634), vec2(-0.985465, 0.045534), vec2(-0.861367, -0.136222),
@@ -127,33 +121,23 @@ const vec2 PoissonDisk[16] = vec2[](
 float SampleShadowCascade(uint cascadeIndex, vec2 uv, float compareDepth, float bias)
 {
     vec2 texelSize = 1.0 / vec2(textureSize(ShadowMaps[nonuniformEXT(cascadeIndex)], 0));
-    float lit = 0.0;
-    for (int i = 0; i < 16; ++i)
+    float litSampleCount = 0.0;
+    for (int sampleIndex = 0; sampleIndex < 16; ++sampleIndex)
     {
-        vec2 offset = PoissonDisk[i] * texelSize * 2.0;
+        vec2 offset = PoissonDisk[sampleIndex] * texelSize * 2.0;
         float closestDepth = texture(ShadowMaps[nonuniformEXT(cascadeIndex)], uv + offset).r;
-        lit += (compareDepth - bias) <= closestDepth ? 1.0 : 0.0;
+        litSampleCount += (compareDepth - bias) <= closestDepth ? 1.0 : 0.0;
     }
-    return lit / 16.0;
+    return litSampleCount / 16.0;
 }
 
-// Percentage-closer-filtered shadow lookup for DirectionalLights[0]. Cascade
-// selection uses distance from the camera rather than exact view-space Z, so
-// the fragment shader doesn't need a separate view matrix.
+// Cascade selection uses radial camera distance rather than view-space Z.
 float EvaluateShadow(vec3 worldPosition, vec3 normal, vec3 lightDirection, float distanceFromCamera, out uint usedCascade)
 {
-    // Splits are ordered; count the boundaries crossed, including equality.
     uvec3 crossedSplits = uvec3(greaterThanEqual(vec3(distanceFromCamera), Shadow.CascadeSplitDepths.xyz));
     uint firstCascade = crossedSplits.x + crossedSplits.y + crossedSplits.z;
 
-    // The assigned cascade's box is fit to the camera frustum slice as a
-    // whole, not guaranteed to cover every world point at that distance --
-    // e.g. a point close to the camera but off to the side can fall outside
-    // the tight near cascade's box even though it's exactly where the near
-    // cascade should apply. Treating "outside this cascade's box" as
-    // "definitely lit" loses the shadow entirely right where it should be
-    // sharpest; falling through to the next (larger) cascade instead still
-    // finds a shadow, just at that cascade's coarser resolution.
+    // Fall back to wider cascades when the selected cascade does not cover the point.
     for (uint cascadeIndex = firstCascade; cascadeIndex < 4u; ++cascadeIndex)
     {
         vec4 shadowClip = Shadow.CascadeViewProjection[cascadeIndex] * vec4(worldPosition, 1.0);
@@ -162,33 +146,23 @@ float EvaluateShadow(vec3 worldPosition, vec3 normal, vec3 lightDirection, float
         vec3 shadowUVDepth = vec3(shadowUV, shadowCoords.z);
         if (any(lessThan(shadowUVDepth, vec3(0.0))) ||
             any(greaterThan(shadowUVDepth, vec3(1.0))))
+        {
             continue;
+        }
 
-        // Slope-scaled bias: grows as the surface tilts away from the light,
-        // to avoid self-shadowing (shadow acne) without over-biasing
-        // head-on surfaces. Cascades don't share a depth range (the tight
-        // near cascade can be a fraction of the loose far cascade's), so a
-        // single fixed bias in normalized [0,1] depth space is a very
-        // different world-space bias per cascade -- too little on one, too
-        // much on another, which shows up as the same surface flipping
-        // lit/shadowed right at the cascade split as the camera moves.
-        // Fixing the bias in world space instead and dividing by this
-        // cascade's own depth range keeps it consistent across cascades.
+        // Normalize world-space slope bias by each cascade's depth range to avoid split discontinuities.
         const float minimumWorldBias = 0.15;
         float minimumBias = minimumWorldBias / max(Shadow.CascadeDepthRange[cascadeIndex], 1.0e-4);
         float bias = max(minimumBias * (1.0 - dot(normal, lightDirection)), minimumBias * 0.25);
         usedCascade = cascadeIndex;
         return SampleShadowCascade(cascadeIndex, shadowUV, shadowCoords.z, bias);
     }
-    // Every cascade's box missed this point (shouldn't normally happen --
-    // the far cascade's box is the largest) -- default to lit rather than
-    // guess at a shadow with no depth sample to back it.
+    // Uncovered points default to lit.
     usedCascade = 4u;
     return 1.0;
 }
 
-// Flat per-cascade tint for Lighting.DirectionalLightParameters.y's debug
-// view -- index 4 (cyan) means EvaluateShadow fell through every cascade.
+// Debug index 4 indicates that no cascade covers the point.
 vec3 CascadeDebugColor(uint cascadeIndex)
 {
     vec3 colors[5] = vec3[](
@@ -200,13 +174,7 @@ vec3 CascadeDebugColor(uint cascadeIndex)
     return colors[cascadeIndex];
 }
 
-// docs/tasks/T7-meshlets.md Step 2: approximate per-meshlet tint for
-// Lighting.DirectionalLightParameters.z's debug view -- v_VertexIndex/64
-// (64 = the max vertex count meshopt_buildMeshlets was given, see
-// MeshletBuilder.cpp; real meshlets usually use fewer) is only a guess at
-// which meshlet a triangle belongs to, good enough to eyeball that the
-// partition looks coherent (small, roughly-even patches) without reading
-// the real GPU meshlet table -- that table has no consumer until Step 3.
+// Vertex-index groups approximate meshlet membership; they are not actual meshlet IDs.
 // Knuth multiplicative hash, cheap and well-distributed for an unbounded index.
 vec3 MeshletDebugColor(uint meshletIndex)
 {
@@ -216,24 +184,29 @@ vec3 MeshletDebugColor(uint meshletIndex)
 
 vec2 SampleRoughnessMetalness(GPUMaterialData material, vec2 uv)
 {
-    bool packedSpecularGB = material.Flags.x > 0.5;
+    bool usesPackedMetalRoughness = material.Flags.x > 0.5;
     // Neutral samples preserve scalar-only materials and independently missing maps.
     vec4 roughnessSample = vec4(1.0);
     if (IsValidTextureIndex(material.TextureIndices.w))
+    {
         roughnessSample = SampleMaterialTexture(material.TextureIndices.w, uv);
+    }
 
     vec4 metalnessSample = vec4(1.0);
-    if (packedSpecularGB && material.TextureIndices.z == material.TextureIndices.w)
+    if (usesPackedMetalRoughness && material.TextureIndices.z == material.TextureIndices.w)
+    {
         metalnessSample = roughnessSample;
+    }
     else if (IsValidTextureIndex(material.TextureIndices.z))
+    {
         metalnessSample = SampleMaterialTexture(material.TextureIndices.z, uv);
+    }
 
-    vec2 factors = packedSpecularGB
+    vec2 textureFactors = usesPackedMetalRoughness
         ? vec2(roughnessSample.g, metalnessSample.b)
         : vec2(roughnessSample.r, metalnessSample.r);
-    // Preserve clamping before and after applying the texture factors.
-    vec2 scalar = clamp(material.Parameters.xy, vec2(0.045, 0.0), vec2(1.0));
-    return clamp(scalar * factors, vec2(0.045, 0.0), vec2(1.0));
+    vec2 materialFactors = clamp(material.Parameters.xy, vec2(0.045, 0.0), vec2(1.0));
+    return clamp(materialFactors * textureFactors, vec2(0.045, 0.0), vec2(1.0));
 }
 
 vec3 EvaluateMaterialNormal(GPUMaterialData material, vec2 uv)
@@ -278,8 +251,7 @@ vec3 EvaluateDirectionalLighting(vec3 viewDirection, PBRSurface surface, out uin
 {
     vec3 radiance = vec3(0.0);
     uint lightCount = min(Lighting.DirectionalLightParameters.x, 4u);
-    // Only the primary light casts shadows. Resolve its visibility once before
-    // the loop; subsequent lights use full visibility without an index branch.
+    // Only the primary light casts shadows; resolve its visibility before the loop.
     float shadowFactor = 1.0;
     debugCascade = 4u;
     if (lightCount > 0u)
@@ -318,7 +290,9 @@ vec3 EvaluateMaterialEmission(GPUMaterialData material, vec2 uv, vec3 albedo)
 {
     vec3 emissiveColor = albedo;
     if (IsValidTextureIndex(material.TextureIndices2.x))
+    {
         emissiveColor = SampleMaterialTexture(material.TextureIndices2.x, uv).rgb;
+    }
     return emissiveColor * max(material.Parameters.z, 0.0);
 }
 
@@ -354,7 +328,6 @@ void main()
         return;
     }
 
-    // SceneColor stays linear HDR; tonemap/exposure/gamma happen once in the
-    // Composite pass instead of being duplicated in every shading shader.
+    // Composite handles exposure, tone mapping and gamma.
     o_Color = vec4(radiance, 1.0);
 }

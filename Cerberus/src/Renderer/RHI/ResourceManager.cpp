@@ -74,9 +74,7 @@ namespace cerberus
 		// Raw buffers near the end.
 		s_RMData->GPUBuffers.Clear();
 
-		// Important:
-		// The destructors above may have submitted deferred Vulkan/VMA destroys.
-		// Flush them while VMA / RendererContext are still alive.
+		// Flush queued Vulkan/VMA destruction before the allocator and device shut down.
 		DeferredResourceDeletionQueue::FlushAll();
 
 		delete s_RMData;
@@ -95,9 +93,7 @@ namespace cerberus
 
 	void ResourceManager::DestroyAccelerationStructure(const Handle<AccelerationStructure> handle)
 	{
-
 		s_RMData->AccelerationStructures.Remove(handle);
-
 	}
 
 	Handle<GPUBuffer> ResourceManager::CreateBuffer(const GPUBufferSpecification& gpuBufferSpec)

@@ -61,10 +61,7 @@ namespace cerberus
 		};
 		struct BLAStructureInputData
 		{
-			// Inputs used to build Bottom-level acceleration structure.
-			// You manage the lifetime of the buffer(s) referenced by the VkAccelerationStructureGeometryKHRs within.
-			// In particular, you must make sure they are still valid and not being modified when the BLAS is built or updated.
-			// Data used to build acceleration structure geometry
+			// Geometry input buffers must remain valid and unmodified during BLAS builds and updates.
 			VkAccelerationStructureGeometryKHR       ASGeometry;
 			VkAccelerationStructureBuildRangeInfoKHR ASBuildOffsetInfo;
 		};
@@ -79,11 +76,7 @@ namespace cerberus
 		void BeginTLASBuild(VkBuildAccelerationStructureFlagsKHR flags, bool motion = false);
 		void SubmitMeshInstance(const Handle<MeshInstanceProxy>& meshInstance, uint32_t instanceCustomIndex);
 		void EndTLASBuild(Handle<AccelerationStructure>& outTLAS);
-		//--------------------------------------------------------------------------------------------------
-		// - There will be one BLAS per geometry (e.g mesh, submesh, etc) submission 
-		// - The resulting BLAS (along with the inputs used to build) are stored in m_BLAS,
-		//   and can be referenced by index.
-		// - If flag has the 'Compact' flag, the BLAS will be compacted
+		// Build one BLAS per input, optionally compacting the result.
 		void BeginBLASBuild(VkBuildAccelerationStructureFlagsKHR flags);
 		// Change to submesh
 		void SummitMesh(const Handle<MeshSourceProxy>& mesh);

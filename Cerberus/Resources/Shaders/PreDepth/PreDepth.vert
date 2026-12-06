@@ -12,8 +12,7 @@ layout(std140, set = 0, binding = 0) uniform CameraData
     vec4 Presentation;
 } Camera;
 
-// Same shape as ForwardPBR.vert's/Shadow.vert's push_constant block -- see
-// DrawStreamPushConstants in GraphicsCommandList.cpp.
+// Matches DrawStreamPushConstants in GraphicsCommandList.cpp.
 layout(push_constant) uniform u_Renderer
 {
     VertexFloatBuffer VertexBuffer;
@@ -23,9 +22,7 @@ layout(push_constant) uniform u_Renderer
     uint _Padding;
 } Draw;
 
-// Must match ForwardPBR.vert's gl_Position expression exactly (same operand
-// order too -- floating point is not associative) so PreDepth and Forward
-// agree bit-for-bit and early-Z (LessOrEqual) behaves as intended.
+// Keep the position expression and operand order identical to Forward for invariant depth.
 invariant gl_Position;
 
 void main()
@@ -35,8 +32,8 @@ void main()
     {
         instanceIndex = Draw.VisibleMeshlets.Values[gl_InstanceIndex].InstanceIndex;
     }
-    GPUInstanceData inst = Draw.Instances.Values[instanceIndex];
+    GPUInstanceData instance = Draw.Instances.Values[instanceIndex];
     SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
-    vec4 worldPosition = inst.WorldTransform * vec4(vertex.Position, 1.0);
+    vec4 worldPosition = instance.WorldTransform * vec4(vertex.Position, 1.0);
     gl_Position = Camera.ViewProjection * worldPosition;
 }

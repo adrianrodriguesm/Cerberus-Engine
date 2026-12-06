@@ -20,11 +20,7 @@ namespace cerberus
 	{
 		glm::mat4 ViewProjection = glm::mat4(1.0f);
 		float SplitDepth = 0.0f;
-		// This cascade's own light-space near-to-far extent (world units) --
-		// ForwardPBR.glsl's EvaluateShadow divides a fixed world-space bias by
-		// this instead of using one normalized-depth bias for every cascade,
-		// since each cascade's depth range (and therefore what a fixed
-		// normalized bias means in world units) differs a lot by cascade.
+		// Light-space depth extent in world units; normalizes shadow bias per cascade.
 		float DepthRange = 0.0f;
 	};
 
@@ -50,14 +46,11 @@ namespace cerberus
 	{
 		std::span<const uint32_t> DrawStream;
 		uint32_t DrawCount = 0;
-		// GeometryPool vertex buffer address, for vertex pulling -- see
-		// docs/tasks/done/T3-geometry-pool.md.
+		// Vertex pulling uses the shared geometry buffer.
 		uint64_t VertexBufferAddress = 0;
-		// GPUInstanceData buffer address, read via Instances[gl_InstanceIndex]
-		// -- see docs/tasks/done/T4-instances-indirect.md.
+		// Instance data addressed by the vertex shader.
 		uint64_t InstanceBufferAddress = 0;
-		// Zero outside Granularity: Meshlet mode -- see DrawArea's identical
-		// field (DrawStreamBuilder.h).
+		// Zero for whole-instance draws.
 		uint64_t VisibleMeshletBufferAddress = 0;
 		Handle<GPUBuffer> IndexBuffer;
 
@@ -67,19 +60,14 @@ namespace cerberus
 		uint64_t IndirectByteOffset = 0;
 		uint32_t StreamOffset = 0;
 
-		// T6 GPU-culling Compact mode -- see PreDepthPassParameters' identical
-		// fields and GraphicsCommandList::ExecuteDrawIndirectCount.
+		// IndirectDrawCount is the maximum; the actual count is read from the GPU buffer.
 		bool UseIndirectCount = false;
 		Handle<GPUBuffer> IndirectCount;
 		uint64_t IndirectCountByteOffset = 0;
 	};
 
-	// Depth-only pass from one cascade's light-space view, called once per
-	// cascade against the same DrawStream PreDepth/Forward use. The cascade's
-	// ViewProjection is pushed as a constant rather than read from a uniform
-	// buffer: a UBO updated between cascades within one frame would be
-	// overwritten by the CPU before the GPU executes each cascade's draws,
-	// since all four cascades are recorded (not executed) sequentially.
+	// Record each cascade with its own light-space matrix in push constants.
+	// A shared CPU-updated UBO would overwrite earlier recorded cascade draws.
 	void RenderShadowPass(
 		GraphicsCommandList& commandList,
 		const ShadowPassResources& resources,

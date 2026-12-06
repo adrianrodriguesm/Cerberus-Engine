@@ -69,16 +69,22 @@ void main()
 
     // Keep both normals in the hemisphere opposing the incoming path segment.
     if (dot(worldGeometricNormal, gl_WorldRayDirectionEXT) > 0.0)
+    {
         worldGeometricNormal = -worldGeometricNormal;
+    }
     if (dot(worldShadingNormal, worldGeometricNormal) < 0.0)
+    {
         worldShadingNormal = -worldShadingNormal;
+    }
 
     uint materialIndex = instance.MaterialIndex;
     GPUMaterialData material = MaterialTable.Materials[materialIndex];
 
     vec3 albedo = material.AlbedoColor.rgb;
     if (IsValidRTTextureIndex(material.TextureIndices.x))
+    {
         albedo *= SampleRTTexture(material.TextureIndices.x, texCoord).rgb;
+    }
 
     bool packedSpecularGB = material.Flags.x > 0.5;
 
@@ -117,12 +123,12 @@ void main()
             worldShadingNormal = normalize(mat3(worldTangent, worldBinormal, worldShadingNormal) * tangentNormal);
 
             if (dot(worldShadingNormal, worldGeometricNormal) < 0.0)
+            {
                 worldShadingNormal = -worldShadingNormal;
+            }
         }
     }
 
-    // Closest-hit only reconstructs the surface. The path integration and BSDF
-    // sampling belong to raygen, which will consume this payload per bounce.
     Payload.WorldPosition = gl_ObjectToWorldEXT * vec4(localPosition, 1.0);
     Payload.HitT = gl_HitTEXT;
     Payload.ShadingNormal = worldShadingNormal;
@@ -133,7 +139,9 @@ void main()
     Payload.MaterialIndex = materialIndex;
     vec3 emissiveColor = vec3(1.0);
     if (IsValidRTTextureIndex(material.TextureIndices2.x))
+    {
         emissiveColor = SampleRTTexture(material.TextureIndices2.x, texCoord).rgb;
+    }
     Payload.Emission = emissiveColor * max(material.Parameters.z, 0.0);
     Payload.Hit = 1u;
     Payload.TexCoord = texCoord;

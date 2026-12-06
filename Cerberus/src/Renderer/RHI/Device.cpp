@@ -148,9 +148,7 @@ namespace cerberus
 
 		QueueFamilyIndices indices;
 
-		// Immediate graphics and compute commands share one queue before the engine
-		// has explicit cross-queue ownership tracking. Prefer a family that supports
-		// every operation required by that path.
+		// Immediate graphics and compute share a queue family until cross-queue ownership is tracked.
 		if (flags & VK_QUEUE_GRAPHICS_BIT)
 		{
 			VkQueueFlags requiredFlags = VK_QUEUE_GRAPHICS_BIT;
@@ -291,11 +289,8 @@ namespace cerberus
 		// If a pNext(Chain) has been passed, we need to add it to the device creation info
 		VkPhysicalDeviceFeatures2 physicalDeviceFeatures2{};
 
-		// Descriptor indexing + buffer device address used to be their own legacy
-		// extension structs here; T4 needs drawIndirectCount (Vulkan 1.2), and
-		// VUID-VkDeviceCreateInfo-pNext-02830 forbids chaining
-		// VkPhysicalDeviceVulkan12Features together with either of those two
-		// structs (it subsumes both), so they are merged into one 1.2 struct.
+		// Vulkan12Features includes descriptor indexing, buffer device address and indirect draw counts.
+		// Do not chain their separate promoted feature structures alongside it.
 		VkPhysicalDeviceVulkan12Features supportedVulkan12Features{};
 		supportedVulkan12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
 		VkPhysicalDeviceRayTracingPipelineFeaturesKHR supportedRayTracingPipelineFeatures{};
@@ -319,10 +314,7 @@ namespace cerberus
 		supportedDeviceFeatures.pNext = &supportedVulkan13Features;
 		vkGetPhysicalDeviceFeatures2(m_PhysicalDevice->GetVulkanPhysicalDevice(), &supportedDeviceFeatures);
 
-		// Subgroup ballot is a core Vulkan 1.1+ property, not a toggleable
-		// feature -- queried via VkPhysicalDeviceSubgroupProperties, not the
-		// Features2 chain above. MeshletCull.comp's subgroup-compaction path
-		// needs it in the compute stage.
+		// Compute subgroup ballot support is queried through subgroup properties, not feature flags.
 		VkPhysicalDeviceSubgroupProperties supportedSubgroupProperties{};
 		supportedSubgroupProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES;
 		VkPhysicalDeviceProperties2 supportedDeviceProperties{};
@@ -365,9 +357,7 @@ namespace cerberus
 
 		m_SamplerFilterMinmaxSupported = (supportedVulkan12Features.samplerFilterMinmax == VK_TRUE);
 
-		// Merged descriptor indexing + buffer device address + drawIndirectCount
-		// into one Vulkan12Features struct -- see the matching comment on the
-		// supported/query side above (VUID-VkDeviceCreateInfo-pNext-02830).
+		// Enable descriptor indexing, buffer device address and indirect draw counts through Vulkan12Features.
 		VkPhysicalDeviceVulkan12Features enabledVulkan12Features{};
 		enabledVulkan12Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
 		enabledVulkan12Features.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
@@ -388,10 +378,7 @@ namespace cerberus
 		enabledAccelerationStructureFeatures.accelerationStructure = VK_TRUE;
 		enabledAccelerationStructureFeatures.pNext = &enabledRayTracingPipelineFeatures;
 
-		// Core Vulkan 1.3 feature: no extension string required, only this feature
-		// struct. Kept as the new head of the chain so every previously enabled
-		// feature (acceleration structures, RT pipeline, descriptor indexing,
-		// buffer device address, drawIndirectCount) stays enabled unchanged.
+		// Enable core Vulkan 1.3 features while preserving the existing feature chain.
 		VkPhysicalDeviceVulkan13Features enabledVulkan13Features{};
 		enabledVulkan13Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
 		enabledVulkan13Features.dynamicRendering = VK_TRUE;
@@ -414,9 +401,7 @@ namespace cerberus
 		//CREATE LOGICAL DEVICE
 		VK_CHECK_RESULT(vkCreateDevice(m_PhysicalDevice->GetVulkanPhysicalDevice(), &deviceCreateInfo, nullptr, &m_LogicalDevice));
 
-		// Queues are created at the same time as the device...
-		// So we want handle queues
-		// From given logical device, of given Queue family, of given Queue Index (0 since only one queue), place reference in given vkQueuek
+		// Retrieve queue handles from the logical device.
 		vkGetDeviceQueue(m_LogicalDevice, m_PhysicalDevice->m_QueueFamilyIndices.Graphics, 0, &m_GraphicsQueue);
 		vkGetDeviceQueue(m_LogicalDevice, m_PhysicalDevice->m_QueueFamilyIndices.Compute, 0, &m_ComputeQueue);
 

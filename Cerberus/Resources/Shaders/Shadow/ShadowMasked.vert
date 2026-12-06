@@ -4,11 +4,7 @@
 #include "../Common/InstanceData.glsl"
 #include "../Common/MeshletData.glsl"
 
-// Leading block matches ForwardPBR.vert's/PreDepth.vert's shared shape --
-// see DrawStreamPushConstants in GraphicsCommandList.cpp. LightViewProjection
-// is pushed separately by RenderShadowPass (ShadowPass.cpp) at a fixed
-// offset after this block (32, already a 16-byte boundary -- see
-// ShadowPass.cpp's LightViewProjectionOffset).
+// DrawStreamPushConstants occupies the first 32 bytes; LightViewProjection follows.
 layout(push_constant) uniform u_Renderer
 {
     VertexFloatBuffer VertexBuffer;
@@ -29,9 +25,9 @@ void main()
     {
         instanceIndex = Draw.VisibleMeshlets.Values[gl_InstanceIndex].InstanceIndex;
     }
-    GPUInstanceData inst = Draw.Instances.Values[instanceIndex];
+    GPUInstanceData instance = Draw.Instances.Values[instanceIndex];
     SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
     v_TexCoord = vertex.TexCoord;
-    v_MaterialIndex = inst.MaterialIndex;
-    gl_Position = Draw.LightViewProjection * inst.WorldTransform * vec4(vertex.Position, 1.0);
+    v_MaterialIndex = instance.MaterialIndex;
+    gl_Position = Draw.LightViewProjection * instance.WorldTransform * vec4(vertex.Position, 1.0);
 }

@@ -442,12 +442,7 @@ namespace cerberus
 				mipSubRange);
 
 
-			/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-			// Blit is transfer operation that allows to copying, scaling, and filtering. This operation depends
-			// on the layout of the image it operates on. We could transition the entire image to VK_IMAGE_LAYOUT_GENERAL
-			// but this will most likely be slow. For optimal performance, the source image should be in VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
-		    // and the destination image should be in VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
-			/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+			// Blit between transfer-source and transfer-destination layouts.
 			
 			// Blit from previous level. Note that info.Image is used for both the srcImage and dstImage  
 			// parameter. This is because we're blitting between different levels of the same image.
@@ -636,12 +631,7 @@ namespace cerberus
 				imageBlit.dstOffsets[1].y = int32_t(m_Height >> i);
 				imageBlit.dstOffsets[1].z = 1;	// 1 Since is a 2D image has depth of 1
 
-				/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-				// Blit is transfer operation that allows to copying, scaling, and filtering. This operation depends
-				// on the layout of the image it operates on. We could transition the entire image to VK_IMAGE_LAYOUT_GENERAL
-				// but this will most likely be slow. For optimal performance, the source image should be in VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
-				// and the destination image should be in VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
-				/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+				// Blit between transfer-source and transfer-destination layouts.
 
 				// Blit from previous level. Note that info.Image is used for both the srcImage and dstImage  
 				// parameter. This is because we're blitting between different levels of the same image.

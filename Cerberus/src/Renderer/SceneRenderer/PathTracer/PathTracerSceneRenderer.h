@@ -304,16 +304,7 @@ namespace cerberus
 		// smaller lighting changes; 0 disables. ~1 means "delta must exceed one
 		// noise std-dev to count as a real change".
 		float m_AntilagStrength = 1.0f;
-		// Temporal blend-factor floor. Lower = longer effective history =
-		// cleaner when still, more lag when moving. SVGF paper default 0.2.
-		// Temporal blend-factor floor, both channels. ~0.05 keeps the loop
-		// self-damping (averages out the a-trous feedback and residual per-frame
-		// variation) while still converging close to reference on a still camera.
-		// Temporal blend FLOOR. 0 = pure progressive mean: on a still camera the
-		// EMA converges to reference quality (the A-SVGF gradient still lets it
-		// respond instantly to a real lighting change), so the a-trous only has to
-		// denoise the transient and Sigma luma can stay low (sharp, no bleed).
-		// Raise only if the still image is unstable.
+		// Minimum temporal blend alpha; zero permits progressive accumulation until the history cap.
 		float m_AlphaMin = 0.0f;
 		// Specular history reprojection along the virtual reflection point
 		// (NRD ReLAX style) vs. surface motion only. Off = A/B baseline.
