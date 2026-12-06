@@ -414,12 +414,7 @@ namespace cerberus
 		resource.Name = name;
 		resource.IsDepthFormat = renderTarget->IsDepthTarget();
 		resource.IsShaderResource = renderTarget->IsShaderResource();
-		// Matches the dual-purpose conservative barrier GraphicsCommandList::
-		// BeginRendering used to hard-code for every call: the resource may
-		// currently hold a previous frame's shader-read state, or -- before any
-		// graph resource-history exists this frame -- another pass's attachment
-		// write it is reused from via LOAD_OP::LOAD. Every access after the
-		// first gets a barrier resolved from real per-frame history instead.
+		// Initial state covers either a previous shader read or an attachment write before graph tracking begins.
 		resource.InitialState = resource.IsDepthFormat
 			? RGAccessState{ VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
 				VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT }
@@ -628,12 +623,7 @@ namespace cerberus
 				pendingPasses.push_back(passIndex);
 			}
 
-			// Reachability: DependsOnPasses already points from a pass to what
-			// it needs, so a forward walk from the roots through that edge set
-			// gives exactly the closure of passes required to produce every
-			// root's output. Anything not reached is unreachable from anything
-			// the graph is actually required to produce this frame, and gets
-			// culled.
+			// Retain the transitive dependencies of each root pass.
 			while (!pendingPasses.empty())
 			{
 				const uint32_t passIndex = pendingPasses.back();
@@ -798,11 +788,7 @@ namespace cerberus
 			}
 		}
 
-		// A shader-resource render target nothing in the graph reads back (the
-		// frame's final composite output, sampled later by the editor outside
-		// this graph) still needs one closing transition to a shader-read
-		// layout, mirroring what EndRendering used to do unconditionally for
-		// every shader-resource attachment when its scope closed.
+		// Restore shader-readable layout for outputs sampled outside the graph.
 		for (uint32_t resourceIndex = 0; resourceIndex < m_Resources.size(); ++resourceIndex)
 		{
 			Resource& resource = m_Resources[resourceIndex];
@@ -1037,12 +1023,7 @@ namespace cerberus
 			return;
 		}
 
-		// Takes effect on the next Compile() (this frame's pass list below is
-		// still the one compiled with whatever these were set to last frame).
-		// There is no equivalent toggle for pass ordering/barrier computation
-		// itself -- increment 1 replaced the old hand-sequenced path rather
-		// than keeping it as a fallback, so these two are the parts of the
-		// graph that are genuinely optional to compare with/without live.
+		// These toggles affect the next graph compilation.
 		ImGui::Checkbox("Enable scope merging", &m_ScopeMergingEnabled);
 		ImGui::Checkbox("Enable pass culling", &m_PassCullingEnabled);
 		ImGui::Spacing();

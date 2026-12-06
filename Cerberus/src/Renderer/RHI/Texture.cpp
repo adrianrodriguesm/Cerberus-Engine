@@ -802,52 +802,42 @@ namespace cerberus
 	//////////////////////////////////////////
 	/// TextureFactory
 	//////////////////////////////////////////
-	// function to convert decimal to hexadecimal
-	std::string DecToHexa(uint32_t n)
+	std::string DecToHexa(uint32_t channelValue)
 	{
-		// char array to store hexadecimal number
-		char hexaDeciNum[2];
-
-		// counter for hexadecimal number array
-		int i = 0;
-		while (n != 0) 
+		char hexDigits[2];
+		int digitCount = 0;
+		while (channelValue != 0)
 		{
-			// temporary variable to store remainder
-			int temp = 0;
-
-			// storing remainder in temp variable.
-			temp = n % 16;
-
-			// check if temp < 10
-			if (temp < 10) 
+			int remainder = 0;
+			remainder = channelValue % 16;
+			if (remainder < 10)
 			{
-				hexaDeciNum[i] = temp + 48;
+				hexDigits[digitCount] = remainder + 48;
 			}
 			else
 			{
-				hexaDeciNum[i] = temp + 55;
+				hexDigits[digitCount] = remainder + 55;
 			}
 
-			i++;
-			n = n / 16;
+			digitCount++;
+			channelValue = channelValue / 16;
 		}
 
 		std::string hexCode = "";
-		if (i == 2) {
-			hexCode.push_back(hexaDeciNum[0]);
-			hexCode.push_back(hexaDeciNum[1]);
+		if (digitCount == 2)
+		{
+			hexCode.push_back(hexDigits[0]);
+			hexCode.push_back(hexDigits[1]);
 		}
-		else if (i == 1) {
+		else if (digitCount == 1)
+		{
 			hexCode = "0";
-			hexCode.push_back(hexaDeciNum[0]);
+			hexCode.push_back(hexDigits[0]);
 		}
-		else if (i == 0)
+		else if (digitCount == 0)
 		{
 			hexCode = "00";
 		}
-
-		// Return the equivalent
-		// hexadecimal color code
 		return hexCode;
 	}
 

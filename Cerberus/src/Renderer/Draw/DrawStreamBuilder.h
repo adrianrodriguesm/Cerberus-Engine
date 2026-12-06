@@ -39,8 +39,7 @@ namespace cerberus
 
 		// Shared geometry-pool vertex address for vertex pulling.
 		uint64_t VertexBufferAddress = 0;
-		// The scene's current-frame GPUInstanceData buffer address -- same
-		// reasoning as above. See docs/tasks/done/T4-instances-indirect.md.
+		// Current-frame GPUInstanceData buffer address.
 		uint64_t InstanceBufferAddress = 0;
 		// When nonzero, resolve gl_InstanceIndex through the visible-meshlet list to find the instance.
 		uint64_t VisibleMeshletBufferAddress = 0;

@@ -1325,9 +1325,7 @@ namespace cerberus
 			m_RT_MotionVectorImage, "RTMotionVector", gbufferInitialAccess);
 		const RGTextureHandle materialRG = m_RenderGraph.ImportImage(
 			m_RT_GBufferMaterialImage, "RTGBufferMaterial", gbufferInitialAccess);
-		// Diffuse/specular split: written by the raygen, read by Finalize (debug
-		// views this step; the denoiser chain later). Same access model as the
-		// other G-buffers -- every consumer counts as a writer.
+		// Raygen writes split radiance; downstream storage-image accesses use the same graph model as the G-buffer.
 		const RGTextureHandle radianceDiffuseRG = m_RenderGraph.ImportImage(
 			m_RT_RadianceDiffuseImage, "RTRadianceDiffuse", gbufferInitialAccess);
 		const RGTextureHandle radianceSpecularRG = m_RenderGraph.ImportImage(

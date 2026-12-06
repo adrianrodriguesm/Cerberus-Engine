@@ -223,9 +223,7 @@ namespace cerberus
 		shadowPipelineSpecification.DepthTest = true;
 		shadowPipelineSpecification.DepthWrite = true;
 		shadowPipelineSpecification.DepthOperator = DepthCompareOperator::Less;
-		// No vertex input -- Shadow.vert pulls vertices through BDA from the
-		// scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
-		// Pipeline.cpp already handles an empty Layout correctly.
+		// Vertices are pulled from the scene geometry pool; no vertex input layout is required.
 		m_ShadowPipeline = ResourceManager::CreateGraphicsPipeline(shadowPipelineSpecification);
 
 		PipelineSpecification preDepthPipelineSpecification;
@@ -236,9 +234,7 @@ namespace cerberus
 		preDepthPipelineSpecification.DepthTest = true;
 		preDepthPipelineSpecification.DepthWrite = true;
 		preDepthPipelineSpecification.DepthOperator = DepthCompareOperator::Less;
-		// No vertex input -- PreDepth.vert pulls vertices through BDA from the
-		// scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
-		// Pipeline.cpp already handles an empty Layout correctly.
+		// Vertices are pulled from the scene geometry pool; no vertex input layout is required.
 		m_PreDepthPipeline = ResourceManager::CreateGraphicsPipeline(preDepthPipelineSpecification);
 
 		PipelineSpecification skyPipelineSpecification;
@@ -264,9 +260,7 @@ namespace cerberus
 		geometryPipelineSpecification.DepthOperator = DepthCompareOperator::LessOrEqual;
 		geometryPipelineSpecification.DepthTest = true;
 		geometryPipelineSpecification.DepthWrite = false;
-		// No vertex input -- ForwardPBR.vert pulls vertices through BDA from
-		// the scene's GeometryPool instead (see docs/tasks/done/T3-geometry-pool.md).
-		// Pipeline.cpp already handles an empty Layout correctly.
+		// Vertices are pulled from the scene geometry pool; no vertex input layout is required.
 		m_GeometryPipeline = ResourceManager::CreateGraphicsPipeline(geometryPipelineSpecification);
 		m_PreDepthBucketPipelines[0] = m_PreDepthPipeline;
 		m_ShadowBucketPipelines[0] = m_ShadowPipeline;

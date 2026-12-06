@@ -77,7 +77,7 @@ namespace cerberus
 		void GetMeshletCullStats(uint32_t& outCulledByFrustum, uint32_t& outCulledByCone, uint32_t& outOccludedByHZB) const;
 
 		// Main-view submitted meshlet counts for initial culling and retest.
-		void GetMeshletDrawnByPhaseStats(uint32_t& outPhase1Drawn, uint32_t& outPhase2Drawn) const;
+		void GetMeshletDrawnByPhaseStats(uint32_t& outInitialDraws, uint32_t& outRetestDraws) const;
 
 	private:
 		void CreateRasterResources();
@@ -91,26 +91,18 @@ namespace cerberus
 		void UpdateCompositeBindings();
 		void UpdateBuffersAndBindings();
 
-		// Primary-light-only shadows for now: cascades are a pure function of
-		// the current camera and light direction, so they're recomputed every
-		// frame rather than cached on a proxy. Returns whether there's a
-		// shadow-casting light at all; when true, m_ShadowCascades has been
-		// refilled and UpdateShadowBuffer() already ran.
+		// Recompute primary-light cascades from the current camera and light direction; upload only when a caster light exists.
 		bool UpdateShadowCascadesIfNeeded(const SceneRendererCamera& camera);
 
 		void UpdateFrameBindGroups(uint32_t frameIndex);
 
-		// Everything the raster passes need to know about this frame's
-		// submission mode, beyond the plain useGPUCulling/useIndirect flags:
-		// Compact mode's per-bucket meshlet draw ranges, the GPU culling
-		// dispatch's output buffers (imported into the RenderGraph), and the
-		// resolved indirect-args buffer/byte-offset base each pass reads from.
+		// Resolved per-view draw ranges, submission mode and graph resources for this frame.
 		struct CullingSubmissionPlan
 		{
 			bool UseCompactMode = false;
 			CullCompactionMode CompactionMode = CullCompactionMode::ZeroInstance;
 			std::array<RasterDrawRange, RasterBucketCount> ArgumentRanges{};
-			uint32_t ArgsPerView = 0;
+			uint32_t DrawCommandCapacityPerView = 0;
 			uint32_t MeshletCountViewOffset = 0;
 			RGBufferHandle CullArgsRG{};
 			RGBufferHandle CullCountRG{};
@@ -120,32 +112,23 @@ namespace cerberus
 			// Zero outside Granularity: Meshlet mode -- see DrawArea's
 			// identical field.
 			uint64_t VisibleMeshletBufferAddress = 0;
-			// Invalid outside Granularity: Meshlet mode. Declared (ReadBuffer,
-			// ShaderStage::Vertex) by the raster passes below so the
-			// RenderGraph barriers MeshletCull's write before the vertex
-			// shader's raw-BDA read of VisibleMeshletBufferAddress -- unlike
-			// InstanceBufferAddress, this buffer is GPU-written, not CPU-written.
+			// GPU-written visible meshlets require a compute-to-vertex read dependency.
 			RGBufferHandle VisibleMeshletRG{};
 
-			// Phase2's counterparts of the fields above -- populated by
-			// "Debug: force all to phase 2" and by MeshletCull P1's real HZB
-			// rejects forwarded as singleton chunks. Invalid outside
-			// Granularity: Meshlet mode.
-			RGBufferHandle Phase2CullArgsRG{};
-			RGBufferHandle Phase2CullCountRG{};
-			RGBufferHandle Phase2VisibleMeshletRG{};
-			RGBufferHandle Phase2WorkItemRG{};
-			RGBufferHandle Phase2DispatchArgsRG{};
-			Handle<GPUBuffer> Phase2IndirectBufferArgs{};
-			Handle<GPUBuffer> Phase2CullCountBuffer{};
-			uint64_t Phase2VisibleMeshletBufferAddress = 0;
+			// Main-view retest resources; invalid when meshlet culling is not active.
+			RGBufferHandle RetestCullArgsRG{};
+			RGBufferHandle RetestCullCountRG{};
+			RGBufferHandle RetestVisibleMeshletRG{};
+			RGBufferHandle RetestWorkItemRG{};
+			RGBufferHandle RetestDispatchArgsRG{};
+			Handle<GPUBuffer> RetestIndirectBufferArgs{};
+			Handle<GPUBuffer> RetestCullCountBuffer{};
+			uint64_t RetestVisibleMeshletBufferAddress = 0;
 
 			uint64_t MeshletRangeBufferAddress = 0;
 			uint64_t MeshletBoundsBufferAddress = 0;
-			uint32_t MaxChunksPerView = 0;
-			// Same RGBufferHandle MeshletCull Phase1 already declared
-			// ReadBuffer on -- reused here instead of a second ImportBuffer
-			// call, same reasoning as the HZB image's single ImportHZB().
+			uint32_t MaxInitialChunksPerView = 0;
+			// Reuse the imported buffers to preserve graph dependency tracking.
 			RGBufferHandle MeshletRangeRG{};
 			RGBufferHandle MeshletBoundsRG{};
 
@@ -160,29 +143,17 @@ namespace cerberus
 			uint64_t DebugHZBRejectVisibleMeshletBufferAddress = 0;
 		};
 
-		// Computes Compact mode's meshlet-draw-capacity fallback, and -- when
-		// useGPUCulling -- registers the CullClear/InstanceCull/MeshletCull
-		// (phase 1 only)/InstanceCullReadback compute passes that produce
-		// this frame's GPU-culled args/count buffers. hzbRG is phase 1's
-		// MeshletCull declaring a read on the HZB as it stood at the start of
-		// this frame (last frame's final build) for its occlusion test.
-		// Mutates m_MeshletDrawCapacitySupported, m_LastFrameCullViews,
-		// m_FrozenMainCullView, m_CullStatsCache and m_CullStatsViewCount,
-		// same as the inline code this replaces did.
+		// Resolve submission capacity and register initial culling against the previous frame HZB.
 		CullingSubmissionPlan PrepareCullingAndSubmission(
 			uint32_t frameIndex, bool useGPUCulling, bool hasShadowCastingLight, uint32_t instanceCount,
 			uint64_t instanceBufferAddress, const std::array<RasterDrawRange, RasterBucketCount>& drawRanges,
 			RGTextureHandle hzbRG);
 
 		// Retest only pending meshlets against the current frame HZB.
-		void AddMeshletCullPhase2Pass(
+		void AddMeshletOcclusionRetestPass(
 			const CullingSubmissionPlan& plan, uint32_t frameIndex, uint32_t cullViewCount, uint64_t instanceBufferAddress, RGTextureHandle hzbRG);
 
-		// Everything the PreDepth/Shadow/ForwardGeometry pass-registration
-		// methods below read: the geometry/instance addressing every bucket
-		// draws from, this frame's submission-mode flags, and
-		// CullingSubmissionPlan's fields flattened in alongside them so each
-		// pass method takes one argument instead of ~15.
+		// Shared raster-pass inputs and resolved draw submission resources.
 		struct FrameRasterResources
 		{
 			std::span<const uint32_t> DrawStream;
@@ -198,7 +169,7 @@ namespace cerberus
 			RGBufferHandle CullArgsRG{};
 			RGBufferHandle CullCountRG{};
 			std::array<RasterDrawRange, RasterBucketCount> ArgumentRanges{};
-			uint32_t ArgsPerView = 0;
+			uint32_t DrawCommandCapacityPerView = 0;
 			uint32_t MeshletCountViewOffset = 0;
 			uint64_t MainViewByteBase = 0;
 			// Zero outside Granularity: Meshlet mode -- see DrawArea's
@@ -207,15 +178,13 @@ namespace cerberus
 			// See CullingSubmissionPlan's identical field.
 			RGBufferHandle VisibleMeshletRG{};
 
-			// Phase2's counterparts -- see CullingSubmissionPlan's identical
-			// fields. Only PreDepth/ForwardGeometry read these; Shadow never
-			// does (cascades stay Phase1-only).
-			RGBufferHandle Phase2CullArgsRG{};
-			RGBufferHandle Phase2CullCountRG{};
-			RGBufferHandle Phase2VisibleMeshletRG{};
-			Handle<GPUBuffer> Phase2IndirectBufferArgs{};
-			Handle<GPUBuffer> Phase2CullCountBuffer{};
-			uint64_t Phase2VisibleMeshletBufferAddress = 0;
+			// Retest output is consumed only by main-view depth and forward passes.
+			RGBufferHandle RetestCullArgsRG{};
+			RGBufferHandle RetestCullCountRG{};
+			RGBufferHandle RetestVisibleMeshletRG{};
+			Handle<GPUBuffer> RetestIndirectBufferArgs{};
+			Handle<GPUBuffer> RetestCullCountBuffer{};
+			uint64_t RetestVisibleMeshletBufferAddress = 0;
 
 			// "Debug: visualize dropped-by-HZB meshlets" -- see
 			// CullingSubmissionPlan's identical fields. Only
@@ -233,7 +202,7 @@ namespace cerberus
 			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
 
 		// Append recovered geometry to existing SceneDepth without clearing it.
-		void AddPreDepthPhase2Pass(
+		void AddRetestPreDepthPass(
 			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
 			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
 
@@ -251,34 +220,18 @@ namespace cerberus
 		// the vertex count to draw (0 when the debug view is off).
 		uint32_t UpdateDebugCullingLines(uint32_t frameIndex, bool useGPUCulling);
 
-		// Sky and ForwardGeometry are separate logical passes, registered as
-		// separate graph passes -- they declare the same SceneColor/SceneDepth
-		// attachment set, so RenderGraph::Compile() folds this consecutive,
-		// identical-attachment run into one Dynamic Rendering scope (see
-		// RenderGraph.md). Kept as two methods, called in this fixed order, so
-		// that folding keeps working -- see AddDebugLinePass too.
+		// Sky and forward passes share attachments so consecutive passes can merge into one rendering scope.
 		void AddSkyPass(RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG);
 		void AddForwardGeometryPass(
 			const FrameRasterResources& resources, RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG,
 			bool hasShadowCastingLight, const std::array<RGTextureHandle, ShadowCascadeCount>& shadowMapRG);
 
-		// Drawn after ForwardGeometry and before Composite (so debug lines land
-		// in the tonemapped output), with the same attachment set as
-		// Sky/ForwardGeometry so RenderGraph folds all three into one scope.
-		// No-op when the debug view is off (debugLineVertexCount == 0 in that
-		// case, but the condition is checked explicitly to match Render()'s
-		// previous inline behavior exactly).
+		// Draw before Composite, sharing the forward rendering scope.
 		void AddDebugLinePass(
 			RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG, uint32_t frameIndex,
 			uint32_t debugLineVertexCount, bool useGPUCulling);
 
-		// "Debug: visualize dropped-by-HZB meshlets" overlay -- drawn in the
-		// same attachment set as Sky/ForwardGeometry/DebugLines so RenderGraph
-		// folds it into the same scope. No-op (and the underlying debug
-		// buffers untouched) unless m_DebugVisualizeHZBRejects and
-		// m_UseHZBOcclusion are both on. See InstanceCulling.h's
-		// EnsureDebugHZBRejectCapacity comment for why this is safe to add
-		// without touching the real culling/HZB data path.
+		// Read final HZB rejects for a debug-only overlay; leave the real culling buffers untouched.
 		void AddHZBRejectDebugPass(
 			RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG, uint32_t frameIndex,
 			const FrameRasterResources& resources);
@@ -290,9 +243,7 @@ namespace cerberus
 		// Import the HZB once so both builds share the same graph resource and access history.
 		RGTextureHandle ImportHZB();
 
-		// Builds m_HZBBuilder's HZB from sceneDepthRG's current contents.
-		// Call twice per frame (Phase1 depth, then final depth) with the
-		// same hzbRG from ImportHZB.
+		// Build from initial depth and then final depth using the same imported HZB.
 		void AddHZBBuildPass(RGTextureHandle sceneDepthRG, RGTextureHandle hzbRG, const char* passName);
 
 		// "Debug: HZB" view: replaces the normal Composite output with a
@@ -304,13 +255,7 @@ namespace cerberus
 		// executes and submits it on the main command buffer.
 		void CompileAndSubmitFrame(uint32_t frameIndex);
 
-		// Real visible-instance/-triangle counts for (view, bucket) from the
-		// last completed InstanceCull readback (m_CullStatsCache), so
-		// RecordSubmittedGeometry (-> the benchmark CSV's submitted_instances/
-		// submitted_triangles columns) reflects what GPU culling actually let
-		// through instead of the full CPU-known bucket range. Falls back to
-		// that range when GPU culling is off or hasn't produced a readback
-		// yet (the first FrameCount frames).
+		// Report completed instance-cull counts; fall back to the CPU range before readback is available.
 		void GetSubmittedGeometry(
 			bool useGPUCulling, uint32_t view, uint32_t bucket, const RasterDrawRange& range,
 			uint32_t& outInstances, uint32_t& outTriangles) const;
@@ -405,26 +350,16 @@ namespace cerberus
 		// then re-added) every Render() call rather than reconstructed.
 		RenderGraph m_RenderGraph;
 
-		// Direct (DrawStream replay, one vkCmdDrawIndexed per instance) vs
-		// Indirect (one vkCmdDrawIndexedIndirect per nonempty pipeline range, args
-		// filled by the CPU) -- same toggle Forward exposes; GPU instance
-		// culling adds its own Culling mode alongside this one rather than
-		// replacing it. Both must produce the same image.
+		// CPU direct or indirect submission baseline; GPU culling forces indirect submission.
 		bool m_UseIndirectSubmission = false;
 		bool m_SubmissionLockedForBenchmark = false;
 
-		// GPU instance frustum culling, ZeroInstance mode. Off leaves the
-		// CPU args (m_RenderScene->GetIndirectArgsBuffer) as the baseline;
-		// GPU replaces them with m_InstanceCulling's per-view culled args
-		// and forces indirect submission (the CPU can't skip individual
-		// instances in a DrawStream replay).
+		// GPU culling replaces CPU-generated indirect arguments.
 		Scope<InstanceCulling> m_InstanceCulling;
 		// Defaults on: GPU-driven culling is the engine's normal path now,
 		// not an opt-in experiment.
 		bool m_UseGPUCulling = true;
-		// Freezes the main camera's cull view while the camera keeps moving,
-		// so geometry leaving the frozen frustum visibly disappears -- the
-		// acceptance check for this step.
+		// Freeze the main culling camera independently of the rendering camera.
 		bool m_FreezeCullingView = false;
 		CullView m_FrozenMainCullView{};
 		// View/projection pair backing m_FrozenMainCullView (HZBTestView
@@ -433,11 +368,7 @@ namespace cerberus
 		// occlusion test runs from, same reasoning as m_FrozenMainCullView.
 		glm::mat4 m_FrozenMainView{};
 		glm::mat4 m_FrozenMainProjection{};
-		// Debug-only: forces cascade CullViews to skip the CullView_SkipNearPlane
-		// flag, so a caster between the light and the cascade's near slice gets
-		// wrongly culled -- shows the shadow holes that flag normally prevents.
-		// Off by default; never touches ZeroInstance vs Compact or the
-		// baseline CPU path.
+		// Debug comparison: restore the cascade near-plane test to reveal missing shadow casters.
 		bool m_DebugDisableNearPlaneSkip = false;
 		// Debug-only: ForwardPBR.glsl replaces the shaded color with a flat
 		// tint per shadow cascade actually sampled by EvaluateShadow (cyan
@@ -448,12 +379,7 @@ namespace cerberus
 		// (DirectionalLightParameters.z) so it doesn't need a new UBO field.
 		bool m_DebugVisualizeMeshlets = false;
 
-		// Compact mode allocates slots atomically (consumed with
-		// DrawIndexedIndirectCount), instead of ZeroInstance mode's fixed
-		// per-instance slot (the deterministic reference, still available
-		// via the Compaction combo). Defaults on: ZeroInstance/Compact are
-		// statistically indistinguishable, so Compact's real draw-count
-		// reduction is the better default.
+		// Compact mode reserves output slots atomically; fixed-slot mode preserves instance order.
 		bool m_UseCompactMode = true;
 		// In Compact mode, select per-meshlet rather than whole-instance indirect draws.
 		bool m_UseMeshletDraws = false;
@@ -470,28 +396,14 @@ namespace cerberus
 		bool m_UseConeCulling = true;
 		// Enable HZB occlusion in both meshlet culling stages.
 		bool m_UseHZBOcclusion = false;
-		// Visible-instance counts InstanceCulling::ReadVisibleCounts last
-		// returned, [view * RasterBucketCount + bucket] -- cached here so
-		// OnImGuiRender() can display them without re-reading GPU memory
-		// outside Render()'s frame-in-flight timing. Empty until GPU culling
-		// has run for FrameCount frames.
+		// Initial culling readback cached after frame-slot completion for statistics.
 		std::vector<uint32_t> m_CullStatsCache;
 		uint32_t m_CullStatsViewCount = 0;
-		// Same as m_CullStatsCache/m_CullStatsViewCount above, but for
-		// Phase2's own CountBuffer -- only the meshlet-draw/-culled/-occluded
-		// regions (2 onward) are meaningful, since Phase2 never gets its own
-		// InstanceCull dispatch (see CopyCountsToReadback's comment). Used by
-		// the "Debug: Phase1 vs Phase2 drawn meshlets" stat to narrow down
-		// HZB-occlusion bugs empirically.
-		std::vector<uint32_t> m_CullStatsCachePhase2;
-		uint32_t m_CullStatsViewCountPhase2 = 0;
+		// Retest readback contains meshlet counters only, not a second instance-cull count.
+		std::vector<uint32_t> m_RetestCullStatsCache;
+		uint32_t m_RetestCullStatsViewCount = 0;
 
-		// This frame's CullView[] (main view then shadow cascades, same
-		// order as PrepareCullingAndSubmission's local `cullViews`), kept
-		// here so the visualize-culling debug draw can reuse exactly what
-		// the GPU was actually given instead of rebuilding it (which could
-		// drift, e.g. under "Freeze culling view"). Empty when GPU culling
-		// didn't run.
+		// Reuse the uploaded culling views for debug drawing, including a frozen main view.
 		std::vector<CullView> m_LastFrameCullViews;
 
 		// "Debug: sphere sanity stats" checkbox in OnImGuiRender --
@@ -500,13 +412,7 @@ namespace cerberus
 		// SetCacheInstanceDataForDebug in Render()).
 		bool m_ShowSphereSanityStats = false;
 
-		// "Debug: visualize culling" checkbox -- draws the main view's and
-		// each cascade's frustum, plus an AABB per instance colored by a
-		// CPU-side frustum/sphere test against the main view (green
-		// visible, red culled). Pipeline and bind group follow this
-		// renderer's usual pattern (owned here, alongside Composite's --
-		// see CreateRasterResources); the buffer and CPU-side line list are
-		// DebugLineRenderer's own.
+		// Debug frusta and instance bounds colored by main-view frustum visibility.
 		bool m_DebugVisualizeCulling = false;
 		Scope<DebugLineRenderer> m_DebugLineRenderer;
 		Handle<GraphicsPipeline> m_DebugLinePipeline;
@@ -525,13 +431,7 @@ namespace cerberus
 		// Debug-only routing for the main camera; shadow cascades remain on the initial path.
 		bool m_DebugForceMainViewToRetest = false;
 
-		// "Debug: visualize dropped-by-HZB meshlets" -- draws every meshlet
-		// Phase2's dispatch finally drops as HZB-occluded with a translucent
-		// red overlay (HZBRejectDebugOverlay pass), depth-tested against the
-		// real final SceneDepth but never writing it, so it can't affect the
-		// real culling/HZB/shadow pipeline. A visible patch with nothing
-		// really in front of it is a false-positive occlusion. Only
-		// meaningful alongside m_UseHZBOcclusion.
+		// Overlay final HZB rejects against scene depth without writing depth; visible rejects indicate possible false positives.
 		bool m_DebugVisualizeHZBRejects = false;
 		Handle<GraphicsPipeline> m_HZBRejectDebugPipeline;
 

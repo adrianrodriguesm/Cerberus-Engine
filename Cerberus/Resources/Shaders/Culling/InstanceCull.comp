@@ -23,12 +23,12 @@ layout(push_constant) uniform u_Cull
 {
     InstanceDataBuffer Instances;
     CullViewBuffer Views;
-    IndirectDrawCommandBuffer OutArgs;
-    CullCountBuffer OutCounts;
+    IndirectDrawCommandBuffer OutputDrawCommands;
+    CullCountBuffer OutputCounts;
     uint InstanceCount;
     uint ViewCount;
     uint CompactMode;
-    uint BucketFirstInstance[RASTER_BUCKET_COUNT];
+    uint BucketFirstDrawCommand[RASTER_BUCKET_COUNT];
     uint BucketCount[RASTER_BUCKET_COUNT];
     uint _Padding;
     // Shadow cascades always use initial work items; only the main camera can bypass to retest.
@@ -36,7 +36,7 @@ layout(push_constant) uniform u_Cull
     DispatchIndirectCommandBuffer InitialDispatchArgs;
     MeshletWorkItemBuffer RetestWorkItems;
     DispatchIndirectCommandBuffer RetestDispatchArgs;
-    uint ArgsPerView;
+    uint DrawCommandCapacityPerView;
     uint MaxInitialChunksPerView;
     uint MaxRetestChunksPerView;
     uint UseMeshletGranularity;
@@ -72,8 +72,8 @@ void main()
     {
         uint viewBucketIndex = viewIndex * RASTER_BUCKET_COUNT + rasterBucket;
         uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
-        uint visibleInstanceSlot = atomicAdd(Cull.OutCounts.Values[viewBucketIndex], 1u);
-        atomicAdd(Cull.OutCounts.Values[countersPerRegion + viewBucketIndex], instance.IndexCount / 3u);
+        uint visibleInstanceSlot = atomicAdd(Cull.OutputCounts.Values[viewBucketIndex], 1u);
+        atomicAdd(Cull.OutputCounts.Values[countersPerRegion + viewBucketIndex], instance.IndexCount / 3u);
         if (Cull.CompactMode != 0u)
         {
             if (Cull.UseMeshletGranularity != 0u)
@@ -106,8 +106,8 @@ void main()
             }
             else
             {
-                uint bucketBase = viewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[rasterBucket];
-                Cull.OutArgs.Values[bucketBase + visibleInstanceSlot] = drawCommand;
+                uint bucketBase = viewIndex * Cull.DrawCommandCapacityPerView + Cull.BucketFirstDrawCommand[rasterBucket];
+                Cull.OutputDrawCommands.Values[bucketBase + visibleInstanceSlot] = drawCommand;
             }
         }
     }
@@ -116,6 +116,6 @@ void main()
     {
         // Fixed-slot submission disables rejected instances by setting InstanceCount to zero.
         drawCommand.InstanceCount = outsideFrustum ? 0u : 1u;
-        Cull.OutArgs.Values[viewIndex * Cull.InstanceCount + instanceIndex] = drawCommand;
+        Cull.OutputDrawCommands.Values[viewIndex * Cull.InstanceCount + instanceIndex] = drawCommand;
     }
 }

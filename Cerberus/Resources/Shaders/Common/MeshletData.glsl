@@ -3,7 +3,7 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// Matches the CPU GPUMeshlet layout; bounds and cone are in submesh-local space.
+// Matches the CPU GPUMeshletBounds layout; bounds and cone are in submesh-local space.
 struct GPUMeshletBounds
 {
     vec4 BoundingSphere; // xyz center, w radius

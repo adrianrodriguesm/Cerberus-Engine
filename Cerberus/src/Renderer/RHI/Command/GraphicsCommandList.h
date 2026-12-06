@@ -19,9 +19,7 @@ namespace cerberus
 		// Forward, ...) does not need its own scope; several passes may record
 		// between one BeginRendering/EndRendering pair.
 		void BeginRendering(const RenderingInfo& renderingInfo);
-		// Closes the scope (vkCmdEndRendering) and transitions every attachment
-		// whose RenderTargetTexture is a shader resource into a shader-read layout,
-		// mirroring the finalLayout behaviour the legacy VkRenderPass used to provide.
+		// Closes rendering and transitions shader-resource attachments to shader-readable layouts.
 		void EndRendering();
 
 		// Open or close dynamic rendering without barriers; the caller must transition attachments first.

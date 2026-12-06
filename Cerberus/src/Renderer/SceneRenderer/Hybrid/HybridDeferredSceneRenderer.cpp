@@ -971,10 +971,10 @@ namespace cerberus
 		}
 	}
 
-	void HybridDeferredSceneRenderer::GetMeshletDrawnByPhaseStats(uint32_t& outPhase1Drawn, uint32_t& outPhase2Drawn) const
+	void HybridDeferredSceneRenderer::GetMeshletDrawnByPhaseStats(uint32_t& outInitialDraws, uint32_t& outRetestDraws) const
 	{
-		outPhase1Drawn = 0;
-		outPhase2Drawn = 0;
+		outInitialDraws = 0;
+		outRetestDraws = 0;
 		if (!m_UseMeshletDraws)
 		{
 			return;
@@ -985,16 +985,16 @@ namespace cerberus
 			const uint32_t drawBase = m_CullStatsViewCount * RasterBucketCount * 2u;
 			for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 			{
-				outPhase1Drawn += m_CullStatsCache[drawBase + bucket];
+				outInitialDraws += m_CullStatsCache[drawBase + bucket];
 			}
 		}
 
-		if (!m_CullStatsCachePhase2.empty())
+		if (!m_RetestCullStatsCache.empty())
 		{
-			const uint32_t drawBase = m_CullStatsViewCountPhase2 * RasterBucketCount * 2u;
+			const uint32_t drawBase = m_RetestCullStatsViewCount * RasterBucketCount * 2u;
 			for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 			{
-				outPhase2Drawn += m_CullStatsCachePhase2[drawBase + bucket];
+				outRetestDraws += m_RetestCullStatsCache[drawBase + bucket];
 			}
 		}
 	}
@@ -1053,10 +1053,10 @@ namespace cerberus
 		plan.CompactionMode = plan.UseCompactMode ? CullCompactionMode::Compact : CullCompactionMode::ZeroInstance;
 		const uint32_t cullViewCount = hasShadowCastingLight ? 1u + ShadowCascadeCount : 1u;
 		plan.ArgumentRanges = drawRanges;
-		plan.ArgsPerView = instanceCount;
+		plan.DrawCommandCapacityPerView = instanceCount;
 		uint64_t meshletRangeBufferAddress = 0;
 		uint64_t meshletBoundsBufferAddress = 0;
-		uint32_t maxChunksPerView = 0;
+		uint32_t maxInitialChunksPerView = 0;
 		m_MeshletDrawCapacitySupported = true;
 		// Meshlet submission falls back to instance draws when disabled or beyond device limits.
 		// Benchmark submission locking must not disable meshlet draws.
@@ -1075,13 +1075,13 @@ namespace cerberus
 			{
 				meshletRangeBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletRangeBufferAddress();
 				meshletBoundsBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletBoundsBufferAddress();
-				plan.ArgsPerView = 0;
+				plan.DrawCommandCapacityPerView = 0;
 				for (auto& range : plan.ArgumentRanges)
 				{
-					range.FirstInstance = plan.ArgsPerView;
+					range.FirstInstance = plan.DrawCommandCapacityPerView;
 					range.Count = static_cast<uint32_t>(range.MeshletDrawCapacity);
-					plan.ArgsPerView += range.Count;
-					maxChunksPerView += static_cast<uint32_t>(range.MeshletChunkCapacity);
+					plan.DrawCommandCapacityPerView += range.Count;
+					maxInitialChunksPerView += static_cast<uint32_t>(range.MeshletChunkCapacity);
 				}
 			}
 		}
@@ -1089,7 +1089,7 @@ namespace cerberus
 		const bool useMeshletGranularity = meshletRangeBufferAddress != 0;
 		plan.MeshletRangeBufferAddress = meshletRangeBufferAddress;
 		plan.MeshletBoundsBufferAddress = meshletBoundsBufferAddress;
-		plan.MaxChunksPerView = maxChunksPerView;
+		plan.MaxInitialChunksPerView = maxInitialChunksPerView;
 
 		if (useGPUCulling)
 		{
@@ -1118,56 +1118,56 @@ namespace cerberus
 			m_LastFrameCullViews.assign(cullViews.begin(), cullViews.begin() + cullViewCount);
 
 			// Read completed counters before reusing this frame-in-flight slot.
-			const std::span<const uint32_t> cullStats = m_InstanceCulling->ReadVisibleCounts(CullPhase::Phase1, frameIndex, cullViewCount);
+			const std::span<const uint32_t> cullStats = m_InstanceCulling->ReadVisibleCounts(CullPhase::Initial, frameIndex, cullViewCount);
 			m_CullStatsCache.assign(cullStats.begin(), cullStats.end());
 			m_CullStatsViewCount = cullViewCount;
 
-			const std::span<const uint32_t> cullStatsPhase2 = m_InstanceCulling->ReadVisibleCounts(CullPhase::Phase2, frameIndex, cullViewCount);
-			m_CullStatsCachePhase2.assign(cullStatsPhase2.begin(), cullStatsPhase2.end());
-			m_CullStatsViewCountPhase2 = cullViewCount;
+			const std::span<const uint32_t> retestCullStats = m_InstanceCulling->ReadVisibleCounts(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+			m_RetestCullStatsCache.assign(retestCullStats.begin(), retestCullStats.end());
+			m_RetestCullStatsViewCount = cullViewCount;
 
-			m_InstanceCulling->EnsureArgsCapacity(CullPhase::Phase1, frameIndex, cullViewCount, plan.ArgsPerView);
-			m_InstanceCulling->EnsureCountCapacity(CullPhase::Phase1, frameIndex, cullViewCount);
+			m_InstanceCulling->EnsureArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
+			m_InstanceCulling->EnsureCountCapacity(CullPhase::Initial, frameIndex, cullViewCount);
 			m_InstanceCulling->UploadViews(frameIndex, std::span<const CullView>(cullViews.data(), cullViewCount));
 
 			// Save history validity before uploading the current camera for the next frame.
-			const bool hzbHistoryValidForPhase1 = m_HZBHistoryValid;
+			const bool initialHZBHistoryValid = m_HZBHistoryValid;
 			if (useMeshletGranularity)
 			{
-				m_InstanceCulling->UploadHZBTestView(CullPhase::Phase1, frameIndex, m_PreviousMainHZBTestView);
+				m_InstanceCulling->UploadHZBTestView(CullPhase::Initial, frameIndex, m_PreviousMainHZBTestView);
 				const HZBTestView currentMainHZBTestView = BuildHZBTestView(m_FrozenMainView, m_FrozenMainProjection);
-				m_InstanceCulling->UploadHZBTestView(CullPhase::Phase2, frameIndex, currentMainHZBTestView);
+				m_InstanceCulling->UploadHZBTestView(CullPhase::OcclusionRetest, frameIndex, currentMainHZBTestView);
 				m_PreviousMainHZBTestView = currentMainHZBTestView;
 				m_HZBHistoryValid = true;
 
-				m_InstanceCulling->EnsureArgsCapacity(CullPhase::Phase2, frameIndex, cullViewCount, plan.ArgsPerView);
-				m_InstanceCulling->EnsureCountCapacity(CullPhase::Phase2, frameIndex, cullViewCount);
-				m_InstanceCulling->EnsureWorkItemCapacity(CullPhase::Phase1, frameIndex, cullViewCount, maxChunksPerView);
+				m_InstanceCulling->EnsureArgsCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
+				m_InstanceCulling->EnsureCountCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+				m_InstanceCulling->EnsureWorkItemCapacity(CullPhase::Initial, frameIndex, cullViewCount, maxInitialChunksPerView);
 				// Retest capacity must allow one work item per rejected meshlet, not per 64-meshlet chunk.
-				m_InstanceCulling->EnsureWorkItemCapacity(CullPhase::Phase2, frameIndex, cullViewCount, plan.ArgsPerView);
-				m_InstanceCulling->EnsureDispatchArgsCapacity(CullPhase::Phase1, frameIndex, cullViewCount);
-				m_InstanceCulling->EnsureDispatchArgsCapacity(CullPhase::Phase2, frameIndex, cullViewCount);
-				m_InstanceCulling->EnsureVisibleMeshletCapacity(CullPhase::Phase1, frameIndex, cullViewCount, plan.ArgsPerView);
-				m_InstanceCulling->EnsureVisibleMeshletCapacity(CullPhase::Phase2, frameIndex, cullViewCount, plan.ArgsPerView);
-				GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::Phase1, frameIndex));
-				GPUBuffer* visibleMeshletBuffer2 = ResourceManager::GetBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::Phase2, frameIndex));
-				CORE_ASSERT(visibleMeshletBuffer && visibleMeshletBuffer2, "Invalid VisibleMeshlet buffer");
+				m_InstanceCulling->EnsureWorkItemCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
+				m_InstanceCulling->EnsureDispatchArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount);
+				m_InstanceCulling->EnsureDispatchArgsCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+				m_InstanceCulling->EnsureVisibleMeshletCapacity(CullPhase::Initial, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
+				m_InstanceCulling->EnsureVisibleMeshletCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
+				GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::Initial, frameIndex));
+				GPUBuffer* retestVisibleMeshletBuffer = ResourceManager::GetBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::OcclusionRetest, frameIndex));
+				CORE_ASSERT(visibleMeshletBuffer && retestVisibleMeshletBuffer, "Invalid VisibleMeshlet buffer");
 				plan.VisibleMeshletBufferAddress = visibleMeshletBuffer->GetDeviceAddress();
-				plan.Phase2VisibleMeshletBufferAddress = visibleMeshletBuffer2->GetDeviceAddress();
+				plan.RetestVisibleMeshletBufferAddress = retestVisibleMeshletBuffer->GetDeviceAddress();
 
-				// Reject capture uses a flat buffer shared by all views; allocate cullViewCount * argsPerView slots.
+				// Reject capture uses a flat buffer shared by all views; allocate cullViewCount * drawCommandCapacityPerView slots.
 				if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
 				{
-					m_InstanceCulling->EnsureDebugHZBRejectCapacity(frameIndex, cullViewCount * plan.ArgsPerView);
+					m_InstanceCulling->EnsureDebugHZBRejectCapacity(frameIndex, cullViewCount * plan.DrawCommandCapacityPerView);
 					GPUBuffer* debugVisibleMeshletBuffer = ResourceManager::GetBuffer(m_InstanceCulling->GetDebugHZBRejectVisibleMeshletBuffer(frameIndex));
 					CORE_ASSERT(debugVisibleMeshletBuffer, "Invalid debug HZB-reject VisibleMeshlet buffer");
 					plan.DebugHZBRejectVisibleMeshletBufferAddress = debugVisibleMeshletBuffer->GetDeviceAddress();
 				}
 			}
 
-			const Handle<GPUBuffer> cullArgsBuffer = m_InstanceCulling->GetArgsBuffer(CullPhase::Phase1, frameIndex);
+			const Handle<GPUBuffer> cullArgsBuffer = m_InstanceCulling->GetArgsBuffer(CullPhase::Initial, frameIndex);
 			plan.CullArgsRG = m_RenderGraph.ImportBuffer(cullArgsBuffer, "InstanceCullArgs", RGAccessState{});
-			const Handle<GPUBuffer> cullCountBuffer = m_InstanceCulling->GetCountBuffer(CullPhase::Phase1, frameIndex);
+			const Handle<GPUBuffer> cullCountBuffer = m_InstanceCulling->GetCountBuffer(CullPhase::Initial, frameIndex);
 			plan.CullCountRG = m_RenderGraph.ImportBuffer(cullCountBuffer, "InstanceCullCount", RGAccessState{});
 
 			RGBufferHandle cullArgsRG = plan.CullArgsRG;
@@ -1175,37 +1175,33 @@ namespace cerberus
 			RGBufferHandle workItemRG{};
 			RGBufferHandle dispatchArgsRG{};
 			RGBufferHandle visibleMeshletRG{};
-			RGBufferHandle phase2CullArgsRG{};
-			RGBufferHandle phase2CullCountRG{};
-			RGBufferHandle phase2WorkItemRG{};
-			RGBufferHandle phase2DispatchArgsRG{};
-			RGBufferHandle phase2VisibleMeshletRG{};
+			RGBufferHandle retestCullArgsRG{};
+			RGBufferHandle retestCullCountRG{};
+			RGBufferHandle retestWorkItemRG{};
+			RGBufferHandle retestDispatchArgsRG{};
+			RGBufferHandle retestVisibleMeshletRG{};
 			if (useMeshletGranularity)
 			{
-				workItemRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetWorkItemBuffer(CullPhase::Phase1, frameIndex), "MeshletCullWorkItems", RGAccessState{});
-				dispatchArgsRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetDispatchArgsBuffer(CullPhase::Phase1, frameIndex), "MeshletCullDispatchArgs", RGAccessState{});
-				visibleMeshletRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::Phase1, frameIndex), "VisibleMeshlets", RGAccessState{});
+				workItemRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetWorkItemBuffer(CullPhase::Initial, frameIndex), "MeshletCullWorkItems", RGAccessState{});
+				dispatchArgsRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetDispatchArgsBuffer(CullPhase::Initial, frameIndex), "MeshletCullDispatchArgs", RGAccessState{});
+				visibleMeshletRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::Initial, frameIndex), "VisibleMeshlets", RGAccessState{});
 				// Reuse the same graph buffer handle for compute writes and raster reads to preserve the barrier.
 				plan.VisibleMeshletRG = visibleMeshletRG;
 
-				const Handle<GPUBuffer> phase2ArgsBuffer = m_InstanceCulling->GetArgsBuffer(CullPhase::Phase2, frameIndex);
-				phase2CullArgsRG = m_RenderGraph.ImportBuffer(phase2ArgsBuffer, "Phase2CullArgs", RGAccessState{});
-				const Handle<GPUBuffer> phase2CountBuffer = m_InstanceCulling->GetCountBuffer(CullPhase::Phase2, frameIndex);
-				phase2CullCountRG = m_RenderGraph.ImportBuffer(phase2CountBuffer, "Phase2CullCount", RGAccessState{});
-				phase2WorkItemRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetWorkItemBuffer(CullPhase::Phase2, frameIndex), "Phase2MeshletCullWorkItems", RGAccessState{});
-				phase2DispatchArgsRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetDispatchArgsBuffer(CullPhase::Phase2, frameIndex), "Phase2MeshletCullDispatchArgs", RGAccessState{});
-				phase2VisibleMeshletRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::Phase2, frameIndex), "Phase2VisibleMeshlets", RGAccessState{});
-				plan.Phase2CullArgsRG = phase2CullArgsRG;
-				plan.Phase2CullCountRG = phase2CullCountRG;
-				plan.Phase2VisibleMeshletRG = phase2VisibleMeshletRG;
-				plan.Phase2WorkItemRG = phase2WorkItemRG;
-				plan.Phase2DispatchArgsRG = phase2DispatchArgsRG;
+				const Handle<GPUBuffer> retestArgsBuffer = m_InstanceCulling->GetArgsBuffer(CullPhase::OcclusionRetest, frameIndex);
+				retestCullArgsRG = m_RenderGraph.ImportBuffer(retestArgsBuffer, "Phase2CullArgs", RGAccessState{});
+				const Handle<GPUBuffer> retestCountBuffer = m_InstanceCulling->GetCountBuffer(CullPhase::OcclusionRetest, frameIndex);
+				retestCullCountRG = m_RenderGraph.ImportBuffer(retestCountBuffer, "Phase2CullCount", RGAccessState{});
+				retestWorkItemRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetWorkItemBuffer(CullPhase::OcclusionRetest, frameIndex), "Phase2MeshletCullWorkItems", RGAccessState{});
+				retestDispatchArgsRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetDispatchArgsBuffer(CullPhase::OcclusionRetest, frameIndex), "Phase2MeshletCullDispatchArgs", RGAccessState{});
+				retestVisibleMeshletRG = m_RenderGraph.ImportBuffer(m_InstanceCulling->GetVisibleMeshletBuffer(CullPhase::OcclusionRetest, frameIndex), "Phase2VisibleMeshlets", RGAccessState{});
+				plan.RetestCullArgsRG = retestCullArgsRG;
+				plan.RetestCullCountRG = retestCullCountRG;
+				plan.RetestVisibleMeshletRG = retestVisibleMeshletRG;
+				plan.RetestWorkItemRG = retestWorkItemRG;
+				plan.RetestDispatchArgsRG = retestDispatchArgsRG;
 
-				// "Debug: visualize dropped-by-HZB meshlets" -- imported only
-				// when the toggle and HZB occlusion are both on, matching
-				// EnsureDebugHZBRejectCapacity's gating above. Phase-
-				// independent (see InstanceCulling.h's comment), so no
-				// CullPhase parameter.
+				// Import reject-capture buffers only when the writer and overlay reader are both enabled.
 				if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
 				{
 					plan.DebugHZBRejectArgsBuffer = m_InstanceCulling->GetDebugHZBRejectArgsBuffer(frameIndex);
@@ -1218,14 +1214,14 @@ namespace cerberus
 			const RGBufferHandle debugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
 			m_RenderGraph.AddComputePass(
 				"CullClear",
-				[cullCountRG, dispatchArgsRG, phase2CullCountRG, phase2DispatchArgsRG, debugHZBRejectCountRG, useMeshletGranularity](RenderGraphBuilder& builder)
+				[cullCountRG, dispatchArgsRG, retestCullCountRG, retestDispatchArgsRG, debugHZBRejectCountRG, useMeshletGranularity](RenderGraphBuilder& builder)
 				{
 					builder.WriteTransfer(cullCountRG);
 					if (useMeshletGranularity)
 					{
 						builder.WriteTransfer(dispatchArgsRG);
-						builder.WriteTransfer(phase2CullCountRG);
-						builder.WriteTransfer(phase2DispatchArgsRG);
+						builder.WriteTransfer(retestCullCountRG);
+						builder.WriteTransfer(retestDispatchArgsRG);
 						if (debugHZBRejectCountRG.IsValid())
 						{
 							builder.WriteTransfer(debugHZBRejectCountRG);
@@ -1234,13 +1230,13 @@ namespace cerberus
 				},
 				[this, frameIndex, cullViewCount, useMeshletGranularity](ComputeCommandList& compute)
 				{
-					m_InstanceCulling->ClearCounts(compute, CullPhase::Phase1, frameIndex, cullViewCount);
+					m_InstanceCulling->ClearCounts(compute, CullPhase::Initial, frameIndex, cullViewCount);
 					if (useMeshletGranularity)
 					{
-						m_InstanceCulling->ClearDispatchArgs(compute, CullPhase::Phase1, frameIndex, cullViewCount);
+						m_InstanceCulling->ClearDispatchArgs(compute, CullPhase::Initial, frameIndex, cullViewCount);
 						// Clear both phase counters to prevent stale indirect work after toggling debug routing.
-						m_InstanceCulling->ClearCounts(compute, CullPhase::Phase2, frameIndex, cullViewCount);
-						m_InstanceCulling->ClearDispatchArgs(compute, CullPhase::Phase2, frameIndex, cullViewCount);
+						m_InstanceCulling->ClearCounts(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+						m_InstanceCulling->ClearDispatchArgs(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount);
 						// "Debug: visualize dropped-by-HZB meshlets" -- only
 						// when its RG buffer was imported this frame (see
 						// ClearDebugHZBRejectCount's comment).
@@ -1262,37 +1258,37 @@ namespace cerberus
 				plan.MeshletRangeRG = meshletRangeRG;
 				plan.MeshletBoundsRG = meshletBoundsRG;
 			}
-			const uint32_t argsPerView = plan.ArgsPerView;
+			const uint32_t drawCommandCapacityPerView = plan.DrawCommandCapacityPerView;
 			const CullCompactionMode compactionMode = plan.CompactionMode;
 			const std::array<RasterDrawRange, RasterBucketCount> argumentRanges = plan.ArgumentRanges;
 			// Only the main camera may route directly to retest; shadow cascades use the initial buffers.
 			m_RenderGraph.AddComputePass(
 				"InstanceCull",
-				[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, phase2WorkItemRG, phase2DispatchArgsRG, useMeshletGranularity](RenderGraphBuilder& builder)
+				[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, retestWorkItemRG, retestDispatchArgsRG, useMeshletGranularity](RenderGraphBuilder& builder)
 				{
 					builder.ReadWriteBuffer(cullCountRG, ShaderStage::Compute);
 					if (useMeshletGranularity)
 					{
 						builder.WriteBuffer(workItemRG, ShaderStage::Compute);
 						builder.WriteBuffer(dispatchArgsRG, ShaderStage::Compute);
-						builder.WriteBuffer(phase2WorkItemRG, ShaderStage::Compute);
-						builder.WriteBuffer(phase2DispatchArgsRG, ShaderStage::Compute);
+						builder.WriteBuffer(retestWorkItemRG, ShaderStage::Compute);
+						builder.WriteBuffer(retestDispatchArgsRG, ShaderStage::Compute);
 					}
 					else
 					{
 						builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
 					}
 				},
-				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, useMeshletGranularity, maxChunksPerView](ComputeCommandList& compute)
+				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, drawCommandCapacityPerView, useMeshletGranularity, maxInitialChunksPerView](ComputeCommandList& compute)
 				{
-					m_InstanceCulling->Dispatch(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, argsPerView, useMeshletGranularity, maxChunksPerView, argsPerView, m_DebugForceMainViewToRetest);
+					m_InstanceCulling->Dispatch(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, drawCommandCapacityPerView, useMeshletGranularity, maxInitialChunksPerView, drawCommandCapacityPerView, m_DebugForceMainViewToRetest);
 				});
 
 			if (useMeshletGranularity)
 			{
 				m_RenderGraph.AddComputePass(
 					"MeshletCull",
-					[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, visibleMeshletRG, meshletRangeRG, meshletBoundsRG, phase2WorkItemRG, phase2DispatchArgsRG, hzbRG](RenderGraphBuilder& builder)
+					[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, visibleMeshletRG, meshletRangeRG, meshletBoundsRG, retestWorkItemRG, retestDispatchArgsRG, hzbRG](RenderGraphBuilder& builder)
 					{
 						builder.ReadIndirectArgs(dispatchArgsRG);
 						builder.ReadBuffer(workItemRG, ShaderStage::Compute);
@@ -1301,22 +1297,22 @@ namespace cerberus
 						builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
 						builder.WriteBuffer(visibleMeshletRG, ShaderStage::Compute);
 						builder.ReadWriteBuffer(cullCountRG, ShaderStage::Compute);
-						builder.WriteBuffer(phase2WorkItemRG, ShaderStage::Compute);
-						builder.WriteBuffer(phase2DispatchArgsRG, ShaderStage::Compute);
+						builder.WriteBuffer(retestWorkItemRG, ShaderStage::Compute);
+						builder.WriteBuffer(retestDispatchArgsRG, ShaderStage::Compute);
 						builder.ReadTexture(hzbRG, ShaderStage::Compute);
 					},
-					[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, maxChunksPerView, argumentRanges, hzbHistoryValidForPhase1](ComputeCommandList& compute)
+					[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, argumentRanges, initialHZBHistoryValid](ComputeCommandList& compute)
 					{
 						MeshletCullHZBParams hzbParams;
-						hzbParams.Enabled = m_UseHZBOcclusion && hzbHistoryValidForPhase1;
-						hzbParams.TestViewBufferAddress = m_InstanceCulling->GetHZBTestViewBufferAddress(CullPhase::Phase1, frameIndex);
+						hzbParams.Enabled = m_UseHZBOcclusion && initialHZBHistoryValid;
+						hzbParams.TestViewBufferAddress = m_InstanceCulling->GetHZBTestViewBufferAddress(CullPhase::Initial, frameIndex);
 						hzbParams.UseMinmaxSampler = m_HZBBuilder->UsesMinmaxSampler();
 						hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 						hzbParams.MipCount = m_HZBBuilder->GetMipCount();
 						hzbParams.QueueOccludedMeshletsForRetest = true;
 						// Retest work items use the per-meshlet capacity as their view stride.
-						hzbParams.MaxRetestChunksPerView = argsPerView;
-						m_InstanceCulling->DispatchMeshletCull(compute, CullPhase::Phase1, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, maxChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
+						hzbParams.MaxRetestChunksPerView = drawCommandCapacityPerView;
+						m_InstanceCulling->DispatchMeshletCull(compute, CullPhase::Initial, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
 					});
 			}
 
@@ -1328,7 +1324,7 @@ namespace cerberus
 				},
 				[this, frameIndex, cullViewCount](ComputeCommandList& compute)
 				{
-					m_InstanceCulling->CopyCountsToReadback(compute, CullPhase::Phase1, frameIndex, cullViewCount);
+					m_InstanceCulling->CopyCountsToReadback(compute, CullPhase::Initial, frameIndex, cullViewCount);
 				});
 		}
 		else
@@ -1337,22 +1333,22 @@ namespace cerberus
 		}
 
 		plan.IndirectBufferArgs = useGPUCulling
-			? m_InstanceCulling->GetArgsBuffer(CullPhase::Phase1, frameIndex)
+			? m_InstanceCulling->GetArgsBuffer(CullPhase::Initial, frameIndex)
 			: m_RenderScene->GetIndirectArgsBuffer(frameIndex);
-		plan.CullCountBuffer = useGPUCulling ? m_InstanceCulling->GetCountBuffer(CullPhase::Phase1, frameIndex) : Handle<GPUBuffer>{};
+		plan.CullCountBuffer = useGPUCulling ? m_InstanceCulling->GetCountBuffer(CullPhase::Initial, frameIndex) : Handle<GPUBuffer>{};
 		if (useGPUCulling && useMeshletGranularity)
 		{
-			plan.Phase2IndirectBufferArgs = m_InstanceCulling->GetArgsBuffer(CullPhase::Phase2, frameIndex);
-			plan.Phase2CullCountBuffer = m_InstanceCulling->GetCountBuffer(CullPhase::Phase2, frameIndex);
+			plan.RetestIndirectBufferArgs = m_InstanceCulling->GetArgsBuffer(CullPhase::OcclusionRetest, frameIndex);
+			plan.RetestCullCountBuffer = m_InstanceCulling->GetCountBuffer(CullPhase::OcclusionRetest, frameIndex);
 		}
 		// Main camera is always view 0 in InstanceCulling's per-view args
 		// layout (see cullViews above); PreDepth and Forward both use it.
-		plan.MainViewByteBase = useGPUCulling ? InstanceCulling::GetViewByteOffset(0, plan.ArgsPerView) : 0;
+		plan.MainViewByteBase = useGPUCulling ? InstanceCulling::GetViewByteOffset(0, plan.DrawCommandCapacityPerView) : 0;
 
 		return plan;
 	}
 
-	void HybridDeferredSceneRenderer::AddMeshletCullPhase2Pass(
+	void HybridDeferredSceneRenderer::AddMeshletOcclusionRetestPass(
 		const CullingSubmissionPlan& plan, uint32_t frameIndex, uint32_t cullViewCount, uint64_t instanceBufferAddress, RGTextureHandle hzbRG)
 	{
 		if (plan.MeshletCountViewOffset == 0)
@@ -1360,16 +1356,16 @@ namespace cerberus
 			return;
 		}
 
-		const RGBufferHandle phase2CullArgsRG = plan.Phase2CullArgsRG;
-		const RGBufferHandle phase2CullCountRG = plan.Phase2CullCountRG;
-		const RGBufferHandle phase2WorkItemRG = plan.Phase2WorkItemRG;
-		const RGBufferHandle phase2DispatchArgsRG = plan.Phase2DispatchArgsRG;
-		const RGBufferHandle phase2VisibleMeshletRG = plan.Phase2VisibleMeshletRG;
+		const RGBufferHandle retestCullArgsRG = plan.RetestCullArgsRG;
+		const RGBufferHandle retestCullCountRG = plan.RetestCullCountRG;
+		const RGBufferHandle retestWorkItemRG = plan.RetestWorkItemRG;
+		const RGBufferHandle retestDispatchArgsRG = plan.RetestDispatchArgsRG;
+		const RGBufferHandle retestVisibleMeshletRG = plan.RetestVisibleMeshletRG;
 		const RGBufferHandle meshletRangeRG = plan.MeshletRangeRG;
 		const RGBufferHandle meshletBoundsRG = plan.MeshletBoundsRG;
 		const uint64_t meshletRangeBufferAddress = plan.MeshletRangeBufferAddress;
 		const uint64_t meshletBoundsBufferAddress = plan.MeshletBoundsBufferAddress;
-		const uint32_t argsPerView = plan.ArgsPerView;
+		const uint32_t drawCommandCapacityPerView = plan.DrawCommandCapacityPerView;
 		const std::array<RasterDrawRange, RasterBucketCount> argumentRanges = plan.ArgumentRanges;
 		const RGBufferHandle debugHZBRejectArgsRG = plan.DebugHZBRejectArgsRG;
 		const RGBufferHandle debugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
@@ -1378,16 +1374,16 @@ namespace cerberus
 		// Retest initial HZB rejects against depth built in this frame.
 		m_RenderGraph.AddComputePass(
 			"MeshletCullPhase2",
-			[phase2CullArgsRG, phase2CullCountRG, phase2WorkItemRG, phase2DispatchArgsRG, phase2VisibleMeshletRG, meshletRangeRG, meshletBoundsRG, hzbRG,
+			[retestCullArgsRG, retestCullCountRG, retestWorkItemRG, retestDispatchArgsRG, retestVisibleMeshletRG, meshletRangeRG, meshletBoundsRG, hzbRG,
 				debugHZBRejectArgsRG, debugHZBRejectCountRG, debugHZBRejectVisibleMeshletRG](RenderGraphBuilder& builder)
 			{
-				builder.ReadIndirectArgs(phase2DispatchArgsRG);
-				builder.ReadBuffer(phase2WorkItemRG, ShaderStage::Compute);
+				builder.ReadIndirectArgs(retestDispatchArgsRG);
+				builder.ReadBuffer(retestWorkItemRG, ShaderStage::Compute);
 				builder.ReadBuffer(meshletRangeRG, ShaderStage::Compute);
 				builder.ReadBuffer(meshletBoundsRG, ShaderStage::Compute);
-				builder.WriteBuffer(phase2CullArgsRG, ShaderStage::Compute);
-				builder.WriteBuffer(phase2VisibleMeshletRG, ShaderStage::Compute);
-				builder.ReadWriteBuffer(phase2CullCountRG, ShaderStage::Compute);
+				builder.WriteBuffer(retestCullArgsRG, ShaderStage::Compute);
+				builder.WriteBuffer(retestVisibleMeshletRG, ShaderStage::Compute);
+				builder.ReadWriteBuffer(retestCullCountRG, ShaderStage::Compute);
 				builder.ReadTexture(hzbRG, ShaderStage::Compute);
 				if (debugHZBRejectArgsRG.IsValid())
 				{
@@ -1396,29 +1392,29 @@ namespace cerberus
 					builder.ReadWriteBuffer(debugHZBRejectCountRG, ShaderStage::Compute);
 				}
 			},
-			[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, argumentRanges](ComputeCommandList& compute)
+			[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, argumentRanges](ComputeCommandList& compute)
 			{
 				MeshletCullHZBParams hzbParams;
 				hzbParams.Enabled = m_UseHZBOcclusion;
-				hzbParams.TestViewBufferAddress = m_InstanceCulling->GetHZBTestViewBufferAddress(CullPhase::Phase2, frameIndex);
+				hzbParams.TestViewBufferAddress = m_InstanceCulling->GetHZBTestViewBufferAddress(CullPhase::OcclusionRetest, frameIndex);
 				hzbParams.UseMinmaxSampler = m_HZBBuilder->UsesMinmaxSampler();
 				hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 				hzbParams.MipCount = m_HZBBuilder->GetMipCount();
 				hzbParams.QueueOccludedMeshletsForRetest = false;
 				hzbParams.DebugCaptureRejects = m_DebugVisualizeHZBRejects && m_UseHZBOcclusion;
 				// Use the same per-meshlet stride as the retest work-item producers.
-				m_InstanceCulling->DispatchMeshletCull(compute, CullPhase::Phase2, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, argsPerView, argsPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
+				m_InstanceCulling->DispatchMeshletCull(compute, CullPhase::OcclusionRetest, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, drawCommandCapacityPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
 			});
 
 		m_RenderGraph.AddComputePass(
 			"MeshletCullPhase2Readback",
-			[phase2CullCountRG](RenderGraphBuilder& builder)
+			[retestCullCountRG](RenderGraphBuilder& builder)
 			{
-				builder.ReadTransfer(phase2CullCountRG);
+				builder.ReadTransfer(retestCullCountRG);
 			},
 			[this, frameIndex, cullViewCount](ComputeCommandList& compute)
 			{
-				m_InstanceCulling->CopyCountsToReadback(compute, CullPhase::Phase2, frameIndex, cullViewCount);
+				m_InstanceCulling->CopyCountsToReadback(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount);
 			});
 	}
 
@@ -1471,13 +1467,13 @@ namespace cerberus
 			});
 	}
 
-	void HybridDeferredSceneRenderer::AddPreDepthPhase2Pass(
+	void HybridDeferredSceneRenderer::AddRetestPreDepthPass(
 		const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
 		const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings)
 	{
-		const RGBufferHandle cullArgsRG = resources.Phase2CullArgsRG;
-		const RGBufferHandle cullCountRG = resources.Phase2CullCountRG;
-		const RGBufferHandle visibleMeshletRG = resources.Phase2VisibleMeshletRG;
+		const RGBufferHandle cullArgsRG = resources.RetestCullArgsRG;
+		const RGBufferHandle cullCountRG = resources.RetestCullCountRG;
+		const RGBufferHandle visibleMeshletRG = resources.RetestVisibleMeshletRG;
 		if (!visibleMeshletRG.IsValid())
 		{
 			return;
@@ -1499,10 +1495,10 @@ namespace cerberus
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ resources.DrawStream, range.Count, resources.VertexBufferAddress, resources.InstanceBufferAddress,
-							resources.Phase2VisibleMeshletBufferAddress,
-							resources.IndexBuffer, resources.UseIndirect, resources.Phase2IndirectBufferArgs, resources.ArgumentRanges[bucket].Count,
+							resources.RetestVisibleMeshletBufferAddress,
+							resources.IndexBuffer, resources.UseIndirect, resources.RetestIndirectBufferArgs, resources.ArgumentRanges[bucket].Count,
 							resources.MainViewByteBase + uint64_t(resources.ArgumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
-							true, resources.Phase2CullCountBuffer,
+							true, resources.RetestCullCountBuffer,
 							InstanceCulling::GetCountByteOffset(0, bucket, resources.MeshletCountViewOffset) });
 				}
 			});
@@ -1530,7 +1526,7 @@ namespace cerberus
 			// Cascade cullViewIndex: index 0 is the main camera, so cascade N is
 			// view 1+N (see PrepareCullingAndSubmission's cullViews).
 			const uint64_t cascadeViewByteBase = useGPUCulling
-				? InstanceCulling::GetViewByteOffset(1 + cascadeIndex, resources.ArgsPerView) : 0;
+				? InstanceCulling::GetViewByteOffset(1 + cascadeIndex, resources.DrawCommandCapacityPerView) : 0;
 			// Indexed so each cascade is a distinguishable pass identity (by name)
 			// instead of every cascade colliding under the literal name "Shadow".
 			const std::string passName = fmt::format("Shadow[{}]", cascadeIndex);
@@ -1594,11 +1590,7 @@ namespace cerberus
 
 		if (!m_LastFrameCullViews.empty())
 		{
-			// Colored against the main camera view (index 0) only --
-			// per-cascade visibility would need a separate AABB set per view,
-			// which is more than this acceptance check needs (it's about "does
-			// cascade 0's frustum actually reach nearby geometry", visible from
-			// the frustum wireframe alone).
+			// Color bounds against the uploaded main-view frustum only.
 			const CullView& mainView = m_LastFrameCullViews[0];
 			const glm::vec4 visibleColor(0.2f, 0.9f, 0.2f, 1.0f);
 			const glm::vec4 culledColor(0.9f, 0.2f, 0.2f, 1.0f);
@@ -1638,13 +1630,13 @@ namespace cerberus
 		const RGBufferHandle cullArgsRG = resources.CullArgsRG;
 		const RGBufferHandle cullCountRG = resources.CullCountRG;
 		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
-		const RGBufferHandle phase2CullArgsRG = resources.Phase2CullArgsRG;
-		const RGBufferHandle phase2CullCountRG = resources.Phase2CullCountRG;
-		const RGBufferHandle phase2VisibleMeshletRG = resources.Phase2VisibleMeshletRG;
+		const RGBufferHandle retestCullArgsRG = resources.RetestCullArgsRG;
+		const RGBufferHandle retestCullCountRG = resources.RetestCullCountRG;
+		const RGBufferHandle retestVisibleMeshletRG = resources.RetestVisibleMeshletRG;
 		m_RenderGraph.AddGraphicsPass(
 			"ForwardGeometry",
 			[sceneColorRG, sceneDepthRG, shadowMapRG, hasShadowCastingLight, cullArgsRG, cullCountRG, visibleMeshletRG,
-				phase2CullArgsRG, phase2CullCountRG, phase2VisibleMeshletRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
+				retestCullArgsRG, retestCullCountRG, retestVisibleMeshletRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
 			{
 				builder.WriteColorAttachment(sceneColorRG, LOAD_OP::LOAD, STORE_OP::STORE);
 				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::LOAD, STORE_OP::STORE);
@@ -1664,9 +1656,9 @@ namespace cerberus
 						if (visibleMeshletRG.IsValid())
 						{
 							builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
-							builder.ReadIndirectArgs(phase2CullArgsRG);
-							builder.ReadIndirectArgs(phase2CullCountRG);
-							builder.ReadBuffer(phase2VisibleMeshletRG, ShaderStage::Vertex);
+							builder.ReadIndirectArgs(retestCullArgsRG);
+							builder.ReadIndirectArgs(retestCullCountRG);
+							builder.ReadBuffer(retestVisibleMeshletRG, ShaderStage::Vertex);
 						}
 					}
 				}
@@ -1689,15 +1681,15 @@ namespace cerberus
 							resources.UseCompactMode, resources.CullCountBuffer,
 							InstanceCulling::GetCountByteOffset(0, bucket, resources.MeshletCountViewOffset) });
 
-					if (resources.Phase2VisibleMeshletRG.IsValid())
+					if (resources.RetestVisibleMeshletRG.IsValid())
 					{
 						RenderForwardPass(graphics,
 							ForwardPassResources{ m_ForwardBucketPipelines[bucket], m_GeometryBindGroup },
 							ForwardPassParameters{ resources.DrawStream, range.Count, resources.VertexBufferAddress, resources.InstanceBufferAddress,
-								resources.Phase2VisibleMeshletBufferAddress,
-								resources.IndexBuffer, resources.UseIndirect, resources.Phase2IndirectBufferArgs, resources.ArgumentRanges[bucket].Count,
+								resources.RetestVisibleMeshletBufferAddress,
+								resources.IndexBuffer, resources.UseIndirect, resources.RetestIndirectBufferArgs, resources.ArgumentRanges[bucket].Count,
 								resources.MainViewByteBase + uint64_t(resources.ArgumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
-								true, resources.Phase2CullCountBuffer,
+								true, resources.RetestCullCountBuffer,
 								InstanceCulling::GetCountByteOffset(0, bucket, resources.MeshletCountViewOffset) });
 					}
 				}
@@ -1935,17 +1927,17 @@ namespace cerberus
 		resources.CullArgsRG = plan.CullArgsRG;
 		resources.CullCountRG = plan.CullCountRG;
 		resources.ArgumentRanges = plan.ArgumentRanges;
-		resources.ArgsPerView = plan.ArgsPerView;
+		resources.DrawCommandCapacityPerView = plan.DrawCommandCapacityPerView;
 		resources.MeshletCountViewOffset = plan.MeshletCountViewOffset;
 		resources.MainViewByteBase = plan.MainViewByteBase;
 		resources.VisibleMeshletBufferAddress = plan.VisibleMeshletBufferAddress;
 		resources.VisibleMeshletRG = plan.VisibleMeshletRG;
-		resources.Phase2CullArgsRG = plan.Phase2CullArgsRG;
-		resources.Phase2CullCountRG = plan.Phase2CullCountRG;
-		resources.Phase2VisibleMeshletRG = plan.Phase2VisibleMeshletRG;
-		resources.Phase2IndirectBufferArgs = plan.Phase2IndirectBufferArgs;
-		resources.Phase2CullCountBuffer = plan.Phase2CullCountBuffer;
-		resources.Phase2VisibleMeshletBufferAddress = plan.Phase2VisibleMeshletBufferAddress;
+		resources.RetestCullArgsRG = plan.RetestCullArgsRG;
+		resources.RetestCullCountRG = plan.RetestCullCountRG;
+		resources.RetestVisibleMeshletRG = plan.RetestVisibleMeshletRG;
+		resources.RetestIndirectBufferArgs = plan.RetestIndirectBufferArgs;
+		resources.RetestCullCountBuffer = plan.RetestCullCountBuffer;
+		resources.RetestVisibleMeshletBufferAddress = plan.RetestVisibleMeshletBufferAddress;
 		resources.DebugHZBRejectArgsRG = plan.DebugHZBRejectArgsRG;
 		resources.DebugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
 		resources.DebugHZBRejectVisibleMeshletRG = plan.DebugHZBRejectVisibleMeshletRG;
@@ -1957,8 +1949,8 @@ namespace cerberus
 
 		AddPreDepthPass(resources, sceneDepthRG, preDepthBindings);
 		AddHZBBuildPass(sceneDepthRG, hzbRG, "HZBBuildPhase1");
-		AddMeshletCullPhase2Pass(plan, frameIndex, cullViewCount, instanceBufferAddress, hzbRG);
-		AddPreDepthPhase2Pass(resources, sceneDepthRG, preDepthBindings);
+		AddMeshletOcclusionRetestPass(plan, frameIndex, cullViewCount, instanceBufferAddress, hzbRG);
+		AddRetestPreDepthPass(resources, sceneDepthRG, preDepthBindings);
 		AddHZBBuildPass(sceneDepthRG, hzbRG, "HZBBuildFinal");
 		AddShadowPasses(resources, hasShadowCastingLight, shadowMapRG, shadowBindings);
 
@@ -1995,9 +1987,7 @@ namespace cerberus
 			if (m_UseGPUCulling)
 			{
 				ImGui::Checkbox("Freeze culling view", &m_FreezeCullingView);
-				// Debug-only acceptance check for the "holes in shadows without
-				// the near-plane fix" known risk -- see m_DebugDisableNearPlaneSkip.
-				// Expect visible shadow holes near the camera while this is on.
+				// Restoring the near-plane test can expose missing shadow casters.
 				ImGui::Checkbox("Debug: disable shadow near-plane skip", &m_DebugDisableNearPlaneSkip);
 				// Compact allocates slots atomically (consumed via
 				// DrawIndexedIndirectCount) instead of every instance writing
@@ -2061,12 +2051,7 @@ namespace cerberus
 			}
 			ImGui::Text("HZB mip reduction: %s", m_HZBBuilder->UsesMinmaxSampler() ? "VK_SAMPLER_REDUCTION_MODE_MAX" : "4 texel fetches (fallback)");
 			ImGui::Checkbox("Debug: force main view to occlusion retest###Debug: force all to phase 2", &m_DebugForceMainViewToRetest);
-			// Draws every meshlet Phase2's dispatch finally drops as HZB-
-			// occluded with a translucent red overlay (AddHZBRejectDebugPass),
-			// depth-tested against the real SceneDepth but never writing it --
-			// a visible patch with nothing really in front of it is a
-			// false-positive occlusion. Only meaningful alongside "Occlusion
-			// culling (HZB)" above.
+			// Overlay final HZB rejects without modifying depth to reveal possible false-positive occlusion.
 			ImGui::Checkbox("Debug: visualize HZB rejects", &m_DebugVisualizeHZBRejects);
 			if (m_DebugVisualizeHZBRejects && !m_UseHZBOcclusion)
 			{
@@ -2144,12 +2129,7 @@ namespace cerberus
 				}
 			}
 
-			// Sanity-checks WorldBoundingSphere radii before trusting them for
-			// meshlet/frustum culling -- an absurd outlier here (e.g. a sphere
-			// built from the wrong space) would otherwise show up only as
-			// confusing culling behaviour later. Reads RenderScene's cached
-			// CPU instance array (see SetCacheInstanceDataForDebug in Render()),
-			// not GPU state.
+			// Inspect CPU-cached world-space sphere radii for invalid bounds.
 			ImGui::Checkbox("Debug: sphere sanity stats", &m_ShowSphereSanityStats);
 			if (m_ShowSphereSanityStats)
 			{

@@ -16,19 +16,12 @@ namespace cerberus
 	{
 		uint32_t BaseVertex;
 		uint32_t BaseIndex, IndexCount;
-		// docs/tasks/T7-meshlets.md Step 2. Local to this MeshSourceProxy's
-		// own allocation, same convention as BaseVertex/BaseIndex --
-		// MeshSourceProxy::GlobalFirstMeshlet adds the pool allocation's own
-		// base on top, same as GlobalVertexOffset/GlobalFirstIndex do.
+		// MeshletOffset is relative to the owning mesh allocation, like BaseVertex and BaseIndex.
 		uint32_t MeshletOffset = 0, MeshletCount = 0;
 		uint32_t MaterialIndex;
 		glm::mat4 Transform = math::MatFactory::CreateIdentityMat4();
 		Handle<AccelerationStructure> BLAS;
-		// Local-space bounding sphere (xyz center, w radius), computed once
-		// when the owning MeshSourceProxy is created (MeshSource exposes no
-		// bounds of its own). An AABB-derived sphere, not a minimal enclosing
-		// one -- conservative, which is what culling (T5) needs. Instance
-		// data (T4) transforms this to world space per instance.
+		// Conservative local-space sphere derived from the AABB (xyz center, w radius).
 		glm::vec4 LocalBoundingSphere = glm::vec4(0.0f, 0.0f, 0.0f, 0.0f);
 		SubmeshSourceProxy() = default;
 		SubmeshSourceProxy(uint32_t baseVertex, uint32_t baseIndex, uint32_t indexCount)
@@ -37,12 +30,7 @@ namespace cerberus
 		}
 	};
 
-	// Render Core representation of a mesh. Geometry lives in its owning
-	// RenderScene's GeometryPool (one shared vertex/index buffer pair per
-	// scene) rather than in a VertexBuffer/IndexBuffer of its own -- see
-	// docs/tasks/done/T3-geometry-pool.md. GlobalVertexOffset/GlobalFirstIndex are
-	// what a draw or a BLAS build actually indexes with; BaseVertex/BaseIndex
-	// on the submesh stay relative to this mesh's own allocation, unchanged.
+	// Geometry is owned by the scene pool; submesh offsets are allocation-relative.
 	struct MeshSourceProxy
 	{
 		GeometryAllocation Allocation;

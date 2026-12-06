@@ -1,5 +1,5 @@
 #pragma once
-#include "Asset/MeshletData.h" // GPUMeshlet, MeshletRange
+#include "Asset/MeshletData.h" // GPUMeshletBounds, MeshletRange
 #include "Renderer/RHI/Buffers/GPUBuffer.h"
 #include "Core/Handle.h"
 

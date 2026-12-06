@@ -49,12 +49,7 @@ namespace cerberus
 
 		virtual Handle<ImageView> GetFinalPassImage() const = 0;
 
-		// Per-pass GPU times from this renderer's RenderGraph for the last
-		// Execute()'d frame -- same accessor and one-submission-cycle lag as
-		// RenderGraph::GetPassTimings(). Exists so callers that only hold a
-		// SceneRenderer& (e.g. a benchmark capture) don't need to know whether
-		// the active renderer is Forward or PathTracer. Empty if this renderer
-		// hasn't rendered a frame yet.
+		// Resolved timings for the last submitted graph; empty before the renderer has rendered.
 		virtual std::span<const RGPassTiming> GetLastFramePassTimings() const = 0;
 
 		// Scene geometric complexity, for reporting (e.g. a benchmark CSV

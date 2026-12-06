@@ -32,9 +32,7 @@ namespace cerberus
 		// (ExecuteDrawStream binds it from the stream instead, for Direct).
 		Handle<GPUBuffer> IndexBuffer;
 
-		// Direct (DrawStream replay) vs Indirect (one DrawIndexedIndirect) --
-		// see docs/tasks/done/T4-instances-indirect.md. IndirectArgs/
-		// IndirectDrawCount are only read when UseIndirect is true.
+		// Indirect buffers and counts are only read in indirect submission mode.
 		bool UseIndirect = false;
 		Handle<GPUBuffer> IndirectArgs;
 		uint32_t IndirectDrawCount = 0;

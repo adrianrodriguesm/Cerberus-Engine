@@ -68,8 +68,7 @@ namespace cerberus
 		ReadIndirectArgs,
 		// vkCmdFillBuffer's destination: stage TRANSFER, access TRANSFER_WRITE.
 		WriteTransfer,
-		// vkCmdCopyBuffer's source: stage TRANSFER, access TRANSFER_READ -- the
-		// T6 Count buffer being copied out to a host-visible readback buffer.
+		// vkCmdCopyBuffer source: TRANSFER stage, TRANSFER_READ access.
 		ReadTransfer
 	};
 
@@ -185,32 +184,12 @@ namespace cerberus
 		// compiled state, and survive Reset().
 		void Reset();
 
-		// Snapshot of every surviving pass's resolved GPU time from the last
-		// Execute(), in execution order -- the exact values OnImGuiRender()
-		// below displays, so there is one source of truth for both the live
-		// table and anything else sampling these numbers (e.g. a benchmark
-		// capture). commandBuffer must be the same one Execute() was last
-		// called with; see Execute()'s comment on the one-submission-cycle lag.
-		// Backed by an internal vector reused across calls (cleared, not
-		// freed, so no per-call heap churn once warmed up); the returned span
-		// is invalidated by the next Compile() or GetPassTimings() call.
+		// Timings are from the last resolved submission of the same command buffer.
+		// The returned span is invalidated by the next Compile or GetPassTimings call.
 		std::span<const RGPassTiming> GetPassTimings(const CommandBuffer& commandBuffer) const;
 
-		// Draws an ImGui table over the last Compile()'d pass list: name, type,
-		// whether it was merged into the previous pass's Dynamic Rendering scope
-		// or culled (unreachable from any pass that writes an imported
-		// resource), and its GPU time from the timestamp query Execute()
-		// recorded for it. commandBuffer must be the same one Execute() was
-		// last called with -- GPU-timestamp results lag the frame that recorded
-		// them by about one submission cycle, the same as CommandBuffer's
-		// existing (otherwise unused) timestamp-query API always has.
-		//
-		// Also exposes two checkboxes (both default on) that gate scope merging
-		// and pass culling for the *next* Compile() -- there is no equivalent
-		// switch for pass ordering/barrier computation itself, since increment 1
-		// replaced the old hand-sequenced BeginRendering/EndRendering path
-		// rather than keeping it as a fallback; these two are the parts of the
-		// graph that are genuinely optional to compare with/without live.
+		// Displays the compiled pass list and resolved GPU timings.
+		// Scope-merging and pass-culling toggles take effect on the next Compile.
 		void OnImGuiRender(CommandBuffer& commandBuffer);
 
 		// Public so RenderGraph.cpp's barrier-resolution helpers (free functions,

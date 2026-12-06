@@ -34,21 +34,10 @@ namespace cerberus
 		// indirect draw -- see RenderGraph.h.
 		void DispatchIndirect(Handle<GPUBuffer> args, uint64_t byteOffset = 0);
 
-		// vkCmdFillBuffer: writes value (a uint32_t, repeated) over [offset,
-		// offset + size). No pipeline/descriptor state needed -- this is a
-		// transfer-class command recorded here only because ComputeCommandList
-		// is where the RenderGraph culling pass's buffer-clear (zeroing the
-		// count buffers every frame, docs/tasks/T6-...) needs it to live.
-		// Barrier for this is RGAccessKind::WriteTransfer, not a compute
-		// read/write -- see RenderGraph.h.
+		// FillBuffer is a transfer write even when recorded on a compute command list.
 		void FillBuffer(Handle<GPUBuffer> buffer, VkDeviceSize offset, VkDeviceSize size, uint32_t value);
 
-		// vkCmdCopyBuffer: another transfer-class command recorded here for the
-		// same reason FillBuffer is -- the T6 instance-culling Count buffer is
-		// copied to a host-visible readback buffer right after the culling
-		// compute dispatch writes it (docs/tasks/T6-...). Barrier is
-		// RGAccessKind::ReadTransfer on the source, same as FillBuffer's
-		// WriteTransfer -- see RenderGraph.h.
+		// CopyBuffer requires transfer read/write access for source/destination.
 		void CopyBuffer(
 			Handle<GPUBuffer> source,
 			Handle<GPUBuffer> destination,

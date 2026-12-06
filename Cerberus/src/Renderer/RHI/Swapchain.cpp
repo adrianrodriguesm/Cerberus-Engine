@@ -356,11 +356,13 @@ namespace cerberus
 			VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
 			VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
 		};
-		for (auto& compositeAlphaFlag : compositeAlphaFlags) {
-			if (swapChainDetails.SurfaceCapabilities.supportedCompositeAlpha & compositeAlphaFlag) {
+		for (auto& compositeAlphaFlag : compositeAlphaFlags)
+		{
+			if (swapChainDetails.SurfaceCapabilities.supportedCompositeAlpha & compositeAlphaFlag)
+			{
 				compositeAlpha = compositeAlphaFlag;
 				break;
-			};
+			}
 		}
 
 		////////////////////////////////////////////////////////////////////////////////////

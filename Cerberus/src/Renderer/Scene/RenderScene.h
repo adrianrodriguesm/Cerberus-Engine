@@ -64,16 +64,8 @@ namespace cerberus
 		uint32_t VertexOffset = 0; // global, from GeometryPool
 		uint32_t FirstIndex = 0;   // global
 		uint32_t IndexCount = 0;
-		// MeshletOffset/MeshletCount: global, from GeometryPool
-		// (MeshSourceProxy::GlobalFirstMeshlet), same reasoning as
-		// VertexOffset/FirstIndex. BucketIndex: this instance's raster bucket
-		// (opaque/masked x back/none, see GetRasterBucketIndex) -- lets a
-		// shader read it directly instead of searching
-		// BucketFirstInstance/BucketCount ranges (see InstanceCull.comp).
-		// DisableConeCulling: set when this instance's scale is non-uniform
-		// enough that transforming a meshlet's cone axis by NormalTransform
-		// stops being a conservative backface test (see
-		// RenderScene::BuildInstanceBuffer/MeshletCull.comp).
+		// Meshlet ranges use global pool indices; BucketIndex identifies the opaque/masked and cull-mode bucket.
+		// Non-uniform scale disables cone culling when the transformed cone is not conservative.
 		uint32_t MeshletOffset = 0;
 		uint32_t MeshletCount = 0;
 		uint32_t BucketIndex = 0;
@@ -165,8 +157,7 @@ namespace cerberus
 		const std::array<DirectionalLightProxy, MaxDirectionalLightCount>& GetDirectionalLights() const { return m_DirectionalLights; }
 		uint32_t GetDirectionalLightCount() const { return m_DirectionalLightCount; }
 
-		// Shared vertex/index buffer pool every MeshSourceProxy this scene
-		// registers allocates out of -- see docs/tasks/done/T3-geometry-pool.md.
+		// Shared geometry storage for every mesh registered by this scene.
 		GeometryPool& GetGeometryPool() { return m_GeometryPool; }
 
 		// Explicit shutdown is useful because the owning SceneRenderer can decide to

@@ -8,7 +8,7 @@ struct GPUInstanceData
 {
     mat4 WorldTransform;
     mat4 NormalTransform; // inverse-transpose, computed on the CPU -- no per-vertex inverse()
-    vec4 WorldBoundingSphere; // xyz center, w radius; for GPU culling (T5), unused here
+    vec4 WorldBoundingSphere; // world-space center (xyz) and radius (w)
     uint MaterialIndex;
     uint VertexOffset; // global, from GeometryPool
     uint FirstIndex;   // global

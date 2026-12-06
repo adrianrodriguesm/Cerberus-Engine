@@ -33,15 +33,15 @@ layout(push_constant) uniform u_MeshletCull
     MeshletWorkItemBuffer InputWorkItems;
     MeshletRangeBuffer MeshletRanges;
     MeshletBoundsBuffer MeshletBounds;
-    IndirectDrawCommandBuffer OutputDrawArgs;
+    IndirectDrawCommandBuffer OutputDrawCommands;
     VisibleMeshletBuffer OutputVisibleMeshlets;
     CullCountBuffer OutputCounts;
     CullViewBuffer Views;
     uint ViewIndex;
     uint ViewCount;
-    uint ArgsPerView;
+    uint DrawCommandCapacityPerView;
     uint WorkItemChunkBase;
-    uint BucketFirstInstance[RASTER_BUCKET_COUNT];
+    uint BucketFirstDrawCommand[RASTER_BUCKET_COUNT];
     // Subgroup compaction reserves one contiguous range per surviving subgroup.
     uint UseSubgroupCompaction;
     uint UseConeCulling;
@@ -49,9 +49,9 @@ layout(push_constant) uniform u_MeshletCull
     MeshletWorkItemBuffer RetestWorkItems;
     DispatchIndirectCommandBuffer RetestDispatchArgs;
     // Debug output captures final rejects only, without modifying scene depth.
-    IndirectDrawCommandBuffer DebugOutArgs;
-    VisibleMeshletBuffer DebugOutVisibleMeshlets;
-    CullCountBuffer DebugOutCount;
+    IndirectDrawCommandBuffer DebugOutputDrawCommands;
+    VisibleMeshletBuffer DebugOutputVisibleMeshlets;
+    CullCountBuffer DebugOutputCount;
     float HZBMip0Width;
     float HZBMip0Height;
     uint HZBMipCount;
@@ -133,7 +133,7 @@ void main()
                 }
                 else if ((Cull.Flags & FLAG_DEBUG_CAPTURE_HZB_REJECTS) != 0u)
                 {
-                    uint debugSlot = atomicAdd(Cull.DebugOutCount.Values[0], 1u);
+                    uint debugSlot = atomicAdd(Cull.DebugOutputCount.Values[0], 1u);
                     if (debugSlot < Cull.DebugCapacity)
                     {
                         MeshletRange meshletRange = Cull.MeshletRanges.Values[instance.MeshletOffset + meshletIndex];
@@ -143,8 +143,8 @@ void main()
                         VisibleMeshlet debugVisibleMeshlet;
                         debugVisibleMeshlet.InstanceIndex = workItem.InstanceIndex;
                         debugVisibleMeshlet.MeshletIndex = meshletIndex;
-                        Cull.DebugOutArgs.Values[debugSlot] = drawCommand;
-                        Cull.DebugOutVisibleMeshlets.Values[debugSlot] = debugVisibleMeshlet;
+                        Cull.DebugOutputDrawCommands.Values[debugSlot] = drawCommand;
+                        Cull.DebugOutputVisibleMeshlets.Values[debugSlot] = debugVisibleMeshlet;
                     }
                 }
                 return;
@@ -175,7 +175,7 @@ void main()
         visibleMeshletSlot = atomicAdd(Cull.OutputCounts.Values[2u * countersPerRegion + viewBucketIndex], 1u);
     }
 
-    uint bucketBase = Cull.ViewIndex * Cull.ArgsPerView + Cull.BucketFirstInstance[rasterBucket];
+    uint bucketBase = Cull.ViewIndex * Cull.DrawCommandCapacityPerView + Cull.BucketFirstDrawCommand[rasterBucket];
     uint drawCommandSlot = bucketBase + visibleMeshletSlot;
     // Raster shaders resolve FirstInstance through the visible-meshlet list.
     drawCommand.FirstInstance = drawCommandSlot;
@@ -184,6 +184,6 @@ void main()
     visibleMeshlet.InstanceIndex = workItem.InstanceIndex;
     visibleMeshlet.MeshletIndex = meshletIndex;
 
-    Cull.OutputDrawArgs.Values[drawCommandSlot] = drawCommand;
+    Cull.OutputDrawCommands.Values[drawCommandSlot] = drawCommand;
     Cull.OutputVisibleMeshlets.Values[drawCommandSlot] = visibleMeshlet;
 }
