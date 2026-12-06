@@ -31,12 +31,8 @@ namespace cerberus
 
 		void RecreateSwapchain();
 
-		// Forces VK_PRESENT_MODE_IMMEDIATE_KHR on the next (Re)CreateSwapchain
-		// call, falling back to the normal MAILBOX/FIFO choice if the surface
-		// doesn't support it. For benchmark captures only (see BenchmarkPanel),
-		// so a run isn't throttled by FIFO on drivers that don't expose
-		// MAILBOX; callers must call RecreateSwapchain() for this to take
-		// effect, and again after clearing it to restore normal presentation.
+		// Prefer immediate presentation for benchmarks, falling back when unsupported.
+		// Recreate the swapchain after changing this setting.
 		static void SetUncappedPresentModeOverride(bool uncapped) { s_UncappedPresentModeOverride = uncapped; }
 
 		uint32_t GetWidth() const { return m_SwapchainExtent.width; }

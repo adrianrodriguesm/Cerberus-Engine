@@ -39,19 +39,7 @@ namespace cerberus
 
 	void RenderQueue::Execute()
 	{
-		// Depth-tracked and offset-based (not "walk from the start, then
-		// reset to the start") specifically so this is safe to call again
-		// from inside a command this same call is currently running --
-		// e.g. EnvironmentMapBaker::Bake() forcing its own just-submitted
-		// ComputePipeline::Invalidate() to run immediately instead of
-		// waiting for the frame's normal flush, when Bake() itself was
-		// reached from inside an already-executing queued command (a
-		// SkyLightComponent's EnvironmentMap resolving lazily mid-draw,
-		// while the whole ImGui frame is itself one such command). The
-		// previous implementation always restarted from the buffer's start
-		// and reset it to empty when done, so a nested call while an outer
-		// one was mid-walk re-ran already-executed commands and then wiped
-		// out the outer call's remaining ones out from under it.
+		// Share the read cursor across recursive Execute calls; only the outermost call may rewind.
 		m_ExecuteDepth++;
 
 		while (m_ReadOffset < m_WriteOffset)
@@ -62,12 +50,7 @@ namespace cerberus
 			commandPtr += sizeof(RenderCommandFn);
 			uint32_t functionSize = *(uint32_t*)commandPtr;
 			commandPtr += sizeof(uint32_t);
-			// Advance the shared read cursor before invoking the command --
-			// not after -- so a command that recursively calls Execute()
-			// (from Submit()'d work of its own) sees this one as already
-			// consumed and starts reading from the next one, rather than
-			// re-reading this same entry's still-live bytes as a fresh
-			// command header.
+			// Advance before invoking the command so recursive execution starts at the next entry.
 			m_ReadOffset += sizeof(RenderCommandFn) + sizeof(uint32_t) + functionSize;
 			// Execute the render command
 			renderCommandFn(commandPtr);
@@ -75,11 +58,7 @@ namespace cerberus
 
 		m_ExecuteDepth--;
 
-		// Only the outermost call may rewind the buffer, and only once the
-		// queue is confirmed empty -- re-checked here rather than assumed,
-		// since a nested call made from the last command this loop ran could
-		// have appended more after that command returned but before this
-		// point.
+		// Rewind only when the outermost execution has drained the queue.
 		if (m_ExecuteDepth == 0 && m_ReadOffset == m_WriteOffset)
 		{
 			m_ReadOffset = 0;

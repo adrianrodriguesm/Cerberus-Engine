@@ -61,12 +61,7 @@ namespace cerberus
 				}
 
 			case spirv_cross::SPIRType::UInt:     return ShaderUniformType::UInt;
-			// GL_EXT_buffer_reference2 pointers (e.g. VertexFloatBuffer, see
-			// Common/VertexPulling.glsl) reflect as BaseType::Struct (SPIRV-Cross
-			// reports the pointed-to block's type), not a scalar handle.
-			// ShaderUniformType has nothing matching a pointer; this map is
-			// purely descriptive bookkeeping (ShaderBuffer::Uniforms), not used
-			// for any actual GPU binding, so the closest existing type is enough.
+			// SPIRV-Cross reflects buffer-reference pointers as structs; this mapping is descriptive only.
 			case spirv_cross::SPIRType::Struct:
 			case spirv_cross::SPIRType::UInt64:
 			case spirv_cross::SPIRType::Int64:    return ShaderUniformType::UInt;
@@ -225,9 +220,7 @@ namespace cerberus
 			const std::string& preprocessedSource,
 			VkShaderStageFlagBits stage)
 		{
-			// Include both identity and fully preprocessed contents. This avoids
-			// collisions between equal filenames in different directories and
-			// invalidates the entry when the shader or one of its includes changes.
+			// Hash shader identity and preprocessed contents to distinguish paths and invalidate changed includes.
 			const std::string resolvedPath = FileSystem::ResolvePath(shaderSourcePath).lexically_normal().generic_string();
 			const size_t cacheHash = std::hash<std::string>{}(
 				std::string("cerberus_shader_cache_v2\n") + resolvedPath + "\n" + preprocessedSource);
@@ -775,12 +768,7 @@ namespace cerberus
 		for (uint32_t set = 0; set < m_ShaderDescriptorSets.size(); set++)
 		{
 			auto& shaderDescriptorSet = m_ShaderDescriptorSets[set];
-			//////////////////////////////////////////////////////////////////////
-			// Descriptor Pool Size
-			//////////////////////////////////////////////////////////////////////
-			// NOTE: Type of descriptors + how many DESCRIPTORS,  
-			// not Descriptor Sets (combined makes the pool size)
-			//////////////////////////////////////////////////////////////////////
+			// Pool sizes count descriptors by type, not descriptor sets.
 			if (shaderDescriptorSet.UniformBuffers.size())
 			{
 				uint32_t staticCount = 0, dynamicCount = 0;
@@ -973,9 +961,7 @@ namespace cerberus
 			fileFinder.search_path().emplace_back(shaderPath.parent_path().string());
 		}
 
-		// Keep old include folders working, but also allow project-relative, engine-relative,
-		// and shader-relative includes. Project folders are searched before engine folders
-		// to preserve legacy editor behavior.
+		// Search project include directories before engine directories.
 		fileFinder.search_path().emplace_back(FileSystem::GetProjectShaderDirectory().string());
 		fileFinder.search_path().emplace_back((FileSystem::GetProjectShaderDirectory() / "Include").string());
 		fileFinder.search_path().emplace_back((FileSystem::GetProjectShaderDirectory() / "Include" / "Common").string());

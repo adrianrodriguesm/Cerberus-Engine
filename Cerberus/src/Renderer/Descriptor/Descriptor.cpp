@@ -208,9 +208,7 @@ namespace cerberus
 				isSorted = false;
 			}
 		}
-		// Sort the bindings if they aren't in order
-		// NOTE: We want the bindings ordered because it  
-		//		 makes equality check work much better
+		// Sort bindings to make layout equality independent of insertion order.
 		if (!isSorted)
 		{
 			std::vector<uint32_t> order(layoutinfo.Bindings.size());

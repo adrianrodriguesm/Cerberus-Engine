@@ -61,9 +61,7 @@ namespace cerberus
 			return;
 		}
 
-		// Release high-level fallbacks before their renderer-owned GPU textures.
-		// MaterialAsset itself is renderer-agnostic, while EnvironmentMap borrows the
-		// fallback texture handles owned below.
+		// Release fallback assets before the GPU textures they borrow.
 		s_ResourcesData->DefaultMaterial = nullptr;
 		s_ResourcesData->EmptyEnvironment = nullptr;
 

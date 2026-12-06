@@ -6,9 +6,7 @@ namespace cerberus
     // VK_LAYER_LUNARG_standard_validation = All standard validation layers
     std::vector<const char*> ValidationLayer::s_ValidationLayers = { "VK_LAYER_KHRONOS_validation" };
 
-    // Callback function for validation debugging (will be called when validation information record)
-    // Returns a boolean that indicates if the Vulkan call that triggered the validation layer message should be aborted.
-    // VK_TRUE to abort, VK_FALSE ignore
+    // Return VK_TRUE to request aborting the Vulkan call; VK_FALSE to continue.
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
         VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,     // Severity of the message (e.g VERBOSE, INFO, WARNING, ERROR)       
         VkDebugUtilsMessageTypeFlagsEXT messageType,                // Type of message (e.g GENERAL, VALIDATION, PERFORMANCA)

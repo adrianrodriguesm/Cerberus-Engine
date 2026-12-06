@@ -48,9 +48,7 @@ namespace cerberus
 		// By setting timeout to UINT64_MAX we will always wait until the next image has been acquired or an actual error is thrown
 		VkResult result;
 		{
-			// Blocks until a swapchain image is free -- under FIFO/vsync
-			// present modes this is where "waiting for the display" actually
-			// shows up, not in Present() itself.
+			// Image acquisition may block for presentation under FIFO/vsync.
 			CORE_PROFILE_SCOPE("AcquireNextImage");
 			result = vkAcquireNextImageKHR(vulkanDevice, m_Swapchain, UINT64_MAX, m_Semaphores.PresentComplete, VK_NULL_HANDLE, &m_CurrentImageIndex);
 		}
@@ -205,10 +203,7 @@ namespace cerberus
 		return swapChainDetails;
 	}
 
-	// TODO CHAGE FORMATS TO SUPPORT AN STRUCT
-	// Best format is subjective, but for ours will be:
-	// Format		: VK_FORMAT_R8G8B8A8_UNORM ( VK_FORMAT_B8G8R8A8_UNORM as backup)
-	// colorSpace	: VK_COLOR_SPACE_SRGB_NONLINEAR_KHR
+	// Prefer RGBA8 or BGRA8 UNORM with the sRGB nonlinear color space.
 	VkSurfaceFormatKHR Swapchain::ChooseBestSurfaceFormat(std::span<const VkSurfaceFormatKHR> formats)
 	{
 		// If only 1 format availble and is undefined then this meas ALL formatas are available (no restrictions)
@@ -564,9 +559,7 @@ namespace cerberus
 		VkCommandBufferAllocateInfo cbAllocInfo = {};
 		cbAllocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
 		cbAllocInfo.commandPool = m_CommandPool;
-		// VK_COMMAND_BUFFER_LEVEL_PRIMARY	: Buffer you submit directly to queue. Cant be called by other buffers.
-		// VK_COMMAND_BUFFER_LEVEL_SECONARY	: Buffer can't be called directly. Can be called from other buffers via  
-		//									  "vkCmdExecuteCommands" when recording commands in primary buffer
+		// Allocate primary command buffers for direct queue submission.
 		cbAllocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;										
 		cbAllocInfo.commandBufferCount = static_cast<uint32_t>(m_CommandBuffers.size());
 

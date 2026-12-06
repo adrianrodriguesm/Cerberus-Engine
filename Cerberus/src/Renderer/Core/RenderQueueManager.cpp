@@ -24,9 +24,7 @@ namespace cerberus
 			return;
 		}
 
-		// Renderer::Shutdown() must already have drained the command queue.
-		// Do not Execute() here: render commands may submit deferred deletions,
-		// and the deletion/resource systems may already be shutting down.
+		// The renderer must drain commands before resource and deletion systems shut down.
 		delete s_RenderCoreData->CommandQueue;
 		s_RenderCoreData->CommandQueue = nullptr;
 
