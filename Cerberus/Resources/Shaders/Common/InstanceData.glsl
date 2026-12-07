@@ -25,4 +25,10 @@ layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer In
     GPUInstanceData Values[];
 };
 
+// Flat list of indices into InstanceDataBuffer.
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer InstanceIndexBuffer
+{
+    uint Values[];
+};
+
 #endif // CERBERUS_COMMON_INSTANCE_DATA_GLSL

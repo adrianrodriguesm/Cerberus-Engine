@@ -1,0 +1,72 @@
+#version 450
+
+#extension GL_EXT_buffer_reference2 : require
+
+#include "../Common/InstanceData.glsl"
+#include "../Common/HZBTest.glsl"
+#include "../Common/MeshletData.glsl"
+#include "../Common/DispatchIndirectCommand.glsl"
+
+layout(set = 0, binding = 0) uniform sampler2D HZB;
+
+// InstanceCull.comp reserves one workgroup per deferred instance.
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
+{
+    uint Values[];
+};
+
+const uint RASTER_BUCKET_COUNT = 4u;
+
+layout(push_constant) uniform u_InstanceOcclusionRetest
+{
+    InstanceDataBuffer Instances;
+    InstanceIndexBuffer RetestInstances;
+    HZBTestViewBuffer HZBTestView;
+    MeshletWorkItemBuffer RetestWorkItems;
+    DispatchIndirectCommandBuffer RetestDispatchArgs;
+    CullCountBuffer OutputCounts;
+    float HZBMip0Width;
+    float HZBMip0Height;
+    uint HZBMipCount;
+    uint UseMinmaxSampler;
+    uint ViewCount;
+    // Keep the push constant block aligned with its CPU layout.
+    uint _TailPadding;
+} Cull;
+
+void main()
+{
+    uint retestSlot = gl_GlobalInvocationID.x;
+    uint instanceIndex = Cull.RetestInstances.Values[retestSlot];
+    GPUInstanceData instance = Cull.Instances.Values[instanceIndex];
+
+    HZBTestView testView = Cull.HZBTestView.Values[0];
+    bool useMinmaxSampler = Cull.UseMinmaxSampler != 0u;
+    vec2 hzbMip0Size = vec2(Cull.HZBMip0Width, Cull.HZBMip0Height);
+    bool stillOccludedByHZB = IsOccludedByHZB(instance.WorldBoundingSphere, testView, HZB, hzbMip0Size, Cull.HZBMipCount, useMinmaxSampler);
+
+    // Deferred instances are always from the main view (InstanceCull.comp's pretest gate).
+    uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
+    uint viewBucketIndex = instance.BucketIndex;
+
+    if (stillOccludedByHZB)
+    {
+        atomicAdd(Cull.OutputCounts.Values[7u * countersPerRegion + viewBucketIndex], 1u);
+        return;
+    }
+
+    uint meshletCount = max(instance.MeshletCount, 1u);
+    uint chunkCount = (meshletCount + 63u) / 64u;
+    uint firstReservedChunk = atomicAdd(Cull.RetestDispatchArgs.Values[0].x, chunkCount);
+    for (uint chunk = 0u; chunk < chunkCount; ++chunk)
+    {
+        uint firstMeshlet = chunk * 64u;
+        MeshletWorkItem workItem;
+        workItem.InstanceIndex = instanceIndex;
+        workItem.FirstMeshlet = firstMeshlet;
+        workItem.MeshletCount = min(64u, meshletCount - firstMeshlet);
+        Cull.RetestWorkItems.Values[firstReservedChunk + chunk] = workItem;
+    }
+}

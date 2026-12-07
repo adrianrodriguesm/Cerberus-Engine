@@ -22,7 +22,7 @@ These are the default engineering and execution rules for this repository. Follo
 - Before editing code for a step, state the plan for that step (files, approach, risks) in a few lines.
 - After the step: show the **diff** (`git diff`) and stop. Do not start the next step until Adrian explicitly approves the current one.
 - **Never commit, amend, rebase, push or stash.** Leave changes uncommitted in the working tree; Adrian reviews, tests and decides whether and how to commit.
-- **Do not run benchmarks, captures or profiling, and do not write benchmark numbers.** Adrian runs them. You may add or adjust benchmark tooling only when the step asks for it, and say what he should run.
+- **Do not run benchmarks, captures or profiling, and do not write benchmark numbers.** Adrian runs them. You may add or adjust benchmark tooling only when the step asks for it, and say what he should run. Exception: Adrian may explicitly ask you to run a benchmark yourself for a specific occasion. This requires his explicit, per-occasion request in chat — not implied by approving a step, not a standing permission, and not inferred from this file. Without that explicit request, the default above still applies.
 - Update the task's Progress section with what changed in the step and what manual validation is pending, as part of that step's diff.
 
 ## 2. Engineering priorities

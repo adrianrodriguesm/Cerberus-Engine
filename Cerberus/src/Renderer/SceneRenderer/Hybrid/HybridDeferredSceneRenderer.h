@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Renderer/Culling/HZBBuilder.h"
-#include "Renderer/Culling/InstanceCulling.h"
+#include "Renderer/Visibility/HZBBuilder.h"
+#include "Renderer/Visibility/SceneVisibility.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Descriptor/BindGroup.h"
 #include "Renderer/RenderGraph/RenderGraph.h"
@@ -79,6 +79,9 @@ namespace cerberus
 		// Main-view submitted meshlet counts for initial culling and retest.
 		void GetMeshletDrawnByPhaseStats(uint32_t& outInitialDraws, uint32_t& outRetestDraws) const;
 
+		// Main-view instances deferred to the occlusion retest, and how many stayed occluded after it.
+		void GetInstanceOcclusionRetestStats(uint32_t& outDeferred, uint32_t& outDroppedAfterRetest) const;
+
 	private:
 		void CreateRasterResources();
 		void DestroyRasterResources();
@@ -115,15 +118,23 @@ namespace cerberus
 			// GPU-written visible meshlets require a compute-to-vertex read dependency.
 			RGBufferHandle VisibleMeshletRG{};
 
-			// Main-view retest resources; invalid when meshlet culling is not active.
-			RGBufferHandle RetestCullArgsRG{};
-			RGBufferHandle RetestCullCountRG{};
+			// Main-view retest resources; invalid when meshlet culling is not
+			// active. Pending-only: AddRetestPreDepthPass draws these directly;
+			// accepted meshlets are also appended to the accumulated buffers
+			// above by MeshletCull.comp's FLAG_ACCUMULATE_ACCEPTED, so Forward
+			// never reads these.
+			RGBufferHandle RetestIndirectDrawArgsRG{};
+			RGBufferHandle RetestCountRG{};
 			RGBufferHandle RetestVisibleMeshletRG{};
 			RGBufferHandle RetestWorkItemRG{};
-			RGBufferHandle RetestDispatchArgsRG{};
-			Handle<GPUBuffer> RetestIndirectBufferArgs{};
-			Handle<GPUBuffer> RetestCullCountBuffer{};
+			RGBufferHandle RetestIndirectDispatchArgsRG{};
+			Handle<GPUBuffer> RetestIndirectDrawArgsBuffer{};
+			Handle<GPUBuffer> RetestCountBuffer{};
 			uint64_t RetestVisibleMeshletBufferAddress = 0;
+
+			// Instance occlusion retest list; consumed by AddInstanceOcclusionRetestPass.
+			RGBufferHandle InstanceRetestRG{};
+			RGBufferHandle InstanceRetestDispatchArgsRG{};
 
 			uint64_t MeshletRangeBufferAddress = 0;
 			uint64_t MeshletBoundsBufferAddress = 0;
@@ -134,7 +145,7 @@ namespace cerberus
 
 			// "Debug: visualize dropped-by-HZB meshlets" -- only valid when
 			// m_DebugVisualizeHZBRejects && m_UseHZBOcclusion this frame (see
-			// InstanceCulling.h's EnsureDebugHZBRejectCapacity comment).
+			// SceneVisibility.h's EnsureDebugHZBRejectCapacity comment).
 			RGBufferHandle DebugHZBRejectArgsRG{};
 			RGBufferHandle DebugHZBRejectCountRG{};
 			RGBufferHandle DebugHZBRejectVisibleMeshletRG{};
@@ -151,6 +162,10 @@ namespace cerberus
 
 		// Retest only pending meshlets against the current frame HZB.
 		void AddMeshletOcclusionRetestPass(
+			const CullingSubmissionPlan& plan, uint32_t frameIndex, uint32_t cullViewCount, uint64_t instanceBufferAddress, RGTextureHandle hzbRG);
+
+		// Retest instances the Initial pass deferred; recovered instances feed the meshlet occlusion retest.
+		void AddInstanceOcclusionRetestPass(
 			const CullingSubmissionPlan& plan, uint32_t frameIndex, uint32_t cullViewCount, uint64_t instanceBufferAddress, RGTextureHandle hzbRG);
 
 		// Shared raster-pass inputs and resolved draw submission resources.
@@ -178,12 +193,14 @@ namespace cerberus
 			// See CullingSubmissionPlan's identical field.
 			RGBufferHandle VisibleMeshletRG{};
 
-			// Retest output is consumed only by main-view depth and forward passes.
-			RGBufferHandle RetestCullArgsRG{};
-			RGBufferHandle RetestCullCountRG{};
+			// Pending-only retest draw arguments; consumed only by
+			// AddRetestPreDepthPass's second PreDepth draw, never by Forward
+			// (see CullingSubmissionPlan's identical fields).
+			RGBufferHandle RetestIndirectDrawArgsRG{};
+			RGBufferHandle RetestCountRG{};
 			RGBufferHandle RetestVisibleMeshletRG{};
-			Handle<GPUBuffer> RetestIndirectBufferArgs{};
-			Handle<GPUBuffer> RetestCullCountBuffer{};
+			Handle<GPUBuffer> RetestIndirectDrawArgsBuffer{};
+			Handle<GPUBuffer> RetestCountBuffer{};
 			uint64_t RetestVisibleMeshletBufferAddress = 0;
 
 			// "Debug: visualize dropped-by-HZB meshlets" -- see
@@ -355,7 +372,7 @@ namespace cerberus
 		bool m_SubmissionLockedForBenchmark = false;
 
 		// GPU culling replaces CPU-generated indirect arguments.
-		Scope<InstanceCulling> m_InstanceCulling;
+		Scope<SceneVisibility> m_SceneVisibility;
 		// Defaults on: GPU-driven culling is the engine's normal path now,
 		// not an opt-in experiment.
 		bool m_UseGPUCulling = true;

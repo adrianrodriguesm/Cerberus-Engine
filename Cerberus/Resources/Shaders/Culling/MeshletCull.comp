@@ -19,6 +19,9 @@ const uint FLAG_HZB_TEST_ENABLED = 1u;
 const uint FLAG_USE_MINMAX_SAMPLER = 2u;
 const uint FLAG_QUEUE_OCCLUDED_FOR_RETEST = 4u;
 const uint FLAG_DEBUG_CAPTURE_HZB_REJECTS = 8u;
+// Retest-phase dispatch only: append accepted meshlets to Initial's own
+// output too, so Forward reads one accumulated result instead of two.
+const uint FLAG_ACCUMULATE_ACCEPTED = 16u;
 
 layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
 {
@@ -58,6 +61,11 @@ layout(push_constant) uniform u_MeshletCull
     uint RetestWorkItemChunkBase;
     uint Flags;
     uint DebugCapacity;
+    // Only valid (non-zero) when FLAG_ACCUMULATE_ACCEPTED is set -- the
+    // retest phase's own accepted-meshlet output above, Initial's frame-accumulated output here.
+    IndirectDrawCommandBuffer AccumulatedDrawCommands;
+    VisibleMeshletBuffer AccumulatedVisibleMeshlets;
+    CullCountBuffer AccumulatedCounts;
 } Cull;
 
 void main()
@@ -156,7 +164,10 @@ void main()
         drawCommand.FirstIndex = instance.FirstIndex + meshletRange.FirstIndex;
     }
 
+    bool accumulateAccepted = (Cull.Flags & FLAG_ACCUMULATE_ACCEPTED) != 0u;
+
     uint visibleMeshletSlot;
+    uint accumulatedSlot = 0u;
     if (Cull.UseSubgroupCompaction != 0u)
     {
         // Surviving lanes share the same view/bucket counter because each chunk belongs to one instance.
@@ -169,10 +180,25 @@ void main()
             subgroupBaseSlot = atomicAdd(Cull.OutputCounts.Values[2u * countersPerRegion + viewBucketIndex], survivorCount);
         }
         visibleMeshletSlot = subgroupBroadcastFirst(subgroupBaseSlot) + subgroupRank;
+
+        // Same surviving lanes, so the ballot above is reused for the accumulated counter.
+        if (accumulateAccepted)
+        {
+            uint accumulatedBaseSlot = 0u;
+            if (subgroupRank == 0u)
+            {
+                accumulatedBaseSlot = atomicAdd(Cull.AccumulatedCounts.Values[2u * countersPerRegion + viewBucketIndex], survivorCount);
+            }
+            accumulatedSlot = subgroupBroadcastFirst(accumulatedBaseSlot) + subgroupRank;
+        }
     }
     else
     {
         visibleMeshletSlot = atomicAdd(Cull.OutputCounts.Values[2u * countersPerRegion + viewBucketIndex], 1u);
+        if (accumulateAccepted)
+        {
+            accumulatedSlot = atomicAdd(Cull.AccumulatedCounts.Values[2u * countersPerRegion + viewBucketIndex], 1u);
+        }
     }
 
     uint bucketBase = Cull.ViewIndex * Cull.DrawCommandCapacityPerView + Cull.BucketFirstDrawCommand[rasterBucket];
@@ -186,4 +212,14 @@ void main()
 
     Cull.OutputDrawCommands.Values[drawCommandSlot] = drawCommand;
     Cull.OutputVisibleMeshlets.Values[drawCommandSlot] = visibleMeshlet;
+
+    // Retest phase only: same meshlet, appended to Initial's own (now frame-accumulated) output.
+    if (accumulateAccepted)
+    {
+        uint accumulatedDrawSlot = bucketBase + accumulatedSlot;
+        IndirectDrawCommand accumulatedDrawCommand = drawCommand;
+        accumulatedDrawCommand.FirstInstance = accumulatedDrawSlot;
+        Cull.AccumulatedDrawCommands.Values[accumulatedDrawSlot] = accumulatedDrawCommand;
+        Cull.AccumulatedVisibleMeshlets.Values[accumulatedDrawSlot] = visibleMeshlet;
+    }
 }

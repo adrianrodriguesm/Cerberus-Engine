@@ -7,6 +7,9 @@
 #include "../Common/IndirectDrawCommand.glsl"
 #include "../Common/MeshletData.glsl"
 #include "../Common/DispatchIndirectCommand.glsl"
+#include "../Common/HZBTest.glsl"
+
+layout(set = 0, binding = 0) uniform sampler2D HZB;
 
 // One invocation per instance/view pair.
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
@@ -41,8 +44,15 @@ layout(push_constant) uniform u_Cull
     uint MaxRetestChunksPerView;
     uint UseMeshletGranularity;
     uint DebugForceMainViewToRetest;
-    // Keep the push constant block aligned with its CPU layout.
-    uint _TailPadding;
+    // Whole-instance HZB pretest; main view only.
+    uint UseHZBOcclusion;
+    uint UseMinmaxSampler;
+    uint HZBMipCount;
+    float HZBMip0Width;
+    float HZBMip0Height;
+    HZBTestViewBuffer HZBTestView;
+    InstanceIndexBuffer InstanceRetestList;
+    DispatchIndirectCommandBuffer InstanceRetestDispatchArgs;
 } Cull;
 
 void main()
@@ -78,29 +88,49 @@ void main()
         {
             if (Cull.UseMeshletGranularity != 0u)
             {
-                // Instances without meshlets still emit one fallback work item.
-                uint meshletCount = max(instance.MeshletCount, 1u);
-                uint chunkCount = (meshletCount + 63u) / 64u;
-                bool sendToRetest = (Cull.DebugForceMainViewToRetest != 0u) && (viewIndex == 0u);
-                uint workItemViewStride = sendToRetest ? Cull.MaxRetestChunksPerView : Cull.MaxInitialChunksPerView;
-                uint firstReservedChunk = sendToRetest
-                    ? atomicAdd(Cull.RetestDispatchArgs.Values[viewIndex].x, chunkCount)
-                    : atomicAdd(Cull.InitialDispatchArgs.Values[viewIndex].x, chunkCount);
-                for (uint chunk = 0u; chunk < chunkCount; ++chunk)
+                bool debugForceRetest = (Cull.DebugForceMainViewToRetest != 0u) && (viewIndex == 0u);
+
+                bool testHZBOcclusion = (Cull.UseHZBOcclusion != 0u) && (viewIndex == 0u) && !debugForceRetest;
+                bool occludedByHZB = false;
+                if (testHZBOcclusion)
                 {
-                    uint firstMeshlet = chunk * 64u;
-                    MeshletWorkItem workItem;
-                    workItem.InstanceIndex = instanceIndex;
-                    workItem.FirstMeshlet = firstMeshlet;
-                    workItem.MeshletCount = min(64u, meshletCount - firstMeshlet);
-                    uint workItemIndex = viewIndex * workItemViewStride + firstReservedChunk + chunk;
-                    if (sendToRetest)
+                    HZBTestView testView = Cull.HZBTestView.Values[0];
+                    bool useMinmaxSampler = Cull.UseMinmaxSampler != 0u;
+                    vec2 hzbMip0Size = vec2(Cull.HZBMip0Width, Cull.HZBMip0Height);
+                    occludedByHZB = IsOccludedByHZB(instance.WorldBoundingSphere, testView, HZB, hzbMip0Size, Cull.HZBMipCount, useMinmaxSampler);
+                }
+
+                if (occludedByHZB)
+                {
+                    atomicAdd(Cull.OutputCounts.Values[6u * countersPerRegion + viewBucketIndex], 1u);
+                    uint retestSlot = atomicAdd(Cull.InstanceRetestDispatchArgs.Values[0].x, 1u);
+                    Cull.InstanceRetestList.Values[retestSlot] = instanceIndex;
+                }
+                else
+                {
+                    // Instances without meshlets still emit one fallback work item.
+                    uint meshletCount = max(instance.MeshletCount, 1u);
+                    uint chunkCount = (meshletCount + 63u) / 64u;
+                    uint workItemViewStride = debugForceRetest ? Cull.MaxRetestChunksPerView : Cull.MaxInitialChunksPerView;
+                    uint firstReservedChunk = debugForceRetest
+                        ? atomicAdd(Cull.RetestDispatchArgs.Values[viewIndex].x, chunkCount)
+                        : atomicAdd(Cull.InitialDispatchArgs.Values[viewIndex].x, chunkCount);
+                    for (uint chunk = 0u; chunk < chunkCount; ++chunk)
                     {
-                        Cull.RetestWorkItems.Values[workItemIndex] = workItem;
-                    }
-                    else
-                    {
-                        Cull.InitialWorkItems.Values[workItemIndex] = workItem;
+                        uint firstMeshlet = chunk * 64u;
+                        MeshletWorkItem workItem;
+                        workItem.InstanceIndex = instanceIndex;
+                        workItem.FirstMeshlet = firstMeshlet;
+                        workItem.MeshletCount = min(64u, meshletCount - firstMeshlet);
+                        uint workItemIndex = viewIndex * workItemViewStride + firstReservedChunk + chunk;
+                        if (debugForceRetest)
+                        {
+                            Cull.RetestWorkItems.Values[workItemIndex] = workItem;
+                        }
+                        else
+                        {
+                            Cull.InitialWorkItems.Values[workItemIndex] = workItem;
+                        }
                     }
                 }
             }

@@ -15,6 +15,8 @@ The GPU decides what is drawn: compute passes cull instances and meshlets, write
 
 ## Culling
 
+`SceneVisibility` owns the instance, meshlet and instance occlusion retest pipelines, with buffers grouped by frame and culling phase. The deferred-instance list and its indirect dispatch command are shared across phases within each frame.
+
 **Views:** `CullView` (176 B) = ViewProjection + 6 normalised planes + flags. View 0 = main camera; 1..N = shadow cascades.
 
 - Planes with Gribb–Hartmann over a Vulkan projection: `GLM_FORCE_DEPTH_ZERO_TO_ONE`, no reverse-Z. **The near plane is `rowZ`**; `rowW + rowZ` is the OpenGL convention (bug fixed in T7 step 0).
@@ -38,8 +40,8 @@ The GPU decides what is drawn: compute passes cull instances and meshlets, write
 
 `EnsureCountCapacity` reserves `viewCount * RasterBucketCount * 2` uints: region 1 (visible-instance counters), immediately followed by region 2 (visible-triangle counters), the same size. With `viewCount = 5` (main camera + 4 cascades) and `RasterBucketCount = 4`: 20 + 20 = 40 elements (160 B).
 
-- **Region 1** — visible instances, index `view * RasterBucketCount + bucket`. This is the only region `vkCmdDrawIndexedIndirectCount` ever reads (via `InstanceCulling::GetCountByteOffset(view, bucket) = (view * RasterBucketCount + bucket) * sizeof(uint32_t)`), to know how many compacted draws exist in `OutArgs` for that `(view, bucket)` — the CPU never reads it to decide the draw.
-- **Region 2** — visible triangles, same indexing offset by `ViewCount * RasterBucketCount`. Written by a second `atomicAdd` of `instance.IndexCount / 3` alongside region 1's. It is **never read by the GPU for drawing** — it exists purely for the CPU stats readback (`InstanceCulling::ReadVisibleCounts`), which copies both regions after invalidating the mapped memory (the `GPU_TO_CPU` heap is host-visible but not necessarily host-coherent).
+- **Region 1** — visible instances, index `view * RasterBucketCount + bucket`. This is the only region `vkCmdDrawIndexedIndirectCount` ever reads (via `SceneVisibility::GetCountByteOffset(view, bucket) = (view * RasterBucketCount + bucket) * sizeof(uint32_t)`), to know how many compacted draws exist in `OutArgs` for that `(view, bucket)` — the CPU never reads it to decide the draw.
+- **Region 2** — visible triangles, same indexing offset by `ViewCount * RasterBucketCount`. Written by a second `atomicAdd` of `instance.IndexCount / 3` alongside region 1's. It is **never read by the GPU for drawing** — it exists purely for the CPU stats readback (`SceneVisibility::ReadVisibleCounts`), which copies both regions after invalidating the mapped memory (the `GPU_TO_CPU` heap is host-visible but not necessarily host-coherent).
 
 Worked example: an instance in bucket 1 (Opaque, two-sided), visible from cascade 0 (`viewIndex = 1`). The shader does `slot = atomicAdd(OutCounts.Values[1*4+1], 1u)` — `OutCounts.Values[5]`. The atomic's *return value* is `slot`: how many other visible instances of `(view=1, bucket=1)` already passed through before this thread: the compacted slot this thread gets within its bucket's region. In parallel, `atomicAdd(OutCounts.Values[20 + 5], IndexCount/3)` accumulates that instance's triangles into region 2's matching slot. In `Compact` mode, `writeIndex = BucketFirstInstance[1] + slot` is where the draw command is written in `OutArgs`; in `ZeroInstance` mode, the instance instead always writes its own fixed slot `OutArgs.Values[viewIndex * InstanceCount + instanceIndex]`, and `slot`/`OutCounts` only feed the stats.
 
