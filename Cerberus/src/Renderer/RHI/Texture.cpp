@@ -1062,7 +1062,9 @@ namespace cerberus
 		if (true || m_Properties.ShaderResource)
 		{
 			SamplerSpec.SamplerWrap = SamplerWrap::Clamp;
-			SamplerSpec.SamplerFilter = SamplerFilter::Linear;
+			// Integer formats (e.g. the visibility buffer) generally don't support
+			// VK_FILTER_LINEAR; sampling one through a linear sampler is a validation error.
+			SamplerSpec.SamplerFilter = Image::IsUnsignedIntegerFormat(m_Properties.Format) ? SamplerFilter::Nearest : SamplerFilter::Linear;
 			SamplerSpec.Anisotropy = false;
 			SamplerSpec.MinLOD = 0.f;
 			SamplerSpec.MaxLOD = static_cast<float>(m_Properties.MipCount);

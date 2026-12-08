@@ -14,6 +14,7 @@
 #include "Utils/StringUtils.h"
 
 #include <algorithm>
+#include <bit>
 #include <cfloat>
 #include <limits>
 
@@ -44,6 +45,11 @@ namespace cerberus
 		constexpr uint32_t HybridShadowDataBinding = 6;
 		constexpr uint32_t HybridShadowMapBinding = 7;
 		constexpr uint32_t CompositeSceneColorBinding = 0;
+		constexpr uint32_t VisibilityDebugBufferBinding = 0;
+
+		// Matches Common/MeshletData.glsl's InvalidVisibilityId -- the
+		// visibility buffer's clear value, read back by the debug view.
+		constexpr uint32_t InvalidVisibilityId = 0xFFFFFFFFu;
 
 		// CPU-side copy of Common/CullView.glsl's IsSphereOutsideFrustum, used
 		// only to color the "Debug: visualize culling" AABBs; not a
@@ -131,7 +137,7 @@ namespace cerberus
 		auto& shaderLibrary = RendererResources::GetShaderLibrary();
 		CORE_ASSERT(!shaderLibrary.Contains("ForwardPBR") && !shaderLibrary.Contains("ForwardSky")
 			&& !shaderLibrary.Contains("PreDepth") && !shaderLibrary.Contains("Shadow") && !shaderLibrary.Contains("Composite")
-			&& !shaderLibrary.Contains("HZBDebug") && !shaderLibrary.Contains("HZBRejectDebug"),
+			&& !shaderLibrary.Contains("HZBDebug") && !shaderLibrary.Contains("HZBRejectDebug") && !shaderLibrary.Contains("VisibilityDebug"),
 			"Forward/Hybrid shaders are already owned by another renderer");
 
 		// Reuses the Forward shader programs verbatim. Forward and Hybrid are
@@ -166,6 +172,16 @@ namespace cerberus
 		};
 		shaderLibrary.Load(hzbRejectDebugShaderSpecification, true);
 
+		// "Debug: visualize visibility buffer" view -- same fullscreen-triangle
+		// vertex shader as HZBDebug/Composite, own fragment shader.
+		ShaderSpecification visibilityDebugShaderSpecification;
+		visibilityDebugShaderSpecification.Name = "VisibilityDebug";
+		visibilityDebugShaderSpecification.Stages = {
+			{ VK_SHADER_STAGE_VERTEX_BIT, "engine://Shaders/Composite/Composite.vert" },
+			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/Debug/VisibilityDebug.frag" }
+		};
+		shaderLibrary.Load(visibilityDebugShaderSpecification, true);
+
 		ShaderSpecification shadowShaderSpecification;
 		shadowShaderSpecification.Name = "Shadow";
 		shadowShaderSpecification.Stages = {
@@ -174,19 +190,21 @@ namespace cerberus
 		};
 		shaderLibrary.Load(shadowShaderSpecification, true);
 
+		// Hybrid's own files: PreDepth.vert/.frag/PreDepthMasked.vert are also the
+		// frozen ForwardSceneRenderer's PreDepth stages and must stay untouched.
 		ShaderSpecification preDepthShaderSpecification;
 		preDepthShaderSpecification.Name = "PreDepth";
 		preDepthShaderSpecification.Stages = {
-			{ VK_SHADER_STAGE_VERTEX_BIT, "engine://Shaders/PreDepth/PreDepth.vert" },
-			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/PreDepth/PreDepth.frag" }
+			{ VK_SHADER_STAGE_VERTEX_BIT, "engine://Shaders/PreDepth/HybridPreDepth.vert" },
+			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/PreDepth/HybridPreDepth.frag" }
 		};
 		shaderLibrary.Load(preDepthShaderSpecification, true);
 
 		ShaderSpecification maskedPreDepth;
 		maskedPreDepth.Name = "PreDepthMasked";
 		maskedPreDepth.Stages = {
-			{ VK_SHADER_STAGE_VERTEX_BIT, "engine://Shaders/PreDepth/PreDepthMasked.vert" },
-			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/Common/MaskedDepth.frag" }
+			{ VK_SHADER_STAGE_VERTEX_BIT, "engine://Shaders/PreDepth/HybridPreDepthMasked.vert" },
+			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/PreDepth/HybridPreDepthMasked.frag" }
 		};
 
 		ShaderSpecification geometryShaderSpecification;
@@ -254,6 +272,19 @@ namespace cerberus
 		depthTarget.ShaderResource = true;
 		m_SceneDepth = ResourceManager::CreateRenderTarget(depthTarget);
 
+		RenderTargetProperties visibilityBufferTarget;
+		visibilityBufferTarget.DebugName = "Hybrid Visibility Buffer";
+		visibilityBufferTarget.Format = ImageFormat::R32_UINT;
+		visibilityBufferTarget.Width = m_ViewportResolution.x;
+		visibilityBufferTarget.Height = m_ViewportResolution.y;
+		visibilityBufferTarget.Resizable = true;
+		// Sampled by the material resolve pass and the debug view.
+		visibilityBufferTarget.ShaderResource = true;
+		// BuildColorClearValue reads these bits as uint32 (Image::IsUnsignedIntegerFormat),
+		// so InvalidVisibilityId's bit pattern must be stored via bit_cast, not as a float literal.
+		visibilityBufferTarget.ClearColor = glm::vec4(std::bit_cast<float>(InvalidVisibilityId), 0.0f, 0.0f, 0.0f);
+		m_VisibilityBuffer = ResourceManager::CreateRenderTarget(visibilityBufferTarget);
+
 		RenderTargetProperties compositeTarget;
 		compositeTarget.DebugName = "Hybrid Composite";
 		compositeTarget.Format = ImageFormat::RGBA;
@@ -294,6 +325,8 @@ namespace cerberus
 		PipelineSpecification preDepthPipelineSpecification;
 		preDepthPipelineSpecification.DebugName = "PreDepth";
 		preDepthPipelineSpecification.Shader = shaderLibrary.Get("PreDepth");
+		// BlendEnabled=false, same OneZero-is-never-applied convention as Sky/Geometry/Composite below.
+		preDepthPipelineSpecification.ColorAttachments = { { ImageFormat::R32_UINT, BlendMode::OneZero, false } };
 		preDepthPipelineSpecification.DepthAttachmentFormat = ImageFormat::DEPTH32F;
 		preDepthPipelineSpecification.CullMode = CullMode::Back;
 		preDepthPipelineSpecification.DepthTest = true;
@@ -380,6 +413,23 @@ namespace cerberus
 		hzbDebugLayout.ImageStorages = { ImageBinding("HZB", 0, 1, VK_SHADER_STAGE_FRAGMENT_BIT) };
 		m_HZBDebugBindGroupLayout = ResourceManager::CreateBindGroupLayout(hzbDebugLayout);
 		m_HZBDebugBindGroup = ResourceManager::CreateBindGroup({ m_HZBDebugBindGroupLayout, DescriptorAllocationLifetime::Persistent });
+
+		PipelineSpecification visibilityDebugPipelineSpecification;
+		visibilityDebugPipelineSpecification.DebugName = "Hybrid Visibility Debug";
+		visibilityDebugPipelineSpecification.Shader = shaderLibrary.Get("VisibilityDebug");
+		visibilityDebugPipelineSpecification.ColorAttachments = { { ImageFormat::RGBA, BlendMode::OneZero, false } };
+		visibilityDebugPipelineSpecification.CullMode = CullMode::None;
+		visibilityDebugPipelineSpecification.DepthTest = false;
+		visibilityDebugPipelineSpecification.DepthWrite = false;
+		m_VisibilityDebugPipeline = ResourceManager::CreateGraphicsPipeline(visibilityDebugPipelineSpecification);
+
+		BindGroupLayout::BindGroupLayoutInfo visibilityDebugLayout;
+		visibilityDebugLayout.Set = 0;
+		visibilityDebugLayout.ImageSamplers = {
+			ImageBinding("VisibilityBuffer", VisibilityDebugBufferBinding, 1, VK_SHADER_STAGE_FRAGMENT_BIT)
+		};
+		m_VisibilityDebugBindGroupLayout = ResourceManager::CreateBindGroupLayout(visibilityDebugLayout);
+		m_VisibilityDebugBindGroup = ResourceManager::CreateBindGroup({ m_VisibilityDebugBindGroupLayout, DescriptorAllocationLifetime::Persistent });
 
 		// For the "Debug: visualize culling" line draw. Drawn into the same
 		// Dynamic Rendering scope as Sky/ForwardGeometry (writes SceneColor
@@ -660,6 +710,10 @@ namespace cerberus
 		{
 			ResourceManager::DestroyRenderTarget(m_SceneDepth);
 		}
+		if (m_VisibilityBuffer.IsValid())
+		{
+			ResourceManager::DestroyRenderTarget(m_VisibilityBuffer);
+		}
 		if (m_CompositeOutput.IsValid())
 		{
 			ResourceManager::DestroyRenderTarget(m_CompositeOutput);
@@ -683,12 +737,14 @@ namespace cerberus
 		m_CompositeBindGroup = {};
 		m_DebugLineBindGroup = {};
 		m_HZBDebugBindGroup = {};
+		m_VisibilityDebugBindGroup = {};
 		m_GeometryBindGroupLayout = {};
 		m_SkyBindGroupLayout = {};
 		m_PreDepthBindGroupLayout = {};
 		m_CompositeBindGroupLayout = {};
 		m_DebugLineBindGroupLayout = {};
 		m_HZBDebugBindGroupLayout = {};
+		m_VisibilityDebugBindGroupLayout = {};
 		m_GeometryPipeline = {};
 		m_SkyPipeline = {};
 		m_PreDepthPipeline = {};
@@ -697,8 +753,10 @@ namespace cerberus
 		m_DebugLinePipeline = {};
 		m_HZBDebugPipeline = {};
 		m_HZBRejectDebugPipeline = {};
+		m_VisibilityDebugPipeline = {};
 		m_SceneColor = {};
 		m_SceneDepth = {};
+		m_VisibilityBuffer = {};
 		m_CompositeOutput = {};
 		m_ShadowMaps.fill(Handle<RenderTargetTexture>{});
 
@@ -709,6 +767,7 @@ namespace cerberus
 		shaderLibrary.Unload("Composite");
 		shaderLibrary.Unload("HZBDebug");
 		shaderLibrary.Unload("HZBRejectDebug");
+		shaderLibrary.Unload("VisibilityDebug");
 		shaderLibrary.Unload("Shadow");
 		shaderLibrary.Unload("PreDepthMasked");
 		shaderLibrary.Unload("ShadowMasked");
@@ -732,6 +791,10 @@ namespace cerberus
 		RenderTargetTexture* sceneDepth = ResourceManager::GetRenderTarget(m_SceneDepth);
 		CORE_ASSERT(sceneDepth, "Hybrid SceneDepth is invalid");
 		sceneDepth->Resize(width, height);
+
+		RenderTargetTexture* visibilityBuffer = ResourceManager::GetRenderTarget(m_VisibilityBuffer);
+		CORE_ASSERT(visibilityBuffer, "Hybrid VisibilityBuffer is invalid");
+		visibilityBuffer->Resize(width, height);
 
 		RenderTargetTexture* compositeOutput = ResourceManager::GetRenderTarget(m_CompositeOutput);
 		CORE_ASSERT(compositeOutput, "Hybrid CompositeOutput is invalid");
@@ -932,6 +995,16 @@ namespace cerberus
 		compositeBindGroup->SetImageView(sceneColor->GetImageView(), CompositeSceneColorBinding);
 	}
 
+	void HybridDeferredSceneRenderer::UpdateVisibilityDebugBindings()
+	{
+		// Same reason as UpdateCompositeBindings: VisibilityBuffer's view is recreated on resize.
+		RenderTargetTexture* visibilityBuffer = ResourceManager::GetRenderTarget(m_VisibilityBuffer);
+		BindGroup* visibilityDebugBindGroup = ResourceManager::GetBindGroup(m_VisibilityDebugBindGroup);
+		CORE_ASSERT(visibilityBuffer && visibilityDebugBindGroup, "Invalid Hybrid visibility debug resources");
+
+		visibilityDebugBindGroup->SetImageView(visibilityBuffer->GetImageView(), VisibilityDebugBufferBinding);
+	}
+
 	void HybridDeferredSceneRenderer::GetSubmittedGeometry(
 		bool useGPUCulling, uint32_t view, uint32_t bucket, const RasterDrawRange& range,
 		uint32_t& outInstances, uint32_t& outTriangles) const
@@ -1027,6 +1100,7 @@ namespace cerberus
 		UpdateTextureTable();
 		UpdateEnvironmentBindings();
 		UpdateCompositeBindings();
+		UpdateVisibilityDebugBindings();
 	}
 
 	bool HybridDeferredSceneRenderer::UpdateShadowCascadesIfNeeded(const SceneRendererCamera& camera)
@@ -1060,6 +1134,7 @@ namespace cerberus
 		geometryBindGroup->Update(frameIndex);
 		compositeBindGroup->Update(frameIndex);
 		ResourceManager::GetBindGroup(m_DebugLineBindGroup)->Update(frameIndex);
+		ResourceManager::GetBindGroup(m_VisibilityDebugBindGroup)->Update(frameIndex);
 	}
 
 	HybridDeferredSceneRenderer::CullingSubmissionPlan HybridDeferredSceneRenderer::PrepareCullingAndSubmission(
@@ -1167,13 +1242,11 @@ namespace cerberus
 				m_SceneVisibility->EnsureWorkItemCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
 				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount);
 				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+				// No separate retest-local VisibleMeshlet buffer: both phases share this one.
 				m_SceneVisibility->EnsureVisibleMeshletCapacity(CullPhase::Initial, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
-				m_SceneVisibility->EnsureVisibleMeshletCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
 				GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_SceneVisibility->GetVisibleMeshletBuffer(CullPhase::Initial, frameIndex));
-				GPUBuffer* retestVisibleMeshletBuffer = ResourceManager::GetBuffer(m_SceneVisibility->GetVisibleMeshletBuffer(CullPhase::OcclusionRetest, frameIndex));
-				CORE_ASSERT(visibleMeshletBuffer && retestVisibleMeshletBuffer, "Invalid VisibleMeshlet buffer");
+				CORE_ASSERT(visibleMeshletBuffer, "Invalid VisibleMeshlet buffer");
 				plan.VisibleMeshletBufferAddress = visibleMeshletBuffer->GetDeviceAddress();
-				plan.RetestVisibleMeshletBufferAddress = retestVisibleMeshletBuffer->GetDeviceAddress();
 
 				// Reject capture uses a flat buffer shared by all views; allocate cullViewCount * drawCommandCapacityPerView slots.
 				if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
@@ -1199,7 +1272,6 @@ namespace cerberus
 			RGBufferHandle retestCountRG{};
 			RGBufferHandle retestWorkItemRG{};
 			RGBufferHandle retestIndirectDispatchArgsRG{};
-			RGBufferHandle retestVisibleMeshletRG{};
 			if (useMeshletGranularity)
 			{
 				workItemRG = m_RenderGraph.ImportBuffer(m_SceneVisibility->GetWorkItemBuffer(CullPhase::Initial, frameIndex), "MeshletCullWorkItems", RGAccessState{});
@@ -1214,10 +1286,8 @@ namespace cerberus
 				retestCountRG = m_RenderGraph.ImportBuffer(retestCountBuffer, "RetestCount", RGAccessState{});
 				retestWorkItemRG = m_RenderGraph.ImportBuffer(m_SceneVisibility->GetWorkItemBuffer(CullPhase::OcclusionRetest, frameIndex), "RetestMeshletWorkItems", RGAccessState{});
 				retestIndirectDispatchArgsRG = m_RenderGraph.ImportBuffer(m_SceneVisibility->GetIndirectDispatchArgsBuffer(CullPhase::OcclusionRetest, frameIndex), "RetestIndirectDispatchArgs", RGAccessState{});
-				retestVisibleMeshletRG = m_RenderGraph.ImportBuffer(m_SceneVisibility->GetVisibleMeshletBuffer(CullPhase::OcclusionRetest, frameIndex), "RetestVisibleMeshlets", RGAccessState{});
 				plan.RetestIndirectDrawArgsRG = retestIndirectDrawArgsRG;
 				plan.RetestCountRG = retestCountRG;
-				plan.RetestVisibleMeshletRG = retestVisibleMeshletRG;
 				plan.RetestWorkItemRG = retestWorkItemRG;
 				plan.RetestIndirectDispatchArgsRG = retestIndirectDispatchArgsRG;
 
@@ -1435,7 +1505,6 @@ namespace cerberus
 		const RGBufferHandle retestCountRG = plan.RetestCountRG;
 		const RGBufferHandle retestWorkItemRG = plan.RetestWorkItemRG;
 		const RGBufferHandle retestIndirectDispatchArgsRG = plan.RetestIndirectDispatchArgsRG;
-		const RGBufferHandle retestVisibleMeshletRG = plan.RetestVisibleMeshletRG;
 		const RGBufferHandle meshletRangeRG = plan.MeshletRangeRG;
 		const RGBufferHandle meshletBoundsRG = plan.MeshletBoundsRG;
 		const uint64_t meshletRangeBufferAddress = plan.MeshletRangeBufferAddress;
@@ -1455,7 +1524,7 @@ namespace cerberus
 		// Retest initial HZB rejects against depth built in this frame.
 		m_RenderGraph.AddComputePass(
 			"MeshletCullRetest",
-			[retestIndirectDrawArgsRG, retestCountRG, retestWorkItemRG, retestIndirectDispatchArgsRG, retestVisibleMeshletRG, meshletRangeRG, meshletBoundsRG, hzbRG,
+			[retestIndirectDrawArgsRG, retestCountRG, retestWorkItemRG, retestIndirectDispatchArgsRG, meshletRangeRG, meshletBoundsRG, hzbRG,
 				debugHZBRejectArgsRG, debugHZBRejectCountRG, debugHZBRejectVisibleMeshletRG,
 				accumulatedDrawArgsRG, accumulatedVisibleMeshletRG, accumulatedCountRG](RenderGraphBuilder& builder)
 			{
@@ -1464,7 +1533,6 @@ namespace cerberus
 				builder.ReadBuffer(meshletRangeRG, ShaderStage::Compute);
 				builder.ReadBuffer(meshletBoundsRG, ShaderStage::Compute);
 				builder.WriteBuffer(retestIndirectDrawArgsRG, ShaderStage::Compute);
-				builder.WriteBuffer(retestVisibleMeshletRG, ShaderStage::Compute);
 				builder.ReadWriteBuffer(retestCountRG, ShaderStage::Compute);
 				builder.WriteBuffer(accumulatedDrawArgsRG, ShaderStage::Compute);
 				builder.WriteBuffer(accumulatedVisibleMeshletRG, ShaderStage::Compute);
@@ -1504,7 +1572,7 @@ namespace cerberus
 	}
 
 	void HybridDeferredSceneRenderer::AddPreDepthPass(
-		const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
+		const FrameRasterResources& resources, RGTextureHandle sceneDepthRG, RGTextureHandle visibilityBufferRG,
 		const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings)
 	{
 		const bool useGPUCulling = resources.UseGPUCulling;
@@ -1514,9 +1582,10 @@ namespace cerberus
 		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
 		m_RenderGraph.AddGraphicsPass(
 			"PreDepth",
-			[sceneDepthRG, cullArgsRG, cullCountRG, visibleMeshletRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
+			[sceneDepthRG, visibilityBufferRG, cullArgsRG, cullCountRG, visibleMeshletRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
 			{
 				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::CLEAR, STORE_OP::STORE);
+				builder.WriteColorAttachment(visibilityBufferRG, LOAD_OP::CLEAR, STORE_OP::STORE);
 				if (useGPUCulling)
 				{
 					builder.ReadIndirectArgs(cullArgsRG);
@@ -1553,21 +1622,24 @@ namespace cerberus
 	}
 
 	void HybridDeferredSceneRenderer::AddRetestPreDepthPass(
-		const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
+		const FrameRasterResources& resources, RGTextureHandle sceneDepthRG, RGTextureHandle visibilityBufferRG,
 		const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings)
 	{
 		const RGBufferHandle retestIndirectDrawArgsRG = resources.RetestIndirectDrawArgsRG;
 		const RGBufferHandle retestCountRG = resources.RetestCountRG;
-		const RGBufferHandle visibleMeshletRG = resources.RetestVisibleMeshletRG;
-		if (!visibleMeshletRG.IsValid())
+		// Resolves geometry via the same accumulated VisibleMeshletBuffer as AddPreDepthPass/Forward.
+		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
+		if (!retestIndirectDrawArgsRG.IsValid())
 		{
 			return;
 		}
 		m_RenderGraph.AddGraphicsPass(
 			"PreDepthRetest",
-			[sceneDepthRG, retestIndirectDrawArgsRG, retestCountRG, visibleMeshletRG](RenderGraphBuilder& builder)
+			[sceneDepthRG, visibilityBufferRG, retestIndirectDrawArgsRG, retestCountRG, visibleMeshletRG](RenderGraphBuilder& builder)
 			{
 				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::LOAD, STORE_OP::STORE);
+				// Loaded, not cleared: P1 already wrote other slots of this same buffer.
+				builder.WriteColorAttachment(visibilityBufferRG, LOAD_OP::LOAD, STORE_OP::STORE);
 				builder.ReadIndirectArgs(retestIndirectDrawArgsRG);
 				builder.ReadIndirectArgs(retestCountRG);
 				builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
@@ -1580,7 +1652,7 @@ namespace cerberus
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ resources.DrawStream, range.Count, resources.VertexBufferAddress, resources.InstanceBufferAddress,
-							resources.RetestVisibleMeshletBufferAddress,
+							resources.VisibleMeshletBufferAddress,
 							resources.IndexBuffer, resources.UseIndirect, resources.RetestIndirectDrawArgsBuffer, resources.ArgumentRanges[bucket].Count,
 							resources.MainViewByteBase + uint64_t(resources.ArgumentRanges[bucket].FirstInstance) * sizeof(IndirectDrawCommand), range.StreamOffset,
 							true, resources.RetestCountBuffer,
@@ -1902,6 +1974,35 @@ namespace cerberus
 			});
 	}
 
+	void HybridDeferredSceneRenderer::AddVisibilityDebugPass(RGTextureHandle visibilityBufferRG, RGTextureHandle compositeOutputRG, const FrameRasterResources& resources)
+	{
+		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
+		const uint64_t visibleMeshletBufferAddress = resources.VisibleMeshletBufferAddress;
+		m_RenderGraph.AddGraphicsPass(
+			"VisibilityDebugView",
+			[visibilityBufferRG, compositeOutputRG, visibleMeshletRG](RenderGraphBuilder& builder)
+			{
+				builder.ReadTexture(visibilityBufferRG, ShaderStage::Fragment);
+				if (visibleMeshletRG.IsValid())
+				{
+					builder.ReadBuffer(visibleMeshletRG, ShaderStage::Fragment);
+				}
+				builder.WriteColorAttachment(compositeOutputRG, LOAD_OP::DONT_CARE, STORE_OP::STORE);
+			},
+			[this, visibleMeshletBufferAddress](GraphicsCommandList& graphics)
+			{
+				struct VisibilityDebugPushConstants
+				{
+					uint64_t VisibleMeshletBufferAddress = 0;
+				} pushConstants{ visibleMeshletBufferAddress };
+
+				graphics.BindGraphicsPipeline(m_VisibilityDebugPipeline);
+				graphics.BindDescriptorSets(m_VisibilityDebugBindGroup, 0);
+				graphics.PushConstants(VK_SHADER_STAGE_FRAGMENT_BIT, AsBytes(pushConstants));
+				graphics.Draw(3);
+			});
+	}
+
 	void HybridDeferredSceneRenderer::CompileAndSubmitFrame(uint32_t frameIndex)
 	{
 		m_RenderGraph.Compile();
@@ -1958,6 +2059,7 @@ namespace cerberus
 		m_RenderGraph.Reset();
 		const RGTextureHandle sceneColorRG = m_RenderGraph.ImportRenderTarget(m_SceneColor, "SceneColor");
 		const RGTextureHandle sceneDepthRG = m_RenderGraph.ImportRenderTarget(m_SceneDepth, "SceneDepth");
+		const RGTextureHandle visibilityBufferRG = m_RenderGraph.ImportRenderTarget(m_VisibilityBuffer, "VisibilityBuffer");
 		const RGTextureHandle compositeOutputRG = m_RenderGraph.ImportRenderTarget(m_CompositeOutput, "CompositeOutput");
 		std::array<RGTextureHandle, ShadowCascadeCount> shadowMapRG{};
 		if (hasShadowCastingLight)
@@ -2004,10 +2106,8 @@ namespace cerberus
 		resources.VisibleMeshletRG = plan.VisibleMeshletRG;
 		resources.RetestIndirectDrawArgsRG = plan.RetestIndirectDrawArgsRG;
 		resources.RetestCountRG = plan.RetestCountRG;
-		resources.RetestVisibleMeshletRG = plan.RetestVisibleMeshletRG;
 		resources.RetestIndirectDrawArgsBuffer = plan.RetestIndirectDrawArgsBuffer;
 		resources.RetestCountBuffer = plan.RetestCountBuffer;
-		resources.RetestVisibleMeshletBufferAddress = plan.RetestVisibleMeshletBufferAddress;
 		resources.DebugHZBRejectArgsRG = plan.DebugHZBRejectArgsRG;
 		resources.DebugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
 		resources.DebugHZBRejectVisibleMeshletRG = plan.DebugHZBRejectVisibleMeshletRG;
@@ -2017,11 +2117,11 @@ namespace cerberus
 
 		const uint32_t cullViewCount = hasShadowCastingLight ? 1u + ShadowCascadeCount : 1u;
 
-		AddPreDepthPass(resources, sceneDepthRG, preDepthBindings);
+		AddPreDepthPass(resources, sceneDepthRG, visibilityBufferRG, preDepthBindings);
 		AddHZBBuildPass(sceneDepthRG, hzbRG, "HZBBuildPhase1");
 		AddInstanceOcclusionRetestPass(plan, frameIndex, cullViewCount, instanceBufferAddress, hzbRG);
 		AddMeshletOcclusionRetestPass(plan, frameIndex, cullViewCount, instanceBufferAddress, hzbRG);
-		AddRetestPreDepthPass(resources, sceneDepthRG, preDepthBindings);
+		AddRetestPreDepthPass(resources, sceneDepthRG, visibilityBufferRG, preDepthBindings);
 		AddHZBBuildPass(sceneDepthRG, hzbRG, "HZBBuildFinal");
 		AddShadowPasses(resources, hasShadowCastingLight, shadowMapRG, shadowBindings);
 
@@ -2036,6 +2136,10 @@ namespace cerberus
 		if (m_DebugVisualizeHZB)
 		{
 			AddHZBDebugPass(hzbRG, compositeOutputRG, frameIndex);
+		}
+		else if (m_DebugVisualizeVisibilityBuffer)
+		{
+			AddVisibilityDebugPass(visibilityBufferRG, compositeOutputRG, resources);
 		}
 		else
 		{
@@ -2119,6 +2223,13 @@ namespace cerberus
 			{
 				const int32_t maxMip = (int32_t)m_HZBBuilder->GetMipCount() - 1;
 				ImGui::SliderInt("HZB mip", &m_DebugHZBMip, 0, maxMip);
+			}
+			// Colors by (InstanceIndex, MeshletIndex) identity (hashed), shaded
+			// by triangle index within the meshlet -- see VisibilityDebug.frag.
+			ImGui::Checkbox("Debug: visualize visibility buffer###Debug: VisBuffer", &m_DebugVisualizeVisibilityBuffer);
+			if (m_DebugVisualizeVisibilityBuffer && !m_UseMeshletDraws)
+			{
+				ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.2f, 1.0f), "Empty: enable \"Draw by meshlet\" too (visibility buffer is meshlet-granularity only).");
 			}
 			ImGui::Text("HZB mip reduction: %s", m_HZBBuilder->UsesMinmaxSampler() ? "VK_SAMPLER_REDUCTION_MODE_MAX" : "4 texel fetches (fallback)");
 			ImGui::Checkbox("Debug: force main view to occlusion retest###Debug: force all to phase 2", &m_DebugForceMainViewToRetest);

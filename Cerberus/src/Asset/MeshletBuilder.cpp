@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "MeshletBuilder.h"
 
+#include "Asset/MeshletData.h"
+
 #include <meshoptimizer.h>
 
 namespace cerberus
@@ -8,7 +10,6 @@ namespace cerberus
 	namespace
 	{
 		constexpr size_t MaxMeshletVertices = 64;
-		constexpr size_t MaxMeshletTriangles = 124;
 		constexpr float ConeWeight = 0.25f;
 	}
 

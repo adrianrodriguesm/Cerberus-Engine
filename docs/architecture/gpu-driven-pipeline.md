@@ -32,6 +32,8 @@ The GPU decides what is drawn: compute passes cull instances and meshlets, write
 
 **Output:** a list of visible meshlets `{InstanceIndex, MeshletIndex}`, per (view, bucket). **The list is independent of the raster path:** T7 (VS + MDI), T9 (visibility buffer) and T12 (mesh shaders) all consume it. See "Draw submission" below for how that list is drawn.
 
+**Single accumulated list across both HZB phases:** Initial culling's own `IndirectDrawCommands`/`VisibleMeshlets`/`Counts` *are* the frame's accumulated result. The retest phase (`FLAG_ACCUMULATE_ACCEPTED` in `MeshletCull.comp`) appends every meshlet it accepts into them too, under the same slot numbering Initial already used. The retest phase keeps its own `IndirectDrawCommands`/`Counts` only because Vulkan's indirect-draw offset must be CPU-constant and can't target the growing accumulated list — but every retest draw command still carries the *accumulated* slot as `FirstInstance`, so both PreDepth draws (Initial's and Retest's) resolve `VisibleMeshlets[]` through the one accumulated buffer. There is no separate retest-local `VisibleMeshlets`: a slot is only ever meaningful in the accumulated buffer, which is also what T9's visibility-buffer encoding (`PackVisibilityId`) stores per pixel.
+
 **Synchronisation:** RenderGraph tracks buffers since T6 (`ImportBuffer`, `ReadIndirectArgs`, `WriteTransfer`…). Args and counts are device-local, one per frame in flight. A pass with no writes counts as a root of the graph (readback fix).
 
 ### How InstanceCull works

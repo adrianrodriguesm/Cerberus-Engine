@@ -30,13 +30,8 @@ namespace cerberus
 	};
 
 	// Initial culling tests all views; only the main view may enter the current-frame HZB retest.
-	// DispatchMeshletCulling(OcclusionRetest, ...) appends every meshlet it
-	// accepts into Initial's own output too (see MeshletCull.comp's
-	// FLAG_ACCUMULATE_ACCEPTED), so once that call has run, Initial's
-	// IndirectDrawArgs/VisibleMeshlets/Counts hold the frame's complete,
-	// accumulated visibility result -- what Forward reads. OcclusionRetest's
-	// own buffers stay pending/temporary data consumed only by the second
-	// PreDepth pass.
+	// OcclusionRetest appends its accepted meshlets into Initial's own buffers too
+	// (MeshletCull.comp's FLAG_ACCUMULATE_ACCEPTED) and has no VisibleMeshlets of its own.
 	enum class CullPhase : uint32_t
 	{
 		Initial = 0,

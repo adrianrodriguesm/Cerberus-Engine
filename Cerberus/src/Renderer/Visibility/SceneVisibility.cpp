@@ -517,6 +517,10 @@ namespace cerberus
 	{
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the MeshletCull visible-meshlet buffer set");
 
+		// Packed into PackVisibilityId's upper 25 bits -- see Common/MeshletData.glsl.
+		CORE_ASSERT(drawCommandCapacityPerView < (1u << 25),
+			"Draw-command capacity per view exceeds the visibility buffer's 25-bit meshlet-slot budget");
+
 		if (viewCount == 0 || drawCommandCapacityPerView == 0)
 		{
 			return;
@@ -706,7 +710,8 @@ namespace cerberus
 		const size_t phaseIndex = (size_t)phase;
 		GPUBuffer* workItemBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].MeshletWorkItems.Buffer);
 		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].IndirectDrawArgs.Buffer);
-		GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].VisibleMeshlets.Buffer);
+		// Both phases share Initial's VisibleMeshlets buffer (see CullPhase's comment).
+		GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[(size_t)CullPhase::Initial].VisibleMeshlets.Buffer);
 		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].Counts.Buffer);
 		GPUBuffer* dispatchArgsBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].IndirectDispatchArgs.Buffer);
 		GPUBuffer* cullViewBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].CullViews.Buffer);

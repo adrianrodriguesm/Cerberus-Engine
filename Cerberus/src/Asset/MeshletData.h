@@ -1,9 +1,16 @@
 #pragma once
 
+#include <cstdint>
 #include <glm/glm.hpp>
 
 namespace cerberus
 {
+	// Meshlet triangle budget from meshopt_buildMeshlets (MeshletBuilder.cpp).
+	// Shared with Common/MeshletData.glsl's MAX_MESHLET_TRIANGLES: the
+	// visibility-buffer encoding packs a triangle-in-meshlet index into
+	// ceil(log2(MaxMeshletTriangles)) bits, so both sides must agree.
+	constexpr uint32_t MaxMeshletTriangles = 124;
+
 	// docs/tasks/T7-meshlets.md Step 2: one meshlet's bounds, in the owning
 	// submesh's local space (not world space -- transformed per-instance by
 	// whatever reads this later, same as SubmeshSourceProxy::LocalBoundingSphere).

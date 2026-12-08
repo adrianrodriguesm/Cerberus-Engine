@@ -4,6 +4,7 @@
 #include "Renderer/Core/RendererContext.h"
 #include "Renderer/RHI/ResourceManager.h"
 
+#include <bit>
 #include <cmath>
 
 namespace cerberus
@@ -81,6 +82,35 @@ namespace cerberus
 			return range;
 		}
 
+		// RenderTargetTexture stores its clear value as a plain glm::vec4
+		// regardless of the target's format. For an unsigned-integer format
+		// (e.g. the visibility buffer's InvalidVisibilityId = 0xFFFFFFFF),
+		// that value's bits must land in VkClearValue's uint32 union member,
+		// not float32 -- clearing through float32 would reinterpret the bit
+		// pattern as a float and clear to garbage instead. The producer
+		// (HybridDeferredSceneRenderer) stores the raw bits via
+		// std::bit_cast<float> into the vec4's lanes; this unpacks them back.
+		VkClearColorValue BuildColorClearValue(const RenderTargetTexture& target)
+		{
+			const glm::vec4 clearColor = target.GetClearColor();
+			VkClearColorValue clearValue{};
+			if (Image::IsUnsignedIntegerFormat(target.GetFormat()))
+			{
+				clearValue.uint32[0] = std::bit_cast<uint32_t>(clearColor.r);
+				clearValue.uint32[1] = std::bit_cast<uint32_t>(clearColor.g);
+				clearValue.uint32[2] = std::bit_cast<uint32_t>(clearColor.b);
+				clearValue.uint32[3] = std::bit_cast<uint32_t>(clearColor.a);
+			}
+			else
+			{
+				clearValue.float32[0] = clearColor.r;
+				clearValue.float32[1] = clearColor.g;
+				clearValue.float32[2] = clearColor.b;
+				clearValue.float32[3] = clearColor.a;
+			}
+			return clearValue;
+		}
+
 		// Shared by BeginRendering (which barriers each attachment itself) and
 		// BeginRenderingAttachments (which assumes the caller already did).
 		VkRenderingAttachmentInfo BuildColorAttachmentInfo(
@@ -98,8 +128,7 @@ namespace cerberus
 			attachment.resolveMode = VK_RESOLVE_MODE_NONE;
 			attachment.loadOp = VulkanLoadOp(colorAttachmentInfo.LoadOp);
 			attachment.storeOp = VulkanStoreOp(colorAttachmentInfo.StoreOp);
-			const glm::vec4 clearColor = target->GetClearColor();
-			attachment.clearValue.color = { { clearColor.r, clearColor.g, clearColor.b, clearColor.a } };
+			attachment.clearValue.color = BuildColorClearValue(*target);
 			return attachment;
 		}
 
@@ -182,8 +211,7 @@ namespace cerberus
 			attachment.resolveMode = VK_RESOLVE_MODE_NONE;
 			attachment.loadOp = VulkanLoadOp(colorAttachmentInfo.LoadOp);
 			attachment.storeOp = VulkanStoreOp(colorAttachmentInfo.StoreOp);
-			const glm::vec4 clearColor = target->GetClearColor();
-			attachment.clearValue.color = { { clearColor.r, clearColor.g, clearColor.b, clearColor.a } };
+			attachment.clearValue.color = BuildColorClearValue(*target);
 
 			m_ActiveColorAttachments.push_back(colorAttachmentInfo.Target);
 		}

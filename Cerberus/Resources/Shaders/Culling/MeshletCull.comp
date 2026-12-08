@@ -37,6 +37,7 @@ layout(push_constant) uniform u_MeshletCull
     MeshletRangeBuffer MeshletRanges;
     MeshletBoundsBuffer MeshletBounds;
     IndirectDrawCommandBuffer OutputDrawCommands;
+    // Written only by the Initial dispatch, where this already is the accumulated buffer.
     VisibleMeshletBuffer OutputVisibleMeshlets;
     CullCountBuffer OutputCounts;
     CullViewBuffer Views;
@@ -203,23 +204,24 @@ void main()
 
     uint bucketBase = Cull.ViewIndex * Cull.DrawCommandCapacityPerView + Cull.BucketFirstDrawCommand[rasterBucket];
     uint drawCommandSlot = bucketBase + visibleMeshletSlot;
-    // Raster shaders resolve FirstInstance through the visible-meshlet list.
-    drawCommand.FirstInstance = drawCommandSlot;
+    uint accumulatedDrawSlot = bucketBase + accumulatedSlot;
+    // Both phases resolve geometry via the accumulated VisibleMeshletBuffer.
+    drawCommand.FirstInstance = accumulateAccepted ? accumulatedDrawSlot : drawCommandSlot;
 
     VisibleMeshlet visibleMeshlet;
     visibleMeshlet.InstanceIndex = workItem.InstanceIndex;
     visibleMeshlet.MeshletIndex = meshletIndex;
 
     Cull.OutputDrawCommands.Values[drawCommandSlot] = drawCommand;
-    Cull.OutputVisibleMeshlets.Values[drawCommandSlot] = visibleMeshlet;
+    if (!accumulateAccepted)
+    {
+        Cull.OutputVisibleMeshlets.Values[drawCommandSlot] = visibleMeshlet;
+    }
 
     // Retest phase only: same meshlet, appended to Initial's own (now frame-accumulated) output.
     if (accumulateAccepted)
     {
-        uint accumulatedDrawSlot = bucketBase + accumulatedSlot;
-        IndirectDrawCommand accumulatedDrawCommand = drawCommand;
-        accumulatedDrawCommand.FirstInstance = accumulatedDrawSlot;
-        Cull.AccumulatedDrawCommands.Values[accumulatedDrawSlot] = accumulatedDrawCommand;
+        Cull.AccumulatedDrawCommands.Values[accumulatedDrawSlot] = drawCommand;
         Cull.AccumulatedVisibleMeshlets.Values[accumulatedDrawSlot] = visibleMeshlet;
     }
 }

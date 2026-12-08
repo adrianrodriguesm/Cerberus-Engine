@@ -99,7 +99,42 @@ Motion vectors / velocity buffer (needed later by TAA, denoisers and ORCA: separ
 
 ## Progress
 
-*(empty)*
+### Step 1: Device feature + visibility buffer
+
+- `Device.cpp`: enabled the `geometryShader` device feature (required for `gl_PrimitiveID` in a fragment shader) with a `CORE_ASSERT` on support.
+- `Image.h`/`.cpp`: added `ImageFormat::R32_UINT` and `Image::IsUnsignedIntegerFormat()`.
+- `GraphicsCommandList.cpp`: `BuildColorClearValue()` now routes an unsigned-integer attachment's clear value through `VkClearValue::color.uint32` (via `std::bit_cast`) instead of `.float32`.
+- `Texture.cpp`: `RenderTargetTexture::Invalidate()` now picks `SamplerFilter::Nearest` for an unsigned-integer format (`VK_FILTER_LINEAR` is generally unsupported for `R32_UINT`); unaffected formats keep `Linear`.
+- `Asset/MeshletData.h`/`MeshletBuilder.cpp`: moved the private `MaxMeshletTriangles = 124` constant to the shared `cerberus::MaxMeshletTriangles`.
+- `Common/MeshletData.glsl`: added `MAX_MESHLET_TRIANGLES`/`VISIBILITY_TRIANGLE_BITS`/`InvalidVisibilityId` and `PackVisibilityId`/`UnpackVisibilityMeshletSlot`/`UnpackVisibilityTriangleIndex`.
+- `SceneVisibility.cpp`: added the 25-bit main-view draw-command-capacity `CORE_ASSERT` the encoding depends on.
+- `HybridDeferredSceneRenderer.h`/`.cpp`: added `m_VisibilityBuffer` (`R32_UINT`, main view only, owned/created/resized/destroyed like `m_SceneDepth`), added it as a color attachment on the PreDepth pipeline(s) (`WriteColorAttachment` with `CLEAR` in `AddPreDepthPass`, `LOAD` in `AddRetestPreDepthPass`), and added the "Debug: visualize visibility buffer" view (`AddVisibilityDebugPass`, modeled on `AddHZBDebugPass`; ImGui checkbox warns it needs "Draw by meshlet").
+- New Hybrid-only shaders `PreDepth/HybridPreDepth.vert/.frag` and `HybridPreDepthMasked.vert/.frag`, and `Debug/VisibilityDebug.frag`. **Not** added to the existing `PreDepth.vert`/`PreDepth.frag`/`PreDepthMasked.vert`/`Common/MaskedDepth.frag`: all four are shared with the frozen `ForwardSceneRenderer` (the first three) or with `ShadowMasked` (the fourth), which must stay untouched.
+- Validation pending (Adrian): debug view coherence, masked foliage cutout, Forward image unchanged, Vulkan validation layers.
+
+### Step 1 bugfix: single accumulated VisibleMeshletBuffer
+
+Adrian's first test run found two bugs in the debug view: 100% flicker, and colors not matching the existing "Draw by meshlet" overlay's meshlet boundaries.
+
+Root cause (in `MeshletCull.comp`): the retest phase (P2) wrote its *retest-local* slot into the visibility buffer, but that slot only indexes the retest-local `VisibleMeshlets` buffer — the buffer the eventual Step 3 material-resolve pass (and the debug view) will actually read is the *accumulated* one, which P2 also appends to under a different, independently-allocated slot (two separate atomic counters, `OutputCounts` vs `AccumulatedCounts`). The two slots have no fixed relationship, so a P2 pixel's stored slot pointed at the wrong accumulated-buffer entry. The flicker was a second, separate issue: the debug view hashed the raw (volatile, compaction-reassigned) slot instead of a stable identity.
+
+Fix: P2's draw commands now carry the *accumulated* slot as `FirstInstance` (not the retest-local one), and `AddRetestPreDepthPass` resolves vertex pulling through the accumulated `VisibleMeshletBuffer` instead of a retest-local one. This makes the retest-local `VisibleMeshlets` buffer dead, so it was removed entirely (allocation, RenderGraph import, bindings, resource fields) — the retest phase keeps only its own `IndirectDrawArgs`/`Counts` (still needed: Vulkan's indirect-draw offset must be CPU-constant and can't target the growing accumulated list). `VisibilityDebug.frag` now hashes `(InstanceIndex, MeshletIndex)` read from the accumulated buffer instead of the raw slot, fixing the flicker independently of the encoding fix. See `docs/architecture/gpu-driven-pipeline.md`'s "Single accumulated list across both HZB phases" for the resulting architecture. Encoding (`PackVisibilityId`, the 25-bit slot budget) is unchanged.
+
+- Validated (Adrian): builds and runs; debug view flicker fixed. Visual confirmation of colors/Forward image still pending.
+
+### Step 2: Shared lighting/material code
+
+Pure move of PBR, shadow, IBL and material-evaluation functions out of `Forward/ForwardPBR.glsl` into `Common/`, so the future compute material-resolve/lighting passes (Step 3/4) can call the same code Forward uses:
+
+- `Common/Shadow.glsl` (new): `ShadowData`/`ShadowMaps` (bindings 6/7), `PoissonDisk`, `SampleShadowCascade`, `EvaluateShadow`, `CascadeDebugColor`.
+- `Common/Lighting.glsl` (new, includes `Shadow.glsl`): `DirectionalLight`, `EnvironmentRadiance`/`EnvironmentIrradiance` (bindings 3/4), `ForwardLightingData` (binding 5), the PBR math, `PBRSurface`, `EvaluateDirectionalLight`, `EvaluateDirectionalLighting`, `EvaluateImageBasedLighting`.
+- `Common/MaterialEvaluation.glsl` (new, includes `RasterMaterial.glsl`): `SampleRoughnessMetalness`, `EvaluateMaterialNormal`, `EvaluateMaterialEmission`.
+- `Common/RasterMaterial.glsl`: added `SampleMaterialTextureGrad` next to `SampleMaterialTexture` (unused for now).
+- `Forward/ForwardPBR.glsl`: now just `CameraData`, the fragment inputs, `MeshletDebugColor` and `main()`, including the two new Common files above.
+
+All binding numbers are unchanged, so no C++/descriptor-layout changes were needed. `EvaluateMaterialNormal` and `EvaluateDirectionalLighting` gained explicit parameters (`worldNormal`/`worldTangent`/`worldBinormal`/`frontFacing`, and `worldPosition`/`cameraPosition`) in place of the fragment-stage globals they used to read directly, since a compute shader has no `in` variables; `main()`'s call sites pass the same values as before.
+
+- Validation pending (Adrian): Forward renderer image bit-identical to before this step (screenshot-diff = 0), build succeeds for both Forward and Hybrid.
 
 ## Result
 

@@ -34,6 +34,7 @@ namespace cerberus
 		RGBA32F,
 		RG16F,
 		RG32F,
+		R32_UINT,
 		SRGBA,
 		BC1_RGBA,
 		BC1_SRGBA,
@@ -128,6 +129,7 @@ namespace cerberus
 			switch (format)
 			{
 			case ImageFormat::RED32F:	return 4;
+			case ImageFormat::R32_UINT:	return 4;
 			case ImageFormat::RGB:		return 3;
 			case ImageFormat::RGBA:		return 4;
 			case ImageFormat::SRGBA:    return 4;
@@ -185,6 +187,14 @@ namespace cerberus
 			}
 
 			return false;
+		}
+
+		// Clearing/attachment paths need to know when a VkClearValue must
+		// populate the union's uint32 member instead of float32 (see
+		// GraphicsCommandList's BuildColorAttachmentInfo/BeginRendering).
+		static inline bool IsUnsignedIntegerFormat(ImageFormat format)
+		{
+			return format == ImageFormat::R32_UINT;
 		}
 	private:
 		bool HasFlags(ImageFlags flags) const { return (m_Specification.Flags & flags) == flags; }

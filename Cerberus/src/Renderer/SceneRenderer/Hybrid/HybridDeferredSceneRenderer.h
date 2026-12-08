@@ -92,6 +92,8 @@ namespace cerberus
 		void UpdateTextureTable();
 		void UpdateEnvironmentBindings();
 		void UpdateCompositeBindings();
+		// VisibilityBuffer's view is recreated on resize, same reason as UpdateCompositeBindings.
+		void UpdateVisibilityDebugBindings();
 		void UpdateBuffersAndBindings();
 
 		// Recompute primary-light cascades from the current camera and light direction; upload only when a caster light exists.
@@ -119,18 +121,13 @@ namespace cerberus
 			RGBufferHandle VisibleMeshletRG{};
 
 			// Main-view retest resources; invalid when meshlet culling is not
-			// active. Pending-only: AddRetestPreDepthPass draws these directly;
-			// accepted meshlets are also appended to the accumulated buffers
-			// above by MeshletCull.comp's FLAG_ACCUMULATE_ACCEPTED, so Forward
-			// never reads these.
+			// active. Resolves geometry via the accumulated VisibleMeshletRG above -- no separate retest-local one.
 			RGBufferHandle RetestIndirectDrawArgsRG{};
 			RGBufferHandle RetestCountRG{};
-			RGBufferHandle RetestVisibleMeshletRG{};
 			RGBufferHandle RetestWorkItemRG{};
 			RGBufferHandle RetestIndirectDispatchArgsRG{};
 			Handle<GPUBuffer> RetestIndirectDrawArgsBuffer{};
 			Handle<GPUBuffer> RetestCountBuffer{};
-			uint64_t RetestVisibleMeshletBufferAddress = 0;
 
 			// Instance occlusion retest list; consumed by AddInstanceOcclusionRetestPass.
 			RGBufferHandle InstanceRetestRG{};
@@ -198,10 +195,8 @@ namespace cerberus
 			// (see CullingSubmissionPlan's identical fields).
 			RGBufferHandle RetestIndirectDrawArgsRG{};
 			RGBufferHandle RetestCountRG{};
-			RGBufferHandle RetestVisibleMeshletRG{};
 			Handle<GPUBuffer> RetestIndirectDrawArgsBuffer{};
 			Handle<GPUBuffer> RetestCountBuffer{};
-			uint64_t RetestVisibleMeshletBufferAddress = 0;
 
 			// "Debug: visualize dropped-by-HZB meshlets" -- see
 			// CullingSubmissionPlan's identical fields. Only
@@ -215,12 +210,12 @@ namespace cerberus
 		};
 
 		void AddPreDepthPass(
-			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
+			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG, RGTextureHandle visibilityBufferRG,
 			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
 
-		// Append recovered geometry to existing SceneDepth without clearing it.
+		// Append recovered geometry to existing SceneDepth/VisibilityBuffer without clearing them.
 		void AddRetestPreDepthPass(
-			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG,
+			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG, RGTextureHandle visibilityBufferRG,
 			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
 
 		// Each cascade targets a different RenderTargetTexture, so (unlike Sky
@@ -267,6 +262,9 @@ namespace cerberus
 		// linearized visualization of one HZB mip. Mutually exclusive with
 		// AddCompositePass for the frame.
 		void AddHZBDebugPass(RGTextureHandle hzbRG, RGTextureHandle compositeOutputRG, uint32_t frameIndex);
+
+		// "Debug: visualize visibility buffer" view; mutually exclusive with AddCompositePass/AddHZBDebugPass.
+		void AddVisibilityDebugPass(RGTextureHandle visibilityBufferRG, RGTextureHandle compositeOutputRG, const FrameRasterResources& resources);
 
 		// Compiles the graph built up by the Add*Pass calls above, then
 		// executes and submits it on the main command buffer.
@@ -331,6 +329,8 @@ namespace cerberus
 		// PreDepth and Forward both target SceneDepth.
 		Handle<RenderTargetTexture> m_SceneColor;
 		Handle<RenderTargetTexture> m_SceneDepth;
+		// Main view only; packs visible-meshlet slot + triangle index (PackVisibilityId).
+		Handle<RenderTargetTexture> m_VisibilityBuffer;
 		Handle<RenderTargetTexture> m_CompositeOutput;
 		std::array<Handle<RenderTargetTexture>, ShadowCascadeCount> m_ShadowMaps;
 		std::array<ShadowCascadeData, ShadowCascadeCount> m_ShadowCascades;
@@ -444,6 +444,12 @@ namespace cerberus
 		Handle<GraphicsPipeline> m_HZBDebugPipeline;
 		Handle<BindGroupLayout> m_HZBDebugBindGroupLayout;
 		Handle<BindGroup> m_HZBDebugBindGroup;
+
+		// "Debug: visualize visibility buffer" view.
+		bool m_DebugVisualizeVisibilityBuffer = false;
+		Handle<GraphicsPipeline> m_VisibilityDebugPipeline;
+		Handle<BindGroupLayout> m_VisibilityDebugBindGroupLayout;
+		Handle<BindGroup> m_VisibilityDebugBindGroup;
 
 		// Debug-only routing for the main camera; shadow cascades remain on the initial path.
 		bool m_DebugForceMainViewToRetest = false;

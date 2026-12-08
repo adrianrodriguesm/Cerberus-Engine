@@ -65,4 +65,30 @@ layout(buffer_reference, std430, buffer_reference_align = 4) buffer MeshletWorkI
     MeshletWorkItem Values[];
 };
 
+// Matches cerberus::MaxMeshletTriangles (Asset/MeshletData.h). VISIBILITY_TRIANGLE_BITS
+// must cover it (2^7 = 128 >= 124); update both sides together if the budget changes.
+#define MAX_MESHLET_TRIANGLES 124u
+#define VISIBILITY_TRIANGLE_BITS 7u
+#define InvalidVisibilityId 0xFFFFFFFFu
+
+// Packs the globally-indexed visible-meshlet slot (same slot VisibleMeshletBuffer/
+// the accumulated indirect-draw buffer use) and the triangle's index within that
+// meshlet (gl_PrimitiveID, 0..123) into one uint. The slot must stay below
+// 2^(32 - VISIBILITY_TRIANGLE_BITS) -- checked where the main view's draw-command
+// capacity is set (SceneVisibility).
+uint PackVisibilityId(uint visibleMeshletSlot, uint triangleInMeshlet)
+{
+    return (visibleMeshletSlot << VISIBILITY_TRIANGLE_BITS) | (triangleInMeshlet & ((1u << VISIBILITY_TRIANGLE_BITS) - 1u));
+}
+
+uint UnpackVisibilityMeshletSlot(uint visibilityId)
+{
+    return visibilityId >> VISIBILITY_TRIANGLE_BITS;
+}
+
+uint UnpackVisibilityTriangleIndex(uint visibilityId)
+{
+    return visibilityId & ((1u << VISIBILITY_TRIANGLE_BITS) - 1u);
+}
+
 #endif // CERBERUS_COMMON_MESHLET_DATA_GLSL

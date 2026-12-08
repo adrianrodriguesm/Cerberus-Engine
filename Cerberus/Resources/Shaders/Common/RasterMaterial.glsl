@@ -24,6 +24,11 @@ vec4 SampleMaterialTexture(uint index, vec2 uv)
     return texture(MaterialTextures[nonuniformEXT(index)], vec2(uv.x, 1.0 - uv.y));
 }
 
+vec4 SampleMaterialTextureGrad(uint index, vec2 uv, vec2 ddx, vec2 ddy)
+{
+    return textureGrad(MaterialTextures[nonuniformEXT(index)], vec2(uv.x, 1.0 - uv.y), vec2(ddx.x, -ddx.y), vec2(ddy.x, -ddy.y));
+}
+
 vec4 SampleMaterialAlbedo(GPUMaterialData material, vec2 uv)
 {
     vec4 albedo = material.AlbedoColor;

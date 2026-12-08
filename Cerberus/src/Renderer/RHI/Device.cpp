@@ -275,6 +275,10 @@ namespace cerberus
 		deviceFeatures.pipelineStatisticsQuery = VK_TRUE;
 		deviceFeatures.multiDrawIndirect = VK_TRUE;
 		deviceFeatures.drawIndirectFirstInstance = VK_TRUE; // instance-ID trick, see RenderScene
+		// gl_PrimitiveID in a fragment shader requires the SPIR-V Geometry
+		// capability, or shader module creation fails with
+		// VUID-VkShaderModuleCreateInfo-pCode-01091.
+		deviceFeatures.geometryShader = VK_TRUE;
 
 		// Information to create logical device (sometimes called "device")
 		VkDeviceCreateInfo deviceCreateInfo = {};
@@ -330,6 +334,8 @@ namespace cerberus
 			"The selected GPU does not support multiDrawIndirect");
 		CORE_ASSERT(supportedDeviceFeatures.features.drawIndirectFirstInstance,
 			"The selected GPU does not support drawIndirectFirstInstance, required by the instance-ID trick (see RenderScene's indirect args)");
+		CORE_ASSERT(supportedDeviceFeatures.features.geometryShader,
+			"The selected GPU does not support geometryShader, required for gl_PrimitiveID in a fragment shader");
 		CORE_ASSERT(supportedVulkan12Features.drawIndirectCount,
 			"The selected GPU does not support drawIndirectCount");
 		CORE_ASSERT(
