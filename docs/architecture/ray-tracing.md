@@ -1,6 +1,6 @@
 # Ray tracing
 
-Cerberus uses hardware RT in two places: the reference path tracer (already working) and the hybrid renderer's shadows (T10–T11). The RT scene (TLAS) is decided with its own culling: the camera frustum does not work for rays.
+Cerberus uses hardware RT in two places: the reference path tracer (already working) and the hybrid renderer's shadows (T11–T12). The RT scene (TLAS) is decided with its own culling: the camera frustum does not work for rays.
 
 ## What already exists
 
@@ -9,14 +9,14 @@ Cerberus uses hardware RT in two places: the reference path tracer (already work
 - Alpha flags ready since T5: masked submeshes without `VK_GEOMETRY_OPAQUE_BIT_KHR`. The alpha test in RT is not implemented yet.
 - `PathTracerSceneRenderer` with A-SVGF: image reference, frozen.
 
-## Hybrid RT shadows (T10)
+## Hybrid RT shadows (T11)
 
 - **Ray query inline in compute** (`VK_KHR_ray_query`), not the RT pipeline: it fits the visibility buffer/GBuffer and is simpler. It is not enabled yet in the feature chain.
 - 1 ray per pixel towards the sun from the GBuffer depth/normal; a cheap spatial filter. **Does not depend on A-SVGF.**
 - Alpha test: loop over `rayQueryProceedEXT` candidates; for each non-opaque candidate, fetch UV, read alpha and commit only if it passes the cutoff. Without this, foliage shadows come out as quads.
 - Replaces CSM. Comparison against CSM (Forward) and against the path tracer.
 
-## TLAS culling (T11)
+## TLAS culling (T12)
 
 A shadow or reflection ray can hit geometry off-screen or behind the camera. Engines use conservative heuristics and accept some popping.
 

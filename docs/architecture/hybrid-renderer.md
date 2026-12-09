@@ -19,10 +19,10 @@ GPU instance data and views                     (T4, T6)
   -> InstanceCull (compute)                     (T6)
   -> MeshletCull: frustum + cone                (T7)  -> visible meshlet list
   -> two-phase HZB occlusion culling            (T8)
-  -> hardware raster to the visibility buffer   (T7 VS+MDI / T12 mesh shaders)
+  -> hardware raster to the visibility buffer   (T7 VS+MDI / T10 mesh shaders)
   -> material resolve in compute -> thin GBuffer (T9)
-  -> RT shadows: ray query, 1 ray/pixel         (T10, TLAS from T11)
-  -> deferred lighting: sun + IBL + shadows     (T9, T10)
+  -> RT shadows: ray query, 1 ray/pixel         (T11, TLAS from T12)
+  -> deferred lighting: sun + IBL + shadows     (T9, T11)
   -> sky, composite, tonemap
 ```
 
@@ -33,11 +33,12 @@ Detail of each stage: `gpu-driven-pipeline.md` (culling and raster) and `ray-tra
 - **Visibility buffer + thin GBuffer (deferred texturing).** The raster only writes IDs; the GBuffer is written by the resolve in compute. There is no overdraw writing a fat GBuffer and no PSO changes per material in the raster.
 - **Thin GBuffer at 1440p:** albedo RGBA8 + octahedral normal RG16 + roughness/metal RG8 + depth (~11 B/px, ~40 MB). It is kept (instead of shading directly in the resolve) because RT shadows, RTAO, their filters and future TAA/SSR/clustered lighting consume it.
 - **Lighting:** sun + sky/IBL. Bistro's local lights are v2 (clustered lighting in the deferred lighting).
-- **CSM temporary in T9:** sampled in the deferred lighting so the image can be compared against Forward until T10 replaces it with RT shadows.
+- **CSM temporary in T9:** sampled in the deferred lighting so the image can be compared against Forward until T11 replaces it with RT shadows.
+- **T9 done, gated behind a toggle:** material resolve + deferred lighting are implemented and image-correct (`Shading: Deferred`), but not yet a performance win on Bistro's cameras -- not enough overdraw to amortize the two extra compute dispatches and the GBuffer readback (see `docs/benchmarks/visibility-buffer.md`). Forward stays the default; Deferred is available for scenes/cameras with higher overdraw.
 - **Defaults (since T7 step 0):** `m_UseGPUCulling = true`, `m_UseCompactMode = true`.
 
 ## Comparisons for the write-up
 
 - Forward (CPU args) vs Hybrid (GPU-driven) per stage, same cameras and CSV.
 - CSM (Forward) vs RT shadows (Hybrid) in cost and quality, with the path tracer as reference.
-- VS + MDI vs mesh shaders (T12, if it is not cut).
+- VS + MDI vs mesh shaders (T10).

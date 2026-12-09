@@ -1,0 +1,171 @@
+#version 450
+
+#extension GL_EXT_buffer_reference2 : require
+
+#include "../Common/MeshletData.glsl"
+#include "../Common/InstanceData.glsl"
+#include "../Common/VertexPulling.glsl"
+#include "../Common/IndexedTriangle.glsl"
+#include "../Common/Octahedral.glsl"
+#include "../Common/MaterialEvaluation.glsl"
+
+layout(std140, set = 0, binding = 0) uniform CameraData
+{
+    mat4 ViewProjection;
+    mat4 InverseViewProjection;
+    vec4 CameraPosition;
+    vec4 Presentation;
+} Camera;
+
+layout(set = 0, binding = 3) uniform usampler2D VisibilityBuffer;
+layout(rgba8, set = 0, binding = 4) writeonly uniform image2D GBufferAlbedo;
+layout(rg16_snorm, set = 0, binding = 5) writeonly uniform image2D GBufferNormal;
+layout(rg8, set = 0, binding = 6) writeonly uniform image2D GBufferRoughnessMetalness;
+layout(rgba16f, set = 0, binding = 7) uniform image2D SceneColorTarget;
+
+layout(push_constant) uniform u_MaterialResolve
+{
+    VisibleMeshletBuffer VisibleMeshlets;
+    InstanceDataBuffer Instances;
+    MeshletRangeBuffer MeshletRanges;
+    VertexFloatBuffer VertexBuffer;
+    IndexUIntBuffer IndexBuffer;
+    uint Width;
+    uint Height;
+} Draw;
+
+// Signed area (x2) of the 2D triangle (a, b, p); affine in p, used both as a
+// barycentric weight numerator and, via its gradient, as the weight's screen-space derivative.
+float EdgeFunction(vec2 a, vec2 b, vec2 p)
+{
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+}
+
+// 1/w, guarded against a vertex sitting exactly on the camera's eye plane
+// (w == 0); the perspective-correct formulas below stay valid for any
+// genuinely on-screen pixel regardless of how far off-screen an unclipped
+// vertex's own projection lands, as long as no w is exactly zero.
+float SafeInverseW(float w)
+{
+    float safeW = (w >= 0.0) ? max(w, 1.0e-6) : min(w, -1.0e-6);
+    return 1.0 / safeW;
+}
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+void main()
+{
+    uvec2 pixel = gl_GlobalInvocationID.xy;
+    if (pixel.x >= Draw.Width || pixel.y >= Draw.Height)
+    {
+        return;
+    }
+
+    uint visibilityId = texelFetch(VisibilityBuffer, ivec2(pixel), 0).r;
+    if (visibilityId == InvalidVisibilityId)
+    {
+        // Leave SceneColor alone (Sky fills background pixels); define the GBuffer so a debug
+        // view or a future consumer never reads a previous frame's leftover value here.
+        imageStore(GBufferAlbedo, ivec2(pixel), vec4(0.0));
+        imageStore(GBufferNormal, ivec2(pixel), vec4(OctEncode(vec3(0.0, 0.0, 1.0)), 0.0, 0.0));
+        imageStore(GBufferRoughnessMetalness, ivec2(pixel), vec4(0.0));
+        return;
+    }
+
+    uint meshletSlot = UnpackVisibilityMeshletSlot(visibilityId);
+    uint triangleInMeshlet = UnpackVisibilityTriangleIndex(visibilityId);
+
+    VisibleMeshlet visibleMeshlet = Draw.VisibleMeshlets.Values[meshletSlot];
+    GPUInstanceData instance = Draw.Instances.Values[visibleMeshlet.InstanceIndex];
+    MeshletRange range = Draw.MeshletRanges.Values[instance.MeshletOffset + visibleMeshlet.MeshletIndex];
+
+    uvec3 vertexIndices = LoadTriangleIndices(
+        Draw.IndexBuffer, instance.FirstIndex + range.FirstIndex, instance.VertexOffset, triangleInMeshlet);
+
+    SurfaceVertex localVertex[3] = SurfaceVertex[3](
+        LoadSurfaceVertex(Draw.VertexBuffer, vertexIndices.x),
+        LoadSurfaceVertex(Draw.VertexBuffer, vertexIndices.y),
+        LoadSurfaceVertex(Draw.VertexBuffer, vertexIndices.z));
+
+    // Same operation order as HybridPreDepth.vert/ForwardPBR.vert: world position
+    // from WorldTransform, then clip position from Camera.ViewProjection.
+    mat3 normalMatrix = mat3(instance.NormalTransform);
+    mat3 tangentMatrix = mat3(instance.WorldTransform);
+    vec3 worldPosition[3];
+    vec3 worldNormal[3];
+    vec3 worldTangent[3];
+    vec3 worldBinormal[3];
+    vec4 clipPosition[3];
+    vec2 screenPosition[3];
+    float invW[3];
+    for (uint i = 0u; i < 3u; ++i)
+    {
+        vec4 world = instance.WorldTransform * vec4(localVertex[i].Position, 1.0);
+        worldPosition[i] = world.xyz;
+        worldNormal[i] = normalize(normalMatrix * localVertex[i].Normal);
+        worldTangent[i] = normalize(tangentMatrix * localVertex[i].Tangent);
+        worldBinormal[i] = normalize(tangentMatrix * localVertex[i].Binormal);
+
+        clipPosition[i] = Camera.ViewProjection * world;
+        invW[i] = SafeInverseW(clipPosition[i].w);
+        vec2 ndc = clipPosition[i].xy * invW[i];
+        screenPosition[i] = (ndc * 0.5 + 0.5) * vec2(Draw.Width, Draw.Height);
+    }
+
+    float twiceArea = EdgeFunction(screenPosition[0], screenPosition[1], screenPosition[2]);
+    twiceArea = (abs(twiceArea) < 1.0e-12) ? 1.0e-12 : twiceArea;
+    float invTwiceArea = 1.0 / twiceArea;
+
+    vec2 pixelCenter = vec2(pixel) + 0.5;
+    vec3 beta = vec3(
+        EdgeFunction(screenPosition[1], screenPosition[2], pixelCenter),
+        EdgeFunction(screenPosition[2], screenPosition[0], pixelCenter),
+        EdgeFunction(screenPosition[0], screenPosition[1], pixelCenter)) * invTwiceArea;
+
+    // beta is affine in the pixel position, so its screen-space gradient is this constant pair.
+    vec3 dBetaDx = vec3(
+        screenPosition[1].y - screenPosition[2].y,
+        screenPosition[2].y - screenPosition[0].y,
+        screenPosition[0].y - screenPosition[1].y) * invTwiceArea;
+    vec3 dBetaDy = vec3(
+        screenPosition[2].x - screenPosition[1].x,
+        screenPosition[0].x - screenPosition[2].x,
+        screenPosition[1].x - screenPosition[0].x) * invTwiceArea;
+
+    vec3 betaOverW = beta * vec3(invW[0], invW[1], invW[2]);
+    float interpolatedInvW = betaOverW.x + betaOverW.y + betaOverW.z;
+    vec3 lambda = betaOverW / interpolatedInvW;
+
+    float dInterpInvWDx = dot(dBetaDx, vec3(invW[0], invW[1], invW[2]));
+    float dInterpInvWDy = dot(dBetaDy, vec3(invW[0], invW[1], invW[2]));
+
+    vec2 texCoord = lambda.x * localVertex[0].TexCoord + lambda.y * localVertex[1].TexCoord + lambda.z * localVertex[2].TexCoord;
+    vec2 dTexCoordNumeratorDx =
+        dBetaDx.x * invW[0] * localVertex[0].TexCoord + dBetaDx.y * invW[1] * localVertex[1].TexCoord + dBetaDx.z * invW[2] * localVertex[2].TexCoord;
+    vec2 dTexCoordNumeratorDy =
+        dBetaDy.x * invW[0] * localVertex[0].TexCoord + dBetaDy.y * invW[1] * localVertex[1].TexCoord + dBetaDy.z * invW[2] * localVertex[2].TexCoord;
+    vec2 texCoordDx = (dTexCoordNumeratorDx - texCoord * dInterpInvWDx) / interpolatedInvW;
+    vec2 texCoordDy = (dTexCoordNumeratorDy - texCoord * dInterpInvWDy) / interpolatedInvW;
+
+    vec3 normal = normalize(lambda.x * worldNormal[0] + lambda.y * worldNormal[1] + lambda.z * worldNormal[2]);
+    vec3 tangent = normalize(lambda.x * worldTangent[0] + lambda.y * worldTangent[1] + lambda.z * worldTangent[2]);
+    vec3 binormal = normalize(lambda.x * worldBinormal[0] + lambda.y * worldBinormal[1] + lambda.z * worldBinormal[2]);
+    // Matches gl_FrontFacing under this engine's VK_FRONT_FACE_CLOCKWISE pipeline state (Core/Base.h):
+    // twiceArea is the vertices' signed screen-space (Y-down) area, positive exactly when they wind clockwise.
+    bool frontFacing = twiceArea > 0.0;
+
+    GPUMaterialData material = MaterialBuffer.Materials[instance.MaterialIndex];
+    vec4 baseColor = material.AlbedoColor;
+    if (IsValidTextureIndex(material.TextureIndices.x))
+    {
+        baseColor *= SampleMaterialTextureGrad(material.TextureIndices.x, texCoord, texCoordDx, texCoordDy);
+    }
+
+    vec2 roughnessMetalness = SampleRoughnessMetalnessGrad(material, texCoord, texCoordDx, texCoordDy);
+    vec3 shadingNormal = EvaluateMaterialNormalGrad(material, texCoord, texCoordDx, texCoordDy, normal, tangent, binormal, frontFacing);
+    vec3 emission = EvaluateMaterialEmissionGrad(material, texCoord, texCoordDx, texCoordDy, baseColor.rgb);
+
+    imageStore(GBufferAlbedo, ivec2(pixel), vec4(baseColor.rgb, 0.0));
+    imageStore(GBufferNormal, ivec2(pixel), vec4(OctEncode(shadingNormal), 0.0, 0.0));
+    imageStore(GBufferRoughnessMetalness, ivec2(pixel), vec4(roughnessMetalness, 0.0, 0.0));
+    imageStore(SceneColorTarget, ivec2(pixel), vec4(emission, 1.0));
+}

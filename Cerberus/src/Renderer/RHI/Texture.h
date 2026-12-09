@@ -141,6 +141,8 @@ namespace cerberus
 		bool Resizable = true, ShaderResource = true;
 		// Enable transfer-source usage for render-target readback.
 		bool TransferSource = false;
+		// Lets a compute shader imageStore/imageLoad this target alongside its normal attachment use.
+		bool Storage = false;
 
 		uint32_t BaseMip = 0, MipCount = 1;
 		uint32_t BaseLayer = 0, LayerCount = 1;

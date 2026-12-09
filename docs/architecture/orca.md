@@ -60,11 +60,11 @@ Excluding the PT itself, the largest cost is **tracing the reconstruction rays**
 |---|---|---|
 | GBuffer (position, normal, material) for reconstruction rays | T9 (thin GBuffer) | Depends on T9 |
 | Indirect PT with materials and vertex fetch | `PathTracerSceneRenderer` (RT pipeline, BDA, BSDF, NEE for the sun) | Port it into the hybrid's indirect branch as a sparse PT; the path tracer stays as the reference |
-| RT scene with off-screen and occluded geometry | TLAS for the path tracer (full) | **Not** the T11 caster-volume TLAS; needs its own policy (radius/far field) |
-| Alpha test in RT | Flags ready since T5; implemented in T10 | Depends on T10 |
+| RT scene with off-screen and occluded geometry | TLAS for the path tracer (full) | **Not** the T12 caster-volume TLAS; needs its own policy (radius/far field) |
+| Alpha test in RT | Flags ready since T5; implemented in T11 | Depends on T11 |
 | GPU hash map + per-scale lists + atomics | — | New: compute passes, buffers tracked in RenderGraph (T6 already tracks buffers) |
 | Denoiser | A-SVGF frozen in the path tracer | **Main risk**: ORCA hands its output to a denoiser. Decide whether to reuse A-SVGF in the hybrid or keep ORCA without one in a first version |
-| Direct lighting separate | Sun + RT shadows (T10) | Fits: ORCA only does indirect |
+| Direct lighting separate | Sun + RT shadows (T11) | Fits: ORCA only does indirect |
 
 ## Denoiser (prerequisite)
 
@@ -84,7 +84,7 @@ Decision pending. Recommendation: a task "shared denoiser + Hybrid inputs" befor
 3. **Quality:** specular heuristics + budget rebalancing + Find dithering.
 4. **Denoise and comparison:** against the path tracer in reference mode, same cameras; benchmark in `docs/benchmarks/orca.md`.
 
-Each block is a task with its own Spec/Progress/Result. Dependencies: T9, T10 and a TLAS policy for indirect lighting.
+Each block is a task with its own Spec/Progress/Result. Dependencies: T9, T11 and a TLAS policy for indirect lighting.
 
 ## References (cited in the paper)
 

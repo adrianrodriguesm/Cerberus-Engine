@@ -35,19 +35,4 @@ vec4 SampleMaterialAlbedo(GPUMaterialData material, vec2 uv)
     albedo = IsValidTextureIndex(material.TextureIndices.x) ? albedo * SampleMaterialTexture(material.TextureIndices.x, uv) : albedo;
     return albedo;
 }
-void AlphaTest(GPUMaterialData material, vec2 uv, float alpha)
-{
-    if (IsValidTextureIndex(material.TextureIndices2.y))
-    {
-        alpha *= SampleMaterialTexture(material.TextureIndices2.y, uv).r;
-    }
-    if (alpha < material.AlphaParameters.x)
-    {
-        discard;
-    }
-}
-void AlphaTest(GPUMaterialData material, vec2 uv)
-{
-    AlphaTest(material, uv, SampleMaterialAlbedo(material, uv).a);
-}
 #endif

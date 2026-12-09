@@ -1034,7 +1034,8 @@ namespace cerberus
 			spec.Usage = ImageUsage::Attachment;
 			spec.Mips = m_Properties.MipCount;
 			spec.Flags = (m_Properties.ShaderResource ? SAMPLE_COMPATIBLE : 0)
-				| (m_Properties.TransferSource ? TRANSFER_SOURCE_COMPATIBLE : 0);
+				| (m_Properties.TransferSource ? TRANSFER_SOURCE_COMPATIBLE : 0)
+				| (m_Properties.Storage ? STORAGE_COMPATIBLE : 0);
 
 			m_Image = imgHandle = ResourceManager::CreateImage(spec);
 			img = ResourceManager::GetImage(imgHandle);

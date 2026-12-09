@@ -1,6 +1,7 @@
 #extension GL_EXT_nonuniform_qualifier : require
 
 #include "../Common/MaterialEvaluation.glsl"
+#include "../Common/AlphaTest.glsl"
 #include "../Common/Lighting.glsl"
 
 layout(std140, set = 0, binding = 0) uniform CameraData

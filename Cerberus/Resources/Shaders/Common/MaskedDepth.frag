@@ -1,5 +1,5 @@
 #version 450
-#include "RasterMaterial.glsl"
+#include "AlphaTest.glsl"
 
 layout(location = 0) in vec2 v_TexCoord;
 layout(location = 1) flat in uint v_MaterialIndex;

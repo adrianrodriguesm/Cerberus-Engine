@@ -1,0 +1,66 @@
+#version 450
+
+#include "../Common/MeshletData.glsl"
+#include "../Common/Octahedral.glsl"
+#include "../Common/Lighting.glsl"
+
+layout(std140, set = 0, binding = 0) uniform CameraData
+{
+    mat4 ViewProjection;
+    mat4 InverseViewProjection;
+    vec4 CameraPosition;
+    vec4 Presentation;
+} Camera;
+
+layout(set = 0, binding = 1) uniform usampler2D VisibilityBuffer;
+layout(set = 0, binding = 2) uniform sampler2D SceneDepth;
+layout(set = 0, binding = 8) uniform sampler2D GBufferAlbedo;
+layout(set = 0, binding = 9) uniform sampler2D GBufferNormal;
+layout(set = 0, binding = 10) uniform sampler2D GBufferRoughnessMetalness;
+layout(rgba16f, set = 0, binding = 11) uniform image2D SceneColorTarget;
+
+layout(push_constant) uniform u_DeferredLighting
+{
+    uint Width;
+    uint Height;
+} Draw;
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+void main()
+{
+    uvec2 pixel = gl_GlobalInvocationID.xy;
+    if (pixel.x >= Draw.Width || pixel.y >= Draw.Height)
+    {
+        return;
+    }
+
+    uint visibilityId = texelFetch(VisibilityBuffer, ivec2(pixel), 0).r;
+    if (visibilityId == InvalidVisibilityId)
+    {
+        // Leave SceneColor alone; Sky (run before this pass) already filled background pixels.
+        return;
+    }
+
+    PBRSurface surface;
+    surface.Albedo = texelFetch(GBufferAlbedo, ivec2(pixel), 0).rgb;
+    surface.Normal = OctDecode(texelFetch(GBufferNormal, ivec2(pixel), 0).rg);
+    vec2 roughnessMetalness = texelFetch(GBufferRoughnessMetalness, ivec2(pixel), 0).rg;
+    surface.Roughness = roughnessMetalness.x;
+    surface.Metalness = roughnessMetalness.y;
+
+    // Same NDC convention as the raster path's clip -> screen transform (engine's
+    // Y-flipped projection, non-negated viewport height): no extra sign flip needed.
+    float depth = texelFetch(SceneDepth, ivec2(pixel), 0).r;
+    vec2 ndcXY = (vec2(pixel) + 0.5) / vec2(Draw.Width, Draw.Height) * 2.0 - 1.0;
+    vec4 worldPosition4 = Camera.InverseViewProjection * vec4(ndcXY, depth, 1.0);
+    vec3 worldPosition = worldPosition4.xyz / worldPosition4.w;
+    vec3 viewDirection = normalize(Camera.CameraPosition.xyz - worldPosition);
+
+    uint debugCascade;
+    vec3 radiance = EvaluateDirectionalLighting(viewDirection, surface, worldPosition, Camera.CameraPosition.xyz, debugCascade);
+    radiance += EvaluateImageBasedLighting(viewDirection, surface);
+
+    // Add onto Material Resolve's emission write, never overwrite it.
+    vec3 emission = imageLoad(SceneColorTarget, ivec2(pixel)).rgb;
+    imageStore(SceneColorTarget, ivec2(pixel), vec4(emission + radiance, 1.0));
+}

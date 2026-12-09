@@ -46,6 +46,23 @@ namespace cerberus
 		constexpr uint32_t HybridShadowMapBinding = 7;
 		constexpr uint32_t CompositeSceneColorBinding = 0;
 		constexpr uint32_t VisibilityDebugBufferBinding = 0;
+		constexpr uint32_t MaterialResolveVisibilityBinding = 3;
+		constexpr uint32_t MaterialResolveAlbedoBinding = 4;
+		constexpr uint32_t MaterialResolveNormalBinding = 5;
+		constexpr uint32_t MaterialResolveRoughnessMetalnessBinding = 6;
+		constexpr uint32_t MaterialResolveSceneColorBinding = 7;
+		constexpr uint32_t GBufferDebugAlbedoBinding = 0;
+		constexpr uint32_t GBufferDebugNormalBinding = 1;
+		constexpr uint32_t GBufferDebugRoughnessMetalnessBinding = 2;
+		// Lighting/shadow/environment bindings reuse the Hybrid*Binding constants above
+		// (Common/Lighting.glsl and Common/Shadow.glsl hardcode those exact slots); these four
+		// are local to this pipeline, which has no MaterialTable/MaterialTextures to conflict with.
+		constexpr uint32_t DeferredLightingVisibilityBinding = 1;
+		constexpr uint32_t DeferredLightingSceneDepthBinding = 2;
+		constexpr uint32_t DeferredLightingAlbedoBinding = 8;
+		constexpr uint32_t DeferredLightingNormalBinding = 9;
+		constexpr uint32_t DeferredLightingRoughnessMetalnessBinding = 10;
+		constexpr uint32_t DeferredLightingSceneColorBinding = 11;
 
 		// Matches Common/MeshletData.glsl's InvalidVisibilityId -- the
 		// visibility buffer's clear value, read back by the debug view.
@@ -137,7 +154,9 @@ namespace cerberus
 		auto& shaderLibrary = RendererResources::GetShaderLibrary();
 		CORE_ASSERT(!shaderLibrary.Contains("ForwardPBR") && !shaderLibrary.Contains("ForwardSky")
 			&& !shaderLibrary.Contains("PreDepth") && !shaderLibrary.Contains("Shadow") && !shaderLibrary.Contains("Composite")
-			&& !shaderLibrary.Contains("HZBDebug") && !shaderLibrary.Contains("HZBRejectDebug") && !shaderLibrary.Contains("VisibilityDebug"),
+			&& !shaderLibrary.Contains("HZBDebug") && !shaderLibrary.Contains("HZBRejectDebug") && !shaderLibrary.Contains("VisibilityDebug")
+			&& !shaderLibrary.Contains("MaterialResolve") && !shaderLibrary.Contains("GBufferDebug")
+			&& !shaderLibrary.Contains("DeferredLighting"),
 			"Forward/Hybrid shaders are already owned by another renderer");
 
 		// Reuses the Forward shader programs verbatim. Forward and Hybrid are
@@ -181,6 +200,32 @@ namespace cerberus
 			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/Debug/VisibilityDebug.frag" }
 		};
 		shaderLibrary.Load(visibilityDebugShaderSpecification, true);
+
+		// Compute-based Deferred base pass: resolves VisibilityBuffer into the thin GBuffer.
+		ShaderSpecification materialResolveShaderSpecification;
+		materialResolveShaderSpecification.Name = "MaterialResolve";
+		materialResolveShaderSpecification.Stages = {
+			{ VK_SHADER_STAGE_COMPUTE_BIT, "engine://Shaders/Deferred/MaterialResolve.comp" }
+		};
+		shaderLibrary.Load(materialResolveShaderSpecification, true);
+
+		// "Debug: visualize GBuffer" view -- same fullscreen-triangle vertex shader as
+		// HZBDebug/VisibilityDebug/Composite, own fragment shader.
+		ShaderSpecification gBufferDebugShaderSpecification;
+		gBufferDebugShaderSpecification.Name = "GBufferDebug";
+		gBufferDebugShaderSpecification.Stages = {
+			{ VK_SHADER_STAGE_VERTEX_BIT, "engine://Shaders/Composite/Composite.vert" },
+			{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/Debug/GBufferDebug.frag" }
+		};
+		shaderLibrary.Load(gBufferDebugShaderSpecification, true);
+
+		// Deferred lighting: shades the thin GBuffer and adds onto Material Resolve's emission.
+		ShaderSpecification deferredLightingShaderSpecification;
+		deferredLightingShaderSpecification.Name = "DeferredLighting";
+		deferredLightingShaderSpecification.Stages = {
+			{ VK_SHADER_STAGE_COMPUTE_BIT, "engine://Shaders/Deferred/DeferredLighting.comp" }
+		};
+		shaderLibrary.Load(deferredLightingShaderSpecification, true);
 
 		ShaderSpecification shadowShaderSpecification;
 		shadowShaderSpecification.Name = "Shadow";
@@ -259,6 +304,8 @@ namespace cerberus
 		colorTarget.Height = m_ViewportResolution.y;
 		colorTarget.Resizable = true;
 		colorTarget.ShaderResource = true;
+		// Material Resolve accumulates emission directly into SceneColor via imageStore.
+		colorTarget.Storage = true;
 		colorTarget.ClearColor = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
 		m_SceneColor = ResourceManager::CreateRenderTarget(colorTarget);
 
@@ -295,6 +342,28 @@ namespace cerberus
 		// Enable transfer-source usage for editor screenshot readback.
 		compositeTarget.TransferSource = true;
 		m_CompositeOutput = ResourceManager::CreateRenderTarget(compositeTarget);
+
+		// Material Resolve's thin GBuffer; each target is written once per pixel via
+		// imageStore and never used as a Dynamic Rendering attachment.
+		RenderTargetProperties gBufferAlbedoTarget;
+		gBufferAlbedoTarget.DebugName = "Hybrid GBuffer Albedo";
+		gBufferAlbedoTarget.Format = ImageFormat::RGBA;
+		gBufferAlbedoTarget.Width = m_ViewportResolution.x;
+		gBufferAlbedoTarget.Height = m_ViewportResolution.y;
+		gBufferAlbedoTarget.Resizable = true;
+		gBufferAlbedoTarget.ShaderResource = true;
+		gBufferAlbedoTarget.Storage = true;
+		m_GBufferAlbedo = ResourceManager::CreateRenderTarget(gBufferAlbedoTarget);
+
+		RenderTargetProperties gBufferNormalTarget = gBufferAlbedoTarget;
+		gBufferNormalTarget.DebugName = "Hybrid GBuffer Normal";
+		gBufferNormalTarget.Format = ImageFormat::RG16_SNORM;
+		m_GBufferNormal = ResourceManager::CreateRenderTarget(gBufferNormalTarget);
+
+		RenderTargetProperties gBufferRoughnessMetalnessTarget = gBufferAlbedoTarget;
+		gBufferRoughnessMetalnessTarget.DebugName = "Hybrid GBuffer Roughness/Metalness";
+		gBufferRoughnessMetalnessTarget.Format = ImageFormat::RG8;
+		m_GBufferRoughnessMetalness = ResourceManager::CreateRenderTarget(gBufferRoughnessMetalnessTarget);
 
 		// Separate depth targets avoid requiring 2D-array image views.
 		RenderTargetProperties shadowMapTarget;
@@ -431,6 +500,25 @@ namespace cerberus
 		m_VisibilityDebugBindGroupLayout = ResourceManager::CreateBindGroupLayout(visibilityDebugLayout);
 		m_VisibilityDebugBindGroup = ResourceManager::CreateBindGroup({ m_VisibilityDebugBindGroupLayout, DescriptorAllocationLifetime::Persistent });
 
+		PipelineSpecification gBufferDebugPipelineSpecification;
+		gBufferDebugPipelineSpecification.DebugName = "Hybrid GBuffer Debug";
+		gBufferDebugPipelineSpecification.Shader = shaderLibrary.Get("GBufferDebug");
+		gBufferDebugPipelineSpecification.ColorAttachments = { { ImageFormat::RGBA, BlendMode::OneZero, false } };
+		gBufferDebugPipelineSpecification.CullMode = CullMode::None;
+		gBufferDebugPipelineSpecification.DepthTest = false;
+		gBufferDebugPipelineSpecification.DepthWrite = false;
+		m_GBufferDebugPipeline = ResourceManager::CreateGraphicsPipeline(gBufferDebugPipelineSpecification);
+
+		BindGroupLayout::BindGroupLayoutInfo gBufferDebugLayout;
+		gBufferDebugLayout.Set = 0;
+		gBufferDebugLayout.ImageSamplers = {
+			ImageBinding("GBufferAlbedo", GBufferDebugAlbedoBinding, 1, VK_SHADER_STAGE_FRAGMENT_BIT),
+			ImageBinding("GBufferNormal", GBufferDebugNormalBinding, 1, VK_SHADER_STAGE_FRAGMENT_BIT),
+			ImageBinding("GBufferRoughnessMetalness", GBufferDebugRoughnessMetalnessBinding, 1, VK_SHADER_STAGE_FRAGMENT_BIT)
+		};
+		m_GBufferDebugBindGroupLayout = ResourceManager::CreateBindGroupLayout(gBufferDebugLayout);
+		m_GBufferDebugBindGroup = ResourceManager::CreateBindGroup({ m_GBufferDebugBindGroupLayout, DescriptorAllocationLifetime::Persistent });
+
 		// For the "Debug: visualize culling" line draw. Drawn into the same
 		// Dynamic Rendering scope as Sky/ForwardGeometry (writes SceneColor
 		// with LOAD_OP::LOAD, see Render()'s "DebugLines" pass), hence the
@@ -552,6 +640,59 @@ namespace cerberus
 		m_GeometryBindGroupLayout = ResourceManager::CreateBindGroupLayout(geometryLayout);
 		m_GeometryBindGroup = ResourceManager::CreateBindGroup({ m_GeometryBindGroupLayout, DescriptorAllocationLifetime::Persistent });
 
+		// Compute-based Deferred base pass: same CameraData/MaterialTable/MaterialTextures
+		// bindings as Geometry above (binding points matching Common/RasterMaterial.glsl),
+		// plus VisibilityBuffer and the thin GBuffer/SceneColor storage images.
+		BindGroupLayout::BindGroupLayoutInfo materialResolveLayout;
+		materialResolveLayout.Set = 0;
+		materialResolveLayout.UniformBuffers = {
+			BufferBinding("CameraData", HybridCameraBinding, VK_SHADER_STAGE_COMPUTE_BIT)
+		};
+		materialResolveLayout.StorageBuffers = {
+			BufferBinding("MaterialTable", HybridMaterialBinding, VK_SHADER_STAGE_COMPUTE_BIT)
+		};
+		materialResolveLayout.ImageSamplers = {
+			ImageBinding("MaterialTextures", HybridTextureBinding,
+				m_RenderScene->GetTextureRegistry().GetCapacity(), VK_SHADER_STAGE_COMPUTE_BIT, true),
+			ImageBinding("VisibilityBuffer", MaterialResolveVisibilityBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT)
+		};
+		materialResolveLayout.ImageStorages = {
+			ImageBinding("GBufferAlbedo", MaterialResolveAlbedoBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("GBufferNormal", MaterialResolveNormalBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("GBufferRoughnessMetalness", MaterialResolveRoughnessMetalnessBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("SceneColor", MaterialResolveSceneColorBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT)
+		};
+		m_MaterialResolveBindGroupLayout = ResourceManager::CreateBindGroupLayout(materialResolveLayout);
+		m_MaterialResolveBindGroup = ResourceManager::CreateBindGroup({ m_MaterialResolveBindGroupLayout, DescriptorAllocationLifetime::Persistent });
+		m_MaterialResolvePipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("MaterialResolve"));
+
+		// Compute-based Deferred lighting pass: CameraData plus the lighting/shadow/environment
+		// bindings Common/Lighting.glsl and Common/Shadow.glsl hardcode (same slots as Geometry
+		// above), plus VisibilityBuffer/SceneDepth/GBuffer reads and a SceneColor read-write.
+		BindGroupLayout::BindGroupLayoutInfo deferredLightingLayout;
+		deferredLightingLayout.Set = 0;
+		deferredLightingLayout.UniformBuffers = {
+			BufferBinding("CameraData", HybridCameraBinding, VK_SHADER_STAGE_COMPUTE_BIT),
+			BufferBinding("ForwardLightingData", HybridLightingBinding, VK_SHADER_STAGE_COMPUTE_BIT),
+			BufferBinding("ShadowData", HybridShadowDataBinding, VK_SHADER_STAGE_COMPUTE_BIT)
+		};
+		deferredLightingLayout.ImageSamplers = {
+			ImageBinding("VisibilityBuffer", DeferredLightingVisibilityBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("SceneDepth", DeferredLightingSceneDepthBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("EnvironmentRadiance", HybridRadianceBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("EnvironmentIrradiance", HybridIrradianceBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("ShadowMaps", HybridShadowMapBinding, ShadowCascadeCount, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("GBufferAlbedo", DeferredLightingAlbedoBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("GBufferNormal", DeferredLightingNormalBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
+			ImageBinding("GBufferRoughnessMetalness", DeferredLightingRoughnessMetalnessBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT)
+		};
+		deferredLightingLayout.ImageStorages = {
+			ImageBinding("SceneColor", DeferredLightingSceneColorBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT)
+		};
+		m_DeferredLightingBindGroupLayout = ResourceManager::CreateBindGroupLayout(deferredLightingLayout);
+		m_DeferredLightingBindGroup = ResourceManager::CreateBindGroup({ m_DeferredLightingBindGroupLayout, DescriptorAllocationLifetime::Persistent });
+		m_DeferredLightingPipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("DeferredLighting"));
+
 		BindGroup* preDepthBindGroup = ResourceManager::GetBindGroup(m_PreDepthBindGroup);
 		BindGroup* skyBindGroup = ResourceManager::GetBindGroup(m_SkyBindGroup);
 		BindGroup* geometryBindGroup = ResourceManager::GetBindGroup(m_GeometryBindGroup);
@@ -578,6 +719,17 @@ namespace cerberus
 		geometryBindGroup->SetUniformBuffer(m_ShadowBufferSet, HybridShadowDataBinding);
 		geometryBindGroup->SetStorageBuffer(m_MaterialBufferSet, HybridMaterialBinding);
 
+		BindGroup* materialResolveBindGroup = ResourceManager::GetBindGroup(m_MaterialResolveBindGroup);
+		CORE_ASSERT(materialResolveBindGroup, "Failed to create Hybrid MaterialResolve bind group");
+		materialResolveBindGroup->SetUniformBuffer(m_CameraBufferSet, HybridCameraBinding);
+		materialResolveBindGroup->SetStorageBuffer(m_MaterialBufferSet, HybridMaterialBinding);
+
+		BindGroup* deferredLightingBindGroup = ResourceManager::GetBindGroup(m_DeferredLightingBindGroup);
+		CORE_ASSERT(deferredLightingBindGroup, "Failed to create Hybrid DeferredLighting bind group");
+		deferredLightingBindGroup->SetUniformBuffer(m_CameraBufferSet, HybridCameraBinding);
+		deferredLightingBindGroup->SetUniformBuffer(m_LightingBufferSet, HybridLightingBinding);
+		deferredLightingBindGroup->SetUniformBuffer(m_ShadowBufferSet, HybridShadowDataBinding);
+
 		// Shadow map handles are fixed for the renderer's lifetime (unlike
 		// material textures), so the binding is set once here rather than
 		// refreshed every frame.
@@ -590,6 +742,10 @@ namespace cerberus
 			shadowMapViews.push_back(shadowMapTexture->GetImageView());
 		}
 		geometryBindGroup->SetImageViewArray(
+			shadowMapViews,
+			shadowMapViews.front(),
+			HybridShadowMapBinding);
+		deferredLightingBindGroup->SetImageViewArray(
 			shadowMapViews,
 			shadowMapViews.front(),
 			HybridShadowMapBinding);
@@ -645,6 +801,18 @@ namespace cerberus
 		{
 			ResourceManager::DestroyBindGroup(m_DebugLineBindGroup);
 		}
+		if (m_MaterialResolveBindGroup.IsValid())
+		{
+			ResourceManager::DestroyBindGroup(m_MaterialResolveBindGroup);
+		}
+		if (m_GBufferDebugBindGroup.IsValid())
+		{
+			ResourceManager::DestroyBindGroup(m_GBufferDebugBindGroup);
+		}
+		if (m_DeferredLightingBindGroup.IsValid())
+		{
+			ResourceManager::DestroyBindGroup(m_DeferredLightingBindGroup);
+		}
 		if (m_GeometryBindGroupLayout.IsValid())
 		{
 			ResourceManager::DestroyBindGroupLayout(m_GeometryBindGroupLayout);
@@ -668,6 +836,18 @@ namespace cerberus
 		if (m_HZBDebugBindGroupLayout.IsValid())
 		{
 			ResourceManager::DestroyBindGroupLayout(m_HZBDebugBindGroupLayout);
+		}
+		if (m_MaterialResolveBindGroupLayout.IsValid())
+		{
+			ResourceManager::DestroyBindGroupLayout(m_MaterialResolveBindGroupLayout);
+		}
+		if (m_GBufferDebugBindGroupLayout.IsValid())
+		{
+			ResourceManager::DestroyBindGroupLayout(m_GBufferDebugBindGroupLayout);
+		}
+		if (m_DeferredLightingBindGroupLayout.IsValid())
+		{
+			ResourceManager::DestroyBindGroupLayout(m_DeferredLightingBindGroupLayout);
 		}
 
 		if (m_GeometryPipeline.IsValid())
@@ -702,6 +882,18 @@ namespace cerberus
 		{
 			ResourceManager::DestroyGraphicsPipeline(m_HZBRejectDebugPipeline);
 		}
+		if (m_MaterialResolvePipeline.IsValid())
+		{
+			ResourceManager::DestroyComputePipeline(m_MaterialResolvePipeline);
+		}
+		if (m_GBufferDebugPipeline.IsValid())
+		{
+			ResourceManager::DestroyGraphicsPipeline(m_GBufferDebugPipeline);
+		}
+		if (m_DeferredLightingPipeline.IsValid())
+		{
+			ResourceManager::DestroyComputePipeline(m_DeferredLightingPipeline);
+		}
 		if (m_SceneColor.IsValid())
 		{
 			ResourceManager::DestroyRenderTarget(m_SceneColor);
@@ -717,6 +909,18 @@ namespace cerberus
 		if (m_CompositeOutput.IsValid())
 		{
 			ResourceManager::DestroyRenderTarget(m_CompositeOutput);
+		}
+		if (m_GBufferAlbedo.IsValid())
+		{
+			ResourceManager::DestroyRenderTarget(m_GBufferAlbedo);
+		}
+		if (m_GBufferNormal.IsValid())
+		{
+			ResourceManager::DestroyRenderTarget(m_GBufferNormal);
+		}
+		if (m_GBufferRoughnessMetalness.IsValid())
+		{
+			ResourceManager::DestroyRenderTarget(m_GBufferRoughnessMetalness);
 		}
 		for (Handle<RenderTargetTexture> shadowMap : m_ShadowMaps)
 		{
@@ -738,6 +942,9 @@ namespace cerberus
 		m_DebugLineBindGroup = {};
 		m_HZBDebugBindGroup = {};
 		m_VisibilityDebugBindGroup = {};
+		m_MaterialResolveBindGroup = {};
+		m_GBufferDebugBindGroup = {};
+		m_DeferredLightingBindGroup = {};
 		m_GeometryBindGroupLayout = {};
 		m_SkyBindGroupLayout = {};
 		m_PreDepthBindGroupLayout = {};
@@ -745,6 +952,9 @@ namespace cerberus
 		m_DebugLineBindGroupLayout = {};
 		m_HZBDebugBindGroupLayout = {};
 		m_VisibilityDebugBindGroupLayout = {};
+		m_MaterialResolveBindGroupLayout = {};
+		m_GBufferDebugBindGroupLayout = {};
+		m_DeferredLightingBindGroupLayout = {};
 		m_GeometryPipeline = {};
 		m_SkyPipeline = {};
 		m_PreDepthPipeline = {};
@@ -754,10 +964,16 @@ namespace cerberus
 		m_HZBDebugPipeline = {};
 		m_HZBRejectDebugPipeline = {};
 		m_VisibilityDebugPipeline = {};
+		m_MaterialResolvePipeline = {};
+		m_GBufferDebugPipeline = {};
+		m_DeferredLightingPipeline = {};
 		m_SceneColor = {};
 		m_SceneDepth = {};
 		m_VisibilityBuffer = {};
 		m_CompositeOutput = {};
+		m_GBufferAlbedo = {};
+		m_GBufferNormal = {};
+		m_GBufferRoughnessMetalness = {};
 		m_ShadowMaps.fill(Handle<RenderTargetTexture>{});
 
 		auto& shaderLibrary = RendererResources::GetShaderLibrary();
@@ -768,6 +984,9 @@ namespace cerberus
 		shaderLibrary.Unload("HZBDebug");
 		shaderLibrary.Unload("HZBRejectDebug");
 		shaderLibrary.Unload("VisibilityDebug");
+		shaderLibrary.Unload("MaterialResolve");
+		shaderLibrary.Unload("GBufferDebug");
+		shaderLibrary.Unload("DeferredLighting");
 		shaderLibrary.Unload("Shadow");
 		shaderLibrary.Unload("PreDepthMasked");
 		shaderLibrary.Unload("ShadowMasked");
@@ -799,6 +1018,18 @@ namespace cerberus
 		RenderTargetTexture* compositeOutput = ResourceManager::GetRenderTarget(m_CompositeOutput);
 		CORE_ASSERT(compositeOutput, "Hybrid CompositeOutput is invalid");
 		compositeOutput->Resize(width, height);
+
+		RenderTargetTexture* gBufferAlbedo = ResourceManager::GetRenderTarget(m_GBufferAlbedo);
+		CORE_ASSERT(gBufferAlbedo, "Hybrid GBufferAlbedo is invalid");
+		gBufferAlbedo->Resize(width, height);
+
+		RenderTargetTexture* gBufferNormal = ResourceManager::GetRenderTarget(m_GBufferNormal);
+		CORE_ASSERT(gBufferNormal, "Hybrid GBufferNormal is invalid");
+		gBufferNormal->Resize(width, height);
+
+		RenderTargetTexture* gBufferRoughnessMetalness = ResourceManager::GetRenderTarget(m_GBufferRoughnessMetalness);
+		CORE_ASSERT(gBufferRoughnessMetalness, "Hybrid GBufferRoughnessMetalness is invalid");
+		gBufferRoughnessMetalness->Resize(width, height);
 
 		m_HZBBuilder->Resize(sceneDepth->GetImageView(), width, height);
 		m_SceneVisibility->SetHZBView(m_HZBBuilder->GetFullChainSampledView());
@@ -955,7 +1186,7 @@ namespace cerberus
 			imageViews,
 			fallbackTexture->GetImageView(),
 			HybridTextureBinding);
-		for (auto group : { m_MaskedPreDepthBindGroup, m_MaskedShadowBindGroup })
+		for (auto group : { m_MaskedPreDepthBindGroup, m_MaskedShadowBindGroup, m_MaterialResolveBindGroup })
 		{
 			ResourceManager::GetBindGroup(group)->SetImageViewArray(imageViews, fallbackTexture->GetImageView(), HybridTextureBinding);
 		}
@@ -976,12 +1207,15 @@ namespace cerberus
 		TextureCube* irradiance = ResourceManager::GetTextureCube(irradianceHandle);
 		BindGroup* skyBindGroup = ResourceManager::GetBindGroup(m_SkyBindGroup);
 		BindGroup* geometryBindGroup = ResourceManager::GetBindGroup(m_GeometryBindGroup);
-		CORE_ASSERT(radiance && irradiance && skyBindGroup && geometryBindGroup,
+		BindGroup* deferredLightingBindGroup = ResourceManager::GetBindGroup(m_DeferredLightingBindGroup);
+		CORE_ASSERT(radiance && irradiance && skyBindGroup && geometryBindGroup && deferredLightingBindGroup,
 			"Invalid Hybrid environment resources");
 
 		skyBindGroup->SetImageView(radiance->GetImageView(), HybridRadianceBinding);
 		geometryBindGroup->SetImageView(radiance->GetImageView(), HybridRadianceBinding);
 		geometryBindGroup->SetImageView(irradiance->GetImageView(), HybridIrradianceBinding);
+		deferredLightingBindGroup->SetImageView(radiance->GetImageView(), HybridRadianceBinding);
+		deferredLightingBindGroup->SetImageView(irradiance->GetImageView(), HybridIrradianceBinding);
 	}
 
 	void HybridDeferredSceneRenderer::UpdateCompositeBindings()
@@ -1005,6 +1239,60 @@ namespace cerberus
 		visibilityDebugBindGroup->SetImageView(visibilityBuffer->GetImageView(), VisibilityDebugBufferBinding);
 	}
 
+	void HybridDeferredSceneRenderer::UpdateMaterialResolveBindings()
+	{
+		// Same reason as UpdateCompositeBindings: every view here is recreated on resize.
+		RenderTargetTexture* visibilityBuffer = ResourceManager::GetRenderTarget(m_VisibilityBuffer);
+		RenderTargetTexture* gBufferAlbedo = ResourceManager::GetRenderTarget(m_GBufferAlbedo);
+		RenderTargetTexture* gBufferNormal = ResourceManager::GetRenderTarget(m_GBufferNormal);
+		RenderTargetTexture* gBufferRoughnessMetalness = ResourceManager::GetRenderTarget(m_GBufferRoughnessMetalness);
+		RenderTargetTexture* sceneColor = ResourceManager::GetRenderTarget(m_SceneColor);
+		BindGroup* materialResolveBindGroup = ResourceManager::GetBindGroup(m_MaterialResolveBindGroup);
+		CORE_ASSERT(visibilityBuffer && gBufferAlbedo && gBufferNormal && gBufferRoughnessMetalness && sceneColor && materialResolveBindGroup,
+			"Invalid Hybrid MaterialResolve resources");
+
+		materialResolveBindGroup->SetImageView(visibilityBuffer->GetImageView(), MaterialResolveVisibilityBinding);
+		materialResolveBindGroup->SetImageView(gBufferAlbedo->GetImageView(), MaterialResolveAlbedoBinding);
+		materialResolveBindGroup->SetImageView(gBufferNormal->GetImageView(), MaterialResolveNormalBinding);
+		materialResolveBindGroup->SetImageView(gBufferRoughnessMetalness->GetImageView(), MaterialResolveRoughnessMetalnessBinding);
+		materialResolveBindGroup->SetImageView(sceneColor->GetImageView(), MaterialResolveSceneColorBinding);
+	}
+
+	void HybridDeferredSceneRenderer::UpdateGBufferDebugBindings()
+	{
+		// Same reason as UpdateCompositeBindings: every view here is recreated on resize.
+		RenderTargetTexture* gBufferAlbedo = ResourceManager::GetRenderTarget(m_GBufferAlbedo);
+		RenderTargetTexture* gBufferNormal = ResourceManager::GetRenderTarget(m_GBufferNormal);
+		RenderTargetTexture* gBufferRoughnessMetalness = ResourceManager::GetRenderTarget(m_GBufferRoughnessMetalness);
+		BindGroup* gBufferDebugBindGroup = ResourceManager::GetBindGroup(m_GBufferDebugBindGroup);
+		CORE_ASSERT(gBufferAlbedo && gBufferNormal && gBufferRoughnessMetalness && gBufferDebugBindGroup, "Invalid Hybrid GBuffer debug resources");
+
+		gBufferDebugBindGroup->SetImageView(gBufferAlbedo->GetImageView(), GBufferDebugAlbedoBinding);
+		gBufferDebugBindGroup->SetImageView(gBufferNormal->GetImageView(), GBufferDebugNormalBinding);
+		gBufferDebugBindGroup->SetImageView(gBufferRoughnessMetalness->GetImageView(), GBufferDebugRoughnessMetalnessBinding);
+	}
+
+	void HybridDeferredSceneRenderer::UpdateDeferredLightingBindings()
+	{
+		// Same reason as UpdateCompositeBindings: every view here is recreated on resize.
+		RenderTargetTexture* visibilityBuffer = ResourceManager::GetRenderTarget(m_VisibilityBuffer);
+		RenderTargetTexture* sceneDepth = ResourceManager::GetRenderTarget(m_SceneDepth);
+		RenderTargetTexture* gBufferAlbedo = ResourceManager::GetRenderTarget(m_GBufferAlbedo);
+		RenderTargetTexture* gBufferNormal = ResourceManager::GetRenderTarget(m_GBufferNormal);
+		RenderTargetTexture* gBufferRoughnessMetalness = ResourceManager::GetRenderTarget(m_GBufferRoughnessMetalness);
+		RenderTargetTexture* sceneColor = ResourceManager::GetRenderTarget(m_SceneColor);
+		BindGroup* deferredLightingBindGroup = ResourceManager::GetBindGroup(m_DeferredLightingBindGroup);
+		CORE_ASSERT(visibilityBuffer && sceneDepth && gBufferAlbedo && gBufferNormal && gBufferRoughnessMetalness && sceneColor && deferredLightingBindGroup,
+			"Invalid Hybrid DeferredLighting resources");
+
+		deferredLightingBindGroup->SetImageView(visibilityBuffer->GetImageView(), DeferredLightingVisibilityBinding);
+		deferredLightingBindGroup->SetImageView(sceneDepth->GetImageView(), DeferredLightingSceneDepthBinding);
+		deferredLightingBindGroup->SetImageView(gBufferAlbedo->GetImageView(), DeferredLightingAlbedoBinding);
+		deferredLightingBindGroup->SetImageView(gBufferNormal->GetImageView(), DeferredLightingNormalBinding);
+		deferredLightingBindGroup->SetImageView(gBufferRoughnessMetalness->GetImageView(), DeferredLightingRoughnessMetalnessBinding);
+		deferredLightingBindGroup->SetImageView(sceneColor->GetImageView(), DeferredLightingSceneColorBinding);
+	}
+
 	void HybridDeferredSceneRenderer::GetSubmittedGeometry(
 		bool useGPUCulling, uint32_t view, uint32_t bucket, const RasterDrawRange& range,
 		uint32_t& outInstances, uint32_t& outTriangles) const
@@ -1019,6 +1307,32 @@ namespace cerberus
 		}
 		outInstances = range.Count;
 		outTriangles = range.TriangleCount;
+	}
+
+	HybridDeferredSceneRenderer::GBufferMemoryStats HybridDeferredSceneRenderer::GetGBufferMemoryStats() const
+	{
+		GBufferMemoryStats stats;
+		if (RenderTargetTexture* visibilityBuffer = ResourceManager::GetRenderTarget(m_VisibilityBuffer))
+		{
+			stats.VisibilityBufferBytes = Image::GetImageMemorySize(
+				visibilityBuffer->GetFormat(), visibilityBuffer->GetWidth(), visibilityBuffer->GetHeight());
+		}
+		if (RenderTargetTexture* gBufferAlbedo = ResourceManager::GetRenderTarget(m_GBufferAlbedo))
+		{
+			stats.GBufferAlbedoBytes = Image::GetImageMemorySize(
+				gBufferAlbedo->GetFormat(), gBufferAlbedo->GetWidth(), gBufferAlbedo->GetHeight());
+		}
+		if (RenderTargetTexture* gBufferNormal = ResourceManager::GetRenderTarget(m_GBufferNormal))
+		{
+			stats.GBufferNormalBytes = Image::GetImageMemorySize(
+				gBufferNormal->GetFormat(), gBufferNormal->GetWidth(), gBufferNormal->GetHeight());
+		}
+		if (RenderTargetTexture* gBufferRoughnessMetalness = ResourceManager::GetRenderTarget(m_GBufferRoughnessMetalness))
+		{
+			stats.GBufferRoughnessMetalnessBytes = Image::GetImageMemorySize(
+				gBufferRoughnessMetalness->GetFormat(), gBufferRoughnessMetalness->GetWidth(), gBufferRoughnessMetalness->GetHeight());
+		}
+		return stats;
 	}
 
 	void HybridDeferredSceneRenderer::GetMeshletCullStats(
@@ -1101,6 +1415,9 @@ namespace cerberus
 		UpdateEnvironmentBindings();
 		UpdateCompositeBindings();
 		UpdateVisibilityDebugBindings();
+		UpdateMaterialResolveBindings();
+		UpdateGBufferDebugBindings();
+		UpdateDeferredLightingBindings();
 	}
 
 	bool HybridDeferredSceneRenderer::UpdateShadowCascadesIfNeeded(const SceneRendererCamera& camera)
@@ -1135,6 +1452,9 @@ namespace cerberus
 		compositeBindGroup->Update(frameIndex);
 		ResourceManager::GetBindGroup(m_DebugLineBindGroup)->Update(frameIndex);
 		ResourceManager::GetBindGroup(m_VisibilityDebugBindGroup)->Update(frameIndex);
+		ResourceManager::GetBindGroup(m_MaterialResolveBindGroup)->Update(frameIndex);
+		ResourceManager::GetBindGroup(m_GBufferDebugBindGroup)->Update(frameIndex);
+		ResourceManager::GetBindGroup(m_DeferredLightingBindGroup)->Update(frameIndex);
 	}
 
 	HybridDeferredSceneRenderer::CullingSubmissionPlan HybridDeferredSceneRenderer::PrepareCullingAndSubmission(
@@ -1727,6 +2047,112 @@ namespace cerberus
 		}
 	}
 
+	void HybridDeferredSceneRenderer::AddMaterialResolvePass(
+		const FrameRasterResources& resources, RGTextureHandle visibilityBufferRG, RGTextureHandle sceneColorRG,
+		RGTextureHandle gBufferAlbedoRG, RGTextureHandle gBufferNormalRG, RGTextureHandle gBufferRoughnessMetalnessRG)
+	{
+		// Visibility IDs resolve to a meshlet slot + triangle index only in Meshlet
+		// granularity -- VisibilityBuffer is otherwise unused (see HybridPreDepth.vert).
+		if (!resources.VisibleMeshletRG.IsValid())
+		{
+			return;
+		}
+
+		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
+		const uint64_t visibleMeshletBufferAddress = resources.VisibleMeshletBufferAddress;
+		const uint64_t instanceBufferAddress = resources.InstanceBufferAddress;
+		const uint64_t vertexBufferAddress = resources.VertexBufferAddress;
+		const uint64_t meshletRangeBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletRangeBufferAddress();
+		const uint64_t indexBufferAddress = ResourceManager::GetBuffer(resources.IndexBuffer)->GetDeviceAddress();
+		const uint32_t width = m_ViewportResolution.x;
+		const uint32_t height = m_ViewportResolution.y;
+
+		// Runs after Sky (so this pass's emission write at foreground pixels isn't wiped by
+		// Sky's unconditional clear) and before Forward/DeferredLighting, regardless of Shading
+		// mode. In Forward mode the write is superseded anyway: ForwardGeometry unconditionally
+		// overwrites every foreground pixel afterward. In Deferred mode, AddDeferredLightingPass
+		// below adds onto it, so it does reach the final image there.
+		m_RenderGraph.AddComputePass(
+			"MaterialResolve",
+			[visibilityBufferRG, sceneColorRG, gBufferAlbedoRG, gBufferNormalRG, gBufferRoughnessMetalnessRG, visibleMeshletRG](RenderGraphBuilder& builder)
+			{
+				builder.ReadTexture(visibilityBufferRG, ShaderStage::Compute);
+				builder.ReadBuffer(visibleMeshletRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(gBufferAlbedoRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(gBufferNormalRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(gBufferRoughnessMetalnessRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(sceneColorRG, ShaderStage::Compute);
+			},
+			[this, visibleMeshletBufferAddress, instanceBufferAddress, meshletRangeBufferAddress, vertexBufferAddress, indexBufferAddress, width, height](
+				ComputeCommandList& compute)
+			{
+				struct MaterialResolvePushConstants
+				{
+					uint64_t VisibleMeshlets = 0;
+					uint64_t Instances = 0;
+					uint64_t MeshletRanges = 0;
+					uint64_t VertexBuffer = 0;
+					uint64_t IndexBuffer = 0;
+					uint32_t Width = 0;
+					uint32_t Height = 0;
+				} pushConstants{
+					visibleMeshletBufferAddress, instanceBufferAddress, meshletRangeBufferAddress, vertexBufferAddress, indexBufferAddress, width, height };
+
+				compute.BindPipeline(m_MaterialResolvePipeline);
+				compute.BindDescriptorSets(m_MaterialResolveBindGroup, 0);
+				compute.SetPushConstants(AsBytes(pushConstants));
+				compute.Dispatch((width + 7u) / 8u, (height + 7u) / 8u, 1u);
+			});
+	}
+
+	void HybridDeferredSceneRenderer::AddDeferredLightingPass(
+		const FrameRasterResources& resources, RGTextureHandle visibilityBufferRG, RGTextureHandle sceneDepthRG, RGTextureHandle sceneColorRG,
+		RGTextureHandle gBufferAlbedoRG, RGTextureHandle gBufferNormalRG, RGTextureHandle gBufferRoughnessMetalnessRG,
+		bool hasShadowCastingLight, const std::array<RGTextureHandle, ShadowCascadeCount>& shadowMapRG)
+	{
+		// Same reason as Material Resolve: a valid visibility ID only exists in Meshlet granularity.
+		if (!resources.VisibleMeshletRG.IsValid())
+		{
+			return;
+		}
+
+		const uint32_t width = m_ViewportResolution.x;
+		const uint32_t height = m_ViewportResolution.y;
+
+		m_RenderGraph.AddComputePass(
+			"DeferredLighting",
+			[visibilityBufferRG, sceneDepthRG, sceneColorRG, gBufferAlbedoRG, gBufferNormalRG, gBufferRoughnessMetalnessRG,
+				shadowMapRG, hasShadowCastingLight](RenderGraphBuilder& builder)
+			{
+				builder.ReadTexture(visibilityBufferRG, ShaderStage::Compute);
+				builder.ReadTexture(sceneDepthRG, ShaderStage::Compute);
+				builder.ReadTexture(gBufferAlbedoRG, ShaderStage::Compute);
+				builder.ReadTexture(gBufferNormalRG, ShaderStage::Compute);
+				builder.ReadTexture(gBufferRoughnessMetalnessRG, ShaderStage::Compute);
+				builder.ReadWriteStorageImage(sceneColorRG, ShaderStage::Compute);
+				if (hasShadowCastingLight)
+				{
+					for (RGTextureHandle shadowMap : shadowMapRG)
+					{
+						builder.ReadTexture(shadowMap, ShaderStage::Compute);
+					}
+				}
+			},
+			[this, width, height](ComputeCommandList& compute)
+			{
+				struct DeferredLightingPushConstants
+				{
+					uint32_t Width = 0;
+					uint32_t Height = 0;
+				} pushConstants{ width, height };
+
+				compute.BindPipeline(m_DeferredLightingPipeline);
+				compute.BindDescriptorSets(m_DeferredLightingBindGroup, 0);
+				compute.SetPushConstants(AsBytes(pushConstants));
+				compute.Dispatch((width + 7u) / 8u, (height + 7u) / 8u, 1u);
+			});
+	}
+
 	uint32_t HybridDeferredSceneRenderer::UpdateDebugCullingLines(uint32_t frameIndex, bool useGPUCulling)
 	{
 		// Only meaningful alongside GPU culling: needs this frame's
@@ -1769,6 +2195,9 @@ namespace cerberus
 			"Sky",
 			[sceneColorRG, sceneDepthRG](RenderGraphBuilder& builder)
 			{
+				// Sky has no depth test (DepthTest=false): it fills every pixel unconditionally.
+				// The pass after it (ForwardGeometry or DeferredLighting) must overwrite/add onto
+				// foreground pixels itself; Sky never limits itself to the background on its own.
 				builder.WriteColorAttachment(sceneColorRG, LOAD_OP::CLEAR, STORE_OP::STORE);
 				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::LOAD, STORE_OP::STORE);
 			},
@@ -2003,6 +2432,34 @@ namespace cerberus
 			});
 	}
 
+	void HybridDeferredSceneRenderer::AddGBufferDebugPass(
+		RGTextureHandle gBufferAlbedoRG, RGTextureHandle gBufferNormalRG, RGTextureHandle gBufferRoughnessMetalnessRG,
+		RGTextureHandle compositeOutputRG)
+	{
+		const uint32_t channel = (uint32_t)glm::clamp(m_DebugGBufferChannel, 0, 2);
+		m_RenderGraph.AddGraphicsPass(
+			"GBufferDebugView",
+			[gBufferAlbedoRG, gBufferNormalRG, gBufferRoughnessMetalnessRG, compositeOutputRG](RenderGraphBuilder& builder)
+			{
+				builder.ReadTexture(gBufferAlbedoRG, ShaderStage::Fragment);
+				builder.ReadTexture(gBufferNormalRG, ShaderStage::Fragment);
+				builder.ReadTexture(gBufferRoughnessMetalnessRG, ShaderStage::Fragment);
+				builder.WriteColorAttachment(compositeOutputRG, LOAD_OP::DONT_CARE, STORE_OP::STORE);
+			},
+			[this, channel](GraphicsCommandList& graphics)
+			{
+				struct GBufferDebugPushConstants
+				{
+					uint32_t Channel = 0;
+				} pushConstants{ channel };
+
+				graphics.BindGraphicsPipeline(m_GBufferDebugPipeline);
+				graphics.BindDescriptorSets(m_GBufferDebugBindGroup, 0);
+				graphics.PushConstants(VK_SHADER_STAGE_FRAGMENT_BIT, AsBytes(pushConstants));
+				graphics.Draw(3);
+			});
+	}
+
 	void HybridDeferredSceneRenderer::CompileAndSubmitFrame(uint32_t frameIndex)
 	{
 		m_RenderGraph.Compile();
@@ -2061,6 +2518,9 @@ namespace cerberus
 		const RGTextureHandle sceneDepthRG = m_RenderGraph.ImportRenderTarget(m_SceneDepth, "SceneDepth");
 		const RGTextureHandle visibilityBufferRG = m_RenderGraph.ImportRenderTarget(m_VisibilityBuffer, "VisibilityBuffer");
 		const RGTextureHandle compositeOutputRG = m_RenderGraph.ImportRenderTarget(m_CompositeOutput, "CompositeOutput");
+		const RGTextureHandle gBufferAlbedoRG = m_RenderGraph.ImportRenderTarget(m_GBufferAlbedo, "GBufferAlbedo");
+		const RGTextureHandle gBufferNormalRG = m_RenderGraph.ImportRenderTarget(m_GBufferNormal, "GBufferNormal");
+		const RGTextureHandle gBufferRoughnessMetalnessRG = m_RenderGraph.ImportRenderTarget(m_GBufferRoughnessMetalness, "GBufferRoughnessMetalness");
 		std::array<RGTextureHandle, ShadowCascadeCount> shadowMapRG{};
 		if (hasShadowCastingLight)
 		{
@@ -2125,11 +2585,26 @@ namespace cerberus
 		AddHZBBuildPass(sceneDepthRG, hzbRG, "HZBBuildFinal");
 		AddShadowPasses(resources, hasShadowCastingLight, shadowMapRG, shadowBindings);
 
+		// Sky has no depth test and fills every pixel unconditionally (see AddSkyPass), so it
+		// must run before every pass that paints the foreground -- those are what actually keep
+		// the background visible, by only touching pixels that have real geometry.
+		AddSkyPass(sceneColorRG, sceneDepthRG);
+
 		const uint32_t debugLineVertexCount = UpdateDebugCullingLines(frameIndex, useGPUCulling);
 
-		// Keep these identical-attachment passes consecutive so the graph merges their rendering scopes.
-		AddSkyPass(sceneColorRG, sceneDepthRG);
-		AddForwardGeometryPass(resources, sceneColorRG, sceneDepthRG, hasShadowCastingLight, shadowMapRG);
+		if (m_UseDeferredShading)
+		{
+			// GBufferPass
+			AddMaterialResolvePass(resources, visibilityBufferRG, sceneColorRG, gBufferAlbedoRG, gBufferNormalRG, gBufferRoughnessMetalnessRG);
+			// Adds onto Material Resolve's emission; skips background pixels (InvalidVisibilityId),
+			// leaving Sky's own output there untouched.
+			AddDeferredLightingPass(resources, visibilityBufferRG, sceneDepthRG, sceneColorRG,
+				gBufferAlbedoRG, gBufferNormalRG, gBufferRoughnessMetalnessRG, hasShadowCastingLight, shadowMapRG);
+		}
+		else
+		{
+			AddForwardGeometryPass(resources, sceneColorRG, sceneDepthRG, hasShadowCastingLight, shadowMapRG);
+		}
 		AddDebugLinePass(sceneColorRG, sceneDepthRG, frameIndex, debugLineVertexCount, useGPUCulling);
 		AddHZBRejectDebugPass(sceneColorRG, sceneDepthRG, frameIndex, resources);
 
@@ -2140,6 +2615,10 @@ namespace cerberus
 		else if (m_DebugVisualizeVisibilityBuffer)
 		{
 			AddVisibilityDebugPass(visibilityBufferRG, compositeOutputRG, resources);
+		}
+		else if (m_DebugVisualizeGBuffer)
+		{
+			AddGBufferDebugPass(gBufferAlbedoRG, gBufferNormalRG, gBufferRoughnessMetalnessRG, compositeOutputRG);
 		}
 		else
 		{
@@ -2153,6 +2632,15 @@ namespace cerberus
 	{
 		ImGui::Begin("Renderer");
 		{
+			// Deferred needs Meshlet granularity for a valid VisibilityBuffer (see
+			// m_UseMeshletDraws below); Forward stays the validated default until its
+			// image is confirmed against Deferred's.
+			ImGui::Checkbox("Shading: Deferred (visibility buffer)###Shading: Deferred", &m_UseDeferredShading);
+			if (m_UseDeferredShading && !m_UseMeshletDraws)
+			{
+				ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.2f, 1.0f), "Unlit: enable \"Draw by meshlet\" too (Deferred is meshlet-granularity only).");
+			}
+
 			// GPU culling forces indirect submission, so the Direct/Indirect
 			// combo below only matters when it's off. Disabled rather than
 			// hidden during a benchmark run (SetGPUCulling/SetCompactMode) so
@@ -2230,6 +2718,17 @@ namespace cerberus
 			if (m_DebugVisualizeVisibilityBuffer && !m_UseMeshletDraws)
 			{
 				ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.2f, 1.0f), "Empty: enable \"Draw by meshlet\" too (visibility buffer is meshlet-granularity only).");
+			}
+			// Material Resolve's thin GBuffer -- see GBufferDebug.frag.
+			ImGui::Checkbox("Debug: visualize GBuffer###Debug: GBuffer", &m_DebugVisualizeGBuffer);
+			if (m_DebugVisualizeGBuffer)
+			{
+				static const char* gBufferChannels[] = { "Albedo", "Normal", "Roughness/Metalness" };
+				ImGui::Combo("GBuffer channel", &m_DebugGBufferChannel, gBufferChannels, 3);
+				if (!m_UseMeshletDraws)
+				{
+					ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.2f, 1.0f), "Empty: enable \"Draw by meshlet\" too (GBuffer is meshlet-granularity only).");
+				}
 			}
 			ImGui::Text("HZB mip reduction: %s", m_HZBBuilder->UsesMinmaxSampler() ? "VK_SAMPLER_REDUCTION_MODE_MAX" : "4 texel fetches (fallback)");
 			ImGui::Checkbox("Debug: force main view to occlusion retest###Debug: force all to phase 2", &m_DebugForceMainViewToRetest);

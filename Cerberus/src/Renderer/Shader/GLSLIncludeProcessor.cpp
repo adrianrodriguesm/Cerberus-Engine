@@ -405,8 +405,12 @@ namespace cerberus
 		// Does not emplace if it finds the same include path and same header hash value.
 		m_includeData.emplace(IncludeData{ requestedFullPath, includeDepth, type == shaderc_include_type_relative, isGuarded, sourceHash, stages });
 
+		// source_name becomes shaderc's "requesting_source" for any #include found inside
+		// this file's own content, so it must be the resolved absolute path, not the literal
+		// (often relative) text of this #include -- otherwise a nested relative #include
+		// resolves against that literal text's directory instead of this file's real location.
 		auto* const container = new std::array<std::string, 2>;
-		(*container)[0] = requestedPath;
+		(*container)[0] = requestedFullPath.string();
 		(*container)[1] = source;
 		auto* const data = new shaderc_include_result;
 

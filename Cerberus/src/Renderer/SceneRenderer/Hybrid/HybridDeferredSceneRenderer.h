@@ -19,6 +19,8 @@
 
 namespace cerberus
 {
+	class ComputePipeline;
+
 	// GPU-driven renderer sharing raster pass implementations with the CPU-driven Forward baseline.
 	class HybridDeferredSceneRenderer final : public SceneRenderer
 	{
@@ -46,6 +48,16 @@ namespace cerberus
 		GeometryPool::Stats GetGeometryPoolStats() const override { return m_RenderScene ? m_RenderScene->GetGeometryPool().GetStats() : GeometryPool::Stats{}; }
 		uint32_t GetTextureRegistryUsedCount() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetUsedCount() : 0u; }
 		uint32_t GetTextureRegistryCapacity() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetCapacity() : 0u; }
+
+		// Byte size of each visibility-buffer-pipeline render target, one mip, no array layers.
+		struct GBufferMemoryStats
+		{
+			uint64_t VisibilityBufferBytes = 0;
+			uint64_t GBufferAlbedoBytes = 0;
+			uint64_t GBufferNormalBytes = 0;
+			uint64_t GBufferRoughnessMetalnessBytes = 0;
+		};
+		GBufferMemoryStats GetGBufferMemoryStats() const;
 		// Culling: Off uses this same CPU-args/DrawStream toggle as the
 		// baseline; GPU instance culling replaces it with its own path
 		// without removing this one.
@@ -72,6 +84,10 @@ namespace cerberus
 		bool IsCullingViewFrozen() const { return m_FreezeCullingView; }
 		void SetFreezeCullingView(bool frozen) { m_FreezeCullingView = frozen; }
 
+		// Read-only for the benchmark's CSV column; the UI checkbox
+		// (OnImGuiRender) is this toggle's only writer.
+		bool UsesDeferredShading() const { return m_UseDeferredShading; }
+
 		// Main-view frustum/cone/HZB rejection counts, summed over buckets.
 		// HZB count includes initial rejects, not final occlusion after retest.
 		void GetMeshletCullStats(uint32_t& outCulledByFrustum, uint32_t& outCulledByCone, uint32_t& outOccludedByHZB) const;
@@ -94,6 +110,12 @@ namespace cerberus
 		void UpdateCompositeBindings();
 		// VisibilityBuffer's view is recreated on resize, same reason as UpdateCompositeBindings.
 		void UpdateVisibilityDebugBindings();
+		// GBuffer/SceneColor views are recreated on resize, same reason as UpdateCompositeBindings.
+		void UpdateMaterialResolveBindings();
+		// GBuffer views are recreated on resize, same reason as UpdateCompositeBindings.
+		void UpdateGBufferDebugBindings();
+		// VisibilityBuffer/SceneDepth/GBuffer/SceneColor views are recreated on resize, same reason as UpdateCompositeBindings.
+		void UpdateDeferredLightingBindings();
 		void UpdateBuffersAndBindings();
 
 		// Recompute primary-light cascades from the current camera and light direction; upload only when a caster light exists.
@@ -226,6 +248,20 @@ namespace cerberus
 			const std::array<RGTextureHandle, ShadowCascadeCount>& shadowMapRG,
 			const std::array<Handle<BindGroup>, RasterBucketCount>& shadowBindings);
 
+		// Compute-based Deferred base pass: resolves VisibilityBuffer into the thin GBuffer and
+		// accumulates emission into SceneColor. No-op outside Meshlet granularity (see
+		// FrameRasterResources::VisibleMeshletRG -- VisibilityBuffer is otherwise unused).
+		void AddMaterialResolvePass(
+			const FrameRasterResources& resources, RGTextureHandle visibilityBufferRG, RGTextureHandle sceneColorRG,
+			RGTextureHandle gBufferAlbedoRG, RGTextureHandle gBufferNormalRG, RGTextureHandle gBufferRoughnessMetalnessRG);
+
+		// Shades the thin GBuffer (sun + CSM + IBL) and adds onto the emission Material Resolve
+		// already wrote into SceneColor. Same Meshlet-granularity-only guard as Material Resolve.
+		void AddDeferredLightingPass(
+			const FrameRasterResources& resources, RGTextureHandle visibilityBufferRG, RGTextureHandle sceneDepthRG, RGTextureHandle sceneColorRG,
+			RGTextureHandle gBufferAlbedoRG, RGTextureHandle gBufferNormalRG, RGTextureHandle gBufferRoughnessMetalnessRG,
+			bool hasShadowCastingLight, const std::array<RGTextureHandle, ShadowCascadeCount>& shadowMapRG);
+
 		// Fills this frame's debug line list (frustums + one AABB per
 		// instance) when "Debug: visualize culling" is enabled, so
 		// AddDebugLinePass below has a vertex count/address ready. Returns
@@ -233,6 +269,9 @@ namespace cerberus
 		uint32_t UpdateDebugCullingLines(uint32_t frameIndex, bool useGPUCulling);
 
 		// Sky and forward passes share attachments so consecutive passes can merge into one rendering scope.
+		// sceneColorLoadOp: CLEAR in Forward (Sky runs first, Forward repaints every geometry
+		// pixel after); LOAD in Deferred (Sky runs after lighting and must not erase it --
+		// its own depth test still limits its writes to background pixels either way).
 		void AddSkyPass(RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG);
 		void AddForwardGeometryPass(
 			const FrameRasterResources& resources, RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG,
@@ -265,6 +304,12 @@ namespace cerberus
 
 		// "Debug: visualize visibility buffer" view; mutually exclusive with AddCompositePass/AddHZBDebugPass.
 		void AddVisibilityDebugPass(RGTextureHandle visibilityBufferRG, RGTextureHandle compositeOutputRG, const FrameRasterResources& resources);
+
+		// "Debug: visualize GBuffer" view (Albedo/Normal/Roughness-Metalness, selected by
+		// m_DebugGBufferChannel); mutually exclusive with the other full-screen debug views.
+		void AddGBufferDebugPass(
+			RGTextureHandle gBufferAlbedoRG, RGTextureHandle gBufferNormalRG, RGTextureHandle gBufferRoughnessMetalnessRG,
+			RGTextureHandle compositeOutputRG);
 
 		// Compiles the graph built up by the Add*Pass calls above, then
 		// executes and submits it on the main command buffer.
@@ -332,6 +377,11 @@ namespace cerberus
 		// Main view only; packs visible-meshlet slot + triangle index (PackVisibilityId).
 		Handle<RenderTargetTexture> m_VisibilityBuffer;
 		Handle<RenderTargetTexture> m_CompositeOutput;
+		// Material Resolve's thin GBuffer (compute-based Deferred base pass); read back by
+		// Deferred Lighting and by the GBuffer debug views.
+		Handle<RenderTargetTexture> m_GBufferAlbedo;
+		Handle<RenderTargetTexture> m_GBufferNormal;
+		Handle<RenderTargetTexture> m_GBufferRoughnessMetalness;
 		std::array<Handle<RenderTargetTexture>, ShadowCascadeCount> m_ShadowMaps;
 		std::array<ShadowCascadeData, ShadowCascadeCount> m_ShadowCascades;
 		Handle<GraphicsPipeline> m_PreDepthPipeline;
@@ -356,6 +406,12 @@ namespace cerberus
 		Handle<BindGroup> m_GeometryBindGroup;
 		Handle<BindGroupLayout> m_CompositeBindGroupLayout;
 		Handle<BindGroup> m_CompositeBindGroup;
+		Handle<BindGroupLayout> m_MaterialResolveBindGroupLayout;
+		Handle<BindGroup> m_MaterialResolveBindGroup;
+		Handle<ComputePipeline> m_MaterialResolvePipeline;
+		Handle<BindGroupLayout> m_DeferredLightingBindGroupLayout;
+		Handle<BindGroup> m_DeferredLightingBindGroup;
+		Handle<ComputePipeline> m_DeferredLightingPipeline;
 
 		Ref<UniformBufferSet> m_CameraBufferSet;
 		Ref<UniformBufferSet> m_LightingBufferSet;
@@ -399,7 +455,7 @@ namespace cerberus
 		// Compact mode reserves output slots atomically; fixed-slot mode preserves instance order.
 		bool m_UseCompactMode = true;
 		// In Compact mode, select per-meshlet rather than whole-instance indirect draws.
-		bool m_UseMeshletDraws = false;
+		bool m_UseMeshletDraws = true;
 		bool m_MeshletDrawCapacitySupported = true;
 		// Only read when m_UseMeshletDraws: toggles MeshletCull's output-slot
 		// reservation between a plain atomic per surviving thread and
@@ -411,8 +467,12 @@ namespace cerberus
 		// non-uniform scale regardless). On by default -- cone culling only
 		// removes triangles backface culling would discard anyway.
 		bool m_UseConeCulling = true;
+		// "Shading" toggle: Forward vs Deferred (visibility buffer + GBuffer).
+		// Deferred skips AddForwardGeometryPass and needs Meshlet granularity, same as
+		// m_DebugVisualizeGBuffer below -- VisibilityBuffer is otherwise all InvalidVisibilityId.
+		bool m_UseDeferredShading = true;
 		// Enable HZB occlusion in both meshlet culling stages.
-		bool m_UseHZBOcclusion = false;
+		bool m_UseHZBOcclusion = true;
 		// Initial culling readback cached after frame-slot completion for statistics.
 		std::vector<uint32_t> m_CullStatsCache;
 		uint32_t m_CullStatsViewCount = 0;
@@ -450,6 +510,13 @@ namespace cerberus
 		Handle<GraphicsPipeline> m_VisibilityDebugPipeline;
 		Handle<BindGroupLayout> m_VisibilityDebugBindGroupLayout;
 		Handle<BindGroup> m_VisibilityDebugBindGroup;
+
+		// "Debug: visualize GBuffer" view; m_DebugGBufferChannel selects Albedo/Normal/Roughness-Metalness.
+		bool m_DebugVisualizeGBuffer = false;
+		int32_t m_DebugGBufferChannel = 0;
+		Handle<GraphicsPipeline> m_GBufferDebugPipeline;
+		Handle<BindGroupLayout> m_GBufferDebugBindGroupLayout;
+		Handle<BindGroup> m_GBufferDebugBindGroup;
 
 		// Debug-only routing for the main camera; shadow cascades remain on the initial path.
 		bool m_DebugForceMainViewToRetest = false;

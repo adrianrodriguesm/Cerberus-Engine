@@ -1,6 +1,6 @@
 #version 450
 
-#include "../Common/RasterMaterial.glsl"
+#include "../Common/AlphaTest.glsl"
 #include "../Common/MeshletData.glsl"
 
 layout(location = 0) in vec2 v_TexCoord;

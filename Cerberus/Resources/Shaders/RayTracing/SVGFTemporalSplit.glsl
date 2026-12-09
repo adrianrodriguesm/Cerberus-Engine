@@ -1,6 +1,8 @@
 #type compute
 #version 450 core
 
+#include "../Common/Octahedral.glsl"
+
 // Accumulate demodulated diffuse and specular illumination (A-SVGF/NRD).
 // Validate virtual reflection history, fall back to surface motion, and adapt history to lighting changes.
 
@@ -70,27 +72,6 @@ const int CERBERUS_REPROJ_SEARCH = 2;
 const float CERBERUS_CLIP_GAMMA_FRESH = 2.5;
 
 float Luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-
-// Octahedral normal encode/decode (Cigolle et al. 2014).
-vec2 OctEncode(vec3 n)
-{
-    n /= (abs(n.x) + abs(n.y) + abs(n.z));
-    vec2 e = n.xy;
-    if (n.z < 0.0)
-    {
-        e = (1.0 - abs(e.yx)) * vec2(e.x >= 0.0 ? 1.0 : -1.0, e.y >= 0.0 ? 1.0 : -1.0);
-    }
-    return e;
-}
-
-vec3 OctDecode(vec2 e)
-{
-    vec3 n = vec3(e.xy, 1.0 - abs(e.x) - abs(e.y));
-    float t = max(-n.z, 0.0);
-    n.x += n.x >= 0.0 ? -t : t;
-    n.y += n.y >= 0.0 ? -t : t;
-    return normalize(n);
-}
 
 vec4 PackHistoryGBuffer(vec3 normal, float linearDepth, uint meshID)
 {

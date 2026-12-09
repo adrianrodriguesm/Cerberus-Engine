@@ -136,6 +136,9 @@ namespace cerberus
 			std::string Granularity;
 			std::string ConeCulling;
 			uint32_t MeshletsCulledByFrustum = 0, MeshletsCulledByCone = 0;
+			// "Forward"/"Deferred" for a Hybrid run, empty for Forward/PathTracer
+			// (the toggle doesn't exist there) -- see HybridDeferredSceneRenderer::UsesDeferredShading.
+			std::string Shading;
 		};
 
 		std::filesystem::path GetSidecarPath() const;
@@ -149,6 +152,7 @@ namespace cerberus
 		const char* CurrentModeName() const;
 		const char* CurrentCullingName() const;
 		const char* CurrentCompactionName() const;
+		const char* CurrentShadingName() const;
 		void WriteCSV();
 
 	private:

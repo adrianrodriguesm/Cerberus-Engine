@@ -18,6 +18,8 @@ namespace cerberus
 		case ImageFormat::R32_UINT:        return VK_FORMAT_R32_UINT;
 			case ImageFormat::RG16F:		   return VK_FORMAT_R16G16_SFLOAT;
 			case ImageFormat::RG32F:		   return VK_FORMAT_R32G32_SFLOAT;
+			case ImageFormat::RG16_SNORM:	   return VK_FORMAT_R16G16_SNORM;
+			case ImageFormat::RG8:			   return VK_FORMAT_R8G8_UNORM;
 			case ImageFormat::RGB:			   return VK_FORMAT_R8G8B8_UNORM;
 			case ImageFormat::RGBA:            return VK_FORMAT_R8G8B8A8_UNORM;
 			case ImageFormat::SRGBA:           return VK_FORMAT_R8G8B8A8_SRGB;
@@ -142,6 +144,10 @@ namespace cerberus
 		{
 			usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 		}
+		if (HasFlags(STORAGE_COMPATIBLE))
+		{
+			usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+		}
 		if (m_Specification.Usage == ImageUsage::Attachment)
 		{
 			if (Image::IsDepthFormat(m_Specification.Format))
@@ -182,6 +188,11 @@ namespace cerberus
 		{
 			CORE_ASSERT((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0,
 				"Image format cannot be sampled by the selected GPU");
+		}
+		if (HasFlags(STORAGE_COMPATIBLE))
+		{
+			CORE_ASSERT((formatProperties.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0,
+				"Image format cannot be used as a storage image by the selected GPU");
 		}
 		/////////////////////////////////////////////////
 		////// Create Image

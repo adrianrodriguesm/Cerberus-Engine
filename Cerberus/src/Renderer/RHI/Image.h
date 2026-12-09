@@ -14,7 +14,9 @@ namespace cerberus
 		CUBE_COMPATIBLE = BIT(1),
 		SAMPLE_COMPATIBLE = BIT(2),
 		// Opt in to transfer-source usage for attachment images that require readback.
-		TRANSFER_SOURCE_COMPATIBLE = BIT(3)
+		TRANSFER_SOURCE_COMPATIBLE = BIT(3),
+		// Orthogonal to Usage: lets an Attachment image also be imageStore'd/imageLoad'd from compute.
+		STORAGE_COMPATIBLE = BIT(4)
 	};
 	enum class ImageUsage : uint8_t
 	{
@@ -34,6 +36,8 @@ namespace cerberus
 		RGBA32F,
 		RG16F,
 		RG32F,
+		RG16_SNORM,
+		RG8,
 		R32_UINT,
 		SRGBA,
 		BC1_RGBA,
@@ -137,6 +141,10 @@ namespace cerberus
 			case ImageFormat::RGBA32F:	return 4 * 4;
 			case ImageFormat::RG16F:		return 2 * 2;
 			case ImageFormat::RG32F:		return 2 * 4;
+			case ImageFormat::RG16_SNORM:	return 2 * 2;
+			case ImageFormat::RG8:		return 2 * 1;
+			case ImageFormat::DEPTH32F:		return 4;
+			case ImageFormat::DEPTH24STENCIL8: return 4;
 			case ImageFormat::BC1_RGBA:
 			case ImageFormat::BC1_SRGBA:
 			case ImageFormat::BC4_UNORM:

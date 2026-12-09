@@ -415,6 +415,14 @@ namespace cerberus
 		}
 	}
 
+	// Read once per row, same as Culling/Compaction above -- the benchmark
+	// doesn't sweep this toggle itself; Adrian runs once per Shading state
+	// and this column tells the two resulting runs apart.
+	const char* BenchmarkPanel::CurrentShadingName() const
+	{
+		return m_ActiveHybridRenderer ? (m_ActiveHybridRenderer->UsesDeferredShading() ? "Deferred" : "Forward") : "";
+	}
+
 	const FlyingCamera* BenchmarkPanel::BeginFrame()
 	{
 		if (m_RunState == RunState::Idle)
@@ -577,6 +585,7 @@ namespace cerberus
 			row.Mode = CurrentModeName();
 			row.Culling = CurrentCullingName();
 			row.Compaction = CurrentCompactionName();
+			row.Shading = CurrentShadingName();
 			row.Pass = passName;
 			row.Type = typeName;
 			row.Samples = static_cast<uint32_t>(samples.size());
@@ -775,8 +784,18 @@ namespace cerberus
 			out << "# texture_registry_used: " << m_ActiveSceneRenderer->GetTextureRegistryUsedCount() << "\n";
 			out << "# texture_registry_capacity: " << m_ActiveSceneRenderer->GetTextureRegistryCapacity() << "\n";
 		}
+		if (m_ActiveHybridRenderer)
+		{
+			// The visibility-buffer pipeline's own render targets, one mip each --
+			// not part of vma_used_bytes' breakdown above, so they'd otherwise be invisible cost.
+			const HybridDeferredSceneRenderer::GBufferMemoryStats gBufferStats = m_ActiveHybridRenderer->GetGBufferMemoryStats();
+			out << "# visibility_buffer_bytes: " << gBufferStats.VisibilityBufferBytes << "\n";
+			out << "# gbuffer_albedo_bytes: " << gBufferStats.GBufferAlbedoBytes << "\n";
+			out << "# gbuffer_normal_bytes: " << gBufferStats.GBufferNormalBytes << "\n";
+			out << "# gbuffer_roughness_metalness_bytes: " << gBufferStats.GBufferRoughnessMetalnessBytes << "\n";
+		}
 
-		out << "# schema_version: 5\n";
+		out << "# schema_version: 6\n";
 		out << "# draw_calls_semantics: mean CPU API submissions per sampled frame; indirect batches count once\n";
 		out << "# scene_counts_semantics: scene instances and triangles, not per-pass submitted totals\n";
 		out << "# submitted_semantics: mean actual geometry submitted per sampled frame for this pass; equals scene_instances/scene_triangles unless GPU culling (culling=GPU) is active, in which case it is the real visible count read back from InstanceCull\n";
@@ -786,9 +805,10 @@ namespace cerberus
 		out << "# granularity_semantics: only meaningful when compaction=Compact -- Instance (whole-instance draws) or Meshlet (per-meshlet draws, frustum-tested); empty otherwise\n";
 		out << "# cone_culling_semantics: only meaningful when granularity=Meshlet -- On or Off; empty otherwise\n";
 		out << "# meshlets_culled_by_frustum/_cone_semantics: main-view meshlet counts this sampled frame, summed over all buckets; both 0 unless granularity=Meshlet\n";
+		out << "# shading_semantics: Forward or Deferred (Hybrid's lighting path); empty for Forward-renderer and PathTracer rows\n";
 		out.imbue(std::locale::classic());
 		out << std::setprecision(9);
-		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction,granularity,cone_culling,meshlets_culled_by_frustum,meshlets_culled_by_cone\n";
+		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction,granularity,cone_culling,meshlets_culled_by_frustum,meshlets_culled_by_cone,shading\n";
 		for (const CSVRow& row : m_PendingRows)
 		{
 			out << CSVText(row.Camera) << "," << CSVText(row.Pass) << "," << row.Type << ","
@@ -814,6 +834,7 @@ namespace cerberus
 			out << "," << row.Culling << "," << row.Compaction;
 			out << "," << row.Granularity << "," << row.ConeCulling
 				<< "," << row.MeshletsCulledByFrustum << "," << row.MeshletsCulledByCone;
+			out << "," << row.Shading;
 			out << "\n";
 		}
 

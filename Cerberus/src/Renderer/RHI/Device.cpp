@@ -279,6 +279,9 @@ namespace cerberus
 		// capability, or shader module creation fails with
 		// VUID-VkShaderModuleCreateInfo-pCode-01091.
 		deviceFeatures.geometryShader = VK_TRUE;
+		// SPIR-V StorageImageExtendedFormats capability, required by GLSL storage images
+		// declared with a non-basic format qualifier (e.g. rg16_snorm, rg8 for the GBuffer).
+		deviceFeatures.shaderStorageImageExtendedFormats = VK_TRUE;
 
 		// Information to create logical device (sometimes called "device")
 		VkDeviceCreateInfo deviceCreateInfo = {};
@@ -336,6 +339,8 @@ namespace cerberus
 			"The selected GPU does not support drawIndirectFirstInstance, required by the instance-ID trick (see RenderScene's indirect args)");
 		CORE_ASSERT(supportedDeviceFeatures.features.geometryShader,
 			"The selected GPU does not support geometryShader, required for gl_PrimitiveID in a fragment shader");
+		CORE_ASSERT(supportedDeviceFeatures.features.shaderStorageImageExtendedFormats,
+			"The selected GPU does not support shaderStorageImageExtendedFormats, required by the GBuffer's rg16_snorm/rg8 storage images");
 		CORE_ASSERT(supportedVulkan12Features.drawIndirectCount,
 			"The selected GPU does not support drawIndirectCount");
 		CORE_ASSERT(
