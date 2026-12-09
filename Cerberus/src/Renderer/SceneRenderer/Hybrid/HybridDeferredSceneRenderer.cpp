@@ -2896,6 +2896,12 @@ namespace cerberus
 				ImGui::Text("Geometry pool meshlets: %s / %s",
 					utils::BytesToString(poolStats.UsedMeshletBytes).c_str(),
 					utils::BytesToString(poolStats.CapacityMeshletBytes).c_str());
+				ImGui::Text("Geometry pool mesh-shader vertex references: %s / %s",
+					utils::BytesToString(poolStats.UsedMeshletVertexReferenceBytes).c_str(),
+					utils::BytesToString(poolStats.CapacityMeshletVertexReferenceBytes).c_str());
+				ImGui::Text("Geometry pool mesh-shader local triangles: %s / %s",
+					utils::BytesToString(poolStats.UsedMeshletLocalTriangleBytes).c_str(),
+					utils::BytesToString(poolStats.CapacityMeshletLocalTriangleBytes).c_str());
 			}
 			ImGui::Text("Application average %.3f ms/frame (%.1f FPS)",
 				1000.0f / ImGui::GetIO().Framerate,

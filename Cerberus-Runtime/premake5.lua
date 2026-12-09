@@ -31,7 +31,6 @@ project "Cerberus-Runtime"
 		"Cerberus",
 		"GLFW",
 		"%{Library.Vulkan}",
-		"%{Library.VulkanUtils}",
 		"assimp",
 	}
 

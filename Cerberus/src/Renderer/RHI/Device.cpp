@@ -262,9 +262,14 @@ namespace cerberus
 
 		for (const auto& extension : deviceCapabilities.DeviceExtensions)
 		{
-			// If the device will be used for presenting to a display via a swapchain we need to request the swapchain extension
+			const bool supported = m_PhysicalDevice->IsExtensionSupported(extension.Name);
+			if (!supported && extension.Optional)
+			{
+				NV_CORE_WARN("{0} extension not supported by the Physical Device; continuing without it", extension.Name);
+				continue;
+			}
+			CORE_ASSERT(supported, "Required device extension not supported by the Physical Device");
 			NV_CORE_INFO("{0} extension supported by the Physical Device!", extension.Name);
-			CORE_ASSERT(m_PhysicalDevice->IsExtensionSupported(extension.Name), "Swapchain extension not supported by the Physical Device!");
 			deviceExtensions.push_back(extension.Name.c_str());
 		}
 
@@ -306,6 +311,9 @@ namespace cerberus
 		supportedAccelerationStructureFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
 		VkPhysicalDeviceHostQueryResetFeatures supportedHostQueryResetFeatures{};
 		supportedHostQueryResetFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES;
+		// Only meshShader is required; taskShader stays off (culling stays in MeshletCull).
+		VkPhysicalDeviceMeshShaderFeaturesEXT supportedMeshShaderFeatures{};
+		supportedMeshShaderFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
 
 		// The instance requests VK_API_VERSION_1_3, but that alone does not enable
 		// any 1.3 feature; Dynamic Rendering must be queried and opted into explicitly.
@@ -318,7 +326,8 @@ namespace cerberus
 
 		VkPhysicalDeviceFeatures2 supportedDeviceFeatures{};
 		supportedDeviceFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-		supportedDeviceFeatures.pNext = &supportedVulkan13Features;
+		supportedDeviceFeatures.pNext = &supportedMeshShaderFeatures;
+		supportedMeshShaderFeatures.pNext = &supportedVulkan13Features;
 		vkGetPhysicalDeviceFeatures2(m_PhysicalDevice->GetVulkanPhysicalDevice(), &supportedDeviceFeatures);
 
 		// Compute subgroup ballot support is queried through subgroup properties, not feature flags.
@@ -365,6 +374,11 @@ namespace cerberus
 			"The selected GPU does not support ray tracing pipelines");
 		CORE_ASSERT(supportedAccelerationStructureFeatures.accelerationStructure,
 			"The selected GPU does not support acceleration structures");
+		m_MeshShaderSupported = (supportedMeshShaderFeatures.meshShader == VK_TRUE);
+		if (!m_MeshShaderSupported)
+		{
+			NV_CORE_WARN("The selected GPU does not support VK_EXT_mesh_shader's meshShader feature; the mesh-shader raster path stays unavailable, indexed rendering is unaffected");
+		}
 
 		m_SamplerFilterMinmaxSupported = (supportedVulkan12Features.samplerFilterMinmax == VK_TRUE);
 
@@ -397,7 +411,15 @@ namespace cerberus
 		// optional hostQueryReset feature is not required.
 		enabledVulkan13Features.pNext = &enabledAccelerationStructureFeatures;
 
-		void* deviceCreatepNextChain = &enabledVulkan13Features;
+		// Only chained in when supported: requesting this struct for an unsupported feature is invalid usage.
+		VkPhysicalDeviceMeshShaderFeaturesEXT enabledMeshShaderFeatures{};
+		enabledMeshShaderFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT;
+		enabledMeshShaderFeatures.meshShader = VK_TRUE;
+		enabledMeshShaderFeatures.pNext = &enabledVulkan13Features;
+
+		void* deviceCreatepNextChain = m_MeshShaderSupported
+			? static_cast<void*>(&enabledMeshShaderFeatures)
+			: static_cast<void*>(&enabledVulkan13Features);
 
 		physicalDeviceFeatures2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
 		physicalDeviceFeatures2.features = deviceFeatures;
@@ -417,6 +439,10 @@ namespace cerberus
 		vkGetDeviceQueue(m_LogicalDevice, m_PhysicalDevice->m_QueueFamilyIndices.Compute, 0, &m_ComputeQueue);
 
 		QueryRayTracingProperties();
+		if (m_MeshShaderSupported)
+		{
+			QueryMeshShaderProperties();
+		}
 	}
 	Device::~Device()
 	{
@@ -442,6 +468,27 @@ namespace cerberus
 		m_AccelerationStructureProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR;
 		deviceProperties2.pNext = &m_AccelerationStructureProperties;
 		vkGetPhysicalDeviceProperties2(physicalDevice, &deviceProperties2);
+	}
+
+	void Device::QueryMeshShaderProperties()
+	{
+		VkPhysicalDevice physicalDevice = m_PhysicalDevice->GetVulkanPhysicalDevice();
+
+		m_MeshShaderProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT;
+		VkPhysicalDeviceProperties2 deviceProperties2{};
+		deviceProperties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+		deviceProperties2.pNext = &m_MeshShaderProperties;
+		vkGetPhysicalDeviceProperties2(physicalDevice, &deviceProperties2);
+
+		NV_CORE_INFO("VK_EXT_mesh_shader limits:");
+		NV_CORE_INFO("  maxMeshOutputVertices: {0}", m_MeshShaderProperties.maxMeshOutputVertices);
+		NV_CORE_INFO("  maxMeshOutputPrimitives: {0}", m_MeshShaderProperties.maxMeshOutputPrimitives);
+		NV_CORE_INFO("  maxPreferredMeshWorkGroupInvocations: {0}", m_MeshShaderProperties.maxPreferredMeshWorkGroupInvocations);
+		NV_CORE_INFO("  maxMeshWorkGroupCount: [{0}, {1}, {2}]",
+			m_MeshShaderProperties.maxMeshWorkGroupCount[0],
+			m_MeshShaderProperties.maxMeshWorkGroupCount[1],
+			m_MeshShaderProperties.maxMeshWorkGroupCount[2]);
+		NV_CORE_INFO("  maxMeshWorkGroupTotalCount: {0}", m_MeshShaderProperties.maxMeshWorkGroupTotalCount);
 	}
 
 	uint32_t Device::GetBindlessTextureCapacity() const

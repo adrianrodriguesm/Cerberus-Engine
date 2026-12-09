@@ -11,6 +11,9 @@ namespace cerberus
 	// ceil(log2(MaxMeshletTriangles)) bits, so both sides must agree.
 	constexpr uint32_t MaxMeshletTriangles = 124;
 
+	// Meshlet vertex budget from meshopt_buildMeshlets; public because GeometryPool uses it too.
+	constexpr uint32_t MaxMeshletVertices = 64;
+
 	// docs/tasks/T7-meshlets.md Step 2: one meshlet's bounds, in the owning
 	// submesh's local space (not world space -- transformed per-instance by
 	// whatever reads this later, same as SubmeshSourceProxy::LocalBoundingSphere).
@@ -41,4 +44,15 @@ namespace cerberus
 		uint32_t TriangleCount = 0;
 	};
 	static_assert(sizeof(MeshletRange) == 8, "MeshletRange must match Common/MeshletData.glsl's std430 layout");
+
+	// Parallel table to GPUMeshletBounds/MeshletRange (same index): a mesh
+	// shader's unique vertices and local triangle indices. TriangleCount isn't
+	// repeated -- MeshletRange already has it.
+	struct MeshletLocalRange
+	{
+		uint32_t VertexReferenceOffset = 0;
+		uint32_t VertexCount = 0;
+		uint32_t LocalTriangleOffset = 0;
+	};
+	static_assert(sizeof(MeshletLocalRange) == 12, "MeshletLocalRange's layout is fixed ahead of its future GLSL mirror");
 }

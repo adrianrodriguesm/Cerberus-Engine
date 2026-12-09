@@ -9,7 +9,6 @@ namespace cerberus
 {
 	namespace
 	{
-		constexpr size_t MaxMeshletVertices = 64;
 		constexpr float ConeWeight = 0.25f;
 	}
 
@@ -17,7 +16,10 @@ namespace cerberus
 		std::span<const MeshSource::Vertex> submeshVertices,
 		std::span<MeshSource::Index> submeshIndices,
 		std::vector<GPUMeshletBounds>& outMeshlets,
-		std::vector<MeshletRange>& outRanges)
+		std::vector<MeshletRange>& outRanges,
+		std::vector<uint32_t>& outVertexReferences,
+		std::vector<uint8_t>& outLocalTriangles,
+		std::vector<MeshletLocalRange>& outLocalRanges)
 	{
 		SubmeshMeshletStats stats;
 		if (submeshIndices.empty())
@@ -51,6 +53,7 @@ namespace cerberus
 		reorderedIndices.reserve(indexCount);
 		outMeshlets.reserve(outMeshlets.size() + meshlets.size());
 		outRanges.reserve(outRanges.size() + meshlets.size());
+		outLocalRanges.reserve(outLocalRanges.size() + meshlets.size());
 		uint64_t totalTriangles = 0;
 		uint64_t totalVertices = 0;
 		for (const meshopt_Meshlet& meshlet : meshlets)
@@ -73,6 +76,17 @@ namespace cerberus
 			range.FirstIndex = static_cast<uint32_t>(reorderedIndices.size());
 			range.TriangleCount = meshlet.triangle_count;
 
+			MeshletLocalRange& localRange = outLocalRanges.emplace_back();
+			localRange.VertexReferenceOffset = static_cast<uint32_t>(outVertexReferences.size());
+			localRange.VertexCount = meshlet.vertex_count;
+			localRange.LocalTriangleOffset = static_cast<uint32_t>(outLocalTriangles.size());
+			outVertexReferences.insert(outVertexReferences.end(),
+				&meshletVertices[meshlet.vertex_offset],
+				&meshletVertices[meshlet.vertex_offset] + meshlet.vertex_count);
+			outLocalTriangles.insert(outLocalTriangles.end(),
+				&meshletTriangles[meshlet.triangle_offset],
+				&meshletTriangles[meshlet.triangle_offset] + size_t(meshlet.triangle_count) * 3);
+
 			for (uint32_t t = 0; t < meshlet.triangle_count; ++t)
 			{
 				const unsigned char* triangle = &meshletTriangles[meshlet.triangle_offset + size_t(t) * 3];
@@ -80,6 +94,20 @@ namespace cerberus
 				reorderedIndices.push_back(meshletVertices[meshlet.vertex_offset + triangle[1]]);
 				reorderedIndices.push_back(meshletVertices[meshlet.vertex_offset + triangle[2]]);
 			}
+
+#ifdef NV_DEBUG
+			// Local triangles, expanded through vertex references, must reproduce reorderedIndices.
+			for (uint32_t t = 0; t < meshlet.triangle_count; ++t)
+			{
+				for (uint32_t corner = 0; corner < 3; ++corner)
+				{
+					const uint8_t localVertexIndex = outLocalTriangles[localRange.LocalTriangleOffset + size_t(t) * 3 + corner];
+					const uint32_t expanded = outVertexReferences[localRange.VertexReferenceOffset + localVertexIndex];
+					CORE_ASSERT(expanded == reorderedIndices[range.FirstIndex + size_t(t) * 3 + corner],
+						"Meshlet local triangles/vertex references do not reproduce the reordered index buffer");
+				}
+			}
+#endif
 
 			totalTriangles += meshlet.triangle_count;
 			totalVertices += meshlet.vertex_count;

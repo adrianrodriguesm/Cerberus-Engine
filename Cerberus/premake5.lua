@@ -50,7 +50,6 @@ project "Cerberus"
 		"assimp",
 		"meshoptimizer",
 		"%{Library.Vulkan}",
-		"%{Library.VulkanUtils}",
 	}
 
 	filter "system:windows"

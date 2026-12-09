@@ -3,6 +3,7 @@
 
 #include "Renderer/Core/RendererContext.h"
 #include "Renderer/RHI/ResourceManager.h"
+#include "Renderer/RHI/VulkanExtensions.h"
 
 #include <bit>
 #include <cmath>
@@ -515,6 +516,34 @@ namespace cerberus
 		CORE_ASSERT(argsBuffer, "Invalid indirect args buffer");
 		CORE_ASSERT(countBuffer, "Invalid indirect count buffer");
 		vkCmdDrawIndexedIndirectCount(GetNative(), argsBuffer->Buffer, offset, countBuffer->Buffer, countOffset, maxDrawCount, stride);
+		RecordDrawCall();
+	}
+
+	void GraphicsCommandList::DrawMeshTasksIndirect(
+		Handle<GPUBuffer> args,
+		uint64_t offset,
+		uint32_t drawCount,
+		uint32_t stride)
+	{
+		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(args);
+		CORE_ASSERT(argsBuffer, "Invalid indirect args buffer");
+		ext::vkCmdDrawMeshTasksIndirectEXT(GetNative(), argsBuffer->Buffer, offset, drawCount, stride);
+		RecordDrawCall();
+	}
+
+	void GraphicsCommandList::DrawMeshTasksIndirectCount(
+		Handle<GPUBuffer> args,
+		uint64_t offset,
+		Handle<GPUBuffer> count,
+		uint64_t countOffset,
+		uint32_t maxDrawCount,
+		uint32_t stride)
+	{
+		GPUBuffer* argsBuffer = ResourceManager::GetBuffer(args);
+		GPUBuffer* countBuffer = ResourceManager::GetBuffer(count);
+		CORE_ASSERT(argsBuffer, "Invalid indirect args buffer");
+		CORE_ASSERT(countBuffer, "Invalid indirect count buffer");
+		ext::vkCmdDrawMeshTasksIndirectCountEXT(GetNative(), argsBuffer->Buffer, offset, countBuffer->Buffer, countOffset, maxDrawCount, stride);
 		RecordDrawCall();
 	}
 

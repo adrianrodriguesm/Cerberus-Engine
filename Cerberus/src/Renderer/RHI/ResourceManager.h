@@ -30,8 +30,7 @@ namespace cerberus
 		static void DestroyBuffer(const Handle<GPUBuffer> buffer);
 		static GPUBuffer* GetBuffer(const Handle<GPUBuffer> buffer);
 
-		static Handle<MeshSourceProxy> CreateMeshSourceProxy(GeometryPool& pool, const void* vertexData, uint32_t vertexSize, const void* indexData, uint32_t indexSize, std::span<const Submesh> submeshes,
-			std::span<const GPUMeshletBounds> meshlets = {}, std::span<const MeshletRange> meshletRanges = {});
+		static Handle<MeshSourceProxy> CreateMeshSourceProxy(GeometryPool& pool, const GeometryUploadData& geometryData, std::span<const Submesh> submeshes);
 		static void DestroyMeshSourceProxy(const Handle<MeshSourceProxy> meshSourceProxyHandle);
 		static MeshSourceProxy* GetMeshSourceProxy(const Handle<MeshSourceProxy> meshSourceProxyHandle);
 

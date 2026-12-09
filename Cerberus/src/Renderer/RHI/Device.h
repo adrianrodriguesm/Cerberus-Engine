@@ -108,6 +108,7 @@ namespace cerberus
 		VkPhysicalDeviceFeatures GetDeviceFeatures() { return m_Features; }
 
 		bool SupportsSamplerFilterMinmax() const { return m_SamplerFilterMinmaxSupported; }
+		bool SupportsMeshShaders() const { return m_MeshShaderSupported; }
 
 		inline const VkPhysicalDeviceLimits GetPhysicalDeviceLimits() const { return m_PhysicalDevice->m_Properties.limits; }
 		uint32_t GetBindlessTextureCapacity() const;
@@ -118,13 +119,19 @@ namespace cerberus
 		}
 
 
-		inline const VkPhysicalDeviceRayTracingPipelinePropertiesKHR& GetRayTracingProperties() const 
+		inline const VkPhysicalDeviceRayTracingPipelinePropertiesKHR& GetRayTracingProperties() const
 		{
 			return m_RayTracingPipelineProperties;
 		}
 
+		inline const VkPhysicalDeviceMeshShaderPropertiesEXT& GetMeshShaderProperties() const
+		{
+			return m_MeshShaderProperties;
+		}
+
 	private:
 		void QueryRayTracingProperties();
+		void QueryMeshShaderProperties();
 
 	private:
 		VkDevice m_LogicalDevice;
@@ -132,12 +139,14 @@ namespace cerberus
 		VkQueue m_GraphicsQueue, m_ComputeQueue;
 		VkPhysicalDeviceFeatures m_Features;
 		bool m_SamplerFilterMinmaxSupported = false;
+		bool m_MeshShaderSupported = false;
 
 		// Available features and properties
 		// -- It will obtain the maximum recursion depth (e.g the number of nested ray tracing calls that can be performed from a single ray)
 		VkPhysicalDeviceRayTracingPipelinePropertiesKHR  m_RayTracingPipelineProperties{};
-		// -- 
+		// --
 		VkPhysicalDeviceAccelerationStructurePropertiesKHR m_AccelerationStructureProperties{};
+		VkPhysicalDeviceMeshShaderPropertiesEXT m_MeshShaderProperties{};
 	};
 }
 

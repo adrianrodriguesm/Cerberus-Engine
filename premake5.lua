@@ -47,7 +47,6 @@ LibraryDir["VulkanSDK"] = "%{VULKAN_SDK}/Lib"
 Library = {}
 
 Library["Vulkan"] = "%{LibraryDir.VulkanSDK}/vulkan-1.lib"
-Library["VulkanUtils"] = "%{LibraryDir.VulkanSDK}/VkLayer_utils.lib"
 
 Library["ShaderC_Debug"] = "%{LibraryDir.VulkanSDK}/shaderc_sharedd.lib"
 Library["ShaderC_Utils_Debug"] = "%{LibraryDir.VulkanSDK}/shaderc_utild.lib"
@@ -61,7 +60,8 @@ Library["SPIRV_Cross_Release"] = "%{LibraryDir.VulkanSDK}/spirv-cross-core.lib"
 Library["SPIRV_Cross_GLSL_Release"] = "%{LibraryDir.VulkanSDK}/spirv-cross-glsl.lib"
 
 -- Temporarily use our own SPIRV-Cross binaries
--- Vulkan SDK 1.3.204.1 (currently latest) shipped with a critical bug for us (see https://github.com/KhronosGroup/SPIRV-Cross/issues/1879)
+-- Vulkan SDK 1.3.204.1 shipped with a critical bug for us (see https://github.com/KhronosGroup/SPIRV-Cross/issues/1879).
+-- Kept pinned after the 1.4.357.0 upgrade (T10) until someone confirms the bug is fixed upstream.
 Library["SPIRV_Cross_Debug"] = "%{wks.location}/Cerberus/vendor/SPIRV-Cross/lib/spirv-cross-cored.lib"
 Library["SPIRV_Cross_Release"] = "%{wks.location}/Cerberus/vendor/SPIRV-Cross/lib/spirv-cross-core.lib"
 Library["SPIRV_Cross_GLSL_Debug"] = "%{wks.location}/Cerberus/vendor/SPIRV-Cross/lib/spirv-cross-glsld.lib"

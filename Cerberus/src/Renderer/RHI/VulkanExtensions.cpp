@@ -28,6 +28,11 @@ namespace cerberus::ext
 	static PFN_vkCmdDrawMeshTasksIndirectNV pfn_vkCmdDrawMeshTasksIndirectNV = 0;
 	static PFN_vkCmdDrawMeshTasksNV pfn_vkCmdDrawMeshTasksNV = 0;
 #endif /* VK_NV_mesh_shader */
+#ifdef VK_EXT_mesh_shader
+	static PFN_vkCmdDrawMeshTasksEXT pfn_vkCmdDrawMeshTasksEXT = 0;
+	static PFN_vkCmdDrawMeshTasksIndirectEXT pfn_vkCmdDrawMeshTasksIndirectEXT = 0;
+	static PFN_vkCmdDrawMeshTasksIndirectCountEXT pfn_vkCmdDrawMeshTasksIndirectCountEXT = 0;
+#endif /* VK_EXT_mesh_shader */
 #ifdef VK_NV_ray_tracing
 	static PFN_vkBindAccelerationStructureMemoryNV pfn_vkBindAccelerationStructureMemoryNV = 0;
 	static PFN_vkCmdBuildAccelerationStructureNV pfn_vkCmdBuildAccelerationStructureNV = 0;
@@ -324,6 +329,36 @@ namespace cerberus::ext
 		pfn_vkCmdDrawMeshTasksNV(commandBuffer, taskCount, firstTask);
 	}
 #endif /* VK_NV_mesh_shader */
+#ifdef VK_EXT_mesh_shader
+	VKAPI_ATTR void VKAPI_CALL vkCmdDrawMeshTasksEXT(
+		VkCommandBuffer commandBuffer,
+		uint32_t groupCountX,
+		uint32_t groupCountY,
+		uint32_t groupCountZ)
+	{
+		pfn_vkCmdDrawMeshTasksEXT(commandBuffer, groupCountX, groupCountY, groupCountZ);
+	}
+	VKAPI_ATTR void VKAPI_CALL vkCmdDrawMeshTasksIndirectEXT(
+		VkCommandBuffer commandBuffer,
+		VkBuffer buffer,
+		VkDeviceSize offset,
+		uint32_t drawCount,
+		uint32_t stride)
+	{
+		pfn_vkCmdDrawMeshTasksIndirectEXT(commandBuffer, buffer, offset, drawCount, stride);
+	}
+	VKAPI_ATTR void VKAPI_CALL vkCmdDrawMeshTasksIndirectCountEXT(
+		VkCommandBuffer commandBuffer,
+		VkBuffer buffer,
+		VkDeviceSize offset,
+		VkBuffer countBuffer,
+		VkDeviceSize countBufferOffset,
+		uint32_t maxDrawCount,
+		uint32_t stride)
+	{
+		pfn_vkCmdDrawMeshTasksIndirectCountEXT(commandBuffer, buffer, offset, countBuffer, countBufferOffset, maxDrawCount, stride);
+	}
+#endif /* VK_EXT_mesh_shader */
 #ifdef VK_NV_ray_tracing
 	VKAPI_ATTR VkResult VKAPI_CALL vkBindAccelerationStructureMemoryNV(
 		VkDevice device,
@@ -490,6 +525,11 @@ namespace cerberus::ext
 		pfn_vkCmdDrawMeshTasksIndirectNV = (PFN_vkCmdDrawMeshTasksIndirectNV)getDeviceProcAddr(device, "vkCmdDrawMeshTasksIndirectNV");
 		pfn_vkCmdDrawMeshTasksNV = (PFN_vkCmdDrawMeshTasksNV)getDeviceProcAddr(device, "vkCmdDrawMeshTasksNV");
 #endif /* VK_NV_mesh_shader */
+#ifdef VK_EXT_mesh_shader
+		pfn_vkCmdDrawMeshTasksEXT = (PFN_vkCmdDrawMeshTasksEXT)getDeviceProcAddr(device, "vkCmdDrawMeshTasksEXT");
+		pfn_vkCmdDrawMeshTasksIndirectEXT = (PFN_vkCmdDrawMeshTasksIndirectEXT)getDeviceProcAddr(device, "vkCmdDrawMeshTasksIndirectEXT");
+		pfn_vkCmdDrawMeshTasksIndirectCountEXT = (PFN_vkCmdDrawMeshTasksIndirectCountEXT)getDeviceProcAddr(device, "vkCmdDrawMeshTasksIndirectCountEXT");
+#endif /* VK_EXT_mesh_shader */
 #ifdef VK_NV_ray_tracing
 		pfn_vkBindAccelerationStructureMemoryNV = (PFN_vkBindAccelerationStructureMemoryNV)getDeviceProcAddr(device, "vkBindAccelerationStructureMemoryNV");
 		pfn_vkCmdBuildAccelerationStructureNV = (PFN_vkCmdBuildAccelerationStructureNV)getDeviceProcAddr(device, "vkCmdBuildAccelerationStructureNV");

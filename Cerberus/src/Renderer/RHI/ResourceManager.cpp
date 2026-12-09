@@ -111,10 +111,18 @@ namespace cerberus
 		return s_RMData->GPUBuffers.Get(buffer);
 	}
 
-	Handle<MeshSourceProxy> ResourceManager::CreateMeshSourceProxy(GeometryPool& pool, const void* vertexData, uint32_t vertexSize, const void* indexData, uint32_t indexSize, std::span<const Submesh> submeshes,
-		std::span<const GPUMeshletBounds> meshlets, std::span<const MeshletRange> meshletRanges)
+	Handle<MeshSourceProxy> ResourceManager::CreateMeshSourceProxy(GeometryPool& pool, const GeometryUploadData& geometryData, std::span<const Submesh> submeshes)
 	{
-		return s_RMData->MeshSourceProxy.Emplace(pool, vertexData, vertexSize, indexData, indexSize, submeshes, meshlets, meshletRanges);
+		const Handle<MeshSourceProxy> handle = s_RMData->MeshSourceProxy.Emplace(pool, geometryData, submeshes);
+
+		MeshSourceProxy* proxy = s_RMData->MeshSourceProxy.Get(handle);
+		if (!proxy->Allocation.IsValid())
+		{
+			s_RMData->MeshSourceProxy.Remove(handle);
+			return {};
+		}
+
+		return handle;
 	}
 
 	void ResourceManager::DestroyMeshSourceProxy(const Handle<MeshSourceProxy> handle)

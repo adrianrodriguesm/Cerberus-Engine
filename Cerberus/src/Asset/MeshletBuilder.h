@@ -30,9 +30,16 @@ namespace cerberus
 	// no extra base-vertex offsetting is needed here; outRanges' FirstIndex is
 	// local in that same sense (relative to submeshIndices' own start, i.e.
 	// the submesh's BaseIndex once the caller adds it back).
+	//
+	// outVertexReferences/outLocalTriangles/outLocalRanges are meshoptimizer's
+	// per-meshlet output for the mesh-shader path, appended the same way as
+	// outMeshlets/outRanges. Debug builds assert they reproduce submeshIndices.
 	SubmeshMeshletStats BuildMeshletsForSubmesh(
 		std::span<const MeshSource::Vertex> submeshVertices,
 		std::span<MeshSource::Index> submeshIndices,
 		std::vector<GPUMeshletBounds>& outMeshlets,
-		std::vector<MeshletRange>& outRanges);
+		std::vector<MeshletRange>& outRanges,
+		std::vector<uint32_t>& outVertexReferences,
+		std::vector<uint8_t>& outLocalTriangles,
+		std::vector<MeshletLocalRange>& outLocalRanges);
 }

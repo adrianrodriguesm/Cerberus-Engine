@@ -83,6 +83,10 @@ namespace cerberus
 		const std::vector<Vertex>& GetVertices() const { return m_Vertices; }
 		const std::vector<GPUMeshletBounds>& GetMeshlets() const { return m_MeshletsBounds; }
 		const std::vector<MeshletRange>& GetMeshletRanges() const { return m_MeshletRanges; }
+		// Mesh-shader path: see MeshletLocalRange.
+		const std::vector<uint32_t>& GetMeshletVertexReferences() const { return m_MeshletVertexReferences; }
+		const std::vector<uint8_t>& GetMeshletLocalTriangles() const { return m_MeshletLocalTriangles; }
+		const std::vector<MeshletLocalRange>& GetMeshletLocalRanges() const { return m_MeshletLocalRanges; }
 
 		std::vector<Ref<MaterialAsset>>& GetMaterialsAsset() { return m_MaterialsAsset; }
 		const std::vector<Ref<MaterialAsset>>& GetMaterialsAsset() const { return m_MaterialsAsset; }
@@ -113,6 +117,9 @@ namespace cerberus
 		std::vector<Submesh> m_Submeshes;
 		std::vector<GPUMeshletBounds> m_MeshletsBounds;
 		std::vector<MeshletRange> m_MeshletRanges;
+		std::vector<uint32_t> m_MeshletVertexReferences;
+		std::vector<uint8_t> m_MeshletLocalTriangles;
+		std::vector<MeshletLocalRange> m_MeshletLocalRanges;
 
 		// Imported material slots. Submesh::MaterialIndex indexes this array.
 		std::vector<Ref<MaterialAsset>> m_MaterialsAsset;

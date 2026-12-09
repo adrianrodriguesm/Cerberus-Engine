@@ -131,6 +131,14 @@ namespace cerberus
 			{
 				return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
 			}
+			if (type == "task")
+			{
+				return VK_SHADER_STAGE_TASK_BIT_EXT;
+			}
+			if (type == "mesh")
+			{
+				return VK_SHADER_STAGE_MESH_BIT_EXT;
+			}
 
 			return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
 		}
@@ -173,6 +181,14 @@ namespace cerberus
 			{
 				return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
 			}
+			if (extension == ".task")
+			{
+				return VK_SHADER_STAGE_TASK_BIT_EXT;
+			}
+			if (extension == ".mesh")
+			{
+				return VK_SHADER_STAGE_MESH_BIT_EXT;
+			}
 
 			return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
 		}
@@ -209,6 +225,8 @@ namespace cerberus
 			case VK_SHADER_STAGE_ANY_HIT_BIT_KHR:		return ".cached_vulkan.anyHit";
 			case VK_SHADER_STAGE_MISS_BIT_KHR:			return ".cached_vulkan.missHit";
 			case VK_SHADER_STAGE_INTERSECTION_BIT_KHR:  return ".cached_vulkan.intersection";
+			case VK_SHADER_STAGE_TASK_BIT_EXT:			return ".cached_vulkan.task";
+			case VK_SHADER_STAGE_MESH_BIT_EXT:			return ".cached_vulkan.mesh";
 			}
 			CORE_ASSERT(false, "");
 			return "";
@@ -244,6 +262,8 @@ namespace cerberus
 			case VK_SHADER_STAGE_ANY_HIT_BIT_KHR:		return shaderc_anyhit_shader;
 			case VK_SHADER_STAGE_MISS_BIT_KHR:			return shaderc_miss_shader;
 			case VK_SHADER_STAGE_INTERSECTION_BIT_KHR:  return shaderc_intersection_shader;
+			case VK_SHADER_STAGE_TASK_BIT_EXT:			return shaderc_task_shader;
+			case VK_SHADER_STAGE_MESH_BIT_EXT:			return shaderc_mesh_shader;
 			}
 			CORE_ASSERT(false, "");
 			return (shaderc_shader_kind)0;
@@ -444,6 +464,7 @@ namespace cerberus
 				// Do we need to init a compiler for each stage?
 				shaderc::Compiler compiler;
 				shaderc::CompileOptions options;
+				// Vulkan 1.2 target already resolves to SPIR-V 1.5, satisfying GL_EXT_mesh_shader's >= 1.4 requirement.
 				options.SetTargetEnvironment(shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_2);
 				options.SetWarningsAsErrors();
 				options.SetGenerateDebugInfo();

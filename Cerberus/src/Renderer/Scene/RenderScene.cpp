@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace cerberus
 {
@@ -546,15 +547,21 @@ namespace cerberus
 			const auto& vertices = meshSource->GetVertices();
 			const auto& submeshes = meshSource->GetSubmeshes();
 
-			meshProxyHandle = ResourceManager::CreateMeshSourceProxy(
-				m_GeometryPool,
-				vertices.data(),
-				static_cast<uint32_t>(vertices.size() * sizeof(MeshSource::Vertex)),
-				indices.data(),
-				static_cast<uint32_t>(indices.size() * sizeof(MeshSource::Index)),
-				submeshes,
-				meshSource->GetMeshlets(),
-				meshSource->GetMeshletRanges());
+			GeometryUploadData geometryData;
+			geometryData.Vertices = std::as_bytes(std::span(vertices));
+			geometryData.Indices = std::span(reinterpret_cast<const uint32_t*>(indices.data()), indices.size() * 3);
+			geometryData.MeshletBounds = meshSource->GetMeshlets();
+			geometryData.MeshletRanges = meshSource->GetMeshletRanges();
+			geometryData.MeshletLocalRanges = meshSource->GetMeshletLocalRanges();
+			geometryData.MeshletVertexReferences = meshSource->GetMeshletVertexReferences();
+			geometryData.MeshletLocalTriangles = meshSource->GetMeshletLocalTriangles();
+
+			meshProxyHandle = ResourceManager::CreateMeshSourceProxy(m_GeometryPool, geometryData, submeshes);
+
+			if (!meshProxyHandle.IsValid())
+			{
+				return false;
+			}
 
 			m_MeshRegister.MeshSourceRegistered[meshSourceAssetHandle] = meshProxyHandle;
 			m_MeshRegister.ASRegisterInfo.BLASToBuild.push_back(meshProxyHandle);

@@ -94,6 +94,22 @@ namespace cerberus
 			uint64_t countOffset,
 			uint32_t maxDrawCount,
 			uint32_t stride = sizeof(IndirectDrawCommand));
+		// args must hold VkDrawMeshTasksIndirectCommandEXT entries -- one
+		// vkCmdDrawMeshTasksIndirectEXT for drawCount commands starting at offset.
+		void DrawMeshTasksIndirect(
+			Handle<GPUBuffer> args,
+			uint64_t offset,
+			uint32_t drawCount,
+			uint32_t stride = sizeof(VkDrawMeshTasksIndirectCommandEXT));
+		// Read the GPU draw count at countOffset, capped at maxDrawCount.
+		void DrawMeshTasksIndirectCount(
+			Handle<GPUBuffer> args,
+			uint64_t offset,
+			Handle<GPUBuffer> count,
+			uint64_t countOffset,
+			uint32_t maxDrawCount,
+			uint32_t stride = sizeof(VkDrawMeshTasksIndirectCommandEXT));
+
 		// Replay indexed draws using shared buffer-address push constants and per-draw firstInstance.
 		void ExecuteDrawStream(const DrawArea& drawArea, std::span<const uint32_t> drawStream);
 

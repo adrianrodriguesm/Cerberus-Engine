@@ -32,7 +32,6 @@ project "Cerberus-Editor"
 		"Cerberus",
 		"GLFW",
 		"%{Library.Vulkan}",
-		"%{Library.VulkanUtils}",
 		"assimp",
 		"yaml-cpp",
 	}

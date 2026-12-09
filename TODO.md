@@ -13,7 +13,7 @@ Status as of 2026-12-09. This file is the single source of truth for **what is b
 
 **Priority (Adrian, 2026-12-09): T9 closed → T10 (mesh shaders) → T11/T12 (ray tracing).** One step at a time: plan → diff → Adrian tests and approves → next step. Claude Code never commits and never runs benchmarks (CLAUDE.md §1). Read **Scope rules** below before proposing any design change.
 
-0. **T10 — mesh shaders** — designed, next up now that T9 is closed. See `docs/tasks/T10-mesh-shaders.md`.
+0. **T10 — mesh shaders** — Steps 1-2 closed (Adrian, 2026-12-09): Vulkan SDK bumped to 1.4.357.0, `VK_EXT_mesh_shader` device/RHI plumbing (now optional, see `Device::SupportsMeshShaders()`), GeometryPool meshlet local data (vertex references + local triangles). Step 3 next. See `docs/tasks/T10-mesh-shaders.md`.
 1. **T7, T8, T9** — closed (T7/T8 Adrian 2026-12-09; T9 steps 1-6 implemented, benchmarked and moved to `docs/tasks/done/`). Earlier task files may lag behind the code: Claude Code fills each Result from the actual state when moving a task to `docs/tasks/done/`.
 2. **T13** — closed (cluster-instanced draw reverted). **T14** — committed (`9a83555d`).
 3. **Mesh binary cache** (new, split out of T7 step 1's original scope) — not started. `MeshSource` fully re-imports via Assimp *and* rebuilds meshlets on every load; no binary cache of vertex/index/meshlet data exists today (`AssetSerializer`'s `.meta` only stores import settings). Needed so Bistro's cold-load time doesn't keep growing as more per-load work (meshlets, eventually more) gets added. Design not started.
@@ -31,7 +31,7 @@ Status as of 2026-12-09. This file is the single source of truth for **what is b
 | T7 | Meshlets (meshoptimizer) + two-stage culling (frustum + cone), indexed draw per meshlet | **Closed (Adrian, 2026-12-09)** | `docs/tasks/T7-meshlets.md` |
 | T8 | Two-phase HZB occlusion culling (instances + meshlets, main view) | **Closed (Adrian, 2026-12-09)** | `docs/tasks/T8-hzb-occlusion.md` |
 | T9 | Visibility buffer + material resolve + thin GBuffer + deferred lighting | **Done (steps 1-6 complete, benchmarked); Deferred correct but not a win on Bistro's cameras, see `docs/benchmarks/visibility-buffer.md`** | `docs/tasks/done/T9-visibility-buffer.md` |
-| T10 | Mesh shaders (`VK_EXT_mesh_shader`): raster the visible-meshlet list, one task draw per (view, bucket, phase) | **Designed; next after T9** | `docs/tasks/T10-mesh-shaders.md` |
+| T10 | Mesh shaders (`VK_EXT_mesh_shader`): raster the visible-meshlet list, one task draw per (view, bucket, phase) | **Steps 1-2 closed; Step 3 next** | `docs/tasks/T10-mesh-shaders.md` |
 | T11 | RT shadows with ray query from the GBuffer + alpha test | Planned, after T10 (Adrian, 2026-12-09) | — |
 | T12 | TLAS culling by caster volume + per-frame rebuild + metrics | Planned (may go inside T11) | — |
 | T13 | GPU instancing: submesh-merge removed, `Render()` build-skip; cluster-instanced draw tried and reverted | Closed | `docs/tasks/done/T13-gpu-instancing.md` |

@@ -235,7 +235,8 @@ namespace cerberus
 			// record this submesh's own slice of it, local to this MeshSource,
 			// same convention as BaseVertex/BaseIndex.
 			submesh.MeshletOffset = static_cast<uint32_t>(m_MeshletsBounds.size());
-			const SubmeshMeshletStats stats = BuildMeshletsForSubmesh(submeshVertices, submeshIndices, m_MeshletsBounds, m_MeshletRanges);
+			const SubmeshMeshletStats stats = BuildMeshletsForSubmesh(submeshVertices, submeshIndices, m_MeshletsBounds, m_MeshletRanges,
+				m_MeshletVertexReferences, m_MeshletLocalTriangles, m_MeshletLocalRanges);
 			submesh.MeshletCount = stats.MeshletCount;
 
 			totalMeshlets += stats.MeshletCount;
