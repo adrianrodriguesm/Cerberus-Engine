@@ -2,7 +2,7 @@
 
 // Read the selected HZB mip as a storage image in GENERAL layout.
 
-layout(r32f, set = 0, binding = 0) uniform image2D HZB;
+layout(r32f, set = 0, binding = 0) uniform readonly image2D HZB;
 
 layout(push_constant) uniform u_HZBDebug
 {

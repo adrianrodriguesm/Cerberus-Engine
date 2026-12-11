@@ -130,4 +130,27 @@ namespace cerberus
         }
     }
 
+    void ValidationLayer::SetObjectDebugName(VkDevice device, VkObjectType objectType, uint64_t objectHandle, const std::string& name)
+    {
+        // A failed create call (e.g. VK_CHECK_RESULT logging but not asserting) leaves its output
+        // handle null; naming a null object is itself a validation error.
+        if (objectHandle == 0 || name.empty())
+        {
+            return;
+        }
+
+        auto func = (PFN_vkSetDebugUtilsObjectNameEXT)vkGetDeviceProcAddr(device, "vkSetDebugUtilsObjectNameEXT");
+        if (func == nullptr)
+        {
+            return;
+        }
+
+        VkDebugUtilsObjectNameInfoEXT nameInfo = {};
+        nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
+        nameInfo.objectType = objectType;
+        nameInfo.objectHandle = objectHandle;
+        nameInfo.pObjectName = name.c_str();
+        func(device, &nameInfo);
+    }
+
 }

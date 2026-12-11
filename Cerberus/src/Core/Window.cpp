@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Window.h"
+#include <algorithm>
 #include "Renderer/Core/RendererContext.h"
 #include "Core/Application.h"
 
@@ -217,6 +218,85 @@ namespace cerberus
 	{
 		glfwMaximizeWindow(m_Window);
 	}
+	bool Window::IsFullscreen() const
+	{
+		return glfwGetWindowMonitor(m_Window) != nullptr;
+	}
+
+	bool Window::SetFullscreen(bool fullscreen)
+	{
+		if (fullscreen == IsFullscreen())
+		{
+			return true;
+		}
+
+		if (fullscreen)
+		{
+			int x, y, width, height;
+			glfwGetWindowPos(m_Window, &x, &y);
+			glfwGetWindowSize(m_Window, &width, &height);
+
+			// Use the monitor with the largest overlap with this window.
+			GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+			int monitorCount = 0;
+			GLFWmonitor** monitors = glfwGetMonitors(&monitorCount);
+			long long bestOverlap = 0;
+			for (int i = 0; i < monitorCount; ++i)
+			{
+				const GLFWvidmode* mode = glfwGetVideoMode(monitors[i]);
+				if (!mode)
+				{
+					continue;
+				}
+				int monitorX, monitorY;
+				glfwGetMonitorPos(monitors[i], &monitorX, &monitorY);
+				const int overlapWidth = std::max(0, std::min(x + width, monitorX + mode->width) - std::max(x, monitorX));
+				const int overlapHeight = std::max(0, std::min(y + height, monitorY + mode->height) - std::max(y, monitorY));
+				const long long overlap = static_cast<long long>(overlapWidth) * overlapHeight;
+				if (overlap > bestOverlap)
+				{
+					bestOverlap = overlap;
+					monitor = monitors[i];
+				}
+			}
+
+			const GLFWvidmode* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+			if (!mode)
+			{
+				return false;
+			}
+			const int fullscreenWidth = mode->width;
+			const int fullscreenHeight = mode->height;
+			const int refreshRate = mode->refreshRate;
+
+			m_WasMaximized = glfwGetWindowAttrib(m_Window, GLFW_MAXIMIZED) == GLFW_TRUE;
+			if (m_WasMaximized)
+			{
+				glfwRestoreWindow(m_Window);
+			}
+			glfwGetWindowPos(m_Window, &m_WindowedX, &m_WindowedY);
+			glfwGetWindowSize(m_Window, &m_WindowedWidth, &m_WindowedHeight);
+			m_HasWindowedPlacement = true;
+			glfwSetWindowMonitor(m_Window, monitor, 0, 0, fullscreenWidth, fullscreenHeight, refreshRate);
+			if (!IsFullscreen() && m_WasMaximized)
+			{
+				glfwMaximizeWindow(m_Window);
+			}
+		}
+		else
+		{
+			const int width = m_HasWindowedPlacement ? m_WindowedWidth : static_cast<int>(m_Specification.Width);
+			const int height = m_HasWindowedPlacement ? m_WindowedHeight : static_cast<int>(m_Specification.Height);
+			glfwSetWindowMonitor(m_Window, nullptr, m_WindowedX, m_WindowedY, width, height, GLFW_DONT_CARE);
+			if (!IsFullscreen() && m_WasMaximized)
+			{
+				glfwMaximizeWindow(m_Window);
+			}
+		}
+
+		return IsFullscreen() == fullscreen;
+	}
+
 	void Window::SetCursor(bool enable)
 	{
 		(!enable) ? glfwSetInputMode(m_Window, GLFW_CURSOR, GLFW_CURSOR_DISABLED) : glfwSetInputMode(m_Window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);

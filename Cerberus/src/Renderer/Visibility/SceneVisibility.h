@@ -102,6 +102,22 @@ namespace cerberus
 	};
 	static_assert(sizeof(DispatchIndirectCommand) == 12, "DispatchIndirectCommand must match VkDispatchIndirectCommand's layout");
 
+	// The first three fields mirror VkDrawMeshTasksIndirectCommandEXT's layout
+	// exactly; vkCmdDrawMeshTasksIndirectEXT is called with stride == sizeof(this
+	// struct) so it skips VisibleMeshletCount. Written by BuildMeshTaskArgs.comp,
+	// one per (view, bucket). VisibleMeshletCount is the real, unclamped visible-
+	// meshlet count the group counts were derived from -- GroupCountX * GroupCountY
+	// can overshoot it (GroupCountY is a ceil), so the mesh shader reads this back
+	// to discard the excess linearised group indices instead of processing garbage.
+	struct MeshTaskIndirectCommand
+	{
+		uint32_t GroupCountX = 0;
+		uint32_t GroupCountY = 0;
+		uint32_t GroupCountZ = 0;
+		uint32_t VisibleMeshletCount = 0;
+	};
+	static_assert(sizeof(MeshTaskIndirectCommand) == 16, "MeshTaskIndirectCommand must match Common/MeshTaskIndirectCommand.glsl's layout");
+
 	// Normalized inward-facing frustum planes in left, right, bottom, top, near, far order.
 	// ConeTestReference is a camera position for perspective or a unit direction for orthographic views.
 	CullView BuildCullView(const glm::mat4& viewProjection, const glm::vec3& coneTestReference, uint32_t flags = CullView_None);
@@ -185,6 +201,28 @@ namespace cerberus
 		// GetCountBuffer(frameIndex) -- what DrawIndexedIndirectCount's
 		// countOffset needs. Pass the active view count to select the meshlet draw region.
 		static uint64_t GetCountByteOffset(uint32_t view, uint32_t bucket, uint32_t meshletViewCount = 0);
+
+		// Ensures this frame-in-flight's mesh-task indirect-args buffer holds
+		// viewCount * RasterBucketCount MeshTaskIndirectCommand slots -- one
+		// per (view, bucket), the same domain BuildMeshTaskArgs.comp reads
+		// Counts from (GetCountByteOffset's meshletViewCount region). One
+		// buffer per CullPhase: Initial's own count (read before occlusion
+		// retest writes into it) and OcclusionRetest's own count (its
+		// newly-accepted meshlets this frame) are each needed at a different
+		// point in the frame, mirroring the indexed path's own PreDepth P1/P2 split.
+		void EnsureMeshTaskArgsCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount);
+		Handle<GPUBuffer> GetMeshTaskArgsBuffer(CullPhase phase, uint32_t frameIndex) const { return m_FrameResources[frameIndex].Phases[(size_t)phase].MeshTaskArgs.Buffer; }
+		static uint64_t GetMeshTaskArgsByteOffset(uint32_t view, uint32_t bucket);
+
+		// Builds one MeshTaskIndirectCommand per (view, bucket) from that
+		// phase's own visible-meshlet count (GetCountBuffer(phase, ...),
+		// GetCountByteOffset's meshletCountViewOffset region). The three
+		// device limits are Device::GetMeshShaderProperties()'s
+		// maxMeshWorkGroupCount[0]/[1] and maxMeshWorkGroupTotalCount.
+		// Declare a read of GetCountBuffer(phase, frameIndex) and a write of
+		// GetMeshTaskArgsBuffer(phase, frameIndex) before dispatch.
+		void DispatchBuildMeshTaskArgs(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t meshletCountViewOffset,
+			uint32_t maxMeshWorkGroupCountX, uint32_t maxMeshWorkGroupCountY, uint32_t maxMeshWorkGroupTotalCount) const;
 
 		// Clear counters before culling using a transfer write; fixed-slot mode still needs statistics.
 		void ClearCounts(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const;
@@ -303,6 +341,7 @@ namespace cerberus
 		Handle<ComputePipeline> m_InstanceCullPipeline;
 		Handle<ComputePipeline> m_MeshletCullPipeline;
 		Handle<ComputePipeline> m_InstanceOcclusionRetestPipeline;
+		Handle<ComputePipeline> m_BuildMeshTaskArgsPipeline;
 		// Shared HZB sampler binding for all three culling pipelines.
 		Handle<BindGroupLayout> m_HZBBindGroupLayout;
 		Handle<BindGroup> m_HZBBindGroup;
@@ -323,6 +362,7 @@ namespace cerberus
 			VisibilityBuffer MeshletWorkItems; // Chunks per view.
 			VisibilityBuffer IndirectDispatchArgs; // View count.
 			VisibilityBuffer VisibleMeshlets; // Total draw slots.
+			VisibilityBuffer MeshTaskArgs; // viewCount * RasterBucketCount slots, this phase's own count.
 		};
 
 		// Pending instance retest work: consumed entirely by

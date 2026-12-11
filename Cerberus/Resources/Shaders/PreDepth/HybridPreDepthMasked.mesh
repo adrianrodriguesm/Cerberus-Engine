@@ -1,0 +1,108 @@
+#version 450
+
+#extension GL_EXT_mesh_shader : require
+
+#include "../Common/VertexPulling.glsl"
+#include "../Common/InstanceData.glsl"
+#include "../Common/MeshletData.glsl"
+#include "../Common/MeshTaskIndirectCommand.glsl"
+
+layout(std140, set = 0, binding = 0) uniform CameraData
+{
+    mat4 ViewProjection;
+    mat4 InverseViewProjection;
+    vec4 CameraPosition;
+    vec4 Presentation;
+} Camera;
+
+// Matches MeshTaskPushConstants in GraphicsCommandList.cpp.
+layout(push_constant) uniform u_Renderer
+{
+    VertexFloatBuffer VertexBuffer;
+    InstanceDataBuffer Instances;
+    VisibleMeshletBuffer VisibleMeshlets;
+    MeshletRangeBuffer MeshletRanges;
+    MeshletLocalRangeBuffer MeshletLocalRanges;
+    MeshletVertexReferenceBuffer MeshletVertexReferences;
+    MeshletLocalTriangleBuffer MeshletLocalTriangles;
+    MeshTaskIndirectCommandBuffer MeshTaskArgs;
+    uint MeshTaskArgsByteOffset;
+    uint RegionBase;
+} Draw;
+
+// NVIDIA's preferred mesh workgroup invocation count (Design doc Section 4);
+// one workgroup rasterizes exactly one meshlet, so each thread loops over a
+// share of its <=64 vertices and <=124 triangles.
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
+layout(triangles, max_vertices = MAX_MESHLET_VERTICES, max_primitives = MAX_MESHLET_TRIANGLES) out;
+
+// Keep the position expression and operand order identical to the vertex
+// shader path's ComputeClipPosition call for invariant depth.
+out gl_MeshPerVertexEXT
+{
+    invariant vec4 gl_Position;
+} gl_MeshVerticesEXT[];
+
+layout(location = 0) out vec2 v_TexCoord[];
+layout(location = 1) flat out uint v_MaterialIndex[];
+// See HybridPreDepth.mesh's identical output for the full comment.
+layout(location = 2) flat out uint v_VisibleMeshletSlot[];
+
+void main()
+{
+    // BuildMeshTaskArgs.comp linearises visible-meshlet count across X/Y;
+    // gl_NumWorkGroups mirrors this dispatch's own actual group counts, so no
+    // extra push constant is needed to undo the linearisation.
+    uint groupIndex = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+
+    // GroupCountX * GroupCountY can overshoot the real visible-meshlet count
+    // (GroupCountY is a ceil); discard the excess groups instead of reading
+    // past this region's own slots in VisibleMeshlets.
+    uint commandIndex = Draw.MeshTaskArgsByteOffset / 16u; // sizeof(MeshTaskIndirectCommand)
+    uint visibleMeshletCount = Draw.MeshTaskArgs.Values[commandIndex].VisibleMeshletCount;
+    if (groupIndex >= visibleMeshletCount)
+    {
+        SetMeshOutputsEXT(0u, 0u);
+        return;
+    }
+
+    uint visibleMeshletSlot = Draw.RegionBase + groupIndex;
+    VisibleMeshlet visibleMeshlet = Draw.VisibleMeshlets.Values[visibleMeshletSlot];
+    GPUInstanceData instance = Draw.Instances.Values[visibleMeshlet.InstanceIndex];
+    uint globalMeshletIndex = instance.MeshletOffset + visibleMeshlet.MeshletIndex;
+
+    MeshletRange meshletRange = Draw.MeshletRanges.Values[globalMeshletIndex];
+    MeshletLocalRange localRange = Draw.MeshletLocalRanges.Values[globalMeshletIndex];
+    uint vertexCount = localRange.VertexCount;
+    uint triangleCount = meshletRange.TriangleCount;
+
+    SetMeshOutputsEXT(vertexCount, triangleCount);
+
+    uint vertexReferenceBase = instance.MeshletVertexReferenceOffset + localRange.VertexReferenceOffset;
+    uint localTriangleByteBase = instance.MeshletLocalTriangleByteOffset + localRange.LocalTriangleOffset;
+
+    for (uint vertex = gl_LocalInvocationIndex; vertex < vertexCount; vertex += gl_WorkGroupSize.x)
+    {
+        uint submeshLocalVertexIndex = Draw.MeshletVertexReferences.Values[vertexReferenceBase + vertex];
+        uint globalVertexIndex = instance.VertexOffset + submeshLocalVertexIndex;
+        SurfaceVertex surfaceVertex = LoadSurfaceVertex(Draw.VertexBuffer, globalVertexIndex);
+
+        gl_MeshVerticesEXT[vertex].gl_Position = ComputeClipPosition(Camera.ViewProjection, instance.WorldTransform, surfaceVertex.Position);
+        v_TexCoord[vertex] = surfaceVertex.TexCoord;
+        v_MaterialIndex[vertex] = instance.MaterialIndex;
+        v_VisibleMeshletSlot[vertex] = visibleMeshletSlot;
+    }
+
+    for (uint triangle = gl_LocalInvocationIndex; triangle < triangleCount; triangle += gl_WorkGroupSize.x)
+    {
+        uint triangleByteOffset = localTriangleByteBase + triangle * 3u;
+        uint cornerA = ReadMeshletLocalTriangleByte(Draw.MeshletLocalTriangles, triangleByteOffset + 0u);
+        uint cornerB = ReadMeshletLocalTriangleByte(Draw.MeshletLocalTriangles, triangleByteOffset + 1u);
+        uint cornerC = ReadMeshletLocalTriangleByte(Draw.MeshletLocalTriangles, triangleByteOffset + 2u);
+
+        gl_PrimitiveTriangleIndicesEXT[triangle] = uvec3(cornerA, cornerB, cornerC);
+        // Matches gl_PrimitiveID in HybridPreDepthMasked.frag, which PackVisibilityId's
+        // contract requires to equal this triangle's index within the meshlet.
+        gl_MeshPrimitivesEXT[triangle].gl_PrimitiveID = int(triangle);
+    }
+}

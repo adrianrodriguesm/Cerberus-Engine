@@ -26,6 +26,8 @@ namespace cerberus
 
 		void ProcessEvents();
 		void Maximize();
+		bool SetFullscreen(bool fullscreen);
+		bool IsFullscreen() const;
 		void SetEventCallback(const EventCallbackFn& callback) { m_Data.EventCallback = callback; }
 
 		void SetCursor(bool enable);
@@ -40,6 +42,10 @@ namespace cerberus
 		Ref<RendererContext> GetRendererContext() { return m_RendererContext; }
 	private:
 		GLFWwindow* m_Window;
+		int m_WindowedX = 0, m_WindowedY = 0;
+		int m_WindowedWidth = 1600, m_WindowedHeight = 900;
+		bool m_WasMaximized = false;
+		bool m_HasWindowedPlacement = false;
 		WindowSpecification m_Specification;
 		Ref<Swapchain> m_Swapchain;
 		Ref<RendererContext> m_RendererContext;

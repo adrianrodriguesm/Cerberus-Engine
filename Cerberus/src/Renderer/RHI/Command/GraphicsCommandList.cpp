@@ -25,6 +25,29 @@ namespace cerberus
 
 		static_assert(sizeof(DrawStreamPushConstants) == 32,
 			"DrawStreamPushConstants must match the Forward/PreDepth/Shadow vertex shaders");
+
+		// Mesh-task push constants: the vertex-pulling/instance/visible-meshlet
+		// addresses above plus the mesh-shader-only meshlet tables and this
+		// region's VisibleMeshlet slot base (there is one indirect command per
+		// (view, bucket) region, not one per meshlet, so firstInstance can't carry it).
+		struct MeshTaskPushConstants
+		{
+			uint64_t VertexBufferAddress = 0;
+			uint64_t InstanceBufferAddress = 0;
+			uint64_t VisibleMeshletBufferAddress = 0;
+			uint64_t MeshletRangeBufferAddress = 0;
+			uint64_t MeshletLocalRangeBufferAddress = 0;
+			uint64_t MeshletVertexReferenceBufferAddress = 0;
+			uint64_t MeshletLocalTriangleBufferAddress = 0;
+			uint64_t MeshTaskArgsBufferAddress = 0;
+			// Byte offset of this region's own command within MeshTaskArgsBufferAddress --
+			// the mesh shader reads VisibleMeshletCount back from it (see MeshDrawArea).
+			uint32_t MeshTaskArgsByteOffset = 0;
+			uint32_t RegionBase = 0;
+		};
+
+		static_assert(sizeof(MeshTaskPushConstants) == 72,
+			"MeshTaskPushConstants must match the Hybrid PreDepth mesh shaders");
 	}
 
 	GraphicsCommandList::GraphicsCommandList(
@@ -703,5 +726,47 @@ namespace cerberus
 			&& byteOffset + uint64_t(maxDrawCount) * sizeof(IndirectDrawCommand) <= argsBuffer->Size,
 			"Indirect draw range exceeds argument buffer");
 		DrawIndexedIndirectCount(args, byteOffset, count, countOffset, maxDrawCount, sizeof(IndirectDrawCommand));
+	}
+
+	void GraphicsCommandList::ExecuteMeshTasksIndirect(
+		const MeshDrawArea& drawArea,
+		Handle<GPUBuffer> args,
+		uint64_t byteOffset,
+		uint32_t drawCount,
+		uint32_t regionBase,
+		uint32_t stride)
+	{
+		if (drawCount == 0)
+		{
+			return;
+		}
+
+		BindGraphicsPipeline(drawArea.GraphicsPipeline);
+		if (drawArea.BindGroup0.IsValid())
+		{
+			BindDescriptorSets(drawArea.BindGroup0, 0);
+		}
+		if (drawArea.BindGroup1.IsValid())
+		{
+			BindDescriptorSets(drawArea.BindGroup1, 1);
+		}
+
+		MeshTaskPushConstants pushConstants;
+		pushConstants.VertexBufferAddress = drawArea.VertexBufferAddress;
+		pushConstants.InstanceBufferAddress = drawArea.InstanceBufferAddress;
+		pushConstants.VisibleMeshletBufferAddress = drawArea.VisibleMeshletBufferAddress;
+		pushConstants.MeshletRangeBufferAddress = drawArea.MeshletRangeBufferAddress;
+		pushConstants.MeshletLocalRangeBufferAddress = drawArea.MeshletLocalRangeBufferAddress;
+		pushConstants.MeshletVertexReferenceBufferAddress = drawArea.MeshletVertexReferenceBufferAddress;
+		pushConstants.MeshletLocalTriangleBufferAddress = drawArea.MeshletLocalTriangleBufferAddress;
+		pushConstants.MeshTaskArgsBufferAddress = drawArea.MeshTaskArgsBufferAddress;
+		pushConstants.MeshTaskArgsByteOffset = static_cast<uint32_t>(byteOffset);
+		pushConstants.RegionBase = regionBase;
+		PushConstants(
+			m_BoundPipelineLayout,
+			VK_SHADER_STAGE_MESH_BIT_EXT,
+			AsBytes(pushConstants));
+
+		DrawMeshTasksIndirect(args, byteOffset, drawCount, stride);
 	}
 }

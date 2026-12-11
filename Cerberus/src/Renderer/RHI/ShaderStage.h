@@ -9,5 +9,6 @@ namespace cerberus
 		Fragment,
 		Compute,
 		RayTracing,
+		Mesh,
 	};
 }

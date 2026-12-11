@@ -41,6 +41,5 @@ void main()
     GPUInstanceData instance = Draw.Instances.Values[instanceIndex];
     SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
     v_VisibleMeshletSlot = gl_InstanceIndex;
-    vec4 worldPosition = instance.WorldTransform * vec4(vertex.Position, 1.0);
-    gl_Position = Camera.ViewProjection * worldPosition;
+    gl_Position = ComputeClipPosition(Camera.ViewProjection, instance.WorldTransform, vertex.Position);
 }

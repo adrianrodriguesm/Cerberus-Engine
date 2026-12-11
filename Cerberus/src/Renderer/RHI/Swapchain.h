@@ -101,12 +101,15 @@ namespace cerberus
 		VkCommandPool m_CommandPool = nullptr;
 		std::vector<VkCommandBuffer> m_CommandBuffers;
 		std::vector<VkFence> m_WaitFences;
+		// One slot per frame-in-flight, indexed by m_CurrentCmdBufferIndex -- same convention as
+		// m_WaitFences, needed because the CPU can be recording frame N+1 while frame N's GPU work
+		// (and its wait on these same semaphores) has not yet been retired.
 		struct
 		{
 			// Swapchain
-			VkSemaphore PresentComplete;
+			std::vector<VkSemaphore> PresentComplete;
 			// Command buffer
-			VkSemaphore RenderComplete;
+			std::vector<VkSemaphore> RenderComplete;
 		} m_Semaphores;
 
 		uint32_t m_CurrentCmdBufferIndex = 0;

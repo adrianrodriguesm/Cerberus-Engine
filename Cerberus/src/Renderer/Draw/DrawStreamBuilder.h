@@ -45,6 +45,28 @@ namespace cerberus
 		uint64_t VisibleMeshletBufferAddress = 0;
 	};
 
+	// Buffer addresses and pipeline/bind-groups shared by every mesh-task-indirect
+	// draw this frame; mesh-shader analogue of DrawArea. No index buffer: a mesh
+	// shader builds its own primitives from MeshletRange/MeshletLocalRange.
+	struct MeshDrawArea
+	{
+		Handle<GraphicsPipeline> GraphicsPipeline;
+		Handle<BindGroup> BindGroup0;
+		Handle<BindGroup> BindGroup1;
+
+		uint64_t VertexBufferAddress = 0;
+		uint64_t InstanceBufferAddress = 0;
+		uint64_t VisibleMeshletBufferAddress = 0;
+		uint64_t MeshletRangeBufferAddress = 0;
+		uint64_t MeshletLocalRangeBufferAddress = 0;
+		uint64_t MeshletVertexReferenceBufferAddress = 0;
+		uint64_t MeshletLocalTriangleBufferAddress = 0;
+		// Device address of the same buffer ExecuteMeshTasksIndirect's `args`
+		// names; the mesh shader reads this region's own VisibleMeshletCount
+		// back from it to discard 2D-linearisation's excess workgroups.
+		uint64_t MeshTaskArgsBufferAddress = 0;
+	};
+
 	enum DrawStreamFlags : uint16_t
 	{
 		SHADER = BIT(1),

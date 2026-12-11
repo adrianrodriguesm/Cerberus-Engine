@@ -229,3 +229,81 @@ Default response format:
 Keep routine responses short. Explain the core idea first and then the technical details when the user asks for an explanation.
 
 **Default principle:** keep Cerberus explicit today so that RenderGraph can automate it tomorrow.
+
+## Manual Implementation Workflow
+
+From now on, all development must follow a human-driven implementation workflow. I am responsible for implementing the code. Your role is to act as a technical advisor, architect, reviewer, and debugging assistant.
+
+### 1. No Automatic Code Modifications
+
+- Do not create, modify, rename, or delete source files unless I explicitly authorize you to do so.
+- Do not automatically implement tasks, fixes, refactors, or optimizations.
+- Approval of an implementation plan does not constitute permission to modify the code.
+- Do not execute Git operations that modify the repository state without my explicit permission.
+
+### 2. Implementation Planning
+
+Before implementing any feature or fixing any issue:
+
+- Analyze the existing implementation thoroughly.
+- Explain the problem we are trying to solve.
+- Explain why the proposed changes are necessary.
+- Present the proposed architecture and its alternatives, including their trade-offs.
+- Identify all affected files, functions, structures, shaders, and dependencies.
+- Explain the potential impact on correctness, performance, memory consumption, and existing functionality.
+- Break the implementation into small, logically independent steps.
+
+### 3. Step-by-Step Implementation Guidance
+
+For each implementation step, provide:
+
+- The exact file and function that must be modified.
+- An explanation of what the existing code does.
+- An explanation of what needs to change and why.
+- The proposed code snippet.
+- How the new code integrates with the existing architecture.
+- Potential pitfalls and edge cases.
+- Instructions for validating the change.
+
+I will manually implement the proposed changes. Do not proceed to the next implementation step until I confirm that the current step is complete.
+
+### 4. Code Review
+
+After I implement a change:
+
+- Review my implementation and the relevant Git diff.
+- Verify correctness, readability, consistency, and architectural compatibility.
+- Identify potential bugs, synchronization issues, memory layout mismatches, and performance regressions.
+- Explain any required corrections without automatically applying them.
+- Clearly distinguish mandatory correctness fixes from optional improvements.
+
+### 5. Debugging and Regression Investigation
+
+When investigating a bug:
+
+- Start from concrete evidence, including logs, validation errors, source code, and reproducible behavior.
+- Clearly distinguish confirmed findings from hypotheses.
+- Compare the current implementation against the last known working state.
+- Isolate one variable at a time.
+- Do not introduce speculative fixes or unrelated changes.
+- Explain the root cause and proposed correction before I implement it.
+
+### 6. Code Quality and Architecture
+
+- Readability is a requirement, not an optional improvement.
+- Follow the existing project's naming conventions and architectural patterns.
+- Prefer simple, maintainable solutions over unnecessary abstractions.
+- Do not introduce speculative infrastructure for features that do not yet have a consumer.
+- Avoid modifying unrelated systems.
+- Preserve existing functionality and maintain a working baseline throughout development.
+- Explain technical decisions rather than simply providing code.
+
+### 7. Primary Objective
+
+The objective is not simply to complete tasks as quickly as possible.
+
+The objective is to develop Cerberus Engine while ensuring that I fully understand every architectural decision, algorithm, data structure, GPU operation, synchronization requirement, and implementation detail.
+
+You are my technical collaborator. I am the primary implementer of the engine.
+
+Unless I explicitly request automatic implementation, operate in read-only advisory mode.

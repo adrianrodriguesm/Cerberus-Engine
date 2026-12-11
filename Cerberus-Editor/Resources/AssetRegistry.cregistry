@@ -1,4 +1,7 @@
 Assets:
+  - Handle: 25608461838700620
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_7.png
+    Type: Texture
   - Handle: 58370636172988330
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Glass_Emissive_Normal.dds
     Type: Texture
@@ -10,6 +13,9 @@ Assets:
     Type: Material
   - Handle: 71403883670600138
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/curtainA_BaseColor.dds
+    Type: Texture
+  - Handle: 107188549826224583
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_opacity.jpg
     Type: Texture
   - Handle: 115447934982744456
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Grooved_Specular.dds
@@ -38,6 +44,9 @@ Assets:
   - Handle: 255733981473533585
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Bux_Hedges46_Specular.dds
     Type: Texture
+  - Handle: 261147901798764688
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsCorner_Normal.png
+    Type: Texture
   - Handle: 264530269503899348
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Doors.cmaterial
     Type: Material
@@ -59,6 +68,9 @@ Assets:
   - Handle: 296659968085262874
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Lantern_Specular.dds
     Type: Texture
+  - Handle: 313083291994697608
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_4.jpg
+    Type: Texture
   - Handle: 345374222360059183
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Pink_Color_Emissive_Normal.dds
     Type: Texture
@@ -70,6 +82,9 @@ Assets:
     Type: Texture
   - Handle: 387682365980327757
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Ties_Shop_Normal.dds
+    Type: Texture
+  - Handle: 401452295821414289
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_5.jpg
     Type: Texture
   - Handle: 412243972784693495
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Manhole_Cover_BaseColor.dds
@@ -98,6 +113,9 @@ Assets:
   - Handle: 499090035939868908
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Wall_Lamp_Normal.dds
     Type: Texture
+  - Handle: 499981689763738694
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Column_Normal.png
+    Type: Texture
   - Handle: 503220753399989662
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Ties_Shop_BaseColor.dds
     Type: Texture
@@ -119,6 +137,9 @@ Assets:
   - Handle: 585455659513194040
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_13.cmaterial
     Type: Material
+  - Handle: 612862499717966565
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_6.jpg
+    Type: Texture
   - Handle: 616037759151852151
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Big_BLENDSHADER_Specular.dds
     Type: Texture
@@ -146,9 +167,15 @@ Assets:
   - Handle: 710459935613972680
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (20).cmaterial
     Type: Material
+  - Handle: 711811950473887430
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_Clay_2.png
+    Type: Texture
   - Handle: 715664241381634124
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Awning_Fabric_Red.cmaterial
     Type: Material
+  - Handle: 728553161054198825
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_2.jpg
+    Type: Texture
   - Handle: 743868219198395720
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Glass_Exterior.cmaterial
     Type: Material
@@ -167,11 +194,17 @@ Assets:
   - Handle: 813678772214774611
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/LanternEmissive_BaseColor.dds
     Type: Texture
+  - Handle: 829108561242244467
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_RailCorner_BaseColor.png
+    Type: Texture
   - Handle: 833287534290739689
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Antenna_Plastic_Blue_Normal.dds
     Type: Texture
   - Handle: 838117713340526676
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Label_Specular.dds
+    Type: Texture
+  - Handle: 861265451907504774
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_7.jpg
     Type: Texture
   - Handle: 899285350821992792
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MenuSign_02_Mesh_BaseColor.dds
@@ -182,14 +215,26 @@ Assets:
   - Handle: 916375696604721636
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Antenna_Plastic_Normal.dds
     Type: Texture
+  - Handle: 939896436484283346
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_7.jpg
+    Type: Texture
   - Handle: 953389032569748672
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Table_Terrace_BaseColor.dds
     Type: Texture
   - Handle: 961478944707788518
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Metal_Pipe_BaseColor.dds
     Type: Texture
+  - Handle: 971423408750880577
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_6.jpg
+    Type: Texture
   - Handle: 983458775187229855
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Radiator_Specular.dds
+    Type: Texture
+  - Handle: 1023184925518084024
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_0.jpg
+    Type: Texture
+  - Handle: 1039535326979994835
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_TableStand_Normal.png
     Type: Texture
   - Handle: 1054953002496912709
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_6.cmaterial
@@ -197,6 +242,9 @@ Assets:
   - Handle: 1069370627996830748
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (19).cmaterial
     Type: Material
+  - Handle: 1073066998324631052
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_4.jpg
+    Type: Texture
   - Handle: 1073766057204287371
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MenuSign_01.cmaterial
     Type: Material
@@ -221,6 +269,9 @@ Assets:
   - Handle: 1139642493410300578
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Small_Red_Specular.dds
     Type: Texture
+  - Handle: 1150830553135345565
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_4.jpg
+    Type: Texture
   - Handle: 1155651390558502733
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Trunk_Specular.dds
     Type: Texture
@@ -242,6 +293,9 @@ Assets:
   - Handle: 1204770371758170998
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plants_Metal_Base_01_Normal.dds
     Type: Texture
+  - Handle: 1206119271926506665
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/MI_QueenForest_Berries_Albedo_Processed.png
+    Type: Texture
   - Handle: 1225604024128046404
     FilePath: Resources/Materials/Defaults/Material_MR.cmaterial
     Type: Material
@@ -257,8 +311,14 @@ Assets:
   - Handle: 1274500927315096801
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Metal_BaseColor.dds
     Type: Texture
+  - Handle: 1280727939587848098
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_6.jpg
+    Type: Texture
   - Handle: 1292109059144856422
     FilePath: Resources/Meshes/Source/Sponza/8747919177698443163.jpg
+    Type: Texture
+  - Handle: 1310777034746238925
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_0.jpg
     Type: Texture
   - Handle: 1328403805731719277
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Orange_Color_Emissive_Normal.dds
@@ -272,12 +332,21 @@ Assets:
   - Handle: 1367316866364954862
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Wine_BaseColor.dds
     Type: Texture
+  - Handle: 1376586785084146555
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairRail_Normal.png
+    Type: Texture
   - Handle: 1386717357020922956
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Concrete.cmaterial
     Type: Material
   - Handle: 1406869202310869806
     FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroInterior.fbx
     Type: MeshSource
+  - Handle: 1415961457695637245
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Column_Roughness.png
+    Type: Texture
+  - Handle: 1420350448878018668
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_RailStraight_Normal.png
+    Type: Texture
   - Handle: 1441819433671165407
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Wet_Leaves_BLENDSHADER_BaseColor.dds
     Type: Texture
@@ -311,6 +380,9 @@ Assets:
   - Handle: 1554416314559687311
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_5 (01).cmaterial
     Type: Material
+  - Handle: 1600596663891613925
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Shrub_04_Roughness.png
+    Type: Texture
   - Handle: 1605690190172439528
     FilePath: Resources/Scenes/Bistro.cscene
     Type: Scene
@@ -328,6 +400,9 @@ Assets:
     Type: Material
   - Handle: 1674887575340833634
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Focus_Glass_BaseColor.dds
+    Type: Texture
+  - Handle: 1678853825110127818
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_3.png
     Type: Texture
   - Handle: 1681931015717395483
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Bistro_Main_Door_Normal.dds
@@ -356,12 +431,21 @@ Assets:
   - Handle: 1733646423091744407
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (09).cmaterial
     Type: Material
+  - Handle: 1778640386851726837
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_5.jpg
+    Type: Texture
   - Handle: 1782212472449548053
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plates_Ceramic_BaseColor.dds
     Type: Texture
   - Handle: 1810634341070168795
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Shopsign_Pharmacy_Emissive.cmaterial
     Type: Material
+  - Handle: 1824177873383753478
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_03_roughness.jpg
+    Type: Texture
+  - Handle: 1848535418972903679
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_6.jpg
+    Type: Texture
   - Handle: 1878098304899642496
     FilePath: Resources/Meshes/Source/Sponza/6593109234861095314.jpg
     Type: Texture
@@ -377,6 +461,12 @@ Assets:
   - Handle: 1926991339869974565
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plastic_01_BaseColor.dds
     Type: Texture
+  - Handle: 1967139484805452684
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_4.jpg
+    Type: Texture
+  - Handle: 1967174258298399397
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Pinus_Rigida_Bark_02_Albedo_Processed.png
+    Type: Texture
   - Handle: 1969579915699801175
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Banner_Metal_Specular.dds
     Type: Texture
@@ -386,6 +476,9 @@ Assets:
   - Handle: 1990453663859391709
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Plaster.cmaterial
     Type: Material
+  - Handle: 2013778109300573399
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Imperata_cylindrica_Leaf_01_roughness.jpg
+    Type: Texture
   - Handle: 2032908107550335496
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_White_Specular.dds
     Type: Texture
@@ -419,6 +512,9 @@ Assets:
   - Handle: 2172176541178477406
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plaster_Normal.dds
     Type: Texture
+  - Handle: 2174400009191475704
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_4.png
+    Type: Texture
   - Handle: 2184238740012080257
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Rubber_Bar_Mat_01_Specular.dds
     Type: Texture
@@ -431,8 +527,17 @@ Assets:
   - Handle: 2248940878158156306
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Doors_Specular.dds
     Type: Texture
+  - Handle: 2254910136049796922
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/palm_bark_diff_4k.jpg
+    Type: Texture
+  - Handle: 2280805535597079972
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_RailStraight_Roughness.png
+    Type: Texture
   - Handle: 2282488510188782464
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete2_Specular.dds
+    Type: Texture
+  - Handle: 2286481891961027396
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_1.jpg
     Type: Texture
   - Handle: 2318499421021099249
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_White_Color_BaseColor.dds
@@ -443,11 +548,17 @@ Assets:
   - Handle: 2367712751569456336
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Roofing_Shingle_Green.cmaterial
     Type: Material
+  - Handle: 2401851669957971676
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_4.jpg
+    Type: Texture
   - Handle: 2405282661999738689
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trashcan_BaseColor.dds
     Type: Texture
   - Handle: 2419189512550372675
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_03_Glass_Specular.dds
+    Type: Texture
+  - Handle: 2433830211840760896
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_4.jpg
     Type: Texture
   - Handle: 2449270817435055910
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plants_plants_Specular.dds
@@ -461,11 +572,17 @@ Assets:
   - Handle: 2499149028730396324
     FilePath: Resources/Meshes/Source/Sponza/7268504077753552595.jpg
     Type: Texture
+  - Handle: 2502136061587341885
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_03_opacity.jpg
+    Type: Texture
   - Handle: 2506231498310825282
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobblestone_Small_BLENDSHADER.cmaterial
     Type: Material
   - Handle: 2512624750256251646
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Trim_Cornice_Normal.dds
+    Type: Texture
+  - Handle: 2523882042563202223
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsStraight_Roughness.png
     Type: Texture
   - Handle: 2530005610087978544
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_Odometer_Glass_BaseColor.dds
@@ -476,18 +593,36 @@ Assets:
   - Handle: 2555342708679144042
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Grid_Normal.dds
     Type: Texture
+  - Handle: 2575878107872553112
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_02_roughness.jpg
+    Type: Texture
   - Handle: 2577188106440502443
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (10).cmaterial
     Type: Material
+  - Handle: 2583675639418041924
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_5.jpg
+    Type: Texture
   - Handle: 2598083707992902848
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_18 (02).cmaterial
     Type: Material
+  - Handle: 2606380466315355583
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_4.jpg
+    Type: Texture
   - Handle: 2615898232788933895
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Pink_Color_Emissive_BaseColor.dds
+    Type: Texture
+  - Handle: 2625957333300422885
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_3.jpg
+    Type: Texture
+  - Handle: 2630812643067874527
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_WallTopL_Roughness.png
     Type: Texture
   - Handle: 2634342728295490948
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Focus.cmaterial
     Type: Material
+  - Handle: 2642928358645120688
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Shrub_Sorrel_01_Roughness.png
+    Type: Texture
   - Handle: 2656910356365483976
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobblestone_Wet_Leaves_BLENDSHADER.cmaterial
     Type: Material
@@ -509,6 +644,9 @@ Assets:
   - Handle: 2712724249567746443
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Stringlights.cmaterial
     Type: Material
+  - Handle: 2715078078904391330
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_RailCorner_Normal.png
+    Type: Texture
   - Handle: 2718523964601052869
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_LiquorBottle_01_Caps.cmaterial
     Type: Material
@@ -536,6 +674,9 @@ Assets:
   - Handle: 2897781910429463457
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip_res3.ply
     Type: MeshSource
+  - Handle: 2898250859736220254
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsStraight_Normal.png
+    Type: Texture
   - Handle: 2908141852999591122
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plants_Metal_Base_01_Specular.dds
     Type: Texture
@@ -563,11 +704,20 @@ Assets:
   - Handle: 2953966955945057251
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Grid.cmaterial
     Type: Material
+  - Handle: 2963234796996833857
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_7.jpg
+    Type: Texture
   - Handle: 2967194821890482117
     FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroInterior_Wine.fbx
     Type: MeshSource
   - Handle: 2974749424330844166
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster_Normal.dds
+    Type: Texture
+  - Handle: 2974910115236380656
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Anthurium_Botany_01_Roughness.png
+    Type: Texture
+  - Handle: 2989055705934554491
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsTop_Normal.png
     Type: Texture
   - Handle: 2989652743920269130
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Paris_Lantern_Normal.dds
@@ -602,8 +752,20 @@ Assets:
   - Handle: 3128077023559464557
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Bistro_Sign_Letters_Specular.dds
     Type: Texture
+  - Handle: 3177087044954132837
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_0.jpg
+    Type: Texture
+  - Handle: 3210920488660683973
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_Normal_3_3.jpg
+    Type: Texture
   - Handle: 3212864732714057284
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Normal.dds
+    Type: Texture
+  - Handle: 3237929704763007310
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomFlat_BaseColor.png
+    Type: Texture
+  - Handle: 3241898341811321178
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_0.jpg
     Type: Texture
   - Handle: 3267752599810054768
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_Material_MR.cmaterial
@@ -626,6 +788,12 @@ Assets:
   - Handle: 3300666414885992116
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_22.cmaterial
     Type: Material
+  - Handle: 3305803066967539562
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Nettle_Roughness.png
+    Type: Texture
+  - Handle: 3337333304295569763
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Vines_02_Normal_Processed.png
+    Type: Texture
   - Handle: 3368163536161217512
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_TrafficSign_A_Specular.dds
     Type: Texture
@@ -647,6 +815,9 @@ Assets:
   - Handle: 3441989012872340998
     FilePath: Resources/Materials/Metallic.cmaterial
     Type: Material
+  - Handle: 3442966013772748585
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_2.jpg
+    Type: Texture
   - Handle: 3452512816068212041
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Blue_Color_BaseColor.dds
     Type: Texture
@@ -659,17 +830,26 @@ Assets:
   - Handle: 3467592273557969583
     FilePath: Resources/Meshes/Source/Sponza/4675343432951571524.jpg
     Type: Texture
+  - Handle: 3468545428659796422
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_RailCorner_Roughness.png
+    Type: Texture
   - Handle: 3483358990685009769
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Blue_Color_Emissive_BaseColor.dds
     Type: Texture
   - Handle: 3487592352649968814
     FilePath: Resources/Editor/PNG-Icon.png
     Type: Texture
+  - Handle: 3504638376275350458
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_7.jpg
+    Type: Texture
   - Handle: 3508140481475371778
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete2_Normal.dds
     Type: Texture
   - Handle: 3520949305712645642
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Manhole_Cover_Normal.dds
+    Type: Texture
+  - Handle: 3530023962184088634
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomFlat_Normal.png
     Type: Texture
   - Handle: 3532858267410057629
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (21).cmaterial
@@ -680,11 +860,20 @@ Assets:
   - Handle: 3570389839349156499
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Wood_Brown.cmaterial
     Type: Material
+  - Handle: 3575191879509404414
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_7.jpg
+    Type: Texture
+  - Handle: 3591521535884768981
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_2.jpg
+    Type: Texture
   - Handle: 3620193135861489180
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Pink_Color_Normal.dds
     Type: Texture
   - Handle: 3648788973721802382
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_BaseColor.dds
+    Type: Texture
+  - Handle: 3650915256333112496
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_3.jpg
     Type: Texture
   - Handle: 3696629289559356296
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_02_Glass_Specular.dds
@@ -707,6 +896,12 @@ Assets:
   - Handle: 3786886727813868751
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Grid_BaseColor.dds
     Type: Texture
+  - Handle: 3824196626808754821
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_6.jpg
+    Type: Texture
+  - Handle: 3833860689448708976
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_3.jpg
+    Type: Texture
   - Handle: 3851816877174300327
     FilePath: Resources/Meshes/Source/Bunny/bunny/data/bun045.ply
     Type: MeshSource
@@ -724,6 +919,9 @@ Assets:
     Type: Texture
   - Handle: 3919685929181504639
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Ceiling_Lamp_Emissive.dds
+    Type: Texture
+  - Handle: 3920307667648675687
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairRail_BaseColor.png
     Type: Texture
   - Handle: 3947274981321524543
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (23).cmaterial
@@ -767,8 +965,14 @@ Assets:
   - Handle: 4143402572218575740
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Details_Dark_Specular.dds
     Type: Texture
+  - Handle: 4146882092125413834
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Ground_Normal.png
+    Type: Texture
   - Handle: 4159165114309748971
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Awnings_Fabric_BaseColor.dds
+    Type: Texture
+  - Handle: 4164442613050617797
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_7.jpg
     Type: Texture
   - Handle: 4167576277046004187
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_13 (01).cmaterial
@@ -784,6 +988,9 @@ Assets:
     Type: Material
   - Handle: 4235089986216083643
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Specular.dds
+    Type: Texture
+  - Handle: 4272844033346251389
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Imperata_cylindrica_Leaf_01_normal.jpg
     Type: Texture
   - Handle: 4276280929371981013
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Curbstones_Normal.dds
@@ -821,6 +1028,9 @@ Assets:
   - Handle: 4437939153708337553
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Bronze_BLENDSHADER_BaseColor.dds
     Type: Texture
+  - Handle: 4443256866274934737
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_5.jpg
+    Type: Texture
   - Handle: 4459955219163600948
     FilePath: Resources/Meshes/Source/Sponza/759203620573749278.jpg
     Type: Texture
@@ -833,11 +1043,17 @@ Assets:
   - Handle: 4508125439715924410
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_11.cmaterial
     Type: Material
+  - Handle: 4509308672853614270
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_8.png
+    Type: Texture
   - Handle: 4530596100020070711
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Brick_BLENDSHADER_Specular.dds
     Type: Texture
   - Handle: 4539818679122963044
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobble_Leaves_BLENDSHADER_Specular.dds
+    Type: Texture
+  - Handle: 4556009890938389069
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaecyparis_Pisifera_Bark_01_Albedo_Processed.png
     Type: Texture
   - Handle: 4577650494243651057
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Foliage_Linde_Tree_Large_Green_Leaves.DoubleSided.cmaterial
@@ -845,6 +1061,9 @@ Assets:
   - Handle: 4589612729562810289
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Antenna_Metal.cmaterial
     Type: Material
+  - Handle: 4594503657552284796
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_5.jpg
+    Type: Texture
   - Handle: 4622233110642312228
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Brushed_Metal_Specular.dds
     Type: Texture
@@ -859,6 +1078,12 @@ Assets:
     Type: MeshSource
   - Handle: 4663553486577182647
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Paintings_Glass_BaseColor.dds
+    Type: Texture
+  - Handle: 4715744730639134378
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_2.jpg
+    Type: Texture
+  - Handle: 4716208657583969554
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_0.jpg
     Type: Texture
   - Handle: 4717125908312768594
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Material_Specular.dds
@@ -896,6 +1121,9 @@ Assets:
   - Handle: 4893666796938273131
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Green_Color_Emissive_Emissive.dds
     Type: Texture
+  - Handle: 4897559305202558888
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_5.jpg
+    Type: Texture
   - Handle: 4900372291721125967
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plantpots_Normal.dds
     Type: Texture
@@ -920,6 +1148,9 @@ Assets:
   - Handle: 4962962432620600835
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_6 (02).cmaterial
     Type: Material
+  - Handle: 4986985492800897437
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_0.jpg
+    Type: Texture
   - Handle: 4992362982864492323
     FilePath: Resources/Meshes/Source/Sponza/7815564343179553343.jpg
     Type: Texture
@@ -928,6 +1159,9 @@ Assets:
     Type: Material
   - Handle: 5002006865680901018
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Roofing_Shingle_Grey_Normal.dds
+    Type: Texture
+  - Handle: 5003852154622198434
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Grass_Medium_01_Roughness.png
     Type: Texture
   - Handle: 5043088547813866641
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Boulangerie_Normal.dds
@@ -950,17 +1184,35 @@ Assets:
   - Handle: 5091329161845142093
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Vespa.cmaterial
     Type: Material
+  - Handle: 5101770567027437179
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Column_BaseColor.png
+    Type: Texture
+  - Handle: 5113588882509102867
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Metallic-Roughness.png
+    Type: Texture
+  - Handle: 5146477651395393465
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/MI_QueenForest_Berries_Roughness_Processed.png
+    Type: Texture
   - Handle: 5150568023071723546
     FilePath: Resources/Meshes/Source/Cerberus/Textures/Cerberus_R.png
     Type: Texture
   - Handle: 5154653969339966344
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Trunk_BaseColor.dds
     Type: Texture
+  - Handle: 5161273447890138165
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_2.jpg
+    Type: Texture
   - Handle: 5162829959593273020
     FilePath: Resources/Editor/Back.png
     Type: Texture
   - Handle: 5165646599248431347
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/CookieJar_Cookies_Specular.dds
+    Type: Texture
+  - Handle: 5190960224912067256
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_03_albedo.jpg
+    Type: Texture
+  - Handle: 5194934299663603401
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_02_opacity.jpg
     Type: Texture
   - Handle: 5219866894183368349
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Chair_01_BaseColor.dds
@@ -976,6 +1228,12 @@ Assets:
     Type: Material
   - Handle: 5276428777508845001
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ElectricBox_BaseColor.dds
+    Type: Texture
+  - Handle: 5283090039855080096
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_2.png
+    Type: Texture
+  - Handle: 5288943911148381900
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaecyparis_Pisifera_Bark_01_Normal_Processed.png
     Type: Texture
   - Handle: 5300967021681914746
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Green_Color_Specular.dds
@@ -997,6 +1255,9 @@ Assets:
     Type: Texture
   - Handle: 5387522020666830946
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Boulangerie_Specular.dds
+    Type: Texture
+  - Handle: 5387955860301530930
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_1.jpg
     Type: Texture
   - Handle: 5388152520102643491
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_23.cmaterial
@@ -1028,12 +1289,21 @@ Assets:
   - Handle: 5466033180060659911
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Curtains_Specular.dds
     Type: Texture
+  - Handle: 5469997241227652433
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomWallCorner_BaseColor.png
+    Type: Texture
+  - Handle: 5476164440117613322
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_1.jpg
+    Type: Texture
   - Handle: 5478047733101806817
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Awnings_Hotel_Fabric_BaseColor.dds
     Type: Texture
   - Handle: 5500022591294103076
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_20 (01).cmaterial
     Type: Material
+  - Handle: 5508727340257991230
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_6.jpg
+    Type: Texture
   - Handle: 5512657832813598578
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Streetlight_Support_Bulb.cmaterial
     Type: Material
@@ -1073,11 +1343,17 @@ Assets:
   - Handle: 5726434142458134064
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_21 (01).cmaterial
     Type: Material
+  - Handle: 5752732605278170924
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairRail_Roughness.png
+    Type: Texture
   - Handle: 5757263951125114725
     FilePath: Resources/Environment/birchwood_4k.hdr
     Type: EnvMap
   - Handle: 5762617557150540136
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_White_Color_Emissive_Emissive.dds
+    Type: Texture
+  - Handle: 5773847155695866869
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_6.jpg
     Type: Texture
   - Handle: 5776201204845070489
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Rollup_Door_Normal.dds
@@ -1094,6 +1370,9 @@ Assets:
   - Handle: 5799824310415664374
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_4 (01).cmaterial
     Type: Material
+  - Handle: 5841388609080279246
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_6.jpg
+    Type: Texture
   - Handle: 5842183330884810817
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Chair_01_Normal.dds
     Type: Texture
@@ -1121,6 +1400,9 @@ Assets:
   - Handle: 6051942216484419804
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_StreetSign_01.cmaterial
     Type: Material
+  - Handle: 6090357295078829442
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_3.jpg
+    Type: Texture
   - Handle: 6095182811893659649
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_0 (02).cmaterial
     Type: Material
@@ -1132,6 +1414,9 @@ Assets:
     Type: Material
   - Handle: 6153682035316452282
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_BaseColor.dds
+    Type: Texture
+  - Handle: 6159246513817275374
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_7.jpg
     Type: Texture
   - Handle: 6159747308149928946
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Concrete_Smooth.cmaterial
@@ -1147,6 +1432,9 @@ Assets:
     Type: Texture
   - Handle: 6174356202370716899
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Grid1_Normal.dds
+    Type: Texture
+  - Handle: 6196870476652809193
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_5.jpg
     Type: Texture
   - Handle: 6199671844194130870
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Black_Metal_Normal.dds
@@ -1187,11 +1475,20 @@ Assets:
   - Handle: 6458667002636040788
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Frosted_Glass_Normal.dds
     Type: Texture
+  - Handle: 6470644666777672699
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_7.jpg
+    Type: Texture
   - Handle: 6475141723102903645
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Doormat_Specular.dds
     Type: Texture
+  - Handle: 6495122746834375309
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomWallCorner_Normal.png
+    Type: Texture
   - Handle: 6530893056396149202
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_Striped_BaseColor.dds
+    Type: Texture
+  - Handle: 6533175911938508867
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomWallSide_BaseColor.png
     Type: Texture
   - Handle: 6533495113634282315
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Wood_Polished.cmaterial
@@ -1199,6 +1496,12 @@ Assets:
   - Handle: 6535594373649680471
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_20 (02).cmaterial
     Type: Material
+  - Handle: 6542243766598887750
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_6.jpg
+    Type: Texture
+  - Handle: 6569032559427752161
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_1.jpg
+    Type: Texture
   - Handle: 6573888830827323472
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (02).cmaterial
     Type: Material
@@ -1226,15 +1529,36 @@ Assets:
   - Handle: 6679349142604682293
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Paintings_Glass.cmaterial
     Type: Material
+  - Handle: 6688918660989347544
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_2.jpg
+    Type: Texture
   - Handle: 6690153505931016035
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Metal_Chrome1_Normal.dds
+    Type: Texture
+  - Handle: 6723356452148455328
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Ceiling_Normal.png
     Type: Texture
   - Handle: 6741879649280899935
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Ashtray.cmaterial
     Type: Material
+  - Handle: 6747166735279324522
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Topper_Roughness.png
+    Type: Texture
+  - Handle: 6756870064226425696
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_7.jpg
+    Type: Texture
+  - Handle: 6756995453695652041
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Bark_02_Normal_Processed.png
+    Type: Texture
   - Handle: 6777591032675776363
     FilePath: Resources/Meshes/Source/Bunny/bunny/data/top2.ply
     Type: MeshSource
+  - Handle: 6778001848444807519
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Shrub_Sorrel_01_Normal.png
+    Type: Texture
+  - Handle: 6785877919502014857
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_2.jpg
+    Type: Texture
   - Handle: 6793805401489566955
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Wall_Bulb_Light_BaseColor.dds
     Type: Texture
@@ -1283,6 +1607,9 @@ Assets:
   - Handle: 6978731768624953018
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Metal_Pipe.cmaterial
     Type: Material
+  - Handle: 6990294594053032763
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_1.jpg
+    Type: Texture
   - Handle: 7001776079792791788
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_Beige_BLENDSHADER_Normal.dds
     Type: Texture
@@ -1307,6 +1634,12 @@ Assets:
   - Handle: 7066857725123765762
     FilePath: Resources/Meshes/Source/Sponza/2051777328469649772.jpg
     Type: Texture
+  - Handle: 7068453960399240743
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_2.jpg
+    Type: Texture
+  - Handle: 7082532869363224037
+    FilePath: Resources/Meshes/Source/JungleRuins/USD/kloppenheim_06_puresky_8k.hdr
+    Type: EnvMap
   - Handle: 7098741261421193167
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Bronze_BLENDSHADER.cmaterial
     Type: Material
@@ -1328,6 +1661,9 @@ Assets:
   - Handle: 7142567494904074588
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobblestone_Wet_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 7151295701480379464
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_3.jpg
+    Type: Texture
   - Handle: 7164760503487046126
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Streetlight_Metal_Specular.dds
     Type: Texture
@@ -1340,15 +1676,33 @@ Assets:
   - Handle: 7228572266845373287
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (19).cmaterial
     Type: Material
+  - Handle: 7231133227317156690
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_Normal_3_4.jpg
+    Type: Texture
+  - Handle: 7249847577793763483
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_1.jpg
+    Type: Texture
+  - Handle: 7259301300562461620
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_0.jpg
+    Type: Texture
   - Handle: 7259798459304442080
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Metal_Normal.dds
     Type: Texture
   - Handle: 7260333776955260174
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Awning_Beams.cmaterial
     Type: Material
+  - Handle: 7261636698518872966
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_0.png
+    Type: Texture
   - Handle: 7267622937908799334
     FilePath: Resources/Meshes/Source/Teapot/teapot.obj
     Type: MeshSource
+  - Handle: 7290257265237262522
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_translucency_E3.5.jpg
+    Type: Texture
+  - Handle: 7327967393320842206
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_5.jpg
+    Type: Texture
   - Handle: 7337650662334609321
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Concrete_Specular.dds
     Type: Texture
@@ -1357,6 +1711,9 @@ Assets:
     Type: Texture
   - Handle: 7358253248651560710
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Side_Letters_Normal.dds
+    Type: Texture
+  - Handle: 7379368099323705924
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_6.jpg
     Type: Texture
   - Handle: 7461605107494571846
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobble_Leaves_BLENDSHADER_BaseColor.dds
@@ -1421,6 +1778,9 @@ Assets:
   - Handle: 7712340070359830068
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Bakery_BaseColor.dds
     Type: Texture
+  - Handle: 7736511454784517071
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_0.jpg
+    Type: Texture
   - Handle: 7749061591879894128
     FilePath: Resources/Scenes/First Scene.cscene
     Type: Scene
@@ -1433,6 +1793,12 @@ Assets:
   - Handle: 7777631915101296166
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Glass_Dirty_MASKED.cmaterial
     Type: Material
+  - Handle: 7786088212315003303
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Topper_Normal.png
+    Type: Texture
+  - Handle: 7791275884966054106
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Vines_02_Roughness_Processed.png
+    Type: Texture
   - Handle: 7811960029489482998
     FilePath: Resources/Meshes/Source/Cerberus/Textures/Cerberus_N.png
     Type: Texture
@@ -1478,11 +1844,17 @@ Assets:
   - Handle: 7999231444043616764
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_LiquorBottle_01_Glass.cmaterial
     Type: Material
+  - Handle: 8014129175701732134
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_0.jpg
+    Type: Texture
   - Handle: 8016661850085447379
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_20.cmaterial
     Type: Material
   - Handle: 8023381837847464340
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Brown_Normal.dds
+    Type: Texture
+  - Handle: 8025171854910136368
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Cover.png
     Type: Texture
   - Handle: 8102751682954992865
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Trims_Normal.dds
@@ -1508,6 +1880,12 @@ Assets:
   - Handle: 8216204498673315095
     FilePath: Resources/Meshes/Source/Default/Torus.fbx
     Type: MeshSource
+  - Handle: 8250964931135339113
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_6.jpg
+    Type: Texture
+  - Handle: 8261145655126269205
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Ceiling_Roughness.png
+    Type: Texture
   - Handle: 8268779471498552551
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Painted_Green_BLENDSHADER_BaseColor.dds
     Type: Texture
@@ -1519,6 +1897,9 @@ Assets:
     Type: Scene
   - Handle: 8322395827673979606
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_BarStool_BaseColor.dds
+    Type: Texture
+  - Handle: 8331570344719753206
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_1.jpg
     Type: Texture
   - Handle: 8343129249164479820
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Pharmacy_BaseColor.dds
@@ -1532,8 +1913,17 @@ Assets:
   - Handle: 8409771088571253798
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Black_Metal_Specular.dds
     Type: Texture
+  - Handle: 8412666000103695711
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Shrub_04_Normal.png
+    Type: Texture
+  - Handle: 8422634361312375822
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_3.jpg
+    Type: Texture
   - Handle: 8431935867147097198
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Wall_Light_Interior_Specular.dds
+    Type: Texture
+  - Handle: 8435329779036454141
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsTop_BaseColor.png
     Type: Texture
   - Handle: 8469240909533822425
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Brick_BLENDSHADER.cmaterial
@@ -1547,12 +1937,18 @@ Assets:
   - Handle: 8566683570517773004
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Brick_Small_Red_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 8577102371056933144
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Imperata_cylindrica_Leaf_01_translucency.jpg
+    Type: Texture
   - Handle: 8584050547211513463
     FilePath: Resources/Editor/Mesh-Icon.png
     Type: Texture
   - Handle: 8591211057802127205
     FilePath: Resources/Materials/Defaults/teapot/teapot_DefaultMaterial.cmaterial
     Type: Material
+  - Handle: 8596344886989069891
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_7.jpg
+    Type: Texture
   - Handle: 8596557339010833802
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Book_Store_Emissive_Emissive.dds
     Type: Texture
@@ -1586,6 +1982,9 @@ Assets:
   - Handle: 8709940666848582252
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Awning_Fabric_Red_Specular.dds
     Type: Texture
+  - Handle: 8736427141947219758
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_2.jpg
+    Type: Texture
   - Handle: 8754688349583568312
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (12).cmaterial
     Type: Material
@@ -1601,8 +2000,14 @@ Assets:
   - Handle: 8786377305125027534
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Wine_Specular.dds
     Type: Texture
+  - Handle: 8809071575741071979
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_2.jpg
+    Type: Texture
   - Handle: 8829828513640891386
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete1_Normal.dds
+    Type: Texture
+  - Handle: 8838827963739885917
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_5.jpg
     Type: Texture
   - Handle: 8846174614973179136
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Paintings_Glass_Specular.dds
@@ -1667,8 +2072,14 @@ Assets:
   - Handle: 9114266087639784213
     FilePath: Resources/Editor/GLTF-Icon.png
     Type: Texture
+  - Handle: 9127380571544229258
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsBottom_Roughness.png
+    Type: Texture
   - Handle: 9132768330626234631
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Green_Wood_Specular.dds
+    Type: Texture
+  - Handle: 9133205932807987502
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Imperata_cylindrica_Leaf_01_albedo.jpg
     Type: Texture
   - Handle: 9135471986096573610
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (30).cmaterial
@@ -1682,11 +2093,20 @@ Assets:
   - Handle: 9153048613876027992
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_White_BaseColor.dds
     Type: Texture
+  - Handle: 9160882181694958563
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Ground_Roughness.png
+    Type: Texture
   - Handle: 9167525366191740115
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Light_Bulb_BaseColor.dds
     Type: Texture
+  - Handle: 9183155629182047316
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_2.jpg
+    Type: Texture
   - Handle: 9197934351227858717
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Details_Dark_Normal.dds
+    Type: Texture
+  - Handle: 9202334731561069704
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_6.jpg
     Type: Texture
   - Handle: 9223134037650782679
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Wall_Light_Interior_Emissive.dds
@@ -1712,6 +2132,9 @@ Assets:
   - Handle: 9323940620174853172
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_8.cmaterial
     Type: Material
+  - Handle: 9328642712797237918
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Pinus_Rigida_Bark_02_Roughness_Processed.png
+    Type: Texture
   - Handle: 9330025306570011851
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Cloth_Normal.dds
     Type: Texture
@@ -1724,6 +2147,9 @@ Assets:
   - Handle: 9367382364840010038
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (06).cmaterial
     Type: Material
+  - Handle: 9374299959068781960
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Grass_Medium_02_Roughness.png
+    Type: Texture
   - Handle: 9390161696213828797
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Table_03_Normal.dds
     Type: Texture
@@ -1739,11 +2165,20 @@ Assets:
   - Handle: 9475905944678985376
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_19 (01).cmaterial
     Type: Material
+  - Handle: 9480164656474038741
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_2.jpg
+    Type: Texture
   - Handle: 9491163926288171257
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Trolley_Wheels.cmaterial
     Type: Material
+  - Handle: 9506942463052935695
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_4.jpg
+    Type: Texture
   - Handle: 9523462579787962464
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Chimneys_Metal_Specular.dds
+    Type: Texture
+  - Handle: 9534590423105344407
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_1.jpg
     Type: Texture
   - Handle: 9567430991166521185
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Doormat.cmaterial
@@ -1757,12 +2192,18 @@ Assets:
   - Handle: 9595345564671783175
     FilePath: Resources/Meshes/Source/Bunny/bunny/data/bun270.ply
     Type: MeshSource
+  - Handle: 9606461334576375070
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_4.jpg
+    Type: Texture
   - Handle: 9629318181196281833
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Painted_Green_Normal.dds
     Type: Texture
   - Handle: 9633083553130141348
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_16 (02).cmaterial
     Type: Material
+  - Handle: 9639933804161718116
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_4.jpg
+    Type: Texture
   - Handle: 9644515019021990459
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (22).cmaterial
     Type: Material
@@ -1778,6 +2219,9 @@ Assets:
   - Handle: 9706415971929136921
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Foliage_Ivy_leaf_a.DoubleSided.cmaterial
     Type: Material
+  - Handle: 9747788529967255228
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_albedo_E.jpg
+    Type: Texture
   - Handle: 9751868323147150819
     FilePath: Resources/Meshes/Source/Dragon/dragon_recon/dragon_vrip_res3.ply
     Type: MeshSource
@@ -1808,6 +2252,9 @@ Assets:
   - Handle: 9824396292875705896
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Red_Color_Emissive_Specular.dds
     Type: Texture
+  - Handle: 9841841314407241634
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsBottom_BaseColor.png
+    Type: Texture
   - Handle: 9842604620378904980
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Stringlights_Specular.dds
     Type: Texture
@@ -1819,6 +2266,12 @@ Assets:
     Type: Material
   - Handle: 9933707604249665953
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Green_Wood_Normal.dds
+    Type: Texture
+  - Handle: 9937473747169460334
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_2.jpg
+    Type: Texture
+  - Handle: 9953287537091869122
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Corner_Roughness.png
     Type: Texture
   - Handle: 9956473645383396883
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_Odometer_Normal.dds
@@ -1841,12 +2294,27 @@ Assets:
   - Handle: 10024512563955049132
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Table_cloth_01_Normal.dds
     Type: Texture
+  - Handle: 10035775286113520225
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Metallic.png
+    Type: Texture
+  - Handle: 10055458858495081938
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_0.jpg
+    Type: Texture
   - Handle: 10071751276262285065
     FilePath: Resources/Meshes/Source/Bunny/bunny/data/top3.ply
     Type: MeshSource
   - Handle: 10072257251079372596
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Side_Letters.cmaterial
     Type: Material
+  - Handle: 10077729146149920701
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Anthurium_Botany_01_Displacement.png
+    Type: Texture
+  - Handle: 10080160362668619819
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Bark_02_Albedo_Processed.png
+    Type: Texture
+  - Handle: 10103454759880901783
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_02_albedo.jpg
+    Type: Texture
   - Handle: 10113450802526002140
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Pharmacy_Emissive_BaseColor.dds
     Type: Texture
@@ -1886,6 +2354,9 @@ Assets:
   - Handle: 10219724044231278711
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Awnings_Hotel_Fabric_Specular.dds
     Type: Texture
+  - Handle: 10222319105544312567
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Moss_01_Normal.png
+    Type: Texture
   - Handle: 10224156438859512956
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Curtains.cmaterial
     Type: Material
@@ -1910,6 +2381,9 @@ Assets:
   - Handle: 10271256650866496234
     FilePath: Resources/Editor/Folder.png
     Type: Texture
+  - Handle: 10282256161562561527
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_TableStand_BaseColor.png
+    Type: Texture
   - Handle: 10292373164790286079
     FilePath: Resources/Meshes/Source/Sponza/7645212358685992005.jpg
     Type: Texture
@@ -1919,6 +2393,9 @@ Assets:
   - Handle: 10321873234700707994
     FilePath: Resources/Scenes/Cornell_Box_Pathtracer_test.cscene
     Type: Scene
+  - Handle: 10327347095001674717
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsBottom_Normal.png
+    Type: Texture
   - Handle: 10351816778492013574
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Caps_BaseColor.dds
     Type: Texture
@@ -1969,6 +2446,9 @@ Assets:
     Type: Texture
   - Handle: 10478010468723703010
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Wet_Leaves_BLENDSHADER_Specular.dds
+    Type: Texture
+  - Handle: 10487140333995554295
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_Normal_4_3.jpg
     Type: Texture
   - Handle: 10498931162128314077
     FilePath: Resources/Scenes/GPUStressTest/GPUStressTest.cscene
@@ -2039,8 +2519,17 @@ Assets:
   - Handle: 10703165003167878895
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Manhole_Cover.cmaterial
     Type: Material
+  - Handle: 10712737530834786679
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_5.jpg
+    Type: Texture
+  - Handle: 10716280059958275466
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_6.jpg
+    Type: Texture
   - Handle: 10718790377615829334
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Beertap_Specular.dds
+    Type: Texture
+  - Handle: 10721080275575473468
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_WallTopR_BaseColor.png
     Type: Texture
   - Handle: 10722109600925519279
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (25).cmaterial
@@ -2054,9 +2543,15 @@ Assets:
   - Handle: 10781109210093551295
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Glass_Dirty_MASKED_Normal.dds
     Type: Texture
+  - Handle: 10783330054438938489
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_4.jpg
+    Type: Texture
   - Handle: 10786045820399956738
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Concrete1.cmaterial
     Type: Material
+  - Handle: 10797398673851609815
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_BaseColor_4_3.jpg
+    Type: Texture
   - Handle: 10800956992242680861
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Cashregister_Buttons.cmaterial
     Type: Material
@@ -2069,17 +2564,32 @@ Assets:
   - Handle: 10850349258645181372
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobblestone_01_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 10873757871991769398
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Corner_Normal.png
+    Type: Texture
   - Handle: 10875341222303145238
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Trim_Cornice.cmaterial
     Type: Material
+  - Handle: 10884487846951665794
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_6.jpg
+    Type: Texture
   - Handle: 10889799634221121877
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (26).cmaterial
     Type: Material
+  - Handle: 10891261780885648868
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_4.jpg
+    Type: Texture
   - Handle: 10896603591235338907
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Ceiling_Lamp_Normal.dds
     Type: Texture
   - Handle: 10899419092696887001
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trashcan_Specular.dds
+    Type: Texture
+  - Handle: 10904869103488970472
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsCorner_BaseColor.png
+    Type: Texture
+  - Handle: 10907732620467484719
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/MI_QueenForest_Berries_Normal_Processed.png
     Type: Texture
   - Handle: 10911153678361893196
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_Striped_Specular.dds
@@ -2144,6 +2654,15 @@ Assets:
   - Handle: 11192896134154981008
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_16 (01).cmaterial
     Type: Material
+  - Handle: 11205971073006761674
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_normal.jpg
+    Type: Texture
+  - Handle: 11206160754134368446
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_7.jpg
+    Type: Texture
+  - Handle: 11213388064484558596
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_0.jpg
+    Type: Texture
   - Handle: 11216166587835806859
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (15).cmaterial
     Type: Material
@@ -2183,11 +2702,20 @@ Assets:
   - Handle: 11369814013114754754
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_White_Plastic.cmaterial
     Type: Material
+  - Handle: 11370998017329454273
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_RailStraight_BaseColor.png
+    Type: Texture
   - Handle: 11373235667901546378
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Wall_Light_Interior.cmaterial
     Type: Material
+  - Handle: 11397225739316459871
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_7.jpg
+    Type: Texture
   - Handle: 11402316493962702296
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plates_Details_BaseColor.dds
+    Type: Texture
+  - Handle: 11407050384332395387
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_0.jpg
     Type: Texture
   - Handle: 11412156467022432205
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (24).cmaterial
@@ -2201,9 +2729,15 @@ Assets:
   - Handle: 11418439627367979244
     FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroExterior.fbx
     Type: MeshSource
+  - Handle: 11427427461882195447
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_1.png
+    Type: Texture
   - Handle: 11437968195950154041
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (25).cmaterial
     Type: Material
+  - Handle: 11459188557105494890
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_BaseColor_4_4.jpg
+    Type: Texture
   - Handle: 11462210538226349026
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_02_Glass_Normal.dds
     Type: Texture
@@ -2237,6 +2771,9 @@ Assets:
   - Handle: 11617760022952882841
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Trims_Specular.dds
     Type: Texture
+  - Handle: 11625070198444162426
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_02_normal.jpg
+    Type: Texture
   - Handle: 11661594034089276216
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Radiator.cmaterial
     Type: Material
@@ -2255,8 +2792,23 @@ Assets:
   - Handle: 11715799047144630114
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Main_Normal.dds
     Type: Texture
+  - Handle: 11733430772592514136
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_3.jpg
+    Type: Texture
   - Handle: 11743131942087659157
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Book_Covers_BaseColor.dds
+    Type: Texture
+  - Handle: 11756457989993797731
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaecyparis_Pisifera_Bark_01_Roughness_Processed.png
+    Type: Texture
+  - Handle: 11757797662092330996
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsStraight_BaseColor.png
+    Type: Texture
+  - Handle: 11775758005593893159
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_Clay_1.png
+    Type: Texture
+  - Handle: 11788590198107152736
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_6.jpg
     Type: Texture
   - Handle: 11809928147782804149
     FilePath: Resources/Meshes/Source/Sponza/6047387724914829168.jpg
@@ -2282,8 +2834,14 @@ Assets:
   - Handle: 11860350573379214930
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Coasters_01_Normal.dds
     Type: Texture
+  - Handle: 11873069286182816321
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_5.jpg
+    Type: Texture
   - Handle: 11876036472046888092
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Smooth_BLENDSHADER_Normal.dds
+    Type: Texture
+  - Handle: 11876555812464757278
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_5.jpg
     Type: Texture
   - Handle: 11877334311543353067
     FilePath: Resources/Editor/Cerberus.png
@@ -2312,6 +2870,9 @@ Assets:
   - Handle: 12035867588837620585
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Label_Normal.dds
     Type: Texture
+  - Handle: 12085514290437426403
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/River/River_BaseColor.png
+    Type: Texture
   - Handle: 12099052937184231830
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_StringLights_01_Green_Color_Emissive.cmaterial
     Type: Material
@@ -2321,6 +2882,9 @@ Assets:
   - Handle: 12120527172450138203
     FilePath: Resources/Environment/pink_sunrise_4k.hdr
     Type: EnvMap
+  - Handle: 12121971789573737264
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Grass_Medium_02_Normal.png
+    Type: Texture
   - Handle: 12131007801481094942
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete3_Specular.dds
     Type: Texture
@@ -2339,11 +2903,17 @@ Assets:
   - Handle: 12217313952678161796
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Small_BLENDSHADER_Normal.dds
     Type: Texture
+  - Handle: 12224841454780404578
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_7.jpg
+    Type: Texture
   - Handle: 12240046241191473363
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Antenna_Metal_Normal.dds
     Type: Texture
   - Handle: 12246225455865574120
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plastic_02_BaseColor.dds
+    Type: Texture
+  - Handle: 12283975016055647262
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_0.jpg
     Type: Texture
   - Handle: 12310529080590597130
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Metal_Bronze_01.cmaterial
@@ -2360,8 +2930,17 @@ Assets:
   - Handle: 12365313492796648562
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster_Specular.dds
     Type: Texture
+  - Handle: 12373002983604223007
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_translucency.jpg
+    Type: Texture
   - Handle: 12373328793430017309
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Wet_BLENDSHADER_BaseColor.dds
+    Type: Texture
+  - Handle: 12397484038090915957
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_5.png
+    Type: Texture
+  - Handle: 12403850207722293218
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_7.jpg
     Type: Texture
   - Handle: 12408250257061794446
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Caps_Specular.dds
@@ -2396,6 +2975,9 @@ Assets:
   - Handle: 12516404933950348573
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_ToffeeJar_Metal.cmaterial
     Type: Material
+  - Handle: 12517765121399010993
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_5.jpg
+    Type: Texture
   - Handle: 12549618724733410122
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Shopsign_Ties_Shop.cmaterial
     Type: Material
@@ -2407,6 +2989,9 @@ Assets:
     Type: Texture
   - Handle: 12588902418822383139
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Paris_Flowers_Normal.dds
+    Type: Texture
+  - Handle: 12594079339379914031
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_4.jpg
     Type: Texture
   - Handle: 12616045986122847988
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Orange_Color_Specular.dds
@@ -2423,6 +3008,9 @@ Assets:
   - Handle: 12657502233819686591
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Wood_Painted_Green.cmaterial
     Type: Material
+  - Handle: 12665595465449267782
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_3.jpg
+    Type: Texture
   - Handle: 12689012258421923787
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StreetPivot_BaseColor.dds
     Type: Texture
@@ -2432,6 +3020,9 @@ Assets:
   - Handle: 12703521951404699867
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Banner_Metal.cmaterial
     Type: Material
+  - Handle: 12708685234983143922
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_WallTopR_Normal.png
+    Type: Texture
   - Handle: 12710104098795565444
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Ivy_branches_Specular.dds
     Type: Texture
@@ -2441,6 +3032,12 @@ Assets:
   - Handle: 12737348833189299861
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobblestone_Big_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 12771845578531740536
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_albedo.jpg
+    Type: Texture
+  - Handle: 12781797491621441688
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomWallSide_Normal.png
+    Type: Texture
   - Handle: 12807400857617749509
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_01_BLENDSHADER_BaseColor.dds
     Type: Texture
@@ -2480,15 +3077,24 @@ Assets:
   - Handle: 12917292347559136410
     FilePath: Resources/Meshes/Source/Sponza/8051790464816141987.jpg
     Type: Texture
+  - Handle: 12919112279117470673
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_02_translucency.jpg
+    Type: Texture
   - Handle: 12919963353424720696
     FilePath: Resources/Editor/JPG-Icon.png
     Type: Texture
   - Handle: 12923350740966839634
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trolley_Wood_Painted_Normal.dds
     Type: Texture
+  - Handle: 12925430794292316920
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_2.jpg
+    Type: Texture
   - Handle: 12927779455363604961
     FilePath: Resources/Meshes/cerberusMaterials.cmesh
     Type: Mesh
+  - Handle: 12931177929017252683
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Corner_BaseColor.png
+    Type: Texture
   - Handle: 12944441283846905627
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/CookieJar_Cookies_BaseColor.dds
     Type: Texture
@@ -2516,6 +3122,9 @@ Assets:
   - Handle: 13045788452574008455
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (14).cmaterial
     Type: Material
+  - Handle: 13048692728876643287
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_TableTop_Normal.png
+    Type: Texture
   - Handle: 13073543180231650429
     FilePath: Resources/Meshes/Source/Sponza/10381718147657362067.jpg
     Type: Texture
@@ -2528,6 +3137,9 @@ Assets:
   - Handle: 13088485201925669166
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (20).cmaterial
     Type: Material
+  - Handle: 13103661189609780977
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Ceiling_BaseColor.png
+    Type: Texture
   - Handle: 13104275085470494270
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_White_Normal.dds
     Type: Texture
@@ -2551,6 +3163,15 @@ Assets:
     Type: Material
   - Handle: 13221129743615930834
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Blue_Color_Emissive_Emissive.dds
+    Type: Texture
+  - Handle: 13225648385796076763
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_BaseColor_3_4.jpg
+    Type: Texture
+  - Handle: 13235411063503879625
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_03_normal.jpg
+    Type: Texture
+  - Handle: 13236284438580606398
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_1.jpg
     Type: Texture
   - Handle: 13238428155791837180
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Radiator_BaseColor.dds
@@ -2579,9 +3200,15 @@ Assets:
   - Handle: 13280000001358131439
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Awning_Beams_BaseColor.dds
     Type: Texture
+  - Handle: 13317328420052037069
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_WallTopR_Roughness.png
+    Type: Texture
   - Handle: 13320110743362929840
     FilePath: Resources/Meshes/Default/Torus.cmesh
     Type: Mesh
+  - Handle: 13321303570089275421
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_4.jpg
+    Type: Texture
   - Handle: 13339871154253563236
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Brick_Large_White.cmaterial
     Type: Material
@@ -2612,8 +3239,14 @@ Assets:
   - Handle: 13543206078535239770
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip_res2.ply
     Type: MeshSource
+  - Handle: 13582913120612191463
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_TableStand_Roughness.png
+    Type: Texture
   - Handle: 13587780033673597461
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Chair_01_Specular.dds
+    Type: Texture
+  - Handle: 13593622632116794214
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomFlat_Roughness.png
     Type: Texture
   - Handle: 13595714193977127090
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Orange_Color_Emissive_Emissive.dds
@@ -2681,11 +3314,20 @@ Assets:
   - Handle: 13787068326087815481
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (18).cmaterial
     Type: Material
+  - Handle: 13795464693787142222
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_3.jpg
+    Type: Texture
+  - Handle: 13797275321733941195
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_TableTop_BaseColor.png
+    Type: Texture
   - Handle: 13826904189046508207
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Shopsign_Bakery.cmaterial
     Type: Material
   - Handle: 13854618050832145662
     FilePath: Resources/Meshes/Source/Sponza/9288698199695299068.jpg
+    Type: Texture
+  - Handle: 13870718328626533836
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Anthurium_Botany_01_Normal.png
     Type: Texture
   - Handle: 13877229057378364991
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Trims_BaseColor.dds
@@ -2720,6 +3362,9 @@ Assets:
   - Handle: 14004349265927932847
     FilePath: Resources/Meshes/Source/Sponza/8114461559286000061.jpg
     Type: Texture
+  - Handle: 14023712610534402676
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_BaseColor_3_3.jpg
+    Type: Texture
   - Handle: 14051107415607501820
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Cashregister.cmaterial
     Type: Material
@@ -2729,8 +3374,14 @@ Assets:
   - Handle: 14122789374367128100
     FilePath: Resources/Meshes/Source/DamagedHelmet/Default_metalRoughness.jpg
     Type: Texture
+  - Handle: 14142960791787317778
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Vines_02_Albedo_Processed.png
+    Type: Texture
   - Handle: 14172570187003049596
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_02_Specular.dds
+    Type: Texture
+  - Handle: 14178782102913132151
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Grass_Medium_01_Normal.png
     Type: Texture
   - Handle: 14180229998694413389
     FilePath: Resources/Editor/Material-Icon.png
@@ -2750,6 +3401,9 @@ Assets:
   - Handle: 14268157171119759648
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip_res4.cmesh
     Type: Mesh
+  - Handle: 14276847623412340673
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_1.jpg
+    Type: Texture
   - Handle: 14297827952548557950
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Rubber_Bar_Mat_01_Normal.dds
     Type: Texture
@@ -2767,6 +3421,9 @@ Assets:
     Type: Texture
   - Handle: 14461453127667900436
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Leaves_BaseColor.dds
+    Type: Texture
+  - Handle: 14466676742141486825
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_0.jpg
     Type: Texture
   - Handle: 14469198131868583127
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Green_Leaves_Normal.dds
@@ -2810,6 +3467,9 @@ Assets:
   - Handle: 14705364708919684611
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Wall_Lamp_Specular.dds
     Type: Texture
+  - Handle: 14713632554384128093
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomWallSide_Roughness.png
+    Type: Texture
   - Handle: 14714104988303349152
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Material_Normal.dds
     Type: Texture
@@ -2825,6 +3485,9 @@ Assets:
   - Handle: 14778249747793495023
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Curbstones.cmaterial
     Type: Material
+  - Handle: 14807621637322957601
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_4.jpg
+    Type: Texture
   - Handle: 14814623761911339453
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_1 (02).cmaterial
     Type: Material
@@ -2846,9 +3509,15 @@ Assets:
   - Handle: 14873842006190699227
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Focus_BaseColor.dds
     Type: Texture
+  - Handle: 14875464268422516737
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_4.jpg
+    Type: Texture
   - Handle: 14883100234922139191
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Bistro_Sign_Letters.cmaterial
     Type: Material
+  - Handle: 14888492149058457369
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_6.jpg
+    Type: Texture
   - Handle: 14900416789933447122
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_Specular.dds
     Type: Texture
@@ -2860,6 +3529,9 @@ Assets:
     Type: Material
   - Handle: 14927532889072442788
     FilePath: Resources/Meshes/Source/Sponza/7056944414013900257.jpg
+    Type: Texture
+  - Handle: 14936927109838332717
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_03_translucency.jpg
     Type: Texture
   - Handle: 14940902254493202912
     FilePath: Resources/Meshes/Source/Sponza/7441062115984513793.jpg
@@ -2885,6 +3557,12 @@ Assets:
   - Handle: 15050714010456080506
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (15).cmaterial
     Type: Material
+  - Handle: 15065385737285850260
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_WallTopL_BaseColor.png
+    Type: Texture
+  - Handle: 15065399413717859782
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Moss_01_Roughness.png
+    Type: Texture
   - Handle: 15068808717791430619
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_03_Glass_Normal.dds
     Type: Texture
@@ -2903,11 +3581,20 @@ Assets:
   - Handle: 15177537633917188944
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Streetlight_Chains_BaseColor.dds
     Type: Texture
+  - Handle: 15181464017811970008
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_3.jpg
+    Type: Texture
   - Handle: 15182116298981838882
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Concrete1.cmaterial
     Type: Material
   - Handle: 15209144669583414606
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Painted3_Normal.dds
+    Type: Texture
+  - Handle: 15231470276811438675
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_Normal_4_4.jpg
+    Type: Texture
+  - Handle: 15240719162999769836
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Topper_BaseColor.png
     Type: Texture
   - Handle: 15243572731472641583
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Radiator_Normal.dds
@@ -2924,6 +3611,12 @@ Assets:
   - Handle: 15304001298221599145
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (01).cmaterial
     Type: Material
+  - Handle: 15307023609513981752
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_1.jpg
+    Type: Texture
+  - Handle: 15311874596523361847
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_7.jpg
+    Type: Texture
   - Handle: 15372761040092113673
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Ashtray_Normal.dds
     Type: Texture
@@ -2936,6 +3629,9 @@ Assets:
   - Handle: 15405043571165741544
     FilePath: Resources/Meshes/Source/Sponza/11968150294050148237.jpg
     Type: Texture
+  - Handle: 15408487731388337598
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_3.jpg
+    Type: Texture
   - Handle: 15466090533519936890
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Roofing_Shingle_Green_Normal.dds
     Type: Texture
@@ -2947,6 +3643,9 @@ Assets:
     Type: Texture
   - Handle: 15495015530988317661
     FilePath: Resources/Meshes/Source/Sponza/6772804448157695701.jpg
+    Type: Texture
+  - Handle: 15508497246953804917
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Roughness.png
     Type: Texture
   - Handle: 15515558480054265358
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Main_Specular.dds
@@ -2969,6 +3668,9 @@ Assets:
   - Handle: 15642093752984390904
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Floor_Tile_Hexagonal_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 15678409282647908823
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_3.jpg
+    Type: Texture
   - Handle: 15686737584590339245
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (29).cmaterial
     Type: Material
@@ -2999,11 +3701,17 @@ Assets:
   - Handle: 15736796782010951540
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Wet_BLENDSHADER_Specular.dds
     Type: Texture
+  - Handle: 15760113152696253231
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Bark_02_Roughness_Processed.png
+    Type: Texture
   - Handle: 15768085910225559576
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Metal_Chrome1_Specular.dds
     Type: Texture
   - Handle: 15773924403220062546
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Awning_Fabric_Red_BaseColor.dds
+    Type: Texture
+  - Handle: 15788039059501260009
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_3.jpg
     Type: Texture
   - Handle: 15813928894339688444
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Glass_Dirty.cmaterial
@@ -3011,6 +3719,9 @@ Assets:
   - Handle: 15819597249083004338
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Room_Interior.cmaterial
     Type: Material
+  - Handle: 15819770363684902465
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Imperata_Cylindrica_Leaf_01_Albedo_Processed.png
+    Type: Texture
   - Handle: 15831769060173191336
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Streetlight_Chains.cmaterial
     Type: Material
@@ -3047,6 +3758,12 @@ Assets:
   - Handle: 15957274600819666773
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Trim_Cornice_BaseColor.dds
     Type: Texture
+  - Handle: 15964211745836964247
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsTop_Roughness.png
+    Type: Texture
+  - Handle: 15967647286091349530
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Pinus_Rigida_Bark_02_Normal_Processed.png
+    Type: Texture
   - Handle: 15987681599922715355
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Bollards_BaseColor.dds
     Type: Texture
@@ -3071,6 +3788,9 @@ Assets:
   - Handle: 16101201763102844220
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (22).cmaterial
     Type: Material
+  - Handle: 16117226606554526565
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_3.jpg
+    Type: Texture
   - Handle: 16118534280359634165
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Material_BaseColor.dds
     Type: Texture
@@ -3089,6 +3809,9 @@ Assets:
   - Handle: 16197014345224547946
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Brick_Large_Beige_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 16207504767852398491
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Nettle_Normal.png
+    Type: Texture
   - Handle: 16230298804024546301
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Table_cloth_01_BaseColor.dds
     Type: Texture
@@ -3152,6 +3875,9 @@ Assets:
   - Handle: 16497161123095890309
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trolley_Wheels_Specular.dds
     Type: Texture
+  - Handle: 16551285414812527520
+    FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_6.png
+    Type: Texture
   - Handle: 16553397189860477746
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Antenna_Plastic_Specular.dds
     Type: Texture
@@ -3167,6 +3893,12 @@ Assets:
   - Handle: 16589035852976781483
     FilePath: Resources/Materials/Defaults/bun_zipper/bun_zipper_0.cmaterial
     Type: Material
+  - Handle: 16618517534227548472
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_7.jpg
+    Type: Texture
+  - Handle: 16651812661728188877
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Ground_BaseColor.png
+    Type: Texture
   - Handle: 16666708259039652078
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Streetlight_Support_Bulb_BaseColor.dds
     Type: Texture
@@ -3185,8 +3917,17 @@ Assets:
   - Handle: 16729419830735877693
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Painted3_BaseColor.dds
     Type: Texture
+  - Handle: 16734924747370880959
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_1.jpg
+    Type: Texture
   - Handle: 16759502150989743619
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Flowers_BaseColor.dds
+    Type: Texture
+  - Handle: 16766685330029565258
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_2.jpg
+    Type: Texture
+  - Handle: 16767620307824631829
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Imperata_cylindrica_Leaf_01_opacity.jpg
     Type: Texture
   - Handle: 16787370135560415581
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Cloth_BaseColor.dds
@@ -3197,6 +3938,12 @@ Assets:
   - Handle: 16842988870930800312
     FilePath: Resources/Meshes/Source/Dragon/dragon_recon/dragon_vrip.ply
     Type: MeshSource
+  - Handle: 16843119367412821283
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_2.jpg
+    Type: Texture
+  - Handle: 16855153874736715490
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_roughness.jpg
+    Type: Texture
   - Handle: 16855452020417092151
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MenuSign_01_Specular.dds
     Type: Texture
@@ -3206,6 +3953,15 @@ Assets:
   - Handle: 16872354223213554039
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_17 (02).cmaterial
     Type: Material
+  - Handle: 16872910659103283860
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_1.jpg
+    Type: Texture
+  - Handle: 16895120187206460990
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_TableTop_Roughness.png
+    Type: Texture
+  - Handle: 16902731147020458118
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsCorner_Roughness.png
+    Type: Texture
   - Handle: 16902870155320147309
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_curtainB1.cmaterial
     Type: Material
@@ -3224,6 +3980,9 @@ Assets:
   - Handle: 17000769248792951147
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster_Red_Specular.dds
     Type: Texture
+  - Handle: 17007184324386962707
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_5.jpg
+    Type: Texture
   - Handle: 17019327507219000323
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Yellow_Normal.dds
     Type: Texture
@@ -3232,6 +3991,9 @@ Assets:
     Type: Texture
   - Handle: 17092646224215093545
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Glass_Dirty_Normal.dds
+    Type: Texture
+  - Handle: 17104934497584151497
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_5.jpg
     Type: Texture
   - Handle: 17112198359704938099
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip.cmesh
@@ -3272,6 +4034,9 @@ Assets:
   - Handle: 17270965269396881693
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Polished_BaseColor.dds
     Type: Texture
+  - Handle: 17278543497079500093
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_0.jpg
+    Type: Texture
   - Handle: 17296103171380341137
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_White_Normal.dds
     Type: Texture
@@ -3293,6 +4058,9 @@ Assets:
   - Handle: 17360047631766180113
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_Beige_BLENDSHADER_Specular.dds
     Type: Texture
+  - Handle: 17406893305060768058
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_5.jpg
+    Type: Texture
   - Handle: 17410992264739657089
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Rubber_Bar_Mat_01.cmaterial
     Type: Material
@@ -3302,9 +4070,15 @@ Assets:
   - Handle: 17416431891441471737
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Green_Leaves_Specular.dds
     Type: Texture
+  - Handle: 17458421390370843556
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomWallCorner_Roughness.png
+    Type: Texture
   - Handle: 17468606414226449490
     FilePath: Resources/Meshes/Source/Lucy/lucy.ply
     Type: MeshSource
+  - Handle: 17485705047555870390
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_1.jpg
+    Type: Texture
   - Handle: 17497499922309821696
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plantpots_Specular.dds
     Type: Texture
@@ -3322,6 +4096,9 @@ Assets:
     Type: Texture
   - Handle: 17540430783581002670
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Painted3_Specular.dds
+    Type: Texture
+  - Handle: 17565717791831456624
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_3.jpg
     Type: Texture
   - Handle: 17569849583478866884
     FilePath: Resources/Materials/Defaults/cornell_box/cornell_box_red.cmaterial
@@ -3359,8 +4136,14 @@ Assets:
   - Handle: 17713602718130337290
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/curtainA_Normal.dds
     Type: Texture
+  - Handle: 17721827073006626678
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_WallTopL_Normal.png
+    Type: Texture
   - Handle: 17737154575744374287
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plates_Details_Specular.dds
+    Type: Texture
+  - Handle: 17742202502024080800
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_0.jpg
     Type: Texture
   - Handle: 17744570400132898785
     FilePath: Resources/Meshes/Source/Sponza/8503262930880235456.jpg
@@ -3382,6 +4165,9 @@ Assets:
     Type: Texture
   - Handle: 17794368586289127901
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Orange_Color_BaseColor.dds
+    Type: Texture
+  - Handle: 17802809961341421033
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_3.jpg
     Type: Texture
   - Handle: 17813680073347116905
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Small_BLENDSHADER_BaseColor.dds
@@ -3428,6 +4214,9 @@ Assets:
   - Handle: 17985722546225330494
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Frosted_Glass.cmaterial
     Type: Material
+  - Handle: 17987692724953240914
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_1.jpg
+    Type: Texture
   - Handle: 18000398395048345274
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster2_Normal.dds
     Type: Texture
@@ -3440,6 +4229,9 @@ Assets:
   - Handle: 18042325484223757135
     FilePath: Resources/Scenes/RenderGraph Stress Test.cscene
     Type: Scene
+  - Handle: 18061557686534963623
+    FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_1.jpg
+    Type: Texture
   - Handle: 18071836290770309515
     FilePath: Resources/Editor/HDR-Icon.png
     Type: Texture

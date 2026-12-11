@@ -47,4 +47,13 @@ SurfaceVertex LoadSurfaceVertex(VertexFloatBuffer vertexBuffer, uint vertexIndex
     return vertex;
 }
 
+// Shared by the vertex and mesh shader PreDepth paths so clip-space position
+// derives from the identical expression and operand order in both -- required
+// for the two paths' depth output to be bit-for-bit invariant.
+vec4 ComputeClipPosition(mat4 viewProjection, mat4 worldTransform, vec3 localPosition)
+{
+    vec4 worldPosition = worldTransform * vec4(localPosition, 1.0);
+    return viewProjection * worldPosition;
+}
+
 #endif // CERBERUS_COMMON_VERTEX_PULLING_GLSL

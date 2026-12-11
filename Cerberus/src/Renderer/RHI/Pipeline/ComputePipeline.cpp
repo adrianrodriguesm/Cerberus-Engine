@@ -2,6 +2,7 @@
 #include "ComputePipeline.h"
 #include "Renderer/Memory/DeferredResourceDeletionQueue.h"
 #include "Renderer/Core/RendererContext.h"
+#include "Renderer/RHI/ValidationLayer.h"
 namespace cerberus
 {
 	ComputePipeline::ComputePipeline(Ref<Shader> computeShader)
@@ -82,6 +83,9 @@ namespace cerberus
 		pipelineCacheCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
 		VK_CHECK_RESULT(vkCreatePipelineCache(device, &pipelineCacheCreateInfo, nullptr, &m_PipelineCache));
 		VK_CHECK_RESULT(vkCreateComputePipelines(device, m_PipelineCache, 1, &computePipelineCreateInfo, nullptr, &m_ComputePipeline));
+
+		ValidationLayer::SetObjectDebugName(device, VK_OBJECT_TYPE_PIPELINE_LAYOUT, (uint64_t)m_ComputePipelineLayout, m_Shader->GetName() + "_Layout");
+		ValidationLayer::SetObjectDebugName(device, VK_OBJECT_TYPE_PIPELINE, (uint64_t)m_ComputePipeline, m_Shader->GetName());
 	}
 
 }

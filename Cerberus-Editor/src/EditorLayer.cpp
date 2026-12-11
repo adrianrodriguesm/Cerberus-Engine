@@ -6,6 +6,9 @@
 #include <imgui/imgui.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
 #include <limits>
 #include <utility>
 #include "ImGui/ImGuiUtils.h"
@@ -234,7 +237,6 @@ namespace cerberus
 			UI_DockSpace();
 		}
 		UI_Viewport();
-		UI_PerformanceOverlay();
 		if (m_IsViewportMaximized)
 		{
 			return;
@@ -304,6 +306,15 @@ namespace cerberus
 
 	void EditorLayer::OnFrameEnd()
 	{
+		// Change the native window only after the current frame has been presented.
+		auto window = Application::Get().GetWindow();
+		if (window->IsFullscreen() != m_IsViewportMaximized)
+		{
+			if (!window->SetFullscreen(m_IsViewportMaximized))
+			{
+				m_IsViewportMaximized = window->IsFullscreen();
+			}
+		}
 		RecreateSceneRenderer();
 	}
 
@@ -1113,7 +1124,7 @@ namespace cerberus
 
 			if (ImGui::BeginMenu("Window"))
 			{
-				if (ImGui::MenuItem("Maximize Viewport", "F11"))
+				if (ImGui::MenuItem("Fullscreen", "F11"))
 				{
 					m_IsViewportMaximized = true;
 				}
@@ -1187,7 +1198,7 @@ namespace cerberus
 		////////////////////////////////////////////////
 		//// Viewport
 		////////////////////////////////////////////////
-		ImGuiWindowFlags viewportWindowFlags = ImGuiWindowFlags_None;
+		ImGuiWindowFlags viewportWindowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 		if (m_IsViewportMaximized)
 		{
 			const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
@@ -1414,6 +1425,7 @@ namespace cerberus
 					SelectEntities({});
 				}
 			}
+			UI_PerformanceOverlay();
 		}
 
 		ImGui::End();
@@ -1426,31 +1438,190 @@ namespace cerberus
 	}
 	void EditorLayer::UI_PerformanceOverlay()
 	{
-		const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
-		ImGui::SetNextWindowPos(ImVec2(mainViewport->Pos.x + mainViewport->Size.x - 10.0f, mainViewport->Pos.y + 10.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
-		ImGui::SetNextWindowBgAlpha(0.6f);
-		constexpr ImGuiWindowFlags overlayWindowFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking
-			| ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing
-			| ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove;
-
-		if (!ImGui::Begin("PerformanceOverlay", nullptr, overlayWindowFlags))
+		if (ImGui::IsWindowCollapsed())
 		{
-			ImGui::End();
 			return;
 		}
 
-		ImGui::Text("%.1f FPS (%.3f ms)", ImGui::GetIO().Framerate, 1000.0f / ImGui::GetIO().Framerate);
+		// Keep the expansion state when F11 switches the parent viewport ID.
+		static bool gpuExpanded = false;
+		static bool cpuExpanded = false;
+		static bool rendererExpanded = false;
+		static float rendererContentHeight = 0.0f;
 
-		if (m_SceneRenderer && ImGui::TreeNode("GPU Pass Times"))
+		const ImDrawList* drawList = ImGui::GetWindowDrawList();
+		const ImVec2 clipMin = drawList->GetClipRectMin();
+		const ImVec2 clipMax = drawList->GetClipRectMax();
+		constexpr float margin = 12.0f;
+		constexpr float padding = 12.0f;
+		constexpr float indentWidth = 12.0f;
+		const float availableWidth = clipMax.x - clipMin.x - margin * 2.0f;
+		const float availableHeight = clipMax.y - clipMin.y - margin * 2.0f;
+		if (availableWidth <= 0.0f || availableHeight <= 0.0f)
+		{
+			return;
+		}
+
+		const float fps = ImGui::GetIO().Framerate;
+		char frameText[96];
+		std::snprintf(frameText, sizeof(frameText), "%.1f FPS  |  %.3f ms", fps, fps > 0.0f ? 1000.0f / fps : 0.0f);
+		char resolutionText[64];
+		std::snprintf(resolutionText, sizeof(resolutionText), "Resolution: %u x %u",
+			static_cast<unsigned>(m_RendererViewportSize.x), static_cast<unsigned>(m_RendererViewportSize.y));
+
+		struct TimingRow
+		{
+			std::string Name;
+			float Milliseconds;
+			float Indent;
+		};
+
+		std::vector<TimingRow> gpuRows;
+		std::vector<TimingRow> cpuRows;
+		const bool profilingEnabled = Profiler::IsEnabled();
+		if (profilingEnabled && gpuExpanded && m_SceneRenderer)
 		{
 			for (const RGPassTiming& timing : m_SceneRenderer->GetLastFramePassTimings())
 			{
-				ImGui::Text("%.*s: %.3f ms", static_cast<int>(timing.Name.size()), timing.Name.data(), timing.GPUTimeMs);
+				gpuRows.push_back({ std::string(timing.Name), timing.GPUTimeMs, 0.0f });
 			}
-			ImGui::TreePop();
+		}
+		if (profilingEnabled && cpuExpanded)
+		{
+			const auto appendCPUEntries = [&](const auto& self, std::span<const CPUProfileEntry> entries, float indent) -> void
+			{
+				for (const CPUProfileEntry& entry : entries)
+				{
+					cpuRows.push_back({ entry.Name, entry.Milliseconds, indent });
+					self(self, entry.Children, indent + indentWidth);
+				}
+			};
+			appendCPUEntries(appendCPUEntries, Profiler::GetCPUEntries(), 0.0f);
 		}
 
-		ImGui::End();
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padding, padding));
+		ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
+		ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.0f);
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 4.0f));
+		ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(12, 16, 22, 235));
+		ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(100, 115, 135, 220));
+		ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(245, 245, 245, 255));
+		ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(40, 50, 64, 210));
+		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(60, 75, 92, 240));
+		ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32(75, 90, 110, 255));
+
+		const ImGuiStyle& style = ImGui::GetStyle();
+		const float lineHeight = ImGui::GetTextLineHeightWithSpacing();
+		const float headerHeight = ImGui::GetFrameHeightWithSpacing();
+		float contentWidth = std::max({ 180.0f, ImGui::CalcTextSize(frameText).x, ImGui::CalcTextSize(resolutionText).x });
+		const auto measureRows = [&](const std::vector<TimingRow>& rows)
+		{
+			for (const TimingRow& row : rows)
+			{
+				char timeText[48];
+				std::snprintf(timeText, sizeof(timeText), "%.3f ms", row.Milliseconds);
+				contentWidth = std::max(contentWidth, row.Indent + ImGui::CalcTextSize(row.Name.c_str()).x
+					+ style.ItemSpacing.x + ImGui::CalcTextSize(timeText).x);
+			}
+		};
+		measureRows(gpuRows);
+		measureRows(cpuRows);
+		if (rendererExpanded)
+		{
+			contentWidth = std::max(contentWidth, 540.0f);
+		}
+
+		const auto sectionRowCount = [](bool expanded, const std::vector<TimingRow>& rows) -> size_t
+		{
+			return expanded ? std::max(size_t(1), rows.size()) : 0;
+		};
+		const size_t rowCount = profilingEnabled
+			? sectionRowCount(gpuExpanded, gpuRows) + sectionRowCount(cpuExpanded, cpuRows) : 1;
+		const float naturalHeight = padding * 2.0f + lineHeight * (2.0f + static_cast<float>(rowCount))
+			+ (profilingEnabled ? headerHeight * 2.0f : 0.0f)
+			+ headerHeight + (rendererExpanded ? std::max(rendererContentHeight, lineHeight) : 0.0f);
+		const float height = std::min(naturalHeight, availableHeight);
+		const float width = std::min(contentWidth + padding * 2.0f + style.ScrollbarSize + 2.0f, availableWidth);
+
+		// A child window remains part of the scene viewport's draw order but
+		// provides native ImGui mouse handling and scrolling for long lists.
+		const ImVec2 previousCursor = ImGui::GetCursorScreenPos();
+		ImGui::SetCursorScreenPos(ImVec2(clipMax.x - margin - width, clipMin.y + margin));
+		const ImGuiWindowFlags flags = ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNavFocus
+			| ImGuiWindowFlags_NoScrollbar;
+		if (ImGui::BeginChild("##PerformanceHUD", ImVec2(width, height), true, flags))
+		{
+			ImGui::TextColored(ImVec4(0.43f, 0.92f, 0.67f, 1.0f), "%s", frameText);
+			ImGui::TextUnformatted(resolutionText);
+
+			const auto drawRows = [&](const std::vector<TimingRow>& rows)
+			{
+				if (rows.empty())
+				{
+					ImGui::TextDisabled("No timing data");
+					return;
+				}
+				for (const TimingRow& row : rows)
+				{
+					char timeText[48];
+					std::snprintf(timeText, sizeof(timeText), "%.3f ms", row.Milliseconds);
+					const float rowStart = ImGui::GetCursorPosX();
+					const float timeX = rowStart + ImGui::GetContentRegionAvail().x
+						- ImGui::CalcTextSize(timeText).x;
+					ImGui::SetCursorPosX(rowStart + row.Indent);
+					ImGui::TextUnformatted(row.Name.c_str());
+					ImGui::SameLine();
+					ImGui::SetCursorPosX(timeX);
+					ImGui::TextUnformatted(timeText);
+				}
+			};
+
+			if (profilingEnabled)
+			{
+				const bool wasGPUExpanded = gpuExpanded;
+				ImGui::SetNextItemOpen(gpuExpanded, ImGuiCond_Always);
+				gpuExpanded = ImGui::CollapsingHeader("GPU Pass Times");
+				if (gpuExpanded && wasGPUExpanded)
+				{
+					drawRows(gpuRows);
+				}
+
+				const bool wasCPUExpanded = cpuExpanded;
+				ImGui::SetNextItemOpen(cpuExpanded, ImGuiCond_Always);
+				cpuExpanded = ImGui::CollapsingHeader("CPU Timings");
+				if (cpuExpanded && wasCPUExpanded)
+				{
+					drawRows(cpuRows);
+				}
+			}
+			else
+			{
+				ImGui::TextDisabled("Profiling disabled");
+			}
+			ImGui::SetNextItemOpen(rendererExpanded, ImGuiCond_Always);
+			rendererExpanded = ImGui::CollapsingHeader("Renderer Settings");
+			if (rendererExpanded)
+			{
+				const float settingsStartY = ImGui::GetCursorPosY();
+				if (m_SceneRenderer)
+				{
+					ImGui::PushID("HUDRendererSettings");
+					ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.45f);
+					m_SceneRenderer->UI_RendererSettings(true);
+					ImGui::PopItemWidth();
+					ImGui::PopID();
+				}
+				else
+				{
+					ImGui::TextDisabled("No active renderer");
+				}
+				rendererContentHeight = ImGui::GetCursorPosY() - settingsStartY;
+			}
+		}
+		ImGui::EndChild();
+		ImGui::SetCursorScreenPos(previousCursor);
+		ImGui::PopStyleColor(6);
+		ImGui::PopStyleVar(4);
 	}
 
 	void EditorLayer::UI_DockSpace()

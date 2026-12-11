@@ -1896,7 +1896,15 @@ namespace cerberus
 
 	void PathTracerSceneRenderer::OnImGuiRender()
 	{
-		ImGui::Begin("Renderer");
+		if (ImGui::Begin("Renderer"))
+		{
+			UI_RendererSettings(false);
+		}
+		ImGui::End();
+	}
+
+	void PathTracerSceneRenderer::UI_RendererSettings(bool embedded)
+	{
 		{
 			if (ui::PropertyGridHeader("Path Tracer", true))
 			{
@@ -1920,7 +1928,7 @@ namespace cerberus
 				ui::EndTreeNode();
 			}
 
-			if (ui::PropertyGridHeader("Statistics", true))
+			if (ui::PropertyGridHeader("Statistics", !embedded))
 			{
 				ImGui::Separator();
 				ImGui::Text("Accumulated frames: %u  (x%d spp = %llu paths/pixel)",
@@ -2044,12 +2052,11 @@ namespace cerberus
 				ui::EndTreeNode();
 			}
 
-			if (CommandBuffer* commandBuffer = Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget))
+			if (CommandBuffer* commandBuffer = embedded ? nullptr : Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget))
 			{
 				m_RenderGraph.OnImGuiRender(*commandBuffer);
 			}
 		}
-		ImGui::End();
 	}
 
 	Handle<ImageView> PathTracerSceneRenderer::GetFinalPassImage() const

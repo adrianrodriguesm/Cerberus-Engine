@@ -1,0 +1,76 @@
+#version 450
+
+#extension GL_EXT_buffer_reference2 : require
+
+#include "../Common/MeshTaskIndirectCommand.glsl"
+
+const uint RASTER_BUCKET_COUNT = 4u;
+
+// Same view/bucket/region layout InstanceCull.comp and MeshletCull.comp write
+// their counters into (see SceneVisibility::GetCountByteOffset); the meshlet
+// draw-count region starts at 2 * MeshletCountViewOffset views in.
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer CullCountBuffer
+{
+    uint Values[];
+};
+
+// One invocation per (view, bucket) region -- tiny, so no need to tile views across groups.
+// Literal to match RASTER_BUCKET_COUNT exactly; local_size_x must be a layout constant.
+layout(local_size_x = 4, local_size_y = 1, local_size_z = 1) in;
+
+layout(push_constant) uniform u_BuildMeshTaskArgs
+{
+    CullCountBuffer Counts;
+    MeshTaskIndirectCommandBuffer MeshTaskArgs;
+    uint ViewCount;
+    uint MeshletCountViewOffset;
+    uint MaxMeshWorkGroupCountX;
+    uint MaxMeshWorkGroupCountY;
+    uint MaxMeshWorkGroupTotalCount;
+    uint _Padding;
+} BuildMeshTaskArgs;
+
+void main()
+{
+    uint bucket = gl_GlobalInvocationID.x;
+    uint view = gl_GlobalInvocationID.y;
+    if (view >= BuildMeshTaskArgs.ViewCount)
+    {
+        return;
+    }
+
+    uint countIndex = (2u * BuildMeshTaskArgs.MeshletCountViewOffset + view) * RASTER_BUCKET_COUNT + bucket;
+    uint visibleMeshletCount = BuildMeshTaskArgs.Counts.Values[countIndex];
+
+    MeshTaskIndirectCommand command;
+    command.VisibleMeshletCount = visibleMeshletCount;
+    if (visibleMeshletCount == 0u)
+    {
+        command.GroupCountX = 0u;
+        command.GroupCountY = 0u;
+        command.GroupCountZ = 0u;
+    }
+    else
+    {
+        // One mesh-shader workgroup per visible meshlet, linearised across X/Y
+        // since a conservative maxMeshWorkGroupCount[0] may be smaller than
+        // Bistro's tens of thousands of visible meshlets per view.
+        // GroupCountX * GroupCountY can exceed visibleMeshletCount (GroupCountY
+        // is a ceil); the mesh shader reconstructs the linear index as
+        // groupIndex = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x
+        // and discards groupIndex >= VisibleMeshletCount (read back from this
+        // same command, past the three Vulkan-mirrored fields).
+        command.GroupCountX = min(visibleMeshletCount, BuildMeshTaskArgs.MaxMeshWorkGroupCountX);
+        command.GroupCountY = min((visibleMeshletCount + command.GroupCountX - 1u) / command.GroupCountX, BuildMeshTaskArgs.MaxMeshWorkGroupCountY);
+        command.GroupCountZ = 1u;
+
+        // Defensive clamp against the combined-dispatch limit; current hardware's
+        // maxMeshWorkGroupTotalCount is spec-guaranteed >= 2^22, far above any
+        // per-view meshlet count this engine budgets for, so this should never bind.
+        uint maxGroupCountY = max(BuildMeshTaskArgs.MaxMeshWorkGroupTotalCount / command.GroupCountX, 1u);
+        command.GroupCountY = min(command.GroupCountY, maxGroupCountY);
+    }
+
+    uint outputIndex = view * RASTER_BUCKET_COUNT + bucket;
+    BuildMeshTaskArgs.MeshTaskArgs.Values[outputIndex] = command;
+}

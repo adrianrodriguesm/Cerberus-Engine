@@ -46,6 +46,7 @@ namespace cerberus
 		virtual void Render(const SceneRendererCamera& sceneRendererCamera) = 0;
 		
 		virtual void OnImGuiRender() = 0;
+		virtual void UI_RendererSettings(bool embedded) = 0;
 
 		virtual Handle<ImageView> GetFinalPassImage() const = 0;
 

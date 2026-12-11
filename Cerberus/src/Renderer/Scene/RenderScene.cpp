@@ -214,6 +214,8 @@ namespace cerberus
 			instance.IndexCount = submesh.IndexCount;
 			instance.MeshletOffset = meshSource->GlobalFirstMeshlet(submesh);
 			instance.MeshletCount = submesh.MeshletCount;
+			instance.MeshletVertexReferenceOffset = meshSource->GlobalMeshletVertexReferenceOffset();
+			instance.MeshletLocalTriangleByteOffset = meshSource->GlobalMeshletLocalTriangleByteOffset();
 			instance.BucketIndex = m_OrderedBucketIndices[orderedIndex];
 			// Disable cone culling when non-uniform scale makes the transformed cone non-conservative.
 			const float minAxisLengthSq = glm::min(glm::min(axisLengthSq0, axisLengthSq1), axisLengthSq2);

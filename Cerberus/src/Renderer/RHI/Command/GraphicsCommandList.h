@@ -126,6 +126,19 @@ namespace cerberus
 			uint64_t countOffset,
 			uint32_t maxDrawCount);
 
+		// Submit drawCount mesh-task indirect commands (one per (view, bucket)
+		// region); regionBase is that region's VisibleMeshlet slot offset, added
+		// to gl_WorkGroupID-derived group index in the mesh shader to recover the
+		// slot. stride must be sizeof(cerberus::MeshTaskIndirectCommand),
+		// which the mesh shader also reads past the Vulkan-mirrored fields.
+		void ExecuteMeshTasksIndirect(
+			const MeshDrawArea& drawArea,
+			Handle<GPUBuffer> args,
+			uint64_t byteOffset,
+			uint32_t drawCount,
+			uint32_t regionBase,
+			uint32_t stride);
+
 		// Pushes against the currently bound pipeline's layout (set by the most
 		// recent BindGraphicsPipeline/ExecuteDrawStream call). Lets a pass push
 		// data beyond the shared DrawStream shape, e.g. ShadowPass pushing one

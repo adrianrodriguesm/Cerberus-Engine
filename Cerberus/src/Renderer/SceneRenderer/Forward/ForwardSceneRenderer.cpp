@@ -967,7 +967,15 @@ namespace cerberus
 
 	void ForwardSceneRenderer::OnImGuiRender()
 	{
-		ImGui::Begin("Renderer");
+		if (ImGui::Begin("Renderer"))
+		{
+			UI_RendererSettings(false);
+		}
+		ImGui::End();
+	}
+
+	void ForwardSceneRenderer::UI_RendererSettings(bool embedded)
+	{
 		{
 			static const char* submissionModes[] = { "Direct (DrawStream)", "Indirect" };
 			int submissionMode = m_UseIndirectSubmission ? 1 : 0;
@@ -1001,7 +1009,7 @@ namespace cerberus
 				ImGui::TreePop();
 			}
 		}
-		if (ui::PropertyGridHeader("Statistics", true))
+		if (ui::PropertyGridHeader("Statistics", !embedded))
 		{
 			ImGui::TextUnformatted("Active renderer: Forward");
 			ImGui::Text("Mesh instances: %zu",
@@ -1030,12 +1038,11 @@ namespace cerberus
 			ui::EndTreeNode();
 		}
 
-		if (CommandBuffer* commandBuffer = Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget))
+		if (CommandBuffer* commandBuffer = embedded ? nullptr : Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget))
 		{
 			m_RenderGraph.OnImGuiRender(*commandBuffer);
 		}
 
-		ImGui::End();
 	}
 
 	std::span<const RGPassTiming> ForwardSceneRenderer::GetLastFramePassTimings() const

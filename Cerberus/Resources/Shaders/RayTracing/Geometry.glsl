@@ -2,6 +2,6 @@
 #define CERBERUS_RT_GEOMETRY_GLSL
 
 #include "../Common/VertexPulling.glsl"
-#include "engine://Shaders/Common/IndexedTriangle.glsl"
+#include "../Common/IndexedTriangle.glsl"
 
 #endif // CERBERUS_RT_GEOMETRY_GLSL

@@ -50,7 +50,7 @@ namespace cerberus
 		{
 			// Image acquisition may block for presentation under FIFO/vsync.
 			CORE_PROFILE_SCOPE("AcquireNextImage");
-			result = vkAcquireNextImageKHR(vulkanDevice, m_Swapchain, UINT64_MAX, m_Semaphores.PresentComplete, VK_NULL_HANDLE, &m_CurrentImageIndex);
+			result = vkAcquireNextImageKHR(vulkanDevice, m_Swapchain, UINT64_MAX, m_Semaphores.PresentComplete[m_CurrentCmdBufferIndex], VK_NULL_HANDLE, &m_CurrentImageIndex);
 		}
 		if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
 		{
@@ -72,42 +72,50 @@ namespace cerberus
 		// The submit info structure specifices a command buffer queue submission batch
 		VkSubmitInfo submitInfo = {};
 		submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-		submitInfo.pWaitSemaphores = &m_Semaphores.PresentComplete;					// List of semaphores to wait on
+		submitInfo.pWaitSemaphores = &m_Semaphores.PresentComplete[m_CurrentCmdBufferIndex];	// List of semaphores to wait on
 		submitInfo.waitSemaphoreCount = 1;											// Number of semaphores to wait on
 		submitInfo.pWaitDstStageMask = waitStages;									// Stages to check semaphores at
 		submitInfo.pCommandBuffers = &m_CommandBuffers[m_CurrentCmdBufferIndex];	// Command buffer to submit
 		submitInfo.commandBufferCount = 1;											// Number of command buffers to submit
-		submitInfo.pSignalSemaphores = &m_Semaphores.RenderComplete;				// Semaphores to signal when command buffer finishes
+		// Indexed by the acquired swapchain image, not the frame-in-flight slot: this is the
+		// semaphore vkQueuePresentKHR below waits on for this specific image.
+		submitInfo.pSignalSemaphores = &m_Semaphores.RenderComplete[m_CurrentImageIndex];	// Semaphores to signal when command buffer finishes
 		submitInfo.signalSemaphoreCount = 1;										// Number of semaphores to signal
-		
+
 		// Manually reset (close) fences
 		VK_CHECK_RESULT(vkResetFences(m_Device->GetVulkanDevice(), 1, &m_WaitFences[m_CurrentCmdBufferIndex]));
 		// Submit command buffer to queue
-		VK_CHECK_RESULT(vkQueueSubmit(m_Device->GetGraphicsQueue(), 1, &submitInfo, m_WaitFences[m_CurrentCmdBufferIndex]));
+		VkResult submitResult = vkQueueSubmit(m_Device->GetGraphicsQueue(), 1, &submitInfo, m_WaitFences[m_CurrentCmdBufferIndex]);
+		VulkanCheckResult(submitResult);
 
-		// -- PRESENT RENDERED IMAGE TO SCREEN --
-		VkPresentInfoKHR presentInfo = {};
-		presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-		presentInfo.pNext = NULL;
-		presentInfo.waitSemaphoreCount = 1;										// Number of semaphores to wait on
-		// Pass the semaphore signaled by the command buffer submission from the submit info as the wait semaphore for swap chain presentation
-		// This ensures that the image is not presented to the windowing system until all commands have been submitted
-		presentInfo.pWaitSemaphores = &m_Semaphores.RenderComplete;				// Semaphores to wait on
-		presentInfo.swapchainCount = 1;											// Number of swapchains to present to
-		presentInfo.pSwapchains = &m_Swapchain;									// Swapchains to present images to
-		presentInfo.pImageIndices = &m_CurrentImageIndex;						// Index of images in swapchains to present
+		// A failed submit never signals RenderComplete; presenting or waiting on it regardless
+		// is what produced the reported semaphore-reuse/already-signaled errors downstream.
+		if (submitResult == VK_SUCCESS)
+		{
+			// -- PRESENT RENDERED IMAGE TO SCREEN --
+			VkPresentInfoKHR presentInfo = {};
+			presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+			presentInfo.pNext = NULL;
+			presentInfo.waitSemaphoreCount = 1;										// Number of semaphores to wait on
+			// Pass the semaphore signaled by the command buffer submission from the submit info as the wait semaphore for swap chain presentation
+			// This ensures that the image is not presented to the windowing system until all commands have been submitted
+			presentInfo.pWaitSemaphores = &m_Semaphores.RenderComplete[m_CurrentImageIndex];	// Semaphores to wait on
+			presentInfo.swapchainCount = 1;											// Number of swapchains to present to
+			presentInfo.pSwapchains = &m_Swapchain;									// Swapchains to present images to
+			presentInfo.pImageIndices = &m_CurrentImageIndex;						// Index of images in swapchains to present
 
-		// Present image
-		VkResult result = vkQueuePresentKHR(m_Device->GetGraphicsQueue(), &presentInfo);
-		if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
-		{
-			RecreateSwapchain();
+			// Present image
+			VkResult result = vkQueuePresentKHR(m_Device->GetGraphicsQueue(), &presentInfo);
+			if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+			{
+				RecreateSwapchain();
+			}
+			else if (result != VK_SUCCESS)
+			{
+				VK_CHECK_RESULT(result);
+			}
 		}
-		else if (result != VK_SUCCESS)
-		{
-			VK_CHECK_RESULT(result);
-		}
-		
+
 		// Update current buffer index
 		const auto& config = Renderer::GetRendererConfig();
 		m_CurrentCmdBufferIndex = (m_CurrentCmdBufferIndex + 1) % config.FramesInFlight;
@@ -129,8 +137,16 @@ namespace cerberus
 		}
 
 		m_WaitFences.clear();
-		vkDestroySemaphore(vulkanDevice, m_Semaphores.PresentComplete, nullptr);
-		vkDestroySemaphore(vulkanDevice, m_Semaphores.RenderComplete,  nullptr);
+		for (VkSemaphore semaphore : m_Semaphores.PresentComplete)
+		{
+			vkDestroySemaphore(vulkanDevice, semaphore, nullptr);
+		}
+		for (VkSemaphore semaphore : m_Semaphores.RenderComplete)
+		{
+			vkDestroySemaphore(vulkanDevice, semaphore, nullptr);
+		}
+		m_Semaphores.PresentComplete.clear();
+		m_Semaphores.RenderComplete.clear();
 
 		vkDestroyCommandPool(vulkanDevice, m_CommandPool, nullptr);
 
@@ -455,7 +471,7 @@ namespace cerberus
 		VkAttachmentDescription colorAttachment = {};
 		colorAttachment.format = m_SwapchainImageFormat;						// Format to use for attachment
 		colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;						// Number of samples to write for multisampling
-		colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;					// Describes what to do with attachment before rendering (in this case this op is equivalent to glClearColor)
+		colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;					// Describes what to do with attachment before rendering (in this case this op is equivalent to glClearColor)
 		colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;					// Describes what to do with attachment after rendering
 		colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;		// Describes what to do with stencil before rendering
 		colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;		// Describes what to do with stencil after rendering
@@ -571,18 +587,36 @@ namespace cerberus
 
 	void Swapchain::CreateSynchronisation()
 	{
-		// Semaphores will stay the same during application lifetime
 		// Semaphore create info
 		VkSemaphoreCreateInfo semaphoreCreateInfo = {};
 		semaphoreCreateInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
 		auto vulkanDevice = m_Device->GetVulkanDevice();
-		// Create a semaphore used to synchronize image presentation
-		// Ensures that the image is displayed before we start submitting new commands to the queue
-		VK_CHECK_RESULT(vkCreateSemaphore(vulkanDevice, &semaphoreCreateInfo, nullptr, &m_Semaphores.PresentComplete));
-		// Create a semaphore used to synchronize command submission
-		// Ensures that the image is not presented until all commands have been sumbitted and executed
-		VK_CHECK_RESULT(vkCreateSemaphore(vulkanDevice, &semaphoreCreateInfo, nullptr, &m_Semaphores.RenderComplete));
-		
+
+		// PresentComplete is the acquire semaphore: its index (which CPU frame-in-flight slot
+		// we're recording into) is chosen before the swapchain image index is even known, so it
+		// must be sized/indexed by FramesInFlight, same as m_WaitFences.
+		const uint32_t framesInFlight = Renderer::GetRendererConfig().FramesInFlight;
+		m_Semaphores.PresentComplete.resize(framesInFlight);
+		for (uint32_t frame = 0; frame < framesInFlight; ++frame)
+		{
+			// Create a semaphore used to synchronize image presentation
+			// Ensures that the image is displayed before we start submitting new commands to the queue
+			VK_CHECK_RESULT(vkCreateSemaphore(vulkanDevice, &semaphoreCreateInfo, nullptr, &m_Semaphores.PresentComplete[frame]));
+		}
+
+		// RenderComplete is waited on by vkQueuePresentKHR for a specific swapchain image, so it must
+		// be sized/indexed by swapchain image count, not FramesInFlight: when those two counts differ,
+		// indexing by frame-in-flight could signal the same image's semaphore again before its
+		// previous present had necessarily finished waiting on it.
+		const uint32_t imageCount = GetImageCount();
+		m_Semaphores.RenderComplete.resize(imageCount);
+		for (uint32_t image = 0; image < imageCount; ++image)
+		{
+			// Create a semaphore used to synchronize command submission
+			// Ensures that the image is not presented until all commands have been sumbitted and executed
+			VK_CHECK_RESULT(vkCreateSemaphore(vulkanDevice, &semaphoreCreateInfo, nullptr, &m_Semaphores.RenderComplete[image]));
+		}
+
 		// Wait fences to sync command buffer access
 		VkFenceCreateInfo fenceCreateInfo{};
 		fenceCreateInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;

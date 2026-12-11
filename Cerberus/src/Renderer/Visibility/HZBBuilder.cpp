@@ -242,6 +242,10 @@ namespace cerberus
 			fullChainProperties.SamplerSpec.ReductionMode = m_UseMinmaxSampler ? SamplerReductionMode::Max : SamplerReductionMode::WeightedAverage;
 			fullChainProperties.SamplerSpec.MinLOD = 0.0f;
 			fullChainProperties.SamplerSpec.MaxLOD = static_cast<float>(m_MipCount - 1);
+			// The RenderGraph transitions the HZB image to SHADER_READ_ONLY_OPTIMAL for this view's
+			// reads (InstanceCull/MeshletCull), distinct from the GENERAL layout RecordBuild's own
+			// per-mip barriers keep it in during the build pass.
+			fullChainProperties.ForcedDescriptorLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
 			m_FullChainSampledView = ResourceManager::CreateImageView(fullChainProperties);
 			ImageView* fullChainViewPtr = ResourceManager::GetImageView(m_FullChainSampledView);

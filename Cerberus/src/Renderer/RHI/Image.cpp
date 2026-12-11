@@ -69,6 +69,20 @@ namespace cerberus
 			return (VkFilter)0;
 		}
 
+		// Nearest-filtered formats (e.g. integer formats, which Vulkan forbids linear-filtering
+		// on) need a matching mipmap mode; a Linear mag/minFilter with a Nearest mipmapMode -or
+		// vice versa- is legal but not what any caller here intends.
+		static VkSamplerMipmapMode VulkanSamplerMipmapMode(SamplerFilter filter)
+		{
+			switch (filter)
+			{
+			case SamplerFilter::Linear:   return VK_SAMPLER_MIPMAP_MODE_LINEAR;
+			case SamplerFilter::Nearest:  return VK_SAMPLER_MIPMAP_MODE_NEAREST;
+			}
+			CORE_ASSERT(false, "Unknown filter");
+			return (VkSamplerMipmapMode)0;
+		}
+
 		static VkSamplerReductionMode VulkanSamplerReductionMode(SamplerReductionMode mode)
 		{
 			switch (mode)
@@ -376,7 +390,11 @@ namespace cerberus
 		Image* image = ResourceManager::GetImage(m_Properties.Image);
 		const ImageSpecification& imgSpec = image->GetSpecification();
 		// Image Layout when use
-		if (imgSpec.Usage == ImageUsage::Storage)
+		if (m_Properties.ForcedDescriptorLayout.has_value())
+		{
+			m_DescriptorImageInfo.imageLayout = *m_Properties.ForcedDescriptorLayout;
+		}
+		else if (imgSpec.Usage == ImageUsage::Storage)
 		{
 			m_DescriptorImageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 		}
@@ -468,7 +486,7 @@ namespace cerberus
 			}
 			samplerCreateInfo.magFilter = utils::VulkanSamplerFilter(samplerSpec.SamplerFilter);	// How to render when the image is magnified on screen
 			samplerCreateInfo.minFilter = utils::VulkanSamplerFilter(samplerSpec.SamplerFilter);	// How to render when the image is minified on screen
-			samplerCreateInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+			samplerCreateInfo.mipmapMode = utils::VulkanSamplerMipmapMode(samplerSpec.SamplerFilter);
 			samplerCreateInfo.addressModeU = utils::VulkanSamplerWrap(samplerSpec.SamplerWrap);		// How to handle texture wrap in X (U) direction
 			samplerCreateInfo.addressModeV = utils::VulkanSamplerWrap(samplerSpec.SamplerWrap);		// How to handle texture wrap in Y (V) direction
 			samplerCreateInfo.addressModeW = utils::VulkanSamplerWrap(samplerSpec.SamplerWrap);		// How to handle texture wrap in Z (W) direction

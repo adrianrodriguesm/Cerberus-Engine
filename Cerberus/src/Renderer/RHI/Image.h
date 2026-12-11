@@ -3,6 +3,7 @@
 #include "Core/Buffer.h"
 #include "Renderer/Memory/ResourceAllocator.h"
 #include "Core/Handle.h"
+#include <optional>
 namespace cerberus
 {
 	class CommandListBase;
@@ -262,6 +263,11 @@ namespace cerberus
 		uint32_t BaseLayer, LayerCount;
 		ImageViewType ViewType = ImageViewType::Image2D;
 		SamplerSpecification SamplerSpec;
+		// Overrides UpdateDescriptor()'s Usage/format-based layout inference. Needed when a view onto a
+		// storage-usage image is read in a different layout than the image's other views at the same time
+		// (e.g. the HZB full-chain sampled view, read as SHADER_READ_ONLY_OPTIMAL by the RenderGraph while
+		// HZBBuilder's own per-mip views keep the image in GENERAL during the build pass).
+		std::optional<VkImageLayout> ForcedDescriptorLayout;
 	};
 
 	class ImageView final

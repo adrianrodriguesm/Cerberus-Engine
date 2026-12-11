@@ -33,8 +33,12 @@ namespace cerberus
 
 		// Immediate API. Use these only when the caller is already executing on the
 		// render thread / render queue.
-		void BeginRenderThread();
-		void EndRenderThread();
+		// enablePipelineStatistics lets a caller exclude part of its recording from the
+		// legacy pipeline-statistics query (e.g. a frame that records a mesh-shader draw,
+		// whose stages are incompatible with INPUT_ASSEMBLY/VERTEX_SHADER/CLIPPING counters)
+		// without losing GPU timestamp profiling, which is unaffected by this flag.
+		void BeginRenderThread(bool enablePipelineStatistics = true);
+		void EndRenderThread(bool enablePipelineStatistics = true);
 		void SubmitRenderThread();
 
 		// Queue timestamps on the application thread for later render-thread recording.
@@ -60,8 +64,8 @@ namespace cerberus
 	private:
 		void Invalidate(uint32_t count);
 
-		void BeginInternal(uint32_t frameIndex, bool enableQueries);
-		void EndInternal(uint32_t frameIndex, bool enableQueries);
+		void BeginInternal(uint32_t frameIndex, bool enableQueries, bool enablePipelineStatistics);
+		void EndInternal(uint32_t frameIndex, bool enableQueries, bool enablePipelineStatistics);
 		void SubmitInternal(uint32_t frameIndex, bool collectQueryResults);
 	private:
 		CommandPool* m_CommandPool = nullptr;

@@ -55,7 +55,9 @@ namespace cerberus
 	static_assert(sizeof(RayTracingInstanceData) == 32, "RayTracingInstanceData must match the std430 shader layout");
 
 	// Per-instance GPU data indexed by gl_InstanceIndex; includes transforms and world-space bounds.
-	struct GPUInstanceData
+	// alignas(16) matches std430's base alignment for a struct containing mat4 members,
+	// so sizeof() here already reflects the GLSL array stride instead of a tightly-packed size.
+	struct alignas(16) GPUInstanceData
 	{
 		glm::mat4 WorldTransform = math::MatFactory::CreateIdentityMat4();
 		glm::mat4 NormalTransform = math::MatFactory::CreateIdentityMat4();
@@ -70,9 +72,19 @@ namespace cerberus
 		uint32_t MeshletCount = 0;
 		uint32_t BucketIndex = 0;
 		uint32_t DisableConeCulling = 0;
+		// Global pool bases for MeshletLocalRange's own vertex-reference/local-triangle
+		// offsets (mesh-shader path only); same for every submesh of this instance's asset.
+		uint32_t MeshletVertexReferenceOffset = 0;
+		uint32_t MeshletLocalTriangleByteOffset = 0;
+		// Pads the struct to a multiple of 16 bytes: std430's array stride for a
+		// struct containing mat4 members rounds up to its 16-byte base alignment,
+		// so the CPU layout must match that padded size, not the tightly-packed one.
+		uint32_t Padding0 = 0;
+		uint32_t Padding1 = 0;
 	};
 
-	static_assert(sizeof(GPUInstanceData) == 176, "GPUInstanceData must match the std430 shader layout");
+	static_assert(sizeof(GPUInstanceData) == 192, "GPUInstanceData must match the std430 shader layout");
+	static_assert(alignof(GPUInstanceData) == 16, "GPUInstanceData must match std430's base alignment for a struct containing mat4 members");
 
 	struct SkyLightProxy
 	{

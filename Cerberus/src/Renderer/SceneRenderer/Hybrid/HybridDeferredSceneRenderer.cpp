@@ -7,6 +7,7 @@
 #include "Renderer/RHI/Command/GraphicsCommandList.h"
 #include "Renderer/Core/RenderQueueManager.h"
 #include "Renderer/Core/Renderer.h"
+#include "Renderer/Core/RendererContext.h"
 #include "Renderer/Core/RendererResources.h"
 #include "Renderer/Memory/ResourceAllocator.h"
 #include "Renderer/RHI/ResourceManager.h"
@@ -25,15 +26,16 @@ namespace cerberus
 		struct RasterBucketConfiguration
 		{
 			const char* PreDepthShader;
+			const char* PreDepthMeshShader;
 			const char* ShadowShader;
 			const char* ForwardShader;
 			CullMode Culling;
 		};
 		constexpr std::array<RasterBucketConfiguration, RasterBucketCount> RasterBuckets{{
-			{ "PreDepth", "Shadow", "ForwardPBR", CullMode::Back },
-			{ "PreDepth", "Shadow", "ForwardPBR", CullMode::None },
-			{ "PreDepthMasked", "ShadowMasked", "ForwardPBRMasked", CullMode::Back },
-			{ "PreDepthMasked", "ShadowMasked", "ForwardPBRMasked", CullMode::None }
+			{ "PreDepth", "PreDepthMesh", "Shadow", "ForwardPBR", CullMode::Back },
+			{ "PreDepth", "PreDepthMesh", "Shadow", "ForwardPBR", CullMode::None },
+			{ "PreDepthMasked", "PreDepthMaskedMesh", "ShadowMasked", "ForwardPBRMasked", CullMode::Back },
+			{ "PreDepthMasked", "PreDepthMaskedMesh", "ShadowMasked", "ForwardPBRMasked", CullMode::None }
 		}};
 
 		constexpr uint32_t HybridCameraBinding = 0;
@@ -266,6 +268,30 @@ namespace cerberus
 		shaderLibrary.Load(maskedForward, true);
 
 		shaderLibrary.Load(maskedPreDepth, true);
+
+		// Alternative PreDepth rasterization path, reusing the same
+		// HybridPreDepth(Masked).frag unchanged. Only loaded with device
+		// support, since VK_SHADER_STAGE_MESH_BIT_EXT shader modules need VK_EXT_mesh_shader enabled.
+		const bool supportsMeshShaders = RendererContext::GetCurrentDevice()->SupportsMeshShaders();
+		if (supportsMeshShaders)
+		{
+			ShaderSpecification preDepthMeshShaderSpecification;
+			preDepthMeshShaderSpecification.Name = "PreDepthMesh";
+			preDepthMeshShaderSpecification.Stages = {
+				{ VK_SHADER_STAGE_MESH_BIT_EXT, "engine://Shaders/PreDepth/HybridPreDepth.mesh" },
+				{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/PreDepth/HybridPreDepth.frag" }
+			};
+			shaderLibrary.Load(preDepthMeshShaderSpecification, true);
+
+			ShaderSpecification maskedPreDepthMeshShaderSpecification;
+			maskedPreDepthMeshShaderSpecification.Name = "PreDepthMaskedMesh";
+			maskedPreDepthMeshShaderSpecification.Stages = {
+				{ VK_SHADER_STAGE_MESH_BIT_EXT, "engine://Shaders/PreDepth/HybridPreDepthMasked.mesh" },
+				{ VK_SHADER_STAGE_FRAGMENT_BIT, "engine://Shaders/PreDepth/HybridPreDepthMasked.frag" }
+			};
+			shaderLibrary.Load(maskedPreDepthMeshShaderSpecification, true);
+		}
+
 		ShaderSpecification maskedShadow;
 		maskedShadow.Name = "ShadowMasked";
 		maskedShadow.Stages = {
@@ -308,6 +334,7 @@ namespace cerberus
 		colorTarget.Storage = true;
 		colorTarget.ClearColor = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
 		m_SceneColor = ResourceManager::CreateRenderTarget(colorTarget);
+		RecreateForcedGeneralStorageView(m_SceneColor, m_SceneColorStorageView);
 
 		RenderTargetProperties depthTarget;
 		depthTarget.DebugName = "Hybrid Depth";
@@ -354,16 +381,19 @@ namespace cerberus
 		gBufferAlbedoTarget.ShaderResource = true;
 		gBufferAlbedoTarget.Storage = true;
 		m_GBufferAlbedo = ResourceManager::CreateRenderTarget(gBufferAlbedoTarget);
+		RecreateForcedGeneralStorageView(m_GBufferAlbedo, m_GBufferAlbedoStorageView);
 
 		RenderTargetProperties gBufferNormalTarget = gBufferAlbedoTarget;
 		gBufferNormalTarget.DebugName = "Hybrid GBuffer Normal";
 		gBufferNormalTarget.Format = ImageFormat::RG16_SNORM;
 		m_GBufferNormal = ResourceManager::CreateRenderTarget(gBufferNormalTarget);
+		RecreateForcedGeneralStorageView(m_GBufferNormal, m_GBufferNormalStorageView);
 
 		RenderTargetProperties gBufferRoughnessMetalnessTarget = gBufferAlbedoTarget;
 		gBufferRoughnessMetalnessTarget.DebugName = "Hybrid GBuffer Roughness/Metalness";
 		gBufferRoughnessMetalnessTarget.Format = ImageFormat::RG8;
 		m_GBufferRoughnessMetalness = ResourceManager::CreateRenderTarget(gBufferRoughnessMetalnessTarget);
+		RecreateForcedGeneralStorageView(m_GBufferRoughnessMetalness, m_GBufferRoughnessMetalnessStorageView);
 
 		// Separate depth targets avoid requiring 2D-array image views.
 		RenderTargetProperties shadowMapTarget;
@@ -454,6 +484,23 @@ namespace cerberus
 			forward.CullMode = configuration.Culling;
 			forward.DebugName = "Hybrid Geometry bucket " + std::to_string(bucket);
 			m_ForwardBucketPipelines[bucket] = ResourceManager::CreateGraphicsPipeline(forward);
+		}
+
+		if (supportsMeshShaders)
+		{
+			// Same depth/color attachment state as preDepthPipelineSpecification --
+			// the mesh path writes the identical SceneDepth/VisibilityBuffer
+			// targets, just via a Mesh+Fragment pipeline instead of Vertex+Fragment.
+			// No vertex input either way: Pipeline.cpp already handles an empty Layout correctly.
+			for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+			{
+				const auto& configuration = RasterBuckets[bucket];
+				auto preDepthMesh = preDepthPipelineSpecification;
+				preDepthMesh.Shader = shaderLibrary.Get(configuration.PreDepthMeshShader);
+				preDepthMesh.CullMode = configuration.Culling;
+				preDepthMesh.DebugName = "PreDepth mesh bucket " + std::to_string(bucket);
+				m_PreDepthMeshBucketPipelines[bucket] = ResourceManager::CreateGraphicsPipeline(preDepthMesh);
+			}
 		}
 
 		PipelineSpecification compositePipelineSpecification;
@@ -646,10 +693,10 @@ namespace cerberus
 		BindGroupLayout::BindGroupLayoutInfo materialResolveLayout;
 		materialResolveLayout.Set = 0;
 		materialResolveLayout.UniformBuffers = {
-			BufferBinding("CameraData", HybridCameraBinding, VK_SHADER_STAGE_COMPUTE_BIT)
+			BufferBinding("CameraData", HybridCameraBinding, VK_SHADER_STAGE_ALL)
 		};
 		materialResolveLayout.StorageBuffers = {
-			BufferBinding("MaterialTable", HybridMaterialBinding, VK_SHADER_STAGE_COMPUTE_BIT)
+			BufferBinding("MaterialTable", HybridMaterialBinding, VK_SHADER_STAGE_ALL)
 		};
 		materialResolveLayout.ImageSamplers = {
 			ImageBinding("MaterialTextures", HybridTextureBinding,
@@ -672,9 +719,9 @@ namespace cerberus
 		BindGroupLayout::BindGroupLayoutInfo deferredLightingLayout;
 		deferredLightingLayout.Set = 0;
 		deferredLightingLayout.UniformBuffers = {
-			BufferBinding("CameraData", HybridCameraBinding, VK_SHADER_STAGE_COMPUTE_BIT),
-			BufferBinding("ForwardLightingData", HybridLightingBinding, VK_SHADER_STAGE_COMPUTE_BIT),
-			BufferBinding("ShadowData", HybridShadowDataBinding, VK_SHADER_STAGE_COMPUTE_BIT)
+			BufferBinding("CameraData", HybridCameraBinding, VK_SHADER_STAGE_ALL),
+			BufferBinding("ForwardLightingData", HybridLightingBinding, VK_SHADER_STAGE_ALL),
+			BufferBinding("ShadowData", HybridShadowDataBinding, VK_SHADER_STAGE_ALL)
 		};
 		deferredLightingLayout.ImageSamplers = {
 			ImageBinding("VisibilityBuffer", DeferredLightingVisibilityBinding, 1, VK_SHADER_STAGE_COMPUTE_BIT),
@@ -765,6 +812,31 @@ namespace cerberus
 		m_SceneVisibility->SetHZBView(m_HZBBuilder->GetFullChainSampledView());
 	}
 
+	void HybridDeferredSceneRenderer::RecreateForcedGeneralStorageView(Handle<RenderTargetTexture> target, Handle<ImageView>& storageView)
+	{
+		RenderTargetTexture* texture = ResourceManager::GetRenderTarget(target);
+		CORE_ASSERT(texture, "Invalid render target for a forced-GENERAL storage view");
+
+		if (storageView.IsValid())
+		{
+			ResourceManager::DestroyImageView(storageView);
+		}
+
+		ImageViewProperties storageViewProperties;
+		storageViewProperties.Image = texture->GetImage();
+		storageViewProperties.BaseMip = 0;
+		storageViewProperties.MipCount = 1;
+		storageViewProperties.BaseLayer = 0;
+		storageViewProperties.LayerCount = 1;
+		storageViewProperties.ViewType = ImageViewType::Image2D;
+		storageViewProperties.SamplerSpec.ShaderResource = false;
+		storageViewProperties.ForcedDescriptorLayout = VK_IMAGE_LAYOUT_GENERAL;
+		storageView = ResourceManager::CreateImageView(storageViewProperties);
+		ImageView* storageViewPtr = ResourceManager::GetImageView(storageView);
+		CORE_ASSERT(storageViewPtr, "Failed to create a forced-GENERAL storage view");
+		storageViewPtr->Invalidate();
+	}
+
 	void HybridDeferredSceneRenderer::DestroyRasterResources()
 	{
 		m_SceneVisibility.reset();
@@ -776,6 +848,16 @@ namespace cerberus
 			ResourceManager::DestroyGraphicsPipeline(m_PreDepthBucketPipelines[bucket]);
 			ResourceManager::DestroyGraphicsPipeline(m_ShadowBucketPipelines[bucket]);
 			ResourceManager::DestroyGraphicsPipeline(m_ForwardBucketPipelines[bucket]);
+		}
+		// All four, unlike the loop above: every mesh bucket pipeline was
+		// created independently (no bucket-0 aliasing), and only when
+		// Device::SupportsMeshShaders() -- IsValid() guards the other case.
+		for (Handle<GraphicsPipeline>& preDepthMeshPipeline : m_PreDepthMeshBucketPipelines)
+		{
+			if (preDepthMeshPipeline.IsValid())
+			{
+				ResourceManager::DestroyGraphicsPipeline(preDepthMeshPipeline);
+			}
 		}
 		ResourceManager::DestroyBindGroup(m_MaskedPreDepthBindGroup);
 		ResourceManager::DestroyBindGroup(m_MaskedShadowBindGroup);
@@ -894,6 +976,10 @@ namespace cerberus
 		{
 			ResourceManager::DestroyComputePipeline(m_DeferredLightingPipeline);
 		}
+		if (m_SceneColorStorageView.IsValid())
+		{
+			ResourceManager::DestroyImageView(m_SceneColorStorageView);
+		}
 		if (m_SceneColor.IsValid())
 		{
 			ResourceManager::DestroyRenderTarget(m_SceneColor);
@@ -910,13 +996,25 @@ namespace cerberus
 		{
 			ResourceManager::DestroyRenderTarget(m_CompositeOutput);
 		}
+		if (m_GBufferAlbedoStorageView.IsValid())
+		{
+			ResourceManager::DestroyImageView(m_GBufferAlbedoStorageView);
+		}
 		if (m_GBufferAlbedo.IsValid())
 		{
 			ResourceManager::DestroyRenderTarget(m_GBufferAlbedo);
 		}
+		if (m_GBufferNormalStorageView.IsValid())
+		{
+			ResourceManager::DestroyImageView(m_GBufferNormalStorageView);
+		}
 		if (m_GBufferNormal.IsValid())
 		{
 			ResourceManager::DestroyRenderTarget(m_GBufferNormal);
+		}
+		if (m_GBufferRoughnessMetalnessStorageView.IsValid())
+		{
+			ResourceManager::DestroyImageView(m_GBufferRoughnessMetalnessStorageView);
 		}
 		if (m_GBufferRoughnessMetalness.IsValid())
 		{
@@ -968,18 +1066,26 @@ namespace cerberus
 		m_GBufferDebugPipeline = {};
 		m_DeferredLightingPipeline = {};
 		m_SceneColor = {};
+		m_SceneColorStorageView = {};
 		m_SceneDepth = {};
 		m_VisibilityBuffer = {};
 		m_CompositeOutput = {};
 		m_GBufferAlbedo = {};
+		m_GBufferAlbedoStorageView = {};
 		m_GBufferNormal = {};
+		m_GBufferNormalStorageView = {};
 		m_GBufferRoughnessMetalness = {};
+		m_GBufferRoughnessMetalnessStorageView = {};
 		m_ShadowMaps.fill(Handle<RenderTargetTexture>{});
 
 		auto& shaderLibrary = RendererResources::GetShaderLibrary();
 		shaderLibrary.Unload("ForwardPBR");
 		shaderLibrary.Unload("ForwardSky");
 		shaderLibrary.Unload("PreDepth");
+		// Safe to call unconditionally: Unload() is a no-op when the name was never loaded,
+		// e.g. on a device without VK_EXT_mesh_shader support.
+		shaderLibrary.Unload("PreDepthMesh");
+		shaderLibrary.Unload("PreDepthMaskedMesh");
 		shaderLibrary.Unload("Composite");
 		shaderLibrary.Unload("HZBDebug");
 		shaderLibrary.Unload("HZBRejectDebug");
@@ -1006,6 +1112,7 @@ namespace cerberus
 		RenderTargetTexture* sceneColor = ResourceManager::GetRenderTarget(m_SceneColor);
 		CORE_ASSERT(sceneColor, "Hybrid SceneColor is invalid");
 		sceneColor->Resize(width, height);
+		RecreateForcedGeneralStorageView(m_SceneColor, m_SceneColorStorageView);
 
 		RenderTargetTexture* sceneDepth = ResourceManager::GetRenderTarget(m_SceneDepth);
 		CORE_ASSERT(sceneDepth, "Hybrid SceneDepth is invalid");
@@ -1022,14 +1129,17 @@ namespace cerberus
 		RenderTargetTexture* gBufferAlbedo = ResourceManager::GetRenderTarget(m_GBufferAlbedo);
 		CORE_ASSERT(gBufferAlbedo, "Hybrid GBufferAlbedo is invalid");
 		gBufferAlbedo->Resize(width, height);
+		RecreateForcedGeneralStorageView(m_GBufferAlbedo, m_GBufferAlbedoStorageView);
 
 		RenderTargetTexture* gBufferNormal = ResourceManager::GetRenderTarget(m_GBufferNormal);
 		CORE_ASSERT(gBufferNormal, "Hybrid GBufferNormal is invalid");
 		gBufferNormal->Resize(width, height);
+		RecreateForcedGeneralStorageView(m_GBufferNormal, m_GBufferNormalStorageView);
 
 		RenderTargetTexture* gBufferRoughnessMetalness = ResourceManager::GetRenderTarget(m_GBufferRoughnessMetalness);
 		CORE_ASSERT(gBufferRoughnessMetalness, "Hybrid GBufferRoughnessMetalness is invalid");
 		gBufferRoughnessMetalness->Resize(width, height);
+		RecreateForcedGeneralStorageView(m_GBufferRoughnessMetalness, m_GBufferRoughnessMetalnessStorageView);
 
 		m_HZBBuilder->Resize(sceneDepth->GetImageView(), width, height);
 		m_SceneVisibility->SetHZBView(m_HZBBuilder->GetFullChainSampledView());
@@ -1252,10 +1362,12 @@ namespace cerberus
 			"Invalid Hybrid MaterialResolve resources");
 
 		materialResolveBindGroup->SetImageView(visibilityBuffer->GetImageView(), MaterialResolveVisibilityBinding);
-		materialResolveBindGroup->SetImageView(gBufferAlbedo->GetImageView(), MaterialResolveAlbedoBinding);
-		materialResolveBindGroup->SetImageView(gBufferNormal->GetImageView(), MaterialResolveNormalBinding);
-		materialResolveBindGroup->SetImageView(gBufferRoughnessMetalness->GetImageView(), MaterialResolveRoughnessMetalnessBinding);
-		materialResolveBindGroup->SetImageView(sceneColor->GetImageView(), MaterialResolveSceneColorBinding);
+		// Storage-write views, forced to GENERAL -- distinct from DeferredLighting/GBufferDebug's
+		// sampled views onto these same images.
+		materialResolveBindGroup->SetImageView(m_GBufferAlbedoStorageView, MaterialResolveAlbedoBinding);
+		materialResolveBindGroup->SetImageView(m_GBufferNormalStorageView, MaterialResolveNormalBinding);
+		materialResolveBindGroup->SetImageView(m_GBufferRoughnessMetalnessStorageView, MaterialResolveRoughnessMetalnessBinding);
+		materialResolveBindGroup->SetImageView(m_SceneColorStorageView, MaterialResolveSceneColorBinding);
 	}
 
 	void HybridDeferredSceneRenderer::UpdateGBufferDebugBindings()
@@ -1290,7 +1402,8 @@ namespace cerberus
 		deferredLightingBindGroup->SetImageView(gBufferAlbedo->GetImageView(), DeferredLightingAlbedoBinding);
 		deferredLightingBindGroup->SetImageView(gBufferNormal->GetImageView(), DeferredLightingNormalBinding);
 		deferredLightingBindGroup->SetImageView(gBufferRoughnessMetalness->GetImageView(), DeferredLightingRoughnessMetalnessBinding);
-		deferredLightingBindGroup->SetImageView(sceneColor->GetImageView(), DeferredLightingSceneColorBinding);
+		// Storage-write view, forced to GENERAL -- distinct from Composite's sampled view onto the same image.
+		deferredLightingBindGroup->SetImageView(m_SceneColorStorageView, DeferredLightingSceneColorBinding);
 	}
 
 	void HybridDeferredSceneRenderer::GetSubmittedGeometry(
@@ -1501,8 +1614,29 @@ namespace cerberus
 		}
 		plan.MeshletCountViewOffset = meshletRangeBufferAddress != 0 ? cullViewCount : 0u;
 		const bool useMeshletGranularity = meshletRangeBufferAddress != 0;
+		// Mesh-task args need actual VK_EXT_mesh_shader support -- otherwise
+		// maxMeshWorkGroupCount[0] is 0 and BuildMeshTaskArgs.comp would divide
+		// by it. Skipped entirely when the indexed path is selected, since
+		// nothing else consumes these buffers.
+		plan.UseMeshShaderArgs = useMeshletGranularity && m_UseMeshShaderRasterization && RendererContext::GetCurrentDevice()->SupportsMeshShaders();
+		if (plan.UseMeshShaderArgs)
+		{
+			// Each (view, bucket) region's visible-meshlet count is capped by
+			// DrawCommandCapacityPerView; the mesh-task dispatch covering it must
+			// never need more groups than the device allows in total.
+			const uint32_t maxMeshWorkGroupTotalCount = RendererContext::GetCurrentDevice()->GetMeshShaderProperties().maxMeshWorkGroupTotalCount;
+			CORE_ASSERT(plan.DrawCommandCapacityPerView <= maxMeshWorkGroupTotalCount,
+				"DrawCommandCapacityPerView exceeds the device's maxMeshWorkGroupTotalCount; BuildMeshTaskArgs.comp would clamp and lose meshlets");
+		}
 		plan.MeshletRangeBufferAddress = meshletRangeBufferAddress;
 		plan.MeshletBoundsBufferAddress = meshletBoundsBufferAddress;
+		if (plan.UseMeshShaderArgs)
+		{
+			GeometryPool& geometryPool = m_RenderScene->GetGeometryPool();
+			plan.MeshletLocalRangeBufferAddress = geometryPool.GetMeshletLocalRangeBufferAddress();
+			plan.MeshletVertexReferenceBufferAddress = geometryPool.GetMeshletVertexReferencesBufferAddress();
+			plan.MeshletLocalTriangleBufferAddress = geometryPool.GetMeshletLocalTrianglesBufferAddress();
+		}
 		plan.MaxInitialChunksPerView = maxInitialChunksPerView;
 
 		if (useGPUCulling)
@@ -1562,6 +1696,15 @@ namespace cerberus
 				m_SceneVisibility->EnsureWorkItemCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
 				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount);
 				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+				if (plan.UseMeshShaderArgs)
+				{
+					m_SceneVisibility->EnsureMeshTaskArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount);
+					m_SceneVisibility->EnsureMeshTaskArgsCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+					plan.MeshTaskArgsBuffer = m_SceneVisibility->GetMeshTaskArgsBuffer(CullPhase::Initial, frameIndex);
+					plan.RetestMeshTaskArgsBuffer = m_SceneVisibility->GetMeshTaskArgsBuffer(CullPhase::OcclusionRetest, frameIndex);
+					plan.MeshTaskArgsBufferAddress = ResourceManager::GetBuffer(plan.MeshTaskArgsBuffer)->GetDeviceAddress();
+					plan.RetestMeshTaskArgsBufferAddress = ResourceManager::GetBuffer(plan.RetestMeshTaskArgsBuffer)->GetDeviceAddress();
+				}
 				// No separate retest-local VisibleMeshlet buffer: both phases share this one.
 				m_SceneVisibility->EnsureVisibleMeshletCapacity(CullPhase::Initial, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
 				GPUBuffer* visibleMeshletBuffer = ResourceManager::GetBuffer(m_SceneVisibility->GetVisibleMeshletBuffer(CullPhase::Initial, frameIndex));
@@ -1610,6 +1753,12 @@ namespace cerberus
 				plan.RetestCountRG = retestCountRG;
 				plan.RetestWorkItemRG = retestWorkItemRG;
 				plan.RetestIndirectDispatchArgsRG = retestIndirectDispatchArgsRG;
+
+				if (plan.UseMeshShaderArgs)
+				{
+					plan.MeshTaskArgsRG = m_RenderGraph.ImportBuffer(m_SceneVisibility->GetMeshTaskArgsBuffer(CullPhase::Initial, frameIndex), "MeshTaskArgs", RGAccessState{});
+					plan.RetestMeshTaskArgsRG = m_RenderGraph.ImportBuffer(m_SceneVisibility->GetMeshTaskArgsBuffer(CullPhase::OcclusionRetest, frameIndex), "RetestMeshTaskArgs", RGAccessState{});
+				}
 
 				plan.InstanceRetestRG = m_RenderGraph.ImportBuffer(
 					m_SceneVisibility->GetInstanceRetestBuffer(frameIndex), "InstanceOcclusionRetestList", RGAccessState{});
@@ -1741,6 +1890,28 @@ namespace cerberus
 						// Retest work items use the per-meshlet capacity as their view stride.
 						hzbParams.MaxRetestChunksPerView = drawCommandCapacityPerView;
 						m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::Initial, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
+					});
+			}
+
+			if (plan.UseMeshShaderArgs)
+			{
+				// PreDepth P1's own count, read here before occlusion retest's
+				// accept-accumulate dual-write reaches cullCountRG -- mirrors
+				// the indexed path's own P1 draw, which for the same reason
+				// reads cullArgsRG/cullCountRG before AddMeshletOcclusionRetestPass runs.
+				const RGBufferHandle meshTaskArgsRG = plan.MeshTaskArgsRG;
+				m_RenderGraph.AddComputePass(
+					"BuildMeshTaskArgs",
+					[cullCountRG, meshTaskArgsRG](RenderGraphBuilder& builder)
+					{
+						builder.ReadBuffer(cullCountRG, ShaderStage::Compute);
+						builder.WriteBuffer(meshTaskArgsRG, ShaderStage::Compute);
+					},
+					[this, frameIndex, cullViewCount](ComputeCommandList& compute)
+					{
+						const VkPhysicalDeviceMeshShaderPropertiesEXT& meshShaderProperties = RendererContext::GetCurrentDevice()->GetMeshShaderProperties();
+						m_SceneVisibility->DispatchBuildMeshTaskArgs(compute, CullPhase::Initial, frameIndex, cullViewCount, cullViewCount,
+							meshShaderProperties.maxMeshWorkGroupCount[0], meshShaderProperties.maxMeshWorkGroupCount[1], meshShaderProperties.maxMeshWorkGroupTotalCount);
 					});
 			}
 
@@ -1889,6 +2060,51 @@ namespace cerberus
 			{
 				m_SceneVisibility->CopyCountsToReadback(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount);
 			});
+
+		if (plan.UseMeshShaderArgs)
+		{
+			// PreDepth P2's own count: OcclusionRetest's newly-accepted
+			// meshlets this frame, the same region resources.RetestCountBuffer
+			// already drives for the indexed path's own P2 draw.
+			const RGBufferHandle retestMeshTaskArgsRG = plan.RetestMeshTaskArgsRG;
+			m_RenderGraph.AddComputePass(
+				"BuildRetestMeshTaskArgs",
+				[retestCountRG, retestMeshTaskArgsRG](RenderGraphBuilder& builder)
+				{
+					builder.ReadBuffer(retestCountRG, ShaderStage::Compute);
+					builder.WriteBuffer(retestMeshTaskArgsRG, ShaderStage::Compute);
+				},
+				[this, frameIndex, cullViewCount](ComputeCommandList& compute)
+				{
+					const VkPhysicalDeviceMeshShaderPropertiesEXT& meshShaderProperties = RendererContext::GetCurrentDevice()->GetMeshShaderProperties();
+					m_SceneVisibility->DispatchBuildMeshTaskArgs(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount, cullViewCount,
+						meshShaderProperties.maxMeshWorkGroupCount[0], meshShaderProperties.maxMeshWorkGroupCount[1], meshShaderProperties.maxMeshWorkGroupTotalCount);
+				});
+		}
+	}
+
+	void HybridDeferredSceneRenderer::RenderMeshPreDepthBucket(
+		GraphicsCommandList& graphics, const FrameRasterResources& resources,
+		const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings,
+		Handle<GPUBuffer> meshTaskArgs, uint64_t meshTaskArgsBufferAddress, uint32_t bucket)
+	{
+		MeshDrawArea drawArea;
+		drawArea.GraphicsPipeline = m_PreDepthMeshBucketPipelines[bucket];
+		drawArea.BindGroup0 = preDepthBindings[bucket];
+		drawArea.VertexBufferAddress = resources.VertexBufferAddress;
+		drawArea.InstanceBufferAddress = resources.InstanceBufferAddress;
+		drawArea.VisibleMeshletBufferAddress = resources.VisibleMeshletBufferAddress;
+		drawArea.MeshletRangeBufferAddress = resources.MeshletRangeBufferAddress;
+		drawArea.MeshletLocalRangeBufferAddress = resources.MeshletLocalRangeBufferAddress;
+		drawArea.MeshletVertexReferenceBufferAddress = resources.MeshletVertexReferenceBufferAddress;
+		drawArea.MeshletLocalTriangleBufferAddress = resources.MeshletLocalTriangleBufferAddress;
+		drawArea.MeshTaskArgsBufferAddress = meshTaskArgsBufferAddress;
+
+		// One command per (view, bucket) region -- RegionBase is the same
+		// VisibleMeshlet slot base the indexed path's firstInstance already uses.
+		const uint64_t byteOffset = SceneVisibility::GetMeshTaskArgsByteOffset(0, bucket);
+		graphics.ExecuteMeshTasksIndirect(drawArea, meshTaskArgs, byteOffset, 1u,
+			resources.ArgumentRanges[bucket].FirstInstance, sizeof(MeshTaskIndirectCommand));
 	}
 
 	void HybridDeferredSceneRenderer::AddPreDepthPass(
@@ -1897,25 +2113,40 @@ namespace cerberus
 	{
 		const bool useGPUCulling = resources.UseGPUCulling;
 		const bool useCompactMode = resources.UseCompactMode;
+		const bool useMeshShaderPath = resources.UseMeshShaderPath;
 		const RGBufferHandle cullArgsRG = resources.CullArgsRG;
 		const RGBufferHandle cullCountRG = resources.CullCountRG;
 		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
+		const RGBufferHandle meshTaskArgsRG = resources.MeshTaskArgsRG;
 		m_RenderGraph.AddGraphicsPass(
 			"PreDepth",
-			[sceneDepthRG, visibilityBufferRG, cullArgsRG, cullCountRG, visibleMeshletRG, useGPUCulling, useCompactMode](RenderGraphBuilder& builder)
+			[sceneDepthRG, visibilityBufferRG, cullArgsRG, cullCountRG, visibleMeshletRG, meshTaskArgsRG, useGPUCulling, useCompactMode, useMeshShaderPath](RenderGraphBuilder& builder)
 			{
 				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::CLEAR, STORE_OP::STORE);
 				builder.WriteColorAttachment(visibilityBufferRG, LOAD_OP::CLEAR, STORE_OP::STORE);
 				if (useGPUCulling)
 				{
-					builder.ReadIndirectArgs(cullArgsRG);
-					if (useCompactMode)
+					if (useMeshShaderPath)
 					{
-						builder.ReadIndirectArgs(cullCountRG);
+						// BuildMeshTaskArgs's write -> mesh-task-indirect-read barrier,
+						// same convention as the indexed path's ReadIndirectArgs below.
+						builder.ReadIndirectArgs(meshTaskArgsRG);
 						if (visibleMeshletRG.IsValid())
 						{
-							// Declare the vertex-stage BDA read explicitly so the graph barriers the meshlet compute write.
-							builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
+							builder.ReadBuffer(visibleMeshletRG, ShaderStage::Mesh);
+						}
+					}
+					else
+					{
+						builder.ReadIndirectArgs(cullArgsRG);
+						if (useCompactMode)
+						{
+							builder.ReadIndirectArgs(cullCountRG);
+							if (visibleMeshletRG.IsValid())
+							{
+								// Declare the vertex-stage BDA read explicitly so the graph barriers the meshlet compute write.
+								builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
+							}
 						}
 					}
 				}
@@ -1929,6 +2160,14 @@ namespace cerberus
 					uint32_t visibleInstances, visibleTriangles;
 					GetSubmittedGeometry(resources.UseGPUCulling, 0, bucket, range, visibleInstances, visibleTriangles);
 					graphics.RecordSubmittedGeometry(visibleInstances, visibleTriangles);
+
+					if (resources.UseMeshShaderPath)
+					{
+						RenderMeshPreDepthBucket(graphics, resources, preDepthBindings,
+							resources.MeshTaskArgsBuffer, resources.MeshTaskArgsBufferAddress, bucket);
+						continue;
+					}
+
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ resources.DrawStream, range.Count, resources.VertexBufferAddress, resources.InstanceBufferAddress,
@@ -1949,26 +2188,44 @@ namespace cerberus
 		const RGBufferHandle retestCountRG = resources.RetestCountRG;
 		// Resolves geometry via the same accumulated VisibleMeshletBuffer as AddPreDepthPass/Forward.
 		const RGBufferHandle visibleMeshletRG = resources.VisibleMeshletRG;
+		const bool useMeshShaderPath = resources.UseMeshShaderPath;
+		const RGBufferHandle retestMeshTaskArgsRG = resources.RetestMeshTaskArgsRG;
 		if (!retestIndirectDrawArgsRG.IsValid())
 		{
 			return;
 		}
 		m_RenderGraph.AddGraphicsPass(
 			"PreDepthRetest",
-			[sceneDepthRG, visibilityBufferRG, retestIndirectDrawArgsRG, retestCountRG, visibleMeshletRG](RenderGraphBuilder& builder)
+			[sceneDepthRG, visibilityBufferRG, retestIndirectDrawArgsRG, retestCountRG, visibleMeshletRG, retestMeshTaskArgsRG, useMeshShaderPath](RenderGraphBuilder& builder)
 			{
 				builder.WriteDepthAttachment(sceneDepthRG, LOAD_OP::LOAD, STORE_OP::STORE);
 				// Loaded, not cleared: P1 already wrote other slots of this same buffer.
 				builder.WriteColorAttachment(visibilityBufferRG, LOAD_OP::LOAD, STORE_OP::STORE);
-				builder.ReadIndirectArgs(retestIndirectDrawArgsRG);
-				builder.ReadIndirectArgs(retestCountRG);
-				builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
+				if (useMeshShaderPath)
+				{
+					builder.ReadIndirectArgs(retestMeshTaskArgsRG);
+					builder.ReadBuffer(visibleMeshletRG, ShaderStage::Mesh);
+				}
+				else
+				{
+					builder.ReadIndirectArgs(retestIndirectDrawArgsRG);
+					builder.ReadIndirectArgs(retestCountRG);
+					builder.ReadBuffer(visibleMeshletRG, ShaderStage::Vertex);
+				}
 			},
 			[this, resources, preDepthBindings](GraphicsCommandList& graphics)
 			{
 				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 				{
 					const auto& range = resources.DrawRanges[bucket];
+
+					if (resources.UseMeshShaderPath)
+					{
+						RenderMeshPreDepthBucket(graphics, resources, preDepthBindings,
+							resources.RetestMeshTaskArgsBuffer, resources.RetestMeshTaskArgsBufferAddress, bucket);
+						continue;
+					}
+
 					RenderPreDepthPass(graphics,
 						PreDepthPassResources{ m_PreDepthBucketPipelines[bucket], preDepthBindings[bucket] },
 						PreDepthPassParameters{ resources.DrawStream, range.Count, resources.VertexBufferAddress, resources.InstanceBufferAddress,
@@ -2460,7 +2717,7 @@ namespace cerberus
 			});
 	}
 
-	void HybridDeferredSceneRenderer::CompileAndSubmitFrame(uint32_t frameIndex)
+	void HybridDeferredSceneRenderer::CompileAndSubmitFrame(uint32_t frameIndex, bool usesMeshShaderPath)
 	{
 		m_RenderGraph.Compile();
 
@@ -2468,9 +2725,14 @@ namespace cerberus
 		CORE_ASSERT(commandBuffer, "Invalid Hybrid main command buffer");
 		{
 			CORE_PROFILE_SCOPE("GraphExecute");
-			commandBuffer->BeginRenderThread();
+			// The legacy pipeline-statistics query is incompatible with a mesh-shader draw
+			// (VUID-vkCmdDrawMeshTasksIndirectEXT-pipelineStatistics-07076); every other pass this
+			// frame still rasterizes indexed, but PreDepth alone can switch, so the whole recording
+			// is excluded rather than trying to pause/resume the query around just that pass.
+			const bool enablePipelineStatistics = !usesMeshShaderPath;
+			commandBuffer->BeginRenderThread(enablePipelineStatistics);
 			m_RenderGraph.Execute(*commandBuffer, frameIndex, &Renderer::GetFrameStatistics());
-			commandBuffer->EndRenderThread();
+			commandBuffer->EndRenderThread(enablePipelineStatistics);
 		}
 		{
 			// SubmitRenderThread's vkWaitForFences blocks here until the GPU
@@ -2568,6 +2830,17 @@ namespace cerberus
 		resources.RetestCountRG = plan.RetestCountRG;
 		resources.RetestIndirectDrawArgsBuffer = plan.RetestIndirectDrawArgsBuffer;
 		resources.RetestCountBuffer = plan.RetestCountBuffer;
+		resources.UseMeshShaderPath = plan.UseMeshShaderArgs;
+		resources.MeshTaskArgsRG = plan.MeshTaskArgsRG;
+		resources.RetestMeshTaskArgsRG = plan.RetestMeshTaskArgsRG;
+		resources.MeshTaskArgsBuffer = plan.MeshTaskArgsBuffer;
+		resources.RetestMeshTaskArgsBuffer = plan.RetestMeshTaskArgsBuffer;
+		resources.MeshTaskArgsBufferAddress = plan.MeshTaskArgsBufferAddress;
+		resources.RetestMeshTaskArgsBufferAddress = plan.RetestMeshTaskArgsBufferAddress;
+		resources.MeshletRangeBufferAddress = plan.MeshletRangeBufferAddress;
+		resources.MeshletLocalRangeBufferAddress = plan.MeshletLocalRangeBufferAddress;
+		resources.MeshletVertexReferenceBufferAddress = plan.MeshletVertexReferenceBufferAddress;
+		resources.MeshletLocalTriangleBufferAddress = plan.MeshletLocalTriangleBufferAddress;
 		resources.DebugHZBRejectArgsRG = plan.DebugHZBRejectArgsRG;
 		resources.DebugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
 		resources.DebugHZBRejectVisibleMeshletRG = plan.DebugHZBRejectVisibleMeshletRG;
@@ -2625,12 +2898,20 @@ namespace cerberus
 			AddCompositePass(sceneColorRG, compositeOutputRG);
 		}
 
-		CompileAndSubmitFrame(frameIndex);
+		CompileAndSubmitFrame(frameIndex, resources.UseMeshShaderPath);
 	}
 
 	void HybridDeferredSceneRenderer::OnImGuiRender()
 	{
-		ImGui::Begin("Renderer");
+		if (ImGui::Begin("Renderer"))
+		{
+			UI_RendererSettings(false);
+		}
+		ImGui::End();
+	}
+
+	void HybridDeferredSceneRenderer::UI_RendererSettings(bool embedded)
+	{
 		{
 			// Deferred needs Meshlet granularity for a valid VisibilityBuffer (see
 			// m_UseMeshletDraws below); Forward stays the validated default until its
@@ -2674,6 +2955,15 @@ namespace cerberus
 						ImGui::Checkbox("Subgroup compaction", &m_UseSubgroupCompaction);
 						ImGui::Checkbox("Cone culling", &m_UseConeCulling);
 						ImGui::Checkbox("Occlusion culling (HZB)", &m_UseHZBOcclusion);
+						if (RendererContext::GetCurrentDevice()->SupportsMeshShaders())
+						{
+							// A/B alternative to the indexed PreDepth path below -- never the Deferred default.
+							ImGui::Checkbox("PreDepth rasterization: Mesh shaders", &m_UseMeshShaderRasterization);
+						}
+						else
+						{
+							m_UseMeshShaderRasterization = false;
+						}
 					}
 				}
 				ImGui::Text("Submission: Indirect (GPU culling)");
@@ -2877,7 +3167,7 @@ namespace cerberus
 				}
 			}
 		}
-		if (ui::PropertyGridHeader("Statistics", true))
+		if (ui::PropertyGridHeader("Statistics", !embedded))
 		{
 			ImGui::TextUnformatted("Active renderer: Hybrid");
 			ImGui::Text("Mesh instances: %zu",
@@ -2915,12 +3205,11 @@ namespace cerberus
 			ui::EndTreeNode();
 		}
 
-		if (CommandBuffer* commandBuffer = Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget))
+		if (CommandBuffer* commandBuffer = embedded ? nullptr : Renderer::GetMainCommandBuffer(m_Specification.SwapChainTarget))
 		{
 			m_RenderGraph.OnImGuiRender(*commandBuffer);
 		}
 
-		ImGui::End();
 	}
 
 	std::span<const RGPassTiming> HybridDeferredSceneRenderer::GetLastFramePassTimings() const

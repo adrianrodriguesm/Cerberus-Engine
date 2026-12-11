@@ -81,6 +81,7 @@ namespace cerberus
 			case ShaderStage::Fragment:   return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
 			case ShaderStage::Compute:    return VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
 			case ShaderStage::RayTracing: return VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
+			case ShaderStage::Mesh:       return VK_PIPELINE_STAGE_MESH_SHADER_BIT_EXT;
 			}
 			CORE_ASSERT(false, "Unknown ShaderStage");
 			return VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;

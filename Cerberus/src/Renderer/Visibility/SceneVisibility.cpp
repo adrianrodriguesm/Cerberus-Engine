@@ -135,6 +135,21 @@ namespace cerberus
 		static_assert(sizeof(InstanceOcclusionRetestPushConstants) == 72,
 			"InstanceOcclusionRetestPushConstants must match InstanceCullOcclusionRetest.comp's push_constant block");
 
+		// Mirrors BuildMeshTaskArgs.comp's push_constant block exactly.
+		struct BuildMeshTaskArgsPushConstants
+		{
+			uint64_t CountBufferAddress = 0;
+			uint64_t MeshTaskArgsBufferAddress = 0;
+			uint32_t ViewCount = 0;
+			uint32_t MeshletCountViewOffset = 0;
+			uint32_t MaxMeshWorkGroupCountX = 0;
+			uint32_t MaxMeshWorkGroupCountY = 0;
+			uint32_t MaxMeshWorkGroupTotalCount = 0;
+			uint32_t Padding = 0;
+		};
+		static_assert(sizeof(BuildMeshTaskArgsPushConstants) == 40,
+			"BuildMeshTaskArgsPushConstants must match BuildMeshTaskArgs.comp's push_constant block");
+
 		constexpr uint32_t MeshletCullFlagHZBTestEnabled = 1u;
 		constexpr uint32_t MeshletCullFlagUseMinmaxSampler = 2u;
 		constexpr uint32_t MeshletCullFlagQueueOccludedForRetest = 4u;
@@ -214,6 +229,7 @@ namespace cerberus
 		CORE_ASSERT(!shaderLibrary.Contains("InstanceCull"), "InstanceCull compute shader is already owned by another SceneVisibility instance");
 		CORE_ASSERT(!shaderLibrary.Contains("MeshletCull"), "MeshletCull compute shader is already owned by another SceneVisibility instance");
 		CORE_ASSERT(!shaderLibrary.Contains("InstanceCullOcclusionRetest"), "InstanceCullOcclusionRetest compute shader is already owned by another SceneVisibility instance");
+		CORE_ASSERT(!shaderLibrary.Contains("BuildMeshTaskArgs"), "BuildMeshTaskArgs compute shader is already owned by another SceneVisibility instance");
 
 		ShaderSpecification shaderSpecification;
 		shaderSpecification.Name = "InstanceCull";
@@ -235,11 +251,19 @@ namespace cerberus
 			{ VK_SHADER_STAGE_COMPUTE_BIT, "engine://Shaders/Culling/InstanceCullOcclusionRetest.comp" }
 		};
 		shaderLibrary.Load(instanceOcclusionRetestSpecification, true);
+
+		ShaderSpecification buildMeshTaskArgsSpecification;
+		buildMeshTaskArgsSpecification.Name = "BuildMeshTaskArgs";
+		buildMeshTaskArgsSpecification.Stages = {
+			{ VK_SHADER_STAGE_COMPUTE_BIT, "engine://Shaders/Culling/BuildMeshTaskArgs.comp" }
+		};
+		shaderLibrary.Load(buildMeshTaskArgsSpecification, true);
 		RenderQueueManager::ExecuteRenderQueue();
 
 		m_InstanceCullPipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("InstanceCull"));
 		m_MeshletCullPipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("MeshletCull"));
 		m_InstanceOcclusionRetestPipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("InstanceCullOcclusionRetest"));
+		m_BuildMeshTaskArgsPipeline = ResourceManager::CreateComputePipeline(shaderLibrary.Get("BuildMeshTaskArgs"));
 		RenderQueueManager::ExecuteRenderQueue();
 
 		BindGroupLayout::BindGroupLayoutInfo hzbLayoutInfo;
@@ -263,6 +287,10 @@ namespace cerberus
 		if (m_InstanceOcclusionRetestPipeline.IsValid())
 		{
 			ResourceManager::DestroyComputePipeline(m_InstanceOcclusionRetestPipeline);
+		}
+		if (m_BuildMeshTaskArgsPipeline.IsValid())
+		{
+			ResourceManager::DestroyComputePipeline(m_BuildMeshTaskArgsPipeline);
 		}
 		if (m_HZBBindGroup.IsValid())
 		{
@@ -293,6 +321,7 @@ namespace cerberus
 				destroyBuffer(phase.MeshletWorkItems.Buffer);
 				destroyBuffer(phase.IndirectDispatchArgs.Buffer);
 				destroyBuffer(phase.VisibleMeshlets.Buffer);
+				destroyBuffer(phase.MeshTaskArgs.Buffer);
 			}
 			destroyBuffer(frame.DebugHZBRejects.IndirectDrawArgsBuffer);
 			destroyBuffer(frame.DebugHZBRejects.VisibleMeshletBuffer);
@@ -303,6 +332,7 @@ namespace cerberus
 		RendererResources::GetShaderLibrary().Unload("InstanceCull");
 		RendererResources::GetShaderLibrary().Unload("MeshletCull");
 		RendererResources::GetShaderLibrary().Unload("InstanceCullOcclusionRetest");
+		RendererResources::GetShaderLibrary().Unload("BuildMeshTaskArgs");
 	}
 
 	void SceneVisibility::UploadViews(uint32_t frameIndex, std::span<const CullView> views)
@@ -594,6 +624,64 @@ namespace cerberus
 	uint64_t SceneVisibility::GetCountByteOffset(uint32_t view, uint32_t bucket, uint32_t meshletViewCount)
 	{
 		return ((2ull * meshletViewCount + view) * RasterBucketCount + bucket) * sizeof(uint32_t);
+	}
+
+	void SceneVisibility::EnsureMeshTaskArgsCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount)
+	{
+		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the mesh-task indirect-args buffer set");
+
+		const size_t phaseIndex = (size_t)phase;
+		if (viewCount == 0 || viewCount <= m_FrameResources[frameIndex].Phases[phaseIndex].MeshTaskArgs.Capacity)
+		{
+			return;
+		}
+
+		Handle<GPUBuffer>& buffer = m_FrameResources[frameIndex].Phases[phaseIndex].MeshTaskArgs.Buffer;
+		if (buffer.IsValid())
+		{
+			ResourceManager::DestroyBuffer(buffer);
+		}
+
+		GPUBufferSpecification spec;
+		spec.DebugName = phase == CullPhase::Initial ? "MeshTaskArgs" : "RetestMeshTaskArgs";
+		// Indirect usage: GraphicsCommandList::DrawMeshTasksIndirect will read this directly.
+		spec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+		spec.Size = viewCount * RasterBucketCount * static_cast<uint32_t>(sizeof(MeshTaskIndirectCommand));
+		spec.Usage = GPUBufferUsage::IndirectBufferUsage;
+		buffer = ResourceManager::CreateBuffer(spec);
+		m_FrameResources[frameIndex].Phases[phaseIndex].MeshTaskArgs.Capacity = viewCount;
+	}
+
+	uint64_t SceneVisibility::GetMeshTaskArgsByteOffset(uint32_t view, uint32_t bucket)
+	{
+		return (uint64_t(view) * RasterBucketCount + bucket) * sizeof(MeshTaskIndirectCommand);
+	}
+
+	void SceneVisibility::DispatchBuildMeshTaskArgs(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t meshletCountViewOffset,
+		uint32_t maxMeshWorkGroupCountX, uint32_t maxMeshWorkGroupCountY, uint32_t maxMeshWorkGroupTotalCount) const
+	{
+		if (viewCount == 0)
+		{
+			return;
+		}
+
+		const size_t phaseIndex = (size_t)phase;
+		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].Counts.Buffer);
+		GPUBuffer* meshTaskArgsBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].MeshTaskArgs.Buffer);
+		CORE_ASSERT(countBuffer && meshTaskArgsBuffer, "SceneVisibility mesh-task-args buffers are invalid");
+
+		BuildMeshTaskArgsPushConstants pushConstants;
+		pushConstants.CountBufferAddress = countBuffer->GetDeviceAddress();
+		pushConstants.MeshTaskArgsBufferAddress = meshTaskArgsBuffer->GetDeviceAddress();
+		pushConstants.ViewCount = viewCount;
+		pushConstants.MeshletCountViewOffset = meshletCountViewOffset;
+		pushConstants.MaxMeshWorkGroupCountX = maxMeshWorkGroupCountX;
+		pushConstants.MaxMeshWorkGroupCountY = maxMeshWorkGroupCountY;
+		pushConstants.MaxMeshWorkGroupTotalCount = maxMeshWorkGroupTotalCount;
+
+		compute.BindPipeline(m_BuildMeshTaskArgsPipeline);
+		compute.SetPushConstants(AsBytes(pushConstants));
+		compute.Dispatch(1, viewCount, 1);
 	}
 
 	void SceneVisibility::ClearCounts(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const

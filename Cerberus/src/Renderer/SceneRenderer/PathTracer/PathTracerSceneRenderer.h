@@ -35,6 +35,7 @@ namespace cerberus
 		virtual bool IsRegistered(RenderObjectID renderObjectID) override;
 
 		virtual void OnImGuiRender() override;
+		void UI_RendererSettings(bool embedded) override;
 
 		virtual Handle<ImageView> GetFinalPassImage() const override;
 

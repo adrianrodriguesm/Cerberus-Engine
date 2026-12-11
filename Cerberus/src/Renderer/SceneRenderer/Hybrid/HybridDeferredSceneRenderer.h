@@ -41,6 +41,7 @@ namespace cerberus
 
 		void Render(const SceneRendererCamera& sceneRendererCamera) override;
 		void OnImGuiRender() override;
+		void UI_RendererSettings(bool embedded) override;
 		Handle<ImageView> GetFinalPassImage() const override;
 		std::span<const RGPassTiming> GetLastFramePassTimings() const override;
 		uint32_t GetTotalTriangleCount() const override { return m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u; }
@@ -77,6 +78,8 @@ namespace cerberus
 		void SetSubgroupCompaction(bool enabled) { m_UseSubgroupCompaction = enabled; }
 		bool UsesConeCulling() const { return m_UseConeCulling; }
 		void SetConeCulling(bool enabled) { m_UseConeCulling = enabled; }
+		bool UsesMeshShaderRasterization() const { return m_UseMeshShaderRasterization; }
+		void SetMeshShaderRasterization(bool enabled) { m_UseMeshShaderRasterization = enabled; }
 		// A frozen culling view tests against a stale frustum from whatever
 		// camera was active when it was frozen -- the benchmark must force
 		// this off for the run's duration (see BenchmarkPanel::StartRun) or
@@ -101,6 +104,11 @@ namespace cerberus
 	private:
 		void CreateRasterResources();
 		void DestroyRasterResources();
+		// (Re)creates storageView on target's current underlying image, descriptor forced to GENERAL.
+		// SceneColor and the GBuffers are also sampled elsewhere (Composite, DeferredLighting,
+		// GBufferDebug), so their own RenderTargetTexture view must keep inferring SHADER_READ_ONLY_OPTIMAL;
+		// this second view is for MaterialResolve/DeferredLighting's imageStore writes only.
+		void RecreateForcedGeneralStorageView(Handle<RenderTargetTexture> target, Handle<ImageView>& storageView);
 		void UpdateCameraBuffer();
 		void UpdateLightingBuffer();
 		void UpdateShadowBuffer();
@@ -151,12 +159,32 @@ namespace cerberus
 			Handle<GPUBuffer> RetestIndirectDrawArgsBuffer{};
 			Handle<GPUBuffer> RetestCountBuffer{};
 
+			// Mesh-task indirect args, one per (view, bucket): MeshTaskArgsRG is
+			// Initial's own count (for PreDepth P1), RetestMeshTaskArgsRG is
+			// OcclusionRetest's own count (for PreDepth P2) -- mirrors
+			// CullArgsRG/RetestIndirectDrawArgsRG's own P1/P2 split. False when
+			// the device lacks VK_EXT_mesh_shader (Device::SupportsMeshShaders()).
+			bool UseMeshShaderArgs = false;
+			RGBufferHandle MeshTaskArgsRG{};
+			RGBufferHandle RetestMeshTaskArgsRG{};
+			// Raw handles/addresses for ExecuteMeshTasksIndirect's args parameter
+			// and the mesh shader's own excess-workgroup readback; valid only
+			// when UseMeshShaderArgs.
+			Handle<GPUBuffer> MeshTaskArgsBuffer{};
+			Handle<GPUBuffer> RetestMeshTaskArgsBuffer{};
+			uint64_t MeshTaskArgsBufferAddress = 0;
+			uint64_t RetestMeshTaskArgsBufferAddress = 0;
+
 			// Instance occlusion retest list; consumed by AddInstanceOcclusionRetestPass.
 			RGBufferHandle InstanceRetestRG{};
 			RGBufferHandle InstanceRetestDispatchArgsRG{};
 
 			uint64_t MeshletRangeBufferAddress = 0;
 			uint64_t MeshletBoundsBufferAddress = 0;
+			// Mesh-shader path only (UseMeshShaderArgs); see GeometryAllocation's identical fields.
+			uint64_t MeshletLocalRangeBufferAddress = 0;
+			uint64_t MeshletVertexReferenceBufferAddress = 0;
+			uint64_t MeshletLocalTriangleBufferAddress = 0;
 			uint32_t MaxInitialChunksPerView = 0;
 			// Reuse the imported buffers to preserve graph dependency tracking.
 			RGBufferHandle MeshletRangeRG{};
@@ -220,6 +248,19 @@ namespace cerberus
 			Handle<GPUBuffer> RetestIndirectDrawArgsBuffer{};
 			Handle<GPUBuffer> RetestCountBuffer{};
 
+			// Mesh-shader PreDepth path; mirrors CullingSubmissionPlan's identical fields.
+			bool UseMeshShaderPath = false;
+			RGBufferHandle MeshTaskArgsRG{};
+			RGBufferHandle RetestMeshTaskArgsRG{};
+			Handle<GPUBuffer> MeshTaskArgsBuffer{};
+			Handle<GPUBuffer> RetestMeshTaskArgsBuffer{};
+			uint64_t MeshTaskArgsBufferAddress = 0;
+			uint64_t RetestMeshTaskArgsBufferAddress = 0;
+			uint64_t MeshletRangeBufferAddress = 0;
+			uint64_t MeshletLocalRangeBufferAddress = 0;
+			uint64_t MeshletVertexReferenceBufferAddress = 0;
+			uint64_t MeshletLocalTriangleBufferAddress = 0;
+
 			// "Debug: visualize dropped-by-HZB meshlets" -- see
 			// CullingSubmissionPlan's identical fields. Only
 			// AddHZBRejectDebugPass reads these.
@@ -234,6 +275,15 @@ namespace cerberus
 		void AddPreDepthPass(
 			const FrameRasterResources& resources, RGTextureHandle sceneDepthRG, RGTextureHandle visibilityBufferRG,
 			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings);
+
+		// One bucket's mesh-task-indirect PreDepth draw -- the alternative to
+		// RenderPreDepthPass's indexed draw, selected by resources.UseMeshShaderPath.
+		// meshTaskArgs/meshTaskArgsBufferAddress name the phase-appropriate pair
+		// (resources.MeshTaskArgsBuffer for P1, resources.RetestMeshTaskArgsBuffer for P2).
+		void RenderMeshPreDepthBucket(
+			GraphicsCommandList& graphics, const FrameRasterResources& resources,
+			const std::array<Handle<BindGroup>, RasterBucketCount>& preDepthBindings,
+			Handle<GPUBuffer> meshTaskArgs, uint64_t meshTaskArgsBufferAddress, uint32_t bucket);
 
 		// Append recovered geometry to existing SceneDepth/VisibilityBuffer without clearing them.
 		void AddRetestPreDepthPass(
@@ -312,8 +362,9 @@ namespace cerberus
 			RGTextureHandle compositeOutputRG);
 
 		// Compiles the graph built up by the Add*Pass calls above, then
-		// executes and submits it on the main command buffer.
-		void CompileAndSubmitFrame(uint32_t frameIndex);
+		// executes and submits it on the main command buffer. usesMeshShaderPath excludes the
+		// recording from the legacy pipeline-statistics query -- see CommandBuffer::BeginRenderThread.
+		void CompileAndSubmitFrame(uint32_t frameIndex, bool usesMeshShaderPath);
 
 		// Report completed instance-cull counts; fall back to the CPU range before readback is available.
 		void GetSubmittedGeometry(
@@ -373,6 +424,9 @@ namespace cerberus
 		// render targets directly so passes can reference the same target, e.g.
 		// PreDepth and Forward both target SceneDepth.
 		Handle<RenderTargetTexture> m_SceneColor;
+		// Separate view onto m_SceneColor's image, its descriptor forced to GENERAL for
+		// MaterialResolve/DeferredLighting's storage writes. See RecreateForcedGeneralStorageView.
+		Handle<ImageView> m_SceneColorStorageView;
 		Handle<RenderTargetTexture> m_SceneDepth;
 		// Main view only; packs visible-meshlet slot + triangle index (PackVisibilityId).
 		Handle<RenderTargetTexture> m_VisibilityBuffer;
@@ -382,6 +436,11 @@ namespace cerberus
 		Handle<RenderTargetTexture> m_GBufferAlbedo;
 		Handle<RenderTargetTexture> m_GBufferNormal;
 		Handle<RenderTargetTexture> m_GBufferRoughnessMetalness;
+		// Separate views onto the GBuffers above, forced to GENERAL for MaterialResolve's
+		// storage writes; same reason as m_SceneColorStorageView.
+		Handle<ImageView> m_GBufferAlbedoStorageView;
+		Handle<ImageView> m_GBufferNormalStorageView;
+		Handle<ImageView> m_GBufferRoughnessMetalnessStorageView;
 		std::array<Handle<RenderTargetTexture>, ShadowCascadeCount> m_ShadowMaps;
 		std::array<ShadowCascadeData, ShadowCascadeCount> m_ShadowCascades;
 		Handle<GraphicsPipeline> m_PreDepthPipeline;
@@ -393,6 +452,10 @@ namespace cerberus
 		std::array<Handle<GraphicsPipeline>, RasterBucketCount> m_PreDepthBucketPipelines;
 		std::array<Handle<GraphicsPipeline>, RasterBucketCount> m_ShadowBucketPipelines;
 		std::array<Handle<GraphicsPipeline>, RasterBucketCount> m_ForwardBucketPipelines;
+		// Mesh-shader PreDepth alternative; invalid handles when
+		// Device::SupportsMeshShaders() is false, since m_UseMeshShaderRasterization
+		// is unreachable from the UI in that case.
+		std::array<Handle<GraphicsPipeline>, RasterBucketCount> m_PreDepthMeshBucketPipelines;
 		Handle<BindGroupLayout> m_MaskedPreDepthLayout;
 		Handle<BindGroupLayout> m_MaskedShadowLayout;
 		Handle<BindGroup> m_MaskedPreDepthBindGroup;
@@ -473,6 +536,12 @@ namespace cerberus
 		bool m_UseDeferredShading = true;
 		// Enable HZB occlusion in both meshlet culling stages.
 		bool m_UseHZBOcclusion = true;
+		// Only read when m_UseMeshletDraws and Device::SupportsMeshShaders():
+		// rasterizes main-view PreDepth (P1 + P2, opaque + masked) with mesh
+		// shaders instead of vertex-pulling + the indexed index buffer. An
+		// alternative rasterization path for A/B comparison, not a replacement --
+		// off by default, Indexed stays the validated baseline everywhere else.
+		bool m_UseMeshShaderRasterization = false;
 		// Initial culling readback cached after frame-slot completion for statistics.
 		std::vector<uint32_t> m_CullStatsCache;
 		uint32_t m_CullStatsViewCount = 0;

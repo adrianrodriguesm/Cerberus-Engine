@@ -52,6 +52,52 @@ layout(buffer_reference, std430, buffer_reference_align = 4) buffer VisibleMeshl
     VisibleMeshlet Values[];
 };
 
+// Matches the CPU MeshletLocalRange layout; parallel table to GPUMeshletBounds/
+// MeshletRange (same index). VertexReferenceOffset/LocalTriangleOffset are
+// relative to the owning instance's MeshletVertexReferenceOffset/
+// MeshletLocalTriangleByteOffset (GPUInstanceData), not to the submesh --
+// mesh-shader path only.
+struct MeshletLocalRange
+{
+    uint VertexReferenceOffset;
+    uint VertexCount;
+    uint LocalTriangleOffset;
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer MeshletLocalRangeBuffer
+{
+    MeshletLocalRange Values[];
+};
+
+// Submesh-local vertex indices, same convention as the indices MeshletRange
+// points into -- add GPUInstanceData::VertexOffset to resolve to the global
+// vertex buffer, exactly as LoadSurfaceVertex's caller already does for
+// MeshletRange-indexed vertices.
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer MeshletVertexReferenceBuffer
+{
+    uint Values[];
+};
+
+// Logically a flat array of one byte per triangle corner (3 bytes per
+// triangle), but no 8-bit storage device feature is required: this reads the
+// same bytes packed four to a uint word. byteOffset may be unaligned and a
+// triangle's three bytes may straddle a word boundary -- ReadMeshletLocalTriangleByte
+// resolves one byte at a time, so neither case needs special handling.
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer MeshletLocalTriangleBuffer
+{
+    uint Values[];
+};
+
+uint ReadMeshletLocalTriangleByte(MeshletLocalTriangleBuffer localTriangles, uint byteOffset)
+{
+    uint word = localTriangles.Values[byteOffset >> 2u];
+    uint byteInWord = byteOffset & 3u;
+    return (word >> (byteInWord * 8u)) & 0xFFu;
+}
+
+// Matches cerberus::MaxMeshletVertices (Asset/MeshletData.h).
+#define MAX_MESHLET_VERTICES 64u
+
 // One work item covers up to 64 meshlets of a single instance.
 struct MeshletWorkItem
 {

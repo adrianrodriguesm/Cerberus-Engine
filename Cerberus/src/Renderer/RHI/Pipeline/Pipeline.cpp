@@ -5,6 +5,7 @@
 #include "Renderer/Memory/DeferredResourceDeletionQueue.h"
 #include "Renderer/Core/RenderQueueManager.h"
 #include "Renderer/RHI/VulkanExtensions.h"
+#include "Renderer/RHI/ValidationLayer.h"
 namespace cerberus
 {
 	namespace utils
@@ -365,7 +366,11 @@ namespace cerberus
 		
 		// Create Graphics Pipeline
 		VK_CHECK_RESULT(vkCreateGraphicsPipelines(vulkanDevice, m_PipelineCache, 1, &pipelineCreateInfo, nullptr, &m_Pipeline));
-		
+
+		const std::string& pipelineDebugName = m_Specification.DebugName.empty() ? m_Specification.Shader->GetName() : m_Specification.DebugName;
+		ValidationLayer::SetObjectDebugName(vulkanDevice, VK_OBJECT_TYPE_PIPELINE_LAYOUT, (uint64_t)m_PipelineLayout, pipelineDebugName + "_Layout");
+		ValidationLayer::SetObjectDebugName(vulkanDevice, VK_OBJECT_TYPE_PIPELINE, (uint64_t)m_Pipeline, pipelineDebugName);
+
 
 	}	
 

@@ -106,6 +106,11 @@ namespace cerberus
 		uint32_t GlobalVertexOffset(const SubmeshSourceProxy& submesh) const { return Allocation.VertexOffset + submesh.BaseVertex; }
 		uint32_t GlobalFirstIndex(const SubmeshSourceProxy& submesh) const { return Allocation.IndexOffset + submesh.BaseIndex; }
 		uint32_t GlobalFirstMeshlet(const SubmeshSourceProxy& submesh) const { return Allocation.MeshletOffset + submesh.MeshletOffset; }
+		// Shared by every submesh of this asset: MeshletLocalRange's own offsets
+		// (set while meshlets are built, across all submeshes of one asset) are
+		// already relative to this base, unlike BaseVertex/BaseIndex/MeshletOffset.
+		uint32_t GlobalMeshletVertexReferenceOffset() const { return Allocation.MeshletVertexReferenceOffset; }
+		uint32_t GlobalMeshletLocalTriangleByteOffset() const { return Allocation.MeshletLocalTriangleByteOffset; }
 	};
 
 	// Is basically a submesh instance

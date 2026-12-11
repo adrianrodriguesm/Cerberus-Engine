@@ -111,7 +111,7 @@ namespace cerberus
 		RenderQueueManager::Submit([instance]()
 		{
 			const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
-			instance->BeginInternal(frameIndex, true);
+			instance->BeginInternal(frameIndex, true, true);
 		});
 	}
 
@@ -121,7 +121,7 @@ namespace cerberus
 		RenderQueueManager::Submit([instance]()
 		{
 			const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
-			instance->EndInternal(frameIndex, true);
+			instance->EndInternal(frameIndex, true, true);
 		});
 	}
 
@@ -140,20 +140,20 @@ namespace cerberus
 		});
 	}
 
-	void CommandBuffer::BeginRenderThread()
+	void CommandBuffer::BeginRenderThread(bool enablePipelineStatistics)
 	{
 		// Reserve the first two timestamp queries for the whole-frame interval.
 		m_TimestampNextAvailableQuery = 2;
 
 		// Disable all recording and readback of profiling queries when profiling is off.
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
-		BeginInternal(frameIndex, Profiler::IsEnabled());
+		BeginInternal(frameIndex, Profiler::IsEnabled(), enablePipelineStatistics);
 	}
 
-	void CommandBuffer::EndRenderThread()
+	void CommandBuffer::EndRenderThread(bool enablePipelineStatistics)
 	{
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
-		EndInternal(frameIndex, Profiler::IsEnabled());
+		EndInternal(frameIndex, Profiler::IsEnabled(), enablePipelineStatistics);
 	}
 
 	void CommandBuffer::SubmitRenderThread()
@@ -227,7 +227,7 @@ namespace cerberus
 	{
 		return m_PipelineStatisticsQueryResults[Renderer::GetCurrentFrameIndex()];
 	}
-	void CommandBuffer::BeginInternal(uint32_t frameIndex, bool enableQueries)
+	void CommandBuffer::BeginInternal(uint32_t frameIndex, bool enableQueries, bool enablePipelineStatistics)
 	{
 		CORE_ASSERT(frameIndex < m_CommandBuffers.size(), "Overflow! Invalid command buffer index!");
 
@@ -247,11 +247,18 @@ namespace cerberus
 		vkCmdResetQueryPool(commandBuffer, m_TimestampQueryPools[frameIndex], 0, m_TimestampQueryCount);
 		vkCmdWriteTimestamp(commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, m_TimestampQueryPools[frameIndex], 0);
 
-		vkCmdResetQueryPool(commandBuffer, m_PipelineStatisticsQueryPools[frameIndex], 0, m_PipelineQueryCount);
-		vkCmdBeginQuery(commandBuffer, m_PipelineStatisticsQueryPools[frameIndex], 0, 0);
+		// Its INPUT_ASSEMBLY/VERTEX_SHADER/CLIPPING counters are only valid for the fixed-function
+		// vertex pipeline; left active, a mesh-shader draw recorded later in this command buffer
+		// would be a Vulkan validation error. Left untouched (not reset) when skipped, so a stale
+		// result from an earlier indexed frame is what GetPipelineStatistics() reads back meanwhile.
+		if (enablePipelineStatistics)
+		{
+			vkCmdResetQueryPool(commandBuffer, m_PipelineStatisticsQueryPools[frameIndex], 0, m_PipelineQueryCount);
+			vkCmdBeginQuery(commandBuffer, m_PipelineStatisticsQueryPools[frameIndex], 0, 0);
+		}
 	}
 
-	void CommandBuffer::EndInternal(uint32_t frameIndex, bool enableQueries)
+	void CommandBuffer::EndInternal(uint32_t frameIndex, bool enableQueries, bool enablePipelineStatistics)
 	{
 		CORE_ASSERT(frameIndex < m_CommandBuffers.size(), "Overflow! Invalid command buffer index!");
 
@@ -260,7 +267,10 @@ namespace cerberus
 		if (enableQueries)
 		{
 			vkCmdWriteTimestamp(commandBuffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, m_TimestampQueryPools[frameIndex], 1);
-			vkCmdEndQuery(commandBuffer, m_PipelineStatisticsQueryPools[frameIndex], 0);
+			if (enablePipelineStatistics)
+			{
+				vkCmdEndQuery(commandBuffer, m_PipelineStatisticsQueryPools[frameIndex], 0);
+			}
 		}
 
 		VK_CHECK_RESULT(vkEndCommandBuffer(commandBuffer));
