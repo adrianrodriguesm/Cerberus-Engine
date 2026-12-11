@@ -6,6 +6,9 @@
 #include <imgui/imgui.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
 #include <limits>
 #include <utility>
 #include "ImGui/ImGuiUtils.h"
@@ -234,7 +237,6 @@ namespace cerberus
 			UI_DockSpace();
 		}
 		UI_Viewport();
-		UI_PerformanceOverlay();
 		if (m_IsViewportMaximized)
 		{
 			return;
@@ -1414,6 +1416,7 @@ namespace cerberus
 					SelectEntities({});
 				}
 			}
+			UI_PerformanceOverlay();
 		}
 
 		ImGui::End();
@@ -1426,31 +1429,69 @@ namespace cerberus
 	}
 	void EditorLayer::UI_PerformanceOverlay()
 	{
-		const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
-		ImGui::SetNextWindowPos(ImVec2(mainViewport->Pos.x + mainViewport->Size.x - 10.0f, mainViewport->Pos.y + 10.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
-		ImGui::SetNextWindowBgAlpha(0.6f);
-		constexpr ImGuiWindowFlags overlayWindowFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking
-			| ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing
-			| ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove;
-
-		if (!ImGui::Begin("PerformanceOverlay", nullptr, overlayWindowFlags))
+		// Draw directly into the scene viewport, above its image and gizmos.
+		// A separate ImGui window can be covered when the viewport gains focus.
+		if (ImGui::IsWindowCollapsed())
 		{
-			ImGui::End();
 			return;
 		}
 
-		ImGui::Text("%.1f FPS (%.3f ms)", ImGui::GetIO().Framerate, 1000.0f / ImGui::GetIO().Framerate);
+		ImDrawList* drawList = ImGui::GetWindowDrawList();
+		const ImVec2 clipMin = drawList->GetClipRectMin();
+		const ImVec2 clipMax = drawList->GetClipRectMax();
+		constexpr float margin = 12.0f;
+		constexpr float padding = 12.0f;
+		constexpr float rowSpacing = 4.0f;
+		const float availableWidth = clipMax.x - clipMin.x - margin * 2.0f;
+		const float availableHeight = clipMax.y - clipMin.y - margin * 2.0f;
+		if (availableWidth <= 0.0f || availableHeight <= 0.0f)
+		{
+			return;
+		}
 
-		if (m_SceneRenderer && ImGui::TreeNode("GPU Pass Times"))
+		const float fps = ImGui::GetIO().Framerate;
+		char frameText[96];
+		std::snprintf(frameText, sizeof(frameText), "%.1f FPS  |  %.3f ms", fps, fps > 0.0f ? 1000.0f / fps : 0.0f);
+
+		std::vector<std::string> rows;
+		rows.emplace_back(frameText);
+		rows.emplace_back("GPU Pass Times");
+		if (m_SceneRenderer)
 		{
 			for (const RGPassTiming& timing : m_SceneRenderer->GetLastFramePassTimings())
 			{
-				ImGui::Text("%.*s: %.3f ms", static_cast<int>(timing.Name.size()), timing.Name.data(), timing.GPUTimeMs);
+				char timeText[48];
+				std::snprintf(timeText, sizeof(timeText), ": %.3f ms", timing.GPUTimeMs);
+				rows.emplace_back(std::string(timing.Name) + timeText);
 			}
-			ImGui::TreePop();
 		}
 
-		ImGui::End();
+		ImFont* font = ImGui::GetFont();
+		const float fontSize = ImGui::GetFontSize() * 1.15f;
+		float textWidth = 0.0f;
+		for (const std::string& row : rows)
+		{
+			textWidth = std::max(textWidth, font->CalcTextSizeA(fontSize, std::numeric_limits<float>::max(), 0.0f, row.c_str()).x);
+		}
+
+		const float naturalWidth = textWidth + padding * 2.0f;
+		const float naturalHeight = static_cast<float>(rows.size()) * fontSize
+			+ static_cast<float>(rows.size() - 1) * rowSpacing + padding * 2.0f;
+		const float scale = std::min(1.0f, std::min(availableWidth / naturalWidth, availableHeight / naturalHeight));
+		const ImVec2 panelMax(clipMax.x - margin, clipMin.y + margin + naturalHeight * scale);
+		const ImVec2 panelMin(panelMax.x - naturalWidth * scale, clipMin.y + margin);
+
+		drawList->AddRectFilled(panelMin, panelMax, IM_COL32(12, 16, 22, 235), 6.0f);
+		drawList->AddRect(panelMin, panelMax, IM_COL32(100, 115, 135, 220), 6.0f);
+
+		ImVec2 textPosition(panelMin.x + padding * scale, panelMin.y + padding * scale);
+		for (size_t rowIndex = 0; rowIndex < rows.size(); ++rowIndex)
+		{
+			const ImU32 color = rowIndex == 0 ? IM_COL32(110, 235, 170, 255)
+				: rowIndex == 1 ? IM_COL32(170, 195, 220, 255) : IM_COL32(245, 245, 245, 255);
+			drawList->AddText(font, fontSize * scale, textPosition, color, rows[rowIndex].c_str());
+			textPosition.y += (fontSize + rowSpacing) * scale;
+		}
 	}
 
 	void EditorLayer::UI_DockSpace()
