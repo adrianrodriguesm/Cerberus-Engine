@@ -123,7 +123,7 @@ namespace cerberus
 	class RenderScene final
 	{
 	public:
-		RenderScene();
+		explicit RenderScene(const GeometryPoolSpecification& specification = {});
 		~RenderScene();
 
 		bool RegisterMesh(RenderObjectID renderObjectID, const Ref<Mesh>& mesh, const Ref<MaterialTable>& materialTable, const glm::mat4& transform, int32_t submeshIndex = -1);
@@ -141,8 +141,8 @@ namespace cerberus
 		// Returns true when a valid TLAS is available for tracing.
 		bool PrepareRayTracing();
 
-		bool HasRenderableMeshes() const { return m_MeshRegister.MeshInstanceCount > 0; }
-		uint32_t GetMeshInstanceCount() const { return m_MeshRegister.MeshInstanceCount; }
+		bool HasRenderableMeshes() const { return GetInstanceCount() > 0; }
+		uint32_t GetMeshInstanceCount() const { return GetInstanceCount(); }
 		uint32_t GetFailedMeshSourceAllocationCount() const { return static_cast<uint32_t>(m_MeshRegister.MeshSourceAllocationFailed.size()); }
 		const AttemptedGeometryTotals& GetAttemptedGeometryTotals() const { return m_MeshRegister.GeometryAttempted; }
 		bool HasValidTLAS() const { return m_MeshRegister.ASRegisterInfo.TLAS.IsValid(); }
@@ -219,9 +219,6 @@ namespace cerberus
 		// The geometry pool must outlive its mesh proxies and deferred frees.
 		GeometryPool m_GeometryPool;
 		std::vector<Handle<MeshInstanceProxy>> m_OrderedRasterInstances;
-		std::vector<uint32_t> m_RasterBucketIndices;
-		// Raster bucket indices in post-scatter order, matching m_OrderedRasterInstances.
-		std::vector<uint32_t> m_OrderedBucketIndices;
 		std::array<RasterDrawRange, RasterBucketCount> m_DrawRanges{};
 
 		// One instance buffer per frame slot, recreated only when the instance count exceeds capacity.
@@ -242,6 +239,7 @@ namespace cerberus
 				MeshHandle MeshAssetHandle = 0;
 				MeshSourceHandle MeshSourceAssetHandle = 0;
 				std::vector<Handle<MeshInstanceProxy>> SubmeshInstances;
+				uint64_t TriangleCount = 0;
 				// Mirrors RegisterMesh's submeshFilter >= 0 case: the caller's
 				// transform already bakes in that one submesh's node Transform,
 				// so UpdateMeshTransform must not reapply it either -- it used
@@ -285,13 +283,9 @@ namespace cerberus
 			std::vector<MaterialProxy> MaterialProxies;
 			uint32_t DefaultMaterialProxyIndex = InvalidMaterialProxyIndex;
 
-			// Mesh Source Proxy -> Submesh index -> Submesh instance
-			std::unordered_map<Handle<MeshSourceProxy>, std::unordered_map<uint32_t, std::vector<Handle<MeshInstanceProxy>>>> MeshInstanceMap;
-			// Flat draw order consumed by raster renderers. The per-source map above is
-			// retained for future batching/DrawStream work.
+			// Flat raster order. Every registration owns a contiguous range in this list.
 			std::vector<Handle<MeshInstanceProxy>> RasterMeshInstances;
-
-			uint32_t MeshInstanceCount = 0;
+			uint64_t TotalTriangleCount = 0;
 		} m_MeshRegister;
 
 		GlobalTextureRegistry m_TextureRegistry;

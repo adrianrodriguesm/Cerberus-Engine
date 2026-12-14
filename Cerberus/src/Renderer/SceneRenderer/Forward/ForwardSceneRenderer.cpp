@@ -82,7 +82,7 @@ namespace cerberus
 		m_ViewportResolution.y = specification.Resolution.y > 0
 			? static_cast<uint32_t>(specification.Resolution.y)
 			: 1080u;
-		m_RenderScene = CreateScope<RenderScene>();
+		m_RenderScene = CreateScope<RenderScene>(m_Specification.GeometryPool);
 
 		CreateRasterResources();
 	}

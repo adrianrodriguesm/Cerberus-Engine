@@ -126,7 +126,7 @@ void main()
             }
         }
 
-        bool occlusionCullingEnabled = (Cull.Flags & FLAG_HZB_TEST_ENABLED) != 0u;
+        bool occlusionCullingEnabled = Cull.ViewIndex == 0u && (Cull.Flags & FLAG_HZB_TEST_ENABLED) != 0u;
         if (occlusionCullingEnabled)
         {
             HZBTestView testView = Cull.HZBTestView.Values[0];

@@ -146,4 +146,25 @@ namespace cerberus
 		Handle<GPUBuffer> m_MeshletLocalTrianglesBuffer;
 		Handle<GPUBuffer> m_MeshletLocalRangeBuffer;
 	};
+
+	struct GeometryPoolSpecification
+	{
+		uint32_t VertexCapacityBytes = GeometryPool::DefaultVertexCapacityBytes;
+		uint32_t IndexCapacityBytes = GeometryPool::DefaultIndexCapacityBytes;
+		uint32_t MeshletCapacityBytes = GeometryPool::DefaultMeshletCapacityBytes;
+		uint32_t MeshletVertexReferenceCapacityBytes = GeometryPool::DefaultMeshletVertexReferenceCapacityBytes;
+		uint32_t MeshletLocalTriangleCapacityBytes = GeometryPool::DefaultMeshletLocalTriangleCapacityBytes;
+	};
+
+	// Required payload for a fresh pool, deduplicated by MeshSource handle.
+	struct GeometryPoolRequirements
+	{
+		uint64_t VertexBytes = 0;
+		uint64_t IndexBytes = 0;
+		uint64_t MeshletBytes = 0;
+		uint64_t MeshletVertexReferenceBytes = 0;
+		uint64_t MeshletLocalTriangleBytes = 0;
+		uint64_t MeshSourceCount = 0;
+		uint64_t UnresolvedReferences = 0;
+	};
 }

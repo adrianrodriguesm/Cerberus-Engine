@@ -151,7 +151,7 @@ namespace cerberus
 			m_ViewportResolution = { 1920, 1080 };
 		}
 
-		m_RenderScene = CreateScope<RenderScene>();
+		m_RenderScene = CreateScope<RenderScene>(m_Specification.GeometryPool);
 
 		// The path tracer owns only RT resources. Raster rendering is rebuilt as
 		// an independent renderer on top of GraphicsCommandList.

@@ -133,7 +133,7 @@ namespace cerberus
 		m_ViewportResolution.y = specification.Resolution.y > 0
 			? static_cast<uint32_t>(specification.Resolution.y)
 			: 1080u;
-		m_RenderScene = CreateScope<RenderScene>();
+		m_RenderScene = CreateScope<RenderScene>(m_Specification.GeometryPool);
 
 		CreateRasterResources();
 	}
@@ -1231,8 +1231,8 @@ namespace cerberus
 		const SkyLightProxy& skyLight = m_RenderScene->GetSkyLight();
 		lightingData.SkyLightParameters = glm::vec4(skyLight.Intensity, skyLight.SampleLOD, 0.0f, 0.0f);
 		lightingData.DirectionalLightParameters.x = m_RenderScene->GetDirectionalLightCount();
-		lightingData.DirectionalLightParameters.y = m_DebugVisualizeCascades ? 1u : 0u;
-		lightingData.DirectionalLightParameters.z = m_DebugVisualizeMeshlets ? 1u : 0u;
+		lightingData.DirectionalLightParameters.y = (m_DebugView == DebugView::ShadowCascades) ? 1u : 0u;
+		lightingData.DirectionalLightParameters.z = (m_DebugView == DebugView::Meshlets) ? 1u : 0u;
 
 		const auto& directionalLights = m_RenderScene->GetDirectionalLights();
 		for (uint32_t lightIndex = 0; lightIndex < m_RenderScene->GetDirectionalLightCount(); ++lightIndex)
@@ -1616,12 +1616,13 @@ namespace cerberus
 			const uint64_t maxBufferBytes = std::numeric_limits<uint32_t>::max();
 			const uint64_t maxDrawSlotsPerView = maxBufferBytes / (uint64_t(cullViewCount) * sizeof(IndirectDrawCommand));
 			const uint64_t maxVisibleSlotsPerView = maxBufferBytes / (uint64_t(cullViewCount) * sizeof(VisibleMeshlet));
-			const uint64_t maxWorkItemsPerView = maxBufferBytes / (uint64_t(cullViewCount) * sizeof(MeshletWorkItem));
+			const uint64_t maxInitialWorkItemsPerView = maxBufferBytes / (uint64_t(cullViewCount) * sizeof(MeshletWorkItem));
+			const uint64_t maxRetestWorkItems = maxBufferBytes / sizeof(MeshletWorkItem);
 			m_MeshletDrawCapacitySupported &= meshletDrawCapacity < VisibilityMeshletSlotLimit;
 			m_MeshletDrawCapacitySupported &= meshletDrawCapacity <= maxDrawSlotsPerView;
 			m_MeshletDrawCapacitySupported &= meshletDrawCapacity <= maxVisibleSlotsPerView;
-			m_MeshletDrawCapacitySupported &= meshletDrawCapacity <= maxWorkItemsPerView; // Retest: one item per meshlet.
-			m_MeshletDrawCapacitySupported &= meshletChunkCapacity <= maxWorkItemsPerView;
+			m_MeshletDrawCapacitySupported &= meshletDrawCapacity <= maxRetestWorkItems;
+			m_MeshletDrawCapacitySupported &= meshletChunkCapacity <= maxInitialWorkItemsPerView;
 			if (m_MeshletDrawCapacitySupported)
 			{
 				meshletRangeBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletRangeBufferAddress();
@@ -1712,18 +1713,19 @@ namespace cerberus
 				m_PreviousMainHZBTestView = currentMainHZBTestView;
 				m_HZBHistoryValid = true;
 
-				m_SceneVisibility->EnsureIndirectDrawArgsCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
+				// Retest is main-view only; count regions retain the full view stride.
+				m_SceneVisibility->EnsureIndirectDrawArgsCapacity(CullPhase::OcclusionRetest, frameIndex, 1u, plan.DrawCommandCapacityPerView);
 				m_SceneVisibility->EnsureCountCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
 				m_SceneVisibility->EnsureInstanceRetestCapacity(frameIndex, instanceCount);
 				m_SceneVisibility->EnsureWorkItemCapacity(CullPhase::Initial, frameIndex, cullViewCount, maxInitialChunksPerView);
-				// Retest capacity must allow one work item per rejected meshlet, not per 64-meshlet chunk.
-				m_SceneVisibility->EnsureWorkItemCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
+				// Retest needs one work item per rejected meshlet in the main view.
+				m_SceneVisibility->EnsureWorkItemCapacity(CullPhase::OcclusionRetest, frameIndex, 1u, plan.DrawCommandCapacityPerView);
 				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount);
-				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::OcclusionRetest, frameIndex, 1u);
 				if (plan.UseMeshShaderArgs)
 				{
 					m_SceneVisibility->EnsureMeshTaskArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount);
-					m_SceneVisibility->EnsureMeshTaskArgsCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+					m_SceneVisibility->EnsureMeshTaskArgsCapacity(CullPhase::OcclusionRetest, frameIndex, 1u);
 					plan.MeshTaskArgsBuffer = m_SceneVisibility->GetMeshTaskArgsBuffer(CullPhase::Initial, frameIndex);
 					plan.RetestMeshTaskArgsBuffer = m_SceneVisibility->GetMeshTaskArgsBuffer(CullPhase::OcclusionRetest, frameIndex);
 					plan.MeshTaskArgsBufferAddress = ResourceManager::GetBuffer(plan.MeshTaskArgsBuffer)->GetDeviceAddress();
@@ -1735,10 +1737,10 @@ namespace cerberus
 				CORE_ASSERT(visibleMeshletBuffer, "Invalid VisibleMeshlet buffer");
 				plan.VisibleMeshletBufferAddress = visibleMeshletBuffer->GetDeviceAddress();
 
-				// Reject capture uses a flat buffer shared by all views; allocate cullViewCount * drawCommandCapacityPerView slots.
-				if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
+				// Reject capture is main-view only.
+				if (m_DebugView == DebugView::HZBRejects && m_UseHZBOcclusion)
 				{
-					m_SceneVisibility->EnsureDebugHZBRejectCapacity(frameIndex, cullViewCount * plan.DrawCommandCapacityPerView);
+					m_SceneVisibility->EnsureDebugHZBRejectCapacity(frameIndex, plan.DrawCommandCapacityPerView);
 					GPUBuffer* debugVisibleMeshletBuffer = ResourceManager::GetBuffer(m_SceneVisibility->GetDebugHZBRejectVisibleMeshletBuffer(frameIndex));
 					CORE_ASSERT(debugVisibleMeshletBuffer, "Invalid debug HZB-reject VisibleMeshlet buffer");
 					plan.DebugHZBRejectVisibleMeshletBufferAddress = debugVisibleMeshletBuffer->GetDeviceAddress();
@@ -1790,7 +1792,7 @@ namespace cerberus
 					m_SceneVisibility->GetInstanceRetestIndirectDispatchArgsBuffer(frameIndex), "InstanceOcclusionRetestDispatchArgs", RGAccessState{});
 
 				// Import reject-capture buffers only when the writer and overlay reader are both enabled.
-				if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
+				if (m_DebugView == DebugView::HZBRejects && m_UseHZBOcclusion)
 				{
 					plan.DebugHZBRejectArgsBuffer = m_SceneVisibility->GetDebugHZBRejectArgsBuffer(frameIndex);
 					plan.DebugHZBRejectCountBuffer = m_SceneVisibility->GetDebugHZBRejectCountBuffer(frameIndex);
@@ -1826,12 +1828,12 @@ namespace cerberus
 						m_SceneVisibility->ClearIndirectDispatchArgs(compute, CullPhase::Initial, frameIndex, cullViewCount);
 						// Clear both phase counters to prevent stale indirect work after toggling debug routing.
 						m_SceneVisibility->ClearCounts(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount);
-						m_SceneVisibility->ClearIndirectDispatchArgs(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount);
+						m_SceneVisibility->ClearIndirectDispatchArgs(compute, CullPhase::OcclusionRetest, frameIndex, 1u);
 						m_SceneVisibility->ClearInstanceRetestIndirectDispatchArgs(compute, frameIndex);
 						// "Debug: visualize dropped-by-HZB meshlets" -- only
 						// when its RG buffer was imported this frame (see
 						// ClearDebugHZBRejectCount's comment).
-						if (m_DebugVisualizeHZBRejects && m_UseHZBOcclusion)
+						if (m_DebugView == DebugView::HZBRejects && m_UseHZBOcclusion)
 						{
 							m_SceneVisibility->ClearDebugHZBRejectCount(compute, frameIndex);
 						}
@@ -2069,7 +2071,7 @@ namespace cerberus
 				hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 				hzbParams.MipCount = m_HZBBuilder->GetMipCount();
 				hzbParams.QueueOccludedMeshletsForRetest = false;
-				hzbParams.DebugCaptureRejects = m_DebugVisualizeHZBRejects && m_UseHZBOcclusion;
+				hzbParams.DebugCaptureRejects = (m_DebugView == DebugView::HZBRejects) && m_UseHZBOcclusion;
 				// Use the same per-meshlet stride as the retest work-item producers.
 				m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::OcclusionRetest, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, drawCommandCapacityPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
 			});
@@ -2101,7 +2103,7 @@ namespace cerberus
 				[this, frameIndex, cullViewCount](ComputeCommandList& compute)
 				{
 					const VkPhysicalDeviceMeshShaderPropertiesEXT& meshShaderProperties = RendererContext::GetCurrentDevice()->GetMeshShaderProperties();
-					m_SceneVisibility->DispatchBuildMeshTaskArgs(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount, cullViewCount,
+					m_SceneVisibility->DispatchBuildMeshTaskArgs(compute, CullPhase::OcclusionRetest, frameIndex, 1u, cullViewCount,
 						meshShaderProperties.maxMeshWorkGroupCount[0], meshShaderProperties.maxMeshWorkGroupCount[1], meshShaderProperties.maxMeshWorkGroupTotalCount);
 				});
 		}
@@ -2439,7 +2441,7 @@ namespace cerberus
 		// Only meaningful alongside GPU culling: needs this frame's
 		// m_LastFrameCullViews/cached instance data, both populated only when
 		// useGPUCulling (see PrepareCullingAndSubmission).
-		if (!m_DebugVisualizeCulling || !useGPUCulling)
+		if (m_DebugView != DebugView::Culling || !useGPUCulling)
 		{
 			return 0;
 		}
@@ -2552,7 +2554,7 @@ namespace cerberus
 		RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG, uint32_t frameIndex,
 		uint32_t debugLineVertexCount, bool useGPUCulling)
 	{
-		if (!m_DebugVisualizeCulling || !useGPUCulling)
+		if (m_DebugView != DebugView::Culling || !useGPUCulling)
 		{
 			return;
 		}
@@ -2576,7 +2578,7 @@ namespace cerberus
 		RGTextureHandle sceneColorRG, RGTextureHandle sceneDepthRG, uint32_t frameIndex,
 		const FrameRasterResources& resources)
 	{
-		if (!m_DebugVisualizeHZBRejects || !m_UseHZBOcclusion || !resources.DebugHZBRejectArgsRG.IsValid())
+		if (m_DebugView != DebugView::HZBRejects || !m_UseHZBOcclusion || !resources.DebugHZBRejectArgsRG.IsValid())
 		{
 			return;
 		}
@@ -2776,7 +2778,7 @@ namespace cerberus
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
 
 		UpdateBuffersAndBindings();
-		m_RenderScene->SetCacheInstanceDataForDebug(m_ShowSphereSanityStats || m_DebugVisualizeCulling);
+		m_RenderScene->SetCacheInstanceDataForDebug(m_ShowSphereSanityStats || (m_DebugView == DebugView::Culling));
 
 		// GPU culling needs indirect submission: only GPU-written draw args can
 		// skip individual instances, a DrawStream replay can't.
@@ -2786,6 +2788,11 @@ namespace cerberus
 		// culling has nothing valid to import or read as indirect args.
 		const bool useGPUCulling = m_UseGPUCulling && instanceCount > 0;
 		const bool useIndirect = useGPUCulling || m_UseIndirectSubmission;
+		if (!useGPUCulling)
+		{
+			m_CullStatsCache.clear();
+			m_CullStatsViewCount = 0;
+		}
 
 		// Skip DrawStream/BuildIndirectArgs CPU work when GPU culling will
 		// provide the draw args instead; their output wouldn't be read.
@@ -2905,15 +2912,15 @@ namespace cerberus
 		AddDebugLinePass(sceneColorRG, sceneDepthRG, frameIndex, debugLineVertexCount, useGPUCulling);
 		AddHZBRejectDebugPass(sceneColorRG, sceneDepthRG, frameIndex, resources);
 
-		if (m_DebugVisualizeHZB)
+		if (m_DebugView == DebugView::HZB)
 		{
 			AddHZBDebugPass(hzbRG, compositeOutputRG, frameIndex);
 		}
-		else if (m_DebugVisualizeVisibilityBuffer && m_MeshletDrawCapacitySupported)
+		else if (m_DebugView == DebugView::VisibilityBuffer && m_MeshletDrawCapacitySupported)
 		{
 			AddVisibilityDebugPass(visibilityBufferRG, compositeOutputRG, resources);
 		}
-		else if (m_DebugVisualizeGBuffer && m_MeshletDrawCapacitySupported)
+		else if (m_DebugView == DebugView::GBuffer && m_MeshletDrawCapacitySupported)
 		{
 			AddGBufferDebugPass(gBufferAlbedoRG, gBufferNormalRG, gBufferRoughnessMetalnessRG, compositeOutputRG);
 		}
@@ -2954,9 +2961,6 @@ namespace cerberus
 			ImGui::Checkbox("GPU Culling", &m_UseGPUCulling);
 			if (m_UseGPUCulling)
 			{
-				ImGui::Checkbox("Freeze culling view", &m_FreezeCullingView);
-				// Restoring the near-plane test can expose missing shadow casters.
-				ImGui::Checkbox("Debug: disable shadow near-plane skip", &m_DebugDisableNearPlaneSkip);
 				// Compact allocates slots atomically (consumed via
 				// DrawIndexedIndirectCount) instead of every instance writing
 				// a fixed slot, which can flicker draw order; ZeroInstance is
@@ -2991,11 +2995,6 @@ namespace cerberus
 					}
 				}
 				ImGui::Text("Submission: Indirect (GPU culling)");
-
-				// Draws the main view's and each cascade's frustum, plus an
-				// AABB per instance colored by the CPU cull test (green
-				// visible, red culled).
-				ImGui::Checkbox("Debug: visualize culling", &m_DebugVisualizeCulling);
 			}
 			else
 			{
@@ -3012,60 +3011,69 @@ namespace cerberus
 			}
 			ImGui::EndDisabled();
 
-			// Debug-only: colors the final image by which shadow cascade
-			// EvaluateShadow actually sampled (see CascadeDebugColor in
-			// ForwardPBR.glsl) -- independent of GPU culling, so left outside
-			// the BeginDisabled/if(m_UseGPUCulling) block above.
-			ImGui::Checkbox("Debug: visualize shadow cascades", &m_DebugVisualizeCascades);
-			// Approximate meshlet partition coloring (gl_PrimitiveID/124, see
-			// MeshletDebugColor).
-			ImGui::Checkbox("Debug: visualize meshlets", &m_DebugVisualizeMeshlets);
-			ImGui::Checkbox("Debug: visualize HZB###Debug: HZB", &m_DebugVisualizeHZB);
-			if (m_DebugVisualizeHZB)
+			static const char* debugViews[] = {
+				"Lit", "Culling", "Shadow cascades", "Meshlets", "HZB",
+				"Visibility buffer", "GBuffer", "HZB rejects"
+			};
+			int debugView = static_cast<int>(m_DebugView);
+			if (ImGui::Combo("Debug view", &debugView, debugViews, IM_ARRAYSIZE(debugViews)))
 			{
-				const int32_t maxMip = (int32_t)m_HZBBuilder->GetMipCount() - 1;
+				m_DebugView = static_cast<DebugView>(debugView);
+			}
+
+			if (m_DebugView == DebugView::HZB)
+			{
+				const int32_t maxMip = std::max(0, static_cast<int32_t>(m_HZBBuilder->GetMipCount()) - 1);
 				ImGui::SliderInt("HZB mip", &m_DebugHZBMip, 0, maxMip);
 			}
-			// Colors by (InstanceIndex, MeshletIndex) identity (hashed), shaded
-			// by triangle index within the meshlet -- see VisibilityDebug.frag.
-			ImGui::Checkbox("Debug: visualize visibility buffer###Debug: VisBuffer", &m_DebugVisualizeVisibilityBuffer);
-			if (m_DebugVisualizeVisibilityBuffer && !m_UseMeshletDraws)
-			{
-				ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.2f, 1.0f), "Empty: enable \"Draw by meshlet\" too (visibility buffer is meshlet-granularity only).");
-			}
-			// Material Resolve's thin GBuffer -- see GBufferDebug.frag.
-			ImGui::Checkbox("Debug: visualize GBuffer###Debug: GBuffer", &m_DebugVisualizeGBuffer);
-			if (m_DebugVisualizeGBuffer)
+			if (m_DebugView == DebugView::GBuffer)
 			{
 				static const char* gBufferChannels[] = { "Albedo", "Normal", "Roughness/Metalness" };
-				ImGui::Combo("GBuffer channel", &m_DebugGBufferChannel, gBufferChannels, 3);
-				if (!m_UseMeshletDraws)
-				{
-					ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.2f, 1.0f), "Empty: enable \"Draw by meshlet\" too (GBuffer is meshlet-granularity only).");
-				}
+				ImGui::Combo("GBuffer channel", &m_DebugGBufferChannel, gBufferChannels, IM_ARRAYSIZE(gBufferChannels));
 			}
-			ImGui::Text("HZB mip reduction: %s", m_HZBBuilder->UsesMinmaxSampler() ? "VK_SAMPLER_REDUCTION_MODE_MAX" : "4 texel fetches (fallback)");
-			ImGui::Checkbox("Debug: force main view to occlusion retest###Debug: force all to phase 2", &m_DebugForceMainViewToRetest);
-			// Overlay final HZB rejects without modifying depth to reveal possible false-positive occlusion.
-			ImGui::Checkbox("Debug: visualize HZB rejects", &m_DebugVisualizeHZBRejects);
-			if (m_DebugVisualizeHZBRejects && !m_UseHZBOcclusion)
+			if (m_DebugView == DebugView::Culling && !m_UseGPUCulling)
 			{
-				ImGui::TextColored(ImVec4(0.9f, 0.7f, 0.2f, 1.0f), "No effect: enable \"Occlusion culling (HZB)\" too.");
+				ImGui::TextDisabled("Requires GPU culling.");
 			}
-			if (ImGui::TreeNode("Shadow cascades (debug view)"))
+			if ((m_DebugView == DebugView::VisibilityBuffer || m_DebugView == DebugView::GBuffer ||
+				m_DebugView == DebugView::HZBRejects) &&
+				(!m_UseGPUCulling || !m_UseCompactMode || !m_UseMeshletDraws || !m_MeshletDrawCapacitySupported))
 			{
-				for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
+				ImGui::TextDisabled("Requires active meshlet culling.");
+			}
+			if (m_DebugView == DebugView::GBuffer && !m_UseDeferredShading)
+			{
+				ImGui::TextDisabled("Requires deferred shading.");
+			}
+			if (m_DebugView == DebugView::HZBRejects && !m_UseHZBOcclusion)
+			{
+				ImGui::TextDisabled("Requires HZB occlusion culling.");
+			}
+
+			if (ImGui::TreeNode("Debug options"))
+			{
+				ImGui::BeginDisabled(m_SubmissionLockedForBenchmark || !m_UseGPUCulling);
+				ImGui::Checkbox("Freeze culling view", &m_FreezeCullingView);
+				ImGui::Checkbox("Debug: disable shadow near-plane skip", &m_DebugDisableNearPlaneSkip);
+				ImGui::EndDisabled();
+				ImGui::Checkbox("Debug: force main view to occlusion retest###Debug: force all to phase 2", &m_DebugForceMainViewToRetest);
+				ImGui::Text("HZB mip reduction: %s", m_HZBBuilder->UsesMinmaxSampler() ? "VK_SAMPLER_REDUCTION_MODE_MAX" : "4 texel fetches (fallback)");
+				if (ImGui::TreeNode("Shadow maps"))
 				{
-					RenderTargetTexture* shadowMap = ResourceManager::GetRenderTarget(m_ShadowMaps[cascadeIndex]);
-					ImTextureID textureID = shadowMap ? ui::GetTextureID(shadowMap->GetImageView()) : nullptr;
-					if (textureID)
+					for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
 					{
-						ImGui::Text("Cascade %u", cascadeIndex);
-						ImGui::Image(textureID, ImVec2(160.0f, 160.0f));
-						ImGui::SameLine();
+						RenderTargetTexture* shadowMap = ResourceManager::GetRenderTarget(m_ShadowMaps[cascadeIndex]);
+						ImTextureID textureID = shadowMap ? ui::GetTextureID(shadowMap->GetImageView()) : nullptr;
+						if (textureID)
+						{
+							ImGui::Text("Cascade %u", cascadeIndex);
+							ImGui::Image(textureID, ImVec2(160.0f, 160.0f));
+							ImGui::SameLine();
+						}
 					}
+					ImGui::NewLine();
+					ImGui::TreePop();
 				}
-				ImGui::NewLine();
 				ImGui::TreePop();
 			}
 
@@ -3265,6 +3273,26 @@ namespace cerberus
 			m_RenderGraph.OnImGuiRender(*commandBuffer);
 		}
 
+	}
+
+	InstanceCullWorkload HybridDeferredSceneRenderer::GetMainViewCullWorkload() const
+	{
+		InstanceCullWorkload workload;
+		workload.RegisteredInstances = m_RenderScene ? m_RenderScene->GetInstanceCount() : 0u;
+		const size_t triangleBase = size_t(m_CullStatsViewCount) * RasterBucketCount;
+		if (!m_UseGPUCulling || workload.RegisteredInstances == 0 || m_CullStatsViewCount == 0 ||
+			m_CullStatsCache.size() < triangleBase + RasterBucketCount)
+		{
+			return workload;
+		}
+
+		workload.HasReadback = true;
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+		{
+			workload.VisibleInstances += m_CullStatsCache[bucket];
+			workload.VisibleTriangles += m_CullStatsCache[triangleBase + bucket];
+		}
+		return workload;
 	}
 
 	std::span<const RGPassTiming> HybridDeferredSceneRenderer::GetLastFramePassTimings() const

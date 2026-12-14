@@ -2,6 +2,12 @@ Assets:
   - Handle: 8441333310284124
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_05_Translucent_Prototypes_RiverSapling_05_Translucent.cmesh
     Type: Mesh
+  - Handle: 22302632630522165
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_01_M_3x4_01 (01).cmesh
+    Type: Mesh
+  - Handle: 23904993037615950
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_03_Translucent_World_Anthurium_03_Translucent_Prototypes_Anthurium_03_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 25608461838700620
     FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_7.png
     Type: Texture
@@ -14,6 +20,9 @@ Assets:
   - Handle: 63631053812916588
     FilePath: Resources/Scenes/Showcase Scene.cscene
     Type: Scene
+  - Handle: 68408904296936870
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_03_M_3x3_03 (02).cmesh
+    Type: Mesh
   - Handle: 69067568232879473
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_ToffeeJar_Toffee.cmaterial
     Type: Material
@@ -26,6 +35,9 @@ Assets:
   - Handle: 99239346429857415
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_7.jpg
     Type: Texture
+  - Handle: 104003747200878880
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_01_Translucent_Prototypes_RiverSapling_01_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 107188549826224583
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_opacity.jpg
     Type: Texture
@@ -56,6 +68,9 @@ Assets:
   - Handle: 170267206313684754
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Plaster1_BLENDSHADER_Normal.dds
     Type: Texture
+  - Handle: 177732902794750103
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_Pyramid_v1a_DT_Pyramid_v1a (01).cmesh
+    Type: Mesh
   - Handle: 183366038406665364
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_13.cinstances
     Type: InstanceBatch
@@ -65,6 +80,12 @@ Assets:
   - Handle: 211180686096360524
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Brushed_Metal_BaseColor.dds
     Type: Texture
+  - Handle: 251679958888357473
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y5_45_E_X4_Y5_45 (01).cmesh
+    Type: Mesh
+  - Handle: 254249329027038714
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_02_World_Shrub_02_Prototypes_Shrub_02 (02).cinstances
+    Type: InstanceBatch
   - Handle: 254942870713012707
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_0.jpg
     Type: Texture
@@ -122,6 +143,9 @@ Assets:
   - Handle: 365219492625585431
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X6_Y7_63_E_X6_Y7_63/JungleRuins_Karma_root_E_X6_Y7_63_E_X6_Y7_63_MI_Terrain_X6_Y7.cmaterial
     Type: Material
+  - Handle: 374753759403586209
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y1_11_E_X2_Y1_11 (01).cmesh
+    Type: Mesh
   - Handle: 377918877663007186
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y3_28_E_X3_Y3_28/JungleRuins_Karma_root_E_X3_Y3_28_E_X3_Y3_28_MI_Terrain_X3_Y3.cmaterial
     Type: Material
@@ -137,6 +161,9 @@ Assets:
   - Handle: 401452295821414289
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_5.jpg
     Type: Texture
+  - Handle: 409604545300369587
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y6_56_E_X7_Y6_56 (01).cmesh
+    Type: Mesh
   - Handle: 412243972784693495
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Manhole_Cover_BaseColor.dds
     Type: Texture
@@ -158,6 +185,9 @@ Assets:
   - Handle: 443256542555609780
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Painting_Metal.cmaterial
     Type: Material
+  - Handle: 451127587597828308
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y6_51_E_X2_Y6_51 (01).cmesh
+    Type: Mesh
   - Handle: 462728809549236975
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Plaster_Specular.dds
     Type: Texture
@@ -167,6 +197,9 @@ Assets:
   - Handle: 467894110579063551
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Orange_Leaves_Normal.dds
     Type: Texture
+  - Handle: 474594695666409125
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_06_World_Grass_A_06_Prototypes_Grass_A_06 (02).cinstances
+    Type: InstanceBatch
   - Handle: 488654776901744068
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Glass_Emissive_Specular.dds
     Type: Texture
@@ -212,6 +245,9 @@ Assets:
   - Handle: 575887580223238942
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_03_Prototypes_Grass_A_03.cmesh
     Type: Mesh
+  - Handle: 581156240179799805
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_01_World_Grass_B_01_Prototypes_Grass_B_01 (01).cinstances
+    Type: InstanceBatch
   - Handle: 585455659513194040
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_13.cmaterial
     Type: Material
@@ -227,11 +263,17 @@ Assets:
   - Handle: 624494486461864232
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_19.cmaterial
     Type: Material
+  - Handle: 627154949636236284
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y1_9_E_X0_Y1_9 (02).cmesh
+    Type: Mesh
   - Handle: 627659874891454829
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plants_Metal_Base_01_BaseColor.dds
     Type: Texture
   - Handle: 636041164784837728
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_02_Translucent_World_Nettle_02_Translucent_Prototypes_Nettle_02_Translucent.cinstances
+    Type: InstanceBatch
+  - Handle: 636265210835505722
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_01_Translucent_World_Anthurium_01_Translucent_Prototypes_Anthurium_01_Translucent (02).cinstances
     Type: InstanceBatch
   - Handle: 636536732490567053
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Wine_Normal.dds
@@ -251,6 +293,12 @@ Assets:
   - Handle: 687799064918397054
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Main_BaseColor.dds
     Type: Texture
+  - Handle: 688468090070035160
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_04_Translucent_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent (02).cinstances
+    Type: InstanceBatch
+  - Handle: 708946642765103005
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_04_M_4x3_04 (02).cmesh
+    Type: Mesh
   - Handle: 710459935613972680
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (20).cmaterial
     Type: Material
@@ -272,6 +320,9 @@ Assets:
   - Handle: 743868219198395720
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Glass_Exterior.cmaterial
     Type: Material
+  - Handle: 744514752668021152
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_05_Translucent_Prototypes_RiverSapling_05_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 751351827483794211
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_11/JungleRuins_Karma___Prototype_11_MI_Shrub_Sorrel_01_TwoSided.cmaterial
     Type: Material
@@ -290,12 +341,18 @@ Assets:
   - Handle: 781120888233957510
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y2_17_E_X0_Y2_17.cmesh
     Type: Mesh
+  - Handle: 782875176842860251
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_6/JungleRuins_Karma___Prototype_6_MI_RiverFamily_Branches.cmaterial
+    Type: Material
   - Handle: 784439092774740707
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plantpots_BaseColor.dds
     Type: Texture
   - Handle: 785267492629860695
     FilePath: Resources/Meshes/Source/Test/triangle.ply
     Type: MeshSource
+  - Handle: 801057712048837340
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y6_54_E_X5_Y6_54 (01).cmesh
+    Type: Mesh
   - Handle: 813678772214774611
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/LanternEmissive_BaseColor.dds
     Type: Texture
@@ -323,6 +380,9 @@ Assets:
   - Handle: 861265451907504774
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_7.jpg
     Type: Texture
+  - Handle: 894199396187178750
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y4_37_E_X4_Y4_37 (01).cmesh
+    Type: Mesh
   - Handle: 894791689649120185
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X6_Y5_47_E_X6_Y5_47/JungleRuins_Karma_root_E_X6_Y5_47_E_X6_Y5_47_MI_Terrain_X6_Y5.cmaterial
     Type: Material
@@ -347,15 +407,24 @@ Assets:
   - Handle: 961478944707788518
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Metal_Pipe_BaseColor.dds
     Type: Texture
+  - Handle: 969801157568720761
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_01_World_Grass_B_01_Prototypes_Grass_B_01 (02).cinstances
+    Type: InstanceBatch
   - Handle: 971423408750880577
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_6.jpg
     Type: Texture
   - Handle: 983458775187229855
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Radiator_Specular.dds
     Type: Texture
+  - Handle: 988766228927996276
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_16 (02).cmesh
+    Type: Mesh
   - Handle: 1012420972225199640
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Pinus_Rigida_Bark_02_Roughness_Processed.png
     Type: Texture
+  - Handle: 1021815306840647821
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_03_Translucent_Prototypes_RiverSapling_03_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 1023184925518084024
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_0.jpg
     Type: Texture
@@ -419,6 +488,9 @@ Assets:
   - Handle: 1150830553135345565
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_4.jpg
     Type: Texture
+  - Handle: 1154536703173440969
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_01_Prototypes_Grass_B_01 (02).cmesh
+    Type: Mesh
   - Handle: 1155651390558502733
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Trunk_Specular.dds
     Type: Texture
@@ -449,9 +521,15 @@ Assets:
   - Handle: 1206119271926506665
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/MI_QueenForest_Berries_Albedo_Processed.png
     Type: Texture
+  - Handle: 1217064796361690462
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_03_M_4x4_03 (02).cmesh
+    Type: Mesh
   - Handle: 1225604024128046404
     FilePath: Resources/Materials/Defaults/Material_MR.cmaterial
     Type: Material
+  - Handle: 1234547692488891363
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_01_M_3x4_01 (02).cmesh
+    Type: Mesh
   - Handle: 1241415444053121636
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_11.cmesh
     Type: Mesh
@@ -488,12 +566,18 @@ Assets:
   - Handle: 1345260141031308295
     FilePath: Resources/Meshes/Source/Sponza/3827035219084910048.jpg
     Type: Texture
+  - Handle: 1346351608443601641
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_02_M_3x3_02 (01).cmesh
+    Type: Mesh
   - Handle: 1351473556726030231
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Streetlight_Chains_Normal.dds
     Type: Texture
   - Handle: 1359550170342069448
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_10/JungleRuins_Karma___Prototype_10_0.cmaterial
     Type: Material
+  - Handle: 1365010508456482728
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_04_M_3x4_04 (01).cmesh
+    Type: Mesh
   - Handle: 1367316866364954862
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Wine_BaseColor.dds
     Type: Texture
@@ -505,6 +589,9 @@ Assets:
     Type: Material
   - Handle: 1389154697014425934
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent.cmesh
+    Type: Mesh
+  - Handle: 1390565369884783672
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_01_Translucent_Prototypes_Anthurium_01_Translucent (01).cmesh
     Type: Mesh
   - Handle: 1406869202310869806
     FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroInterior.fbx
@@ -542,15 +629,30 @@ Assets:
   - Handle: 1465307331066436169
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Cutlery_chrome.cmaterial
     Type: Material
+  - Handle: 1475692144222022366
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_9/JungleRuins_Karma___Prototype_9_MI_Shrub_Sorrel_01_TwoSided.cmaterial
+    Type: Material
+  - Handle: 1495619526116650331
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y0_1_E_X0_Y0_1 (02).cmesh
+    Type: Mesh
+  - Handle: 1496793072158531216
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_05_Translucent_World_Anthurium_05_Translucent_Prototypes_Anthurium_05_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 1497122990230695674
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X1_Y5_42_E_X1_Y5_42/JungleRuins_Karma_root_E_X1_Y5_42_E_X1_Y5_42_MI_Terrain_X1_Y5.cmaterial
     Type: Material
   - Handle: 1498384022339752232
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_Striped_Normal.dds
     Type: Texture
+  - Handle: 1499100783606316459
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_STT_Fixed_BanyanForest_Reduced_STT_BanyanForest_ROP_Reduced_001_Translucent_0_STT_BanyanForest_ROP_Reduced_001_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 1502958706336457837
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Metal_Worn_01.cmaterial
     Type: Material
+  - Handle: 1507616452805902301
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y0_5_E_X4_Y0_5 (02).cmesh
+    Type: Mesh
   - Handle: 1513419825593440979
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_4x3_03_M_4x3_03/JungleRuins_Karma_root_M_4x3_03_M_4x3_03_MI_Terrain_X4_Y3.cmaterial
     Type: Material
@@ -563,6 +665,9 @@ Assets:
   - Handle: 1547005270608765583
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_CeilingFan_Emissive.dds
     Type: Texture
+  - Handle: 1548465644344031232
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_02_Translucent_Prototypes_Nettle_02_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 1554416314559687311
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_5 (01).cmaterial
     Type: Material
@@ -572,9 +677,18 @@ Assets:
   - Handle: 1581404321718902489
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_17/JungleRuins_Karma___Prototype_17_0.cmaterial
     Type: Material
+  - Handle: 1584772432492967131
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_21 (01).cinstances
+    Type: InstanceBatch
+  - Handle: 1584904272424291829
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_02_Prototypes_Shrub_02 (02).cmesh
+    Type: Mesh
   - Handle: 1586922350504544248
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_05_Translucent_World_RiverSapling_05_Translucent_Prototypes_RiverSapling_05_Translucent.cinstances
     Type: InstanceBatch
+  - Handle: 1592305570265210936
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y3_26_E_X1_Y3_26 (01).cmesh
+    Type: Mesh
   - Handle: 1600596663891613925
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Shrub_04_Roughness.png
     Type: Texture
@@ -604,6 +718,9 @@ Assets:
     Type: Texture
   - Handle: 1667452074899354169
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_10.cmesh
+    Type: Mesh
+  - Handle: 1673497000053393380
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y0_3_E_X2_Y0_3 (02).cmesh
     Type: Mesh
   - Handle: 1674887575340833634
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Focus_Glass_BaseColor.dds
@@ -659,6 +776,9 @@ Assets:
   - Handle: 1782212472449548053
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plates_Ceramic_BaseColor.dds
     Type: Texture
+  - Handle: 1790026851066102977
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y3_26_E_X1_Y3_26 (02).cmesh
+    Type: Mesh
   - Handle: 1807382137250569963
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y6_49_E_X0_Y6_49.cmesh
     Type: Mesh
@@ -674,6 +794,9 @@ Assets:
   - Handle: 1846452826523425527
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_7.cinstances
     Type: InstanceBatch
+  - Handle: 1847441814647368365
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y0_2_E_X1_Y0_2 (02).cmesh
+    Type: Mesh
   - Handle: 1848535418972903679
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_6.jpg
     Type: Texture
@@ -698,6 +821,9 @@ Assets:
   - Handle: 1907592452002097313
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_0_1.jpg
     Type: Texture
+  - Handle: 1911768007379059743
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_04_Translucent_World_RiverSapling_04_Translucent_Prototypes_RiverSapling_04_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 1913338593967767691
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Orange_Leaves_Specular.dds
     Type: Texture
@@ -740,9 +866,15 @@ Assets:
   - Handle: 2042176344068790545
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y3_28_E_X3_Y3_28/JungleRuins_Karma_root_E_X3_Y3_28_E_X3_Y3_28_0.cmaterial
     Type: Material
+  - Handle: 2055301821775858087
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_02_Translucent_World_Anthurium_02_Translucent_Prototypes_Anthurium_02_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 2059148382043802532
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Shrub_01_Prototypes_Shrub_01/JungleRuins_Karma_World_Shrub_01_Prototypes_Shrub_01_0.cmaterial
     Type: Material
+  - Handle: 2073323356126115050
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_05_Prototypes_Grass_A_05 (01).cmesh
+    Type: Mesh
   - Handle: 2079970149424442511
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y4_38_E_X5_Y4_38/JungleRuins_Karma_root_E_X5_Y4_38_E_X5_Y4_38_0.cmaterial
     Type: Material
@@ -773,6 +905,9 @@ Assets:
   - Handle: 2107993653857763889
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Nettle_06_Translucent_Prototypes_Nettle_06_Translucent/JungleRuins_Karma_World_Nettle_06_Translucent_Prototypes_Nettle_06_Translucent_0.cmaterial
     Type: Material
+  - Handle: 2108653269754323470
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_3/JungleRuins_Karma___Prototype_3_MI_Shrub_Sorrel_01_TwoSided.cmaterial
+    Type: Material
   - Handle: 2113037304308030910
     FilePath: Resources/Meshes/Source/Sponza/10388182081421875623.jpg
     Type: Texture
@@ -785,6 +920,9 @@ Assets:
   - Handle: 2138890404886407910
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Chimneys_Metal.cmaterial
     Type: Material
+  - Handle: 2161973279669232584
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y1_15_E_X6_Y1_15 (01).cmesh
+    Type: Mesh
   - Handle: 2172176541178477406
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plaster_Normal.dds
     Type: Texture
@@ -830,9 +968,18 @@ Assets:
   - Handle: 2318499421021099249
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_White_Color_BaseColor.dds
     Type: Texture
+  - Handle: 2326191676895196079
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_02_Translucent_Prototypes_RiverSapling_02_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 2339916874193298055
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_3.jpg
     Type: Texture
+  - Handle: 2340151831776576954
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_01_Translucent_Prototypes_Anthurium_01_Translucent (02).cmesh
+    Type: Mesh
+  - Handle: 2359218756362484958
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_River_River (02).cmesh
+    Type: Mesh
   - Handle: 2361683469723539102
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Wall_Light_Interior_Normal.dds
     Type: Texture
@@ -866,9 +1013,15 @@ Assets:
   - Handle: 2462552855410050310
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Wood_Specular.dds
     Type: Texture
+  - Handle: 2464067128270530638
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_17 (02).cinstances
+    Type: InstanceBatch
   - Handle: 2471897549302679262
     FilePath: Resources/Materials/Defaults/Cube/Cube_DefaultMaterial.cmaterial
     Type: Material
+  - Handle: 2472252471109311858
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12 (01).cmesh
+    Type: Mesh
   - Handle: 2494161503974719486
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y4_40_E_X7_Y4_40.cmesh
     Type: Mesh
@@ -917,6 +1070,9 @@ Assets:
   - Handle: 2598083707992902848
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_18 (02).cmaterial
     Type: Material
+  - Handle: 2602405763352977148
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_01_Translucent_World_RiverSapling_01_Translucent_Prototypes_RiverSapling_01_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 2606380466315355583
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_4.jpg
     Type: Texture
@@ -956,6 +1112,9 @@ Assets:
   - Handle: 2686638463131056662
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_4x4_01_M_4x4_01/JungleRuins_Karma_root_M_4x4_01_M_4x4_01_MI_Terrain_X4_Y4.cmaterial
     Type: Material
+  - Handle: 2688366609886656561
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y1_9_E_X0_Y1_9 (01).cmesh
+    Type: Mesh
   - Handle: 2691410112415256459
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Glass_Exterior_Specular.dds
     Type: Texture
@@ -989,9 +1148,18 @@ Assets:
   - Handle: 2758207603140435602
     FilePath: Resources/Meshes/Source/Sponza/15295713303328085182.jpg
     Type: Texture
+  - Handle: 2774697696165308588
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_01_Prototypes_Grass_A_01 (02).cmesh
+    Type: Mesh
   - Handle: 2775098704522414210
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Wood.cmaterial
     Type: Material
+  - Handle: 2783370121479177938
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y1_14_E_X5_Y1_14 (02).cmesh
+    Type: Mesh
+  - Handle: 2796722739958704478
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_13 (01).cinstances
+    Type: InstanceBatch
   - Handle: 2811673725591111529
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Brick_BLENDSHADER_BaseColor.dds
     Type: Texture
@@ -1001,6 +1169,9 @@ Assets:
   - Handle: 2858458455946715647
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Plaster_Normal.dds
     Type: Texture
+  - Handle: 2861034697725734920
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_7 (02).cinstances
+    Type: InstanceBatch
   - Handle: 2874072683761596861
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Curtains_BaseColor.dds
     Type: Texture
@@ -1025,6 +1196,9 @@ Assets:
   - Handle: 2936515616725339202
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_23 (01).cmaterial
     Type: Material
+  - Handle: 2938350304175672061
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_03_Translucent_World_Anthurium_03_Translucent_Prototypes_Anthurium_03_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 2941931782537065845
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Curbstones_Specular.dds
     Type: Texture
@@ -1043,6 +1217,9 @@ Assets:
   - Handle: 2967194821890482117
     FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroInterior_Wine.fbx
     Type: MeshSource
+  - Handle: 2973064540174186665
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_03_Translucent_World_RiverSapling_03_Translucent_Prototypes_RiverSapling_03_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 2974749424330844166
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster_Normal.dds
     Type: Texture
@@ -1067,6 +1244,9 @@ Assets:
   - Handle: 3007766565691974385
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Awnings_Beams_Normal.dds
     Type: Texture
+  - Handle: 3044532088351861930
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_04_Translucent_Prototypes_Nettle_04_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 3046765687434350925
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y7_60_E_X3_Y7_60/JungleRuins_Karma_root_E_X3_Y7_60_E_X3_Y7_60_0.cmaterial
     Type: Material
@@ -1091,6 +1271,9 @@ Assets:
   - Handle: 3101559953059194677
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent/JungleRuins_Karma_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent_0.cmaterial
     Type: Material
+  - Handle: 3116211032257481184
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y6_49_E_X0_Y6_49 (02).cmesh
+    Type: Mesh
   - Handle: 3117821891010461724
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_10.cinstances
     Type: InstanceBatch
@@ -1115,9 +1298,15 @@ Assets:
   - Handle: 3148908714845491076
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_01_Translucent_World_Anthurium_01_Translucent_Prototypes_Anthurium_01_Translucent.cinstances
     Type: InstanceBatch
+  - Handle: 3164050514325854210
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y7_59_E_X2_Y7_59 (01).cmesh
+    Type: Mesh
   - Handle: 3177087044954132837
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_0.jpg
     Type: Texture
+  - Handle: 3184185655079325420
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 3184470722903762050
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent/JungleRuins_Karma_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent_0.cmaterial
     Type: Material
@@ -1127,6 +1316,9 @@ Assets:
   - Handle: 3212864732714057284
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Normal.dds
     Type: Texture
+  - Handle: 3231056691569337349
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_06_Translucent_Prototypes_Anthurium_06_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 3237929704763007310
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomFlat_BaseColor.png
     Type: Texture
@@ -1136,6 +1328,15 @@ Assets:
   - Handle: 3241898341811321178
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_0.jpg
     Type: Texture
+  - Handle: 3242463899158456444
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_06_Prototypes_Grass_A_06 (01).cmesh
+    Type: Mesh
+  - Handle: 3248154566813202762
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y1_10_E_X1_Y1_10 (01).cmesh
+    Type: Mesh
+  - Handle: 3257013758062488463
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y6_51_E_X2_Y6_51 (02).cmesh
+    Type: Mesh
   - Handle: 3267752599810054768
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_Material_MR.cmaterial
     Type: Material
@@ -1163,12 +1364,18 @@ Assets:
   - Handle: 3300666414885992116
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_22.cmaterial
     Type: Material
+  - Handle: 3304614038233560875
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_03_M_3x4_03 (02).cmesh
+    Type: Mesh
   - Handle: 3305803066967539562
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Nettle_Roughness.png
     Type: Texture
   - Handle: 3308463596727345026
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y0_5_E_X4_Y0_5.cmesh
     Type: Mesh
+  - Handle: 3312612456116162842
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_02_World_Grass_B_02_Prototypes_Grass_B_02 (02).cinstances
+    Type: InstanceBatch
   - Handle: 3337333304295569763
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Vines_02_Normal_Processed.png
     Type: Texture
@@ -1181,12 +1388,18 @@ Assets:
   - Handle: 3365737626201034172
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_2.jpg
     Type: Texture
+  - Handle: 3366120160672561863
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_18 (01).cinstances
+    Type: InstanceBatch
   - Handle: 3368163536161217512
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_TrafficSign_A_Specular.dds
     Type: Texture
   - Handle: 3373230147591456302
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_3x4_02_M_3x4_02/JungleRuins_Karma_root_M_3x4_02_M_3x4_02_0.cmaterial
     Type: Material
+  - Handle: 3383743710279028437
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y3_30_E_X5_Y3_30 (01).cmesh
+    Type: Mesh
   - Handle: 3389989787270373505
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Room_Interior_Specular.dds
     Type: Texture
@@ -1247,12 +1460,18 @@ Assets:
   - Handle: 3532858267410057629
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (21).cmaterial
     Type: Material
+  - Handle: 3550162150417292275
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_05_Prototypes_Grass_B_05 (02).cmesh
+    Type: Mesh
   - Handle: 3553967387834093072
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Awning_Fabric_Red_Normal.dds
     Type: Texture
   - Handle: 3556078988637617751
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_Pyramid_v1a_DT_Pyramid_v1a/JungleRuins_Karma_root_Pyramid_v1a_DT_Pyramid_v1a_0.cmaterial
     Type: Material
+  - Handle: 3563873602897531452
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_06_Translucent_World_Nettle_06_Translucent_Prototypes_Nettle_06_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 3570389839349156499
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Wood_Brown.cmaterial
     Type: Material
@@ -1267,6 +1486,9 @@ Assets:
     Type: Texture
   - Handle: 3591749006161565917
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12.cmesh
+    Type: Mesh
+  - Handle: 3597891989367364522
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y1_13_E_X4_Y1_13 (01).cmesh
     Type: Mesh
   - Handle: 3620193135861489180
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Pink_Color_Normal.dds
@@ -1283,6 +1505,9 @@ Assets:
   - Handle: 3674582705480797637
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62_MI_Terrain_X5_Y7.cmaterial
     Type: Material
+  - Handle: 3692042540689685557
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_01_M_3x3_01 (02).cmesh
+    Type: Mesh
   - Handle: 3696629289559356296
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_02_Glass_Specular.dds
     Type: Texture
@@ -1295,18 +1520,36 @@ Assets:
   - Handle: 3709489270637482167
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Beertap.cmaterial
     Type: Material
+  - Handle: 3709598752287846352
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_12 (01).cinstances
+    Type: InstanceBatch
+  - Handle: 3715773290870850929
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_01_M_4x4_01 (01).cmesh
+    Type: Mesh
   - Handle: 3728525371668152158
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trolley_Plastic_BaseColor.dds
     Type: Texture
   - Handle: 3755864322406133902
     FilePath: Resources/Meshes/Source/Sponza/white.png
     Type: Texture
+  - Handle: 3757984983122185493
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_5 (01).cmesh
+    Type: Mesh
+  - Handle: 3775826048181362519
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_06_Translucent_Prototypes_Nettle_06_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 3786505803028343953
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/Grass_A/grass_A_classes.usda
     Type: MeshSource
   - Handle: 3786886727813868751
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Grid_BaseColor.dds
     Type: Texture
+  - Handle: 3797016640815538754
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_1 (02).cmesh
+    Type: Mesh
+  - Handle: 3821714284412004600
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_04_World_Grass_B_04_Prototypes_Grass_B_04 (01).cinstances
+    Type: InstanceBatch
   - Handle: 3824196626808754821
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_6.jpg
     Type: Texture
@@ -1328,9 +1571,21 @@ Assets:
   - Handle: 3878080324381233046
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete1_Specular.dds
     Type: Texture
+  - Handle: 3883780238538051176
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_03_Prototypes_Shrub_03 (01).cmesh
+    Type: Mesh
+  - Handle: 3889730666933869717
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_10/JungleRuins_Karma___Prototype_10_MI_Shrub_Sorrel_01_TwoSided.cmaterial
+    Type: Material
+  - Handle: 3891357144292385151
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y4_39_E_X6_Y4_39 (02).cmesh
+    Type: Mesh
   - Handle: 3902286854119803040
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (28).cmaterial
     Type: Material
+  - Handle: 3907440010632473430
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y4_33_E_X0_Y4_33 (02).cmesh
+    Type: Mesh
   - Handle: 3910404161617502722
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Red_Color_Emissive_BaseColor.dds
     Type: Texture
@@ -1370,21 +1625,36 @@ Assets:
   - Handle: 4018723208005173094
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Plastic_02.cmaterial
     Type: Material
+  - Handle: 4019490287419512434
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y2_24_E_X7_Y2_24 (02).cmesh
+    Type: Mesh
   - Handle: 4027489659124806607
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Pink_Color_Specular.dds
     Type: Texture
+  - Handle: 4032948125609762995
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_4 (01).cmesh
+    Type: Mesh
   - Handle: 4063574727633971189
     FilePath: Resources/Meshes/Source/Sponza/8773302468495022225.jpg
     Type: Texture
   - Handle: 4073221618925779711
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Smooth_Specular.dds
     Type: Texture
+  - Handle: 4086392440312279347
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_16 (02).cinstances
+    Type: InstanceBatch
+  - Handle: 4087114298088380660
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_02_World_Grass_B_02_Prototypes_Grass_B_02 (01).cinstances
+    Type: InstanceBatch
   - Handle: 4089651301845846970
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (23).cmaterial
     Type: Material
   - Handle: 4091019066612280416
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_21/JungleRuins_Karma___Prototype_21_0.cmaterial
     Type: Material
+  - Handle: 4098729919841222539
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_02_World_Grass_B_02_Prototypes_Grass_B_02 (01).cinstances
+    Type: InstanceBatch
   - Handle: 4137381821711616175
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Roofing_Metal_01_Specular.dds
     Type: Texture
@@ -1412,6 +1682,9 @@ Assets:
   - Handle: 4172119588506339242
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_TrafficSign_A_BaseColor.dds
     Type: Texture
+  - Handle: 4173689779028955329
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_05_Prototypes_Grass_B_05 (01).cmesh
+    Type: Mesh
   - Handle: 4178689152910860065
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_3.jpg
     Type: Texture
@@ -1427,6 +1700,9 @@ Assets:
   - Handle: 4227159635688825521
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Table_03.cmaterial
     Type: Material
+  - Handle: 4229540042075002208
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y7_61_E_X4_Y7_61 (02).cmesh
+    Type: Mesh
   - Handle: 4230804027460826025
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X0_Y5_41_E_X0_Y5_41/JungleRuins_Karma_root_E_X0_Y5_41_E_X0_Y5_41_0.cmaterial
     Type: Material
@@ -1436,6 +1712,9 @@ Assets:
   - Handle: 4239247876672168092
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_4x4_04_M_4x4_04/JungleRuins_Karma_root_M_4x4_04_M_4x4_04_0.cmaterial
     Type: Material
+  - Handle: 4272596648554190805
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_03_World_Grass_B_03_Prototypes_Grass_B_03 (01).cinstances
+    Type: InstanceBatch
   - Handle: 4272844033346251389
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Imperata_cylindrica_Leaf_01_normal.jpg
     Type: Texture
@@ -1457,6 +1736,9 @@ Assets:
   - Handle: 4368258433460389595
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Glass_Dirty_MASKED_BaseColor.dds
     Type: Texture
+  - Handle: 4372614125733809294
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_04_Prototypes_Grass_A_04 (01).cmesh
+    Type: Mesh
   - Handle: 4377046517313982450
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_15/JungleRuins_Karma___Prototype_15_MI_Moss_01_TwoSided.cmaterial
     Type: Material
@@ -1469,6 +1751,9 @@ Assets:
   - Handle: 4408096236727863006
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Book_Store_BaseColor.dds
     Type: Texture
+  - Handle: 4415888433714615336
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_01_Prototypes_Grass_B_01 (01).cmesh
+    Type: Mesh
   - Handle: 4417884685831316352
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Ornaments_Specular.dds
     Type: Texture
@@ -1487,6 +1772,9 @@ Assets:
   - Handle: 4443256866274934737
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_5.jpg
     Type: Texture
+  - Handle: 4446534975208513042
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_05_World_Grass_A_05_Prototypes_Grass_A_05 (01).cinstances
+    Type: InstanceBatch
   - Handle: 4447286738946215920
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_20/JungleRuins_Karma___Prototype_20_0.cmaterial
     Type: Material
@@ -1535,9 +1823,21 @@ Assets:
   - Handle: 4594503657552284796
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_5.jpg
     Type: Texture
+  - Handle: 4602803729104532192
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_19 (02).cinstances
+    Type: InstanceBatch
   - Handle: 4603195564556308266
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/Pyramid_Grass_B/grass_B_classes.usda
     Type: MeshSource
+  - Handle: 4614159155395331442
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_9 (01).cmesh
+    Type: Mesh
+  - Handle: 4614165213883078344
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_21 (01).cmesh
+    Type: Mesh
+  - Handle: 4618077849455816571
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_18 (01).cmesh
+    Type: Mesh
   - Handle: 4622233110642312228
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Brushed_Metal_Specular.dds
     Type: Texture
@@ -1550,6 +1850,9 @@ Assets:
   - Handle: 4656956219800626507
     FilePath: Resources/Meshes/Source/CornellBox/cornell_box.gltf
     Type: MeshSource
+  - Handle: 4657536868882640589
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_02_M_3x3_02 (02).cmesh
+    Type: Mesh
   - Handle: 4663553486577182647
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Paintings_Glass_BaseColor.dds
     Type: Texture
@@ -1580,9 +1883,15 @@ Assets:
   - Handle: 4750712464939614508
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y1_14_E_X5_Y1_14/JungleRuins_Karma_root_E_X5_Y1_14_E_X5_Y1_14_0.cmaterial
     Type: Material
+  - Handle: 4754099856718558773
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y1_16_E_X7_Y1_16 (01).cmesh
+    Type: Mesh
   - Handle: 4764752169327696898
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Trunk_Normal.dds
     Type: Texture
+  - Handle: 4805181741476909585
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_3 (01).cmesh
+    Type: Mesh
   - Handle: 4809388474371858148
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_13/JungleRuins_Karma___Prototype_13_MI_Shrub_Sorrel_01_TwoSided.cmaterial
     Type: Material
@@ -1598,9 +1907,15 @@ Assets:
   - Handle: 4831634044118935004
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_StringLights_01_White_Color.cmaterial
     Type: Material
+  - Handle: 4848633094222908963
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_11 (01).cmesh
+    Type: Mesh
   - Handle: 4851388589657799933
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_CeilingFan_BaseColor.dds
     Type: Texture
+  - Handle: 4851742350996652049
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_7/JungleRuins_Karma___Prototype_7_MI_RiverFamily_Branches.cmaterial
+    Type: Material
   - Handle: 4859907149249268029
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_Normal_4_4.jpg
     Type: Texture
@@ -1610,9 +1925,15 @@ Assets:
   - Handle: 4868539316681171531
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_3.cmaterial
     Type: Material
+  - Handle: 4872403417059743797
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_STT_Fixed_BanyanForest_Reduced_STT_BanyanForest_ROP_Reduced_001_Translucent_0_STT_BanyanForest_ROP_Reduced_001_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 4873106452159011579
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Small_Red_BLENDSHADER_BaseColor.dds
     Type: Texture
+  - Handle: 4874313414250240694
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y3_28_E_X3_Y3_28 (01).cmesh
+    Type: Mesh
   - Handle: 4889364773448999038
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/Anthurium/PI_Anthurium.usd
     Type: MeshSource
@@ -1631,6 +1952,9 @@ Assets:
   - Handle: 4901723728549779254
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_15.cmaterial
     Type: Material
+  - Handle: 4916020905053660289
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_01_Prototypes_Grass_A_01 (01).cmesh
+    Type: Mesh
   - Handle: 4923329295495848478
     FilePath: Resources/Meshes/Source/Sponza/14267839433702832875.jpg
     Type: Texture
@@ -1670,8 +1994,17 @@ Assets:
   - Handle: 5003852154622198434
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Grass_Medium_01_Roughness.png
     Type: Texture
+  - Handle: 5021745140591810217
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_04_World_Grass_B_04_Prototypes_Grass_B_04 (01).cinstances
+    Type: InstanceBatch
   - Handle: 5022117316004736866
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_7.cmesh
+    Type: Mesh
+  - Handle: 5038271316755242389
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y7_63_E_X6_Y7_63 (01).cmesh
+    Type: Mesh
+  - Handle: 5042632090721682538
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_04_Prototypes_Grass_B_04 (02).cmesh
     Type: Mesh
   - Handle: 5043088547813866641
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Boulangerie_Normal.dds
@@ -1688,6 +2021,9 @@ Assets:
   - Handle: 5058260193131483361
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X4_Y4_37_E_X4_Y4_37/JungleRuins_Karma_root_E_X4_Y4_37_E_X4_Y4_37_0.cmaterial
     Type: Material
+  - Handle: 5066983073421786403
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y0_5_E_X4_Y0_5 (01).cmesh
+    Type: Mesh
   - Handle: 5068131164351728221
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip_res2.cmesh
     Type: Mesh
@@ -1715,6 +2051,12 @@ Assets:
   - Handle: 5113588882509102867
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Metallic-Roughness.png
     Type: Texture
+  - Handle: 5123330900879842319
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_02_Translucent_Prototypes_Nettle_02_Translucent (02).cmesh
+    Type: Mesh
+  - Handle: 5124109623258990774
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_18 (02).cinstances
+    Type: InstanceBatch
   - Handle: 5146477651395393465
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/MI_QueenForest_Berries_Roughness_Processed.png
     Type: Texture
@@ -1748,6 +2090,9 @@ Assets:
   - Handle: 5211782906472355582
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_3x4_03_M_3x4_03/JungleRuins_Karma_root_M_3x4_03_M_3x4_03_MI_Terrain_X3_Y4.cmaterial
     Type: Material
+  - Handle: 5212279972983663132
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y2_18_E_X1_Y2_18 (02).cmesh
+    Type: Mesh
   - Handle: 5219866894183368349
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Chair_01_BaseColor.dds
     Type: Texture
@@ -1756,6 +2101,9 @@ Assets:
     Type: Texture
   - Handle: 5225949528179469957
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_03_Prototypes_Grass_B_03.cmesh
+    Type: Mesh
+  - Handle: 5231380807782973937
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_7 (01).cmesh
     Type: Mesh
   - Handle: 5247745670646182926
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_6.jpg
@@ -1769,6 +2117,9 @@ Assets:
   - Handle: 5251943276611774224
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Balcony_Trims.cmaterial
     Type: Material
+  - Handle: 5260738887758040489
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_01_M_3x3_01 (01).cmesh
+    Type: Mesh
   - Handle: 5276428777508845001
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ElectricBox_BaseColor.dds
     Type: Texture
@@ -1799,9 +2150,15 @@ Assets:
   - Handle: 5334126093627541195
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Cashregister_Glass_Specular.dds
     Type: Texture
+  - Handle: 5337947984681626633
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_3 (02).cinstances
+    Type: InstanceBatch
   - Handle: 5341579578921175923
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/curtainB1_Normal.dds
     Type: Texture
+  - Handle: 5346106469705572660
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_05_Translucent_World_RiverSapling_05_Translucent_Prototypes_RiverSapling_05_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 5353902958384464591
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_4x3_04_M_4x3_04/JungleRuins_Karma_root_M_4x3_04_M_4x3_04_MI_Terrain_X4_Y3.cmaterial
     Type: Material
@@ -1889,6 +2246,9 @@ Assets:
   - Handle: 5495430569136518999
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y3_32_E_X7_Y3_32.cmesh
     Type: Mesh
+  - Handle: 5496595402624510049
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_19 (02).cmesh
+    Type: Mesh
   - Handle: 5500022591294103076
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_20 (01).cmaterial
     Type: Material
@@ -1907,12 +2267,24 @@ Assets:
   - Handle: 5527472722536471293
     FilePath: Resources/Meshes/Source/Sponza/755318871556304029.jpg
     Type: Texture
+  - Handle: 5530218254953509919
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y5_46_E_X5_Y5_46 (01).cmesh
+    Type: Mesh
   - Handle: 5535713173589992001
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y5_47_E_X6_Y5_47.cmesh
     Type: Mesh
   - Handle: 5542822763841619284
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Concrete_Yellow.cmaterial
     Type: Material
+  - Handle: 5567449729624975822
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_06_Prototypes_Grass_A_06 (02).cmesh
+    Type: Mesh
+  - Handle: 5572443091946116091
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_01_World_Shrub_01_Prototypes_Shrub_01 (02).cinstances
+    Type: InstanceBatch
+  - Handle: 5579388589123748680
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_01_World_Grass_B_01_Prototypes_Grass_B_01 (01).cinstances
+    Type: InstanceBatch
   - Handle: 5587289593187039094
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_02_World_Grass_B_02_Prototypes_Grass_B_02.cinstances
     Type: InstanceBatch
@@ -1931,6 +2303,9 @@ Assets:
   - Handle: 5649659505069474488
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Nettle_02_Translucent_Prototypes_Nettle_02_Translucent/JungleRuins_Karma_World_Nettle_02_Translucent_Prototypes_Nettle_02_Translucent_0.cmaterial
     Type: Material
+  - Handle: 5659187907729684550
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_04_Prototypes_Grass_A_04 (02).cmesh
+    Type: Mesh
   - Handle: 5682928195447583529
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/curtainA_Specular.dds
     Type: Texture
@@ -1997,6 +2372,9 @@ Assets:
   - Handle: 5799824310415664374
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_4 (01).cmaterial
     Type: Material
+  - Handle: 5805080777717879933
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y5_41_E_X0_Y5_41 (02).cmesh
+    Type: Mesh
   - Handle: 5809247725668586489
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_6.cmesh
     Type: Mesh
@@ -2006,12 +2384,18 @@ Assets:
   - Handle: 5842183330884810817
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Chair_01_Normal.dds
     Type: Texture
+  - Handle: 5842617143605419535
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y3_27_E_X2_Y3_27 (01).cmesh
+    Type: Mesh
   - Handle: 5846045456272778058
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X2_Y3_27_E_X2_Y3_27/JungleRuins_Karma_root_E_X2_Y3_27_E_X2_Y3_27_0.cmaterial
     Type: Material
   - Handle: 5877467495342148702
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (14).cmaterial
     Type: Material
+  - Handle: 5881401889280962317
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y6_56_E_X7_Y6_56 (02).cmesh
+    Type: Mesh
   - Handle: 5889969366245319758
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_LiquorBottle_02_Glass.cmaterial
     Type: Material
@@ -2027,12 +2411,18 @@ Assets:
   - Handle: 5920841543362560602
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Glass_Dirty_Specular.dds
     Type: Texture
+  - Handle: 5943564763516984353
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_02_World_Grass_B_02_Prototypes_Grass_B_02 (02).cinstances
+    Type: InstanceBatch
   - Handle: 5954087777922691411
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Book_Covers_Normal.dds
     Type: Texture
   - Handle: 5990424814993904773
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_Odometer_Glass_Specular.dds
     Type: Texture
+  - Handle: 5995532084714264773
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 6044402588754109266
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Emissive_BaseColor.dds
     Type: Texture
@@ -2057,8 +2447,14 @@ Assets:
   - Handle: 6095182811893659649
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_0 (02).cmaterial
     Type: Material
+  - Handle: 6103612035243753820
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_05_Prototypes_Grass_A_05 (02).cmesh
+    Type: Mesh
   - Handle: 6106850541169460551
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_03_Prototypes_Shrub_03.cmesh
+    Type: Mesh
+  - Handle: 6112409751583020356
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y4_36_E_X3_Y4_36 (02).cmesh
     Type: Mesh
   - Handle: 6122860383228870203
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y4_38_E_X5_Y4_38/JungleRuins_Karma_root_E_X5_Y4_38_E_X5_Y4_38_MI_Terrain_X5_Y4.cmaterial
@@ -2102,6 +2498,9 @@ Assets:
   - Handle: 6181809495721714279
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_02_World_Grass_B_02_Prototypes_Grass_B_02.cinstances
     Type: InstanceBatch
+  - Handle: 6191365579141131031
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_8 (01).cinstances
+    Type: InstanceBatch
   - Handle: 6196870476652809193
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_5.jpg
     Type: Texture
@@ -2126,6 +2525,12 @@ Assets:
   - Handle: 6278314135870321445
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Grid_Specular.dds
     Type: Texture
+  - Handle: 6287589511483742887
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y6_50_E_X1_Y6_50 (02).cmesh
+    Type: Mesh
+  - Handle: 6315127609748471250
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_02_Translucent_World_Anthurium_02_Translucent_Prototypes_Anthurium_02_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 6317706921101401721
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X7_Y7_64_E_X7_Y7_64/JungleRuins_Karma_root_E_X7_Y7_64_E_X7_Y7_64_MI_Terrain_X7_Y7.cmaterial
     Type: Material
@@ -2135,6 +2540,9 @@ Assets:
   - Handle: 6349267903373387936
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_LiquorBottle_01_Glass_Wine.cmaterial
     Type: Material
+  - Handle: 6350772709397491695
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_20 (02).cmesh
+    Type: Mesh
   - Handle: 6351818378298874155
     FilePath: Resources/Meshes/Source/Sponza/13196865903111448057.jpg
     Type: Texture
@@ -2147,6 +2555,12 @@ Assets:
   - Handle: 6398401040944941335
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_2.jpg
     Type: Texture
+  - Handle: 6419532528912599700
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y5_42_E_X1_Y5_42 (02).cmesh
+    Type: Mesh
+  - Handle: 6425912330961042157
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_04_Translucent_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 6428743385567591038
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Plants/Nettle_Normal.png
     Type: Texture
@@ -2177,6 +2591,9 @@ Assets:
   - Handle: 6475141723102903645
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Doormat_Specular.dds
     Type: Texture
+  - Handle: 6486582701422288040
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_01_M_4x3_01 (01).cmesh
+    Type: Mesh
   - Handle: 6490078807520385268
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_4x4_01_M_4x4_01/JungleRuins_Karma_root_M_4x4_01_M_4x4_01_0.cmaterial
     Type: Material
@@ -2213,6 +2630,9 @@ Assets:
   - Handle: 6557943992982170987
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_3/JungleRuins_Karma___Prototype_3_MI_Moss_01_TwoSided.cmaterial
     Type: Material
+  - Handle: 6560083306166601494
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y0_6_E_X5_Y0_6 (02).cmesh
+    Type: Mesh
   - Handle: 6569032559427752161
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_1.jpg
     Type: Texture
@@ -2240,6 +2660,9 @@ Assets:
   - Handle: 6620128770238519449
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/LanternEmissive_Normal.dds
     Type: Texture
+  - Handle: 6632814535156255740
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y5_48_E_X7_Y5_48 (02).cmesh
+    Type: Mesh
   - Handle: 6646821214044789937
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_6.jpg
     Type: Texture
@@ -2252,6 +2675,9 @@ Assets:
   - Handle: 6655094971924257428
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Bollards_Specular.dds
     Type: Texture
+  - Handle: 6665700954068383885
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_6 (01).cinstances
+    Type: InstanceBatch
   - Handle: 6667549041861496191
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Antenna_Plastic_Blue.cmaterial
     Type: Material
@@ -2273,6 +2699,9 @@ Assets:
   - Handle: 6692291545229859749
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y6_52_E_X3_Y6_52/JungleRuins_Karma_root_E_X3_Y6_52_E_X3_Y6_52_0.cmaterial
     Type: Material
+  - Handle: 6697900245540949779
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_04_Prototypes_Shrub_04 (01).cmesh
+    Type: Mesh
   - Handle: 6699379653448352327
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_5.jpg
     Type: Texture
@@ -2282,12 +2711,18 @@ Assets:
   - Handle: 6723356452148455328
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Ceiling_Normal.png
     Type: Texture
+  - Handle: 6737694892071857405
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y4_40_E_X7_Y4_40 (02).cmesh
+    Type: Mesh
   - Handle: 6741879649280899935
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Ashtray.cmaterial
     Type: Material
   - Handle: 6747166735279324522
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Topper_Roughness.png
     Type: Texture
+  - Handle: 6753585309285329005
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_01_World_Grass_A_01_Prototypes_Grass_A_01 (01).cinstances
+    Type: InstanceBatch
   - Handle: 6755626742814191938
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_7.jpg
     Type: Texture
@@ -2297,6 +2732,9 @@ Assets:
   - Handle: 6756995453695652041
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Bark_02_Normal_Processed.png
     Type: Texture
+  - Handle: 6763513820426180807
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_03_World_Shrub_03_Prototypes_Shrub_03 (02).cinstances
+    Type: InstanceBatch
   - Handle: 6777591032675776363
     FilePath: Resources/Meshes/Source/Bunny/bunny/data/top2.ply
     Type: MeshSource
@@ -2306,6 +2744,12 @@ Assets:
   - Handle: 6785877919502014857
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_2.jpg
     Type: Texture
+  - Handle: 6787849331557324889
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_03_World_Grass_A_03_Prototypes_Grass_A_03 (02).cinstances
+    Type: InstanceBatch
+  - Handle: 6789330822293807220
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_5 (02).cinstances
+    Type: InstanceBatch
   - Handle: 6793805401489566955
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Wall_Bulb_Light_BaseColor.dds
     Type: Texture
@@ -2345,6 +2789,9 @@ Assets:
   - Handle: 6857879796880513836
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_03_M_4x4_03.cmesh
     Type: Mesh
+  - Handle: 6858756971003371098
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_14 (02).cinstances
+    Type: InstanceBatch
   - Handle: 6865492209251419873
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_Table_Terrace.cmaterial
     Type: Material
@@ -2372,6 +2819,9 @@ Assets:
   - Handle: 6910944279106346884
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Metal_Bronze_01_Normal.dds
     Type: Texture
+  - Handle: 6915416619084297097
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_3 (01).cinstances
+    Type: InstanceBatch
   - Handle: 6922740572968918886
     FilePath: Resources/Meshes/Source/Sponza/6151467286084645207.jpg
     Type: Texture
@@ -2411,12 +2861,18 @@ Assets:
   - Handle: 7018357387506852337
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X1_Y0_2_E_X1_Y0_2/JungleRuins_Karma_root_E_X1_Y0_2_E_X1_Y0_2_0.cmaterial
     Type: Material
+  - Handle: 7018936935031507230
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_03_M_4x3_03 (01).cmesh
+    Type: Mesh
   - Handle: 7042823813790228471
     FilePath: Resources/Materials/Defaults/happy_vrip/happy_vrip_0.cmaterial
     Type: Material
   - Handle: 7044150015323905721
     FilePath: Resources/Meshes/Source/Sponza/8783994986360286082.jpg
     Type: Texture
+  - Handle: 7046829787036457588
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_02_Translucent_World_RiverSapling_02_Translucent_Prototypes_RiverSapling_02_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 7063147502557623476
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Brick_BLENDSHADER_Normal.dds
     Type: Texture
@@ -2447,6 +2903,9 @@ Assets:
   - Handle: 7137344018141970692
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Lantern_Normal.dds
     Type: Texture
+  - Handle: 7140725651039007608
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 7141264797851820055
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StreetSign_01_BaseColor.dds
     Type: Texture
@@ -2468,6 +2927,9 @@ Assets:
   - Handle: 7197105892222584179
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (28).cmaterial
     Type: Material
+  - Handle: 7197156455111722578
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_04_Translucent_World_RiverSapling_04_Translucent_Prototypes_RiverSapling_04_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 7199916471538245632
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X6_Y6_55_E_X6_Y6_55/JungleRuins_Karma_root_E_X6_Y6_55_E_X6_Y6_55_MI_Terrain_X6_Y6.cmaterial
     Type: Material
@@ -2501,6 +2963,9 @@ Assets:
   - Handle: 7261915782232952618
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_2.jpg
     Type: Texture
+  - Handle: 7264123016222418031
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_5/JungleRuins_Karma___Prototype_5_MI_RiverFamily_Branches.cmaterial
+    Type: Material
   - Handle: 7267622937908799334
     FilePath: Resources/Meshes/Source/Teapot/teapot.obj
     Type: MeshSource
@@ -2516,12 +2981,21 @@ Assets:
   - Handle: 7294044647898542091
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_13/JungleRuins_Karma___Prototype_13_0.cmaterial
     Type: Material
+  - Handle: 7308860015818201753
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_02_Prototypes_Grass_A_02 (01).cmesh
+    Type: Mesh
   - Handle: 7320464595982558510
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X2_Y0_3_E_X2_Y0_3/JungleRuins_Karma_root_E_X2_Y0_3_E_X2_Y0_3_0.cmaterial
     Type: Material
+  - Handle: 7321642806304768798
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y1_14_E_X5_Y1_14 (01).cmesh
+    Type: Mesh
   - Handle: 7327967393320842206
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_5.jpg
     Type: Texture
+  - Handle: 7335925482120259768
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y0_2_E_X1_Y0_2 (01).cmesh
+    Type: Mesh
   - Handle: 7337650662334609321
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Concrete_Specular.dds
     Type: Texture
@@ -2534,12 +3008,21 @@ Assets:
   - Handle: 7358253248651560710
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Side_Letters_Normal.dds
     Type: Texture
+  - Handle: 7367056441866949901
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y0_8_E_X7_Y0_8 (01).cmesh
+    Type: Mesh
+  - Handle: 7372647673579884449
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_05_Translucent_Prototypes_Anthurium_05_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 7372906402093498276
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X0_Y6_49_E_X0_Y6_49/JungleRuins_Karma_root_E_X0_Y6_49_E_X0_Y6_49_MI_Terrain_X0_Y6.cmaterial
     Type: Material
   - Handle: 7379368099323705924
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_6.jpg
     Type: Texture
+  - Handle: 7386027842070092850
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_05_World_Grass_B_05_Prototypes_Grass_B_05 (01).cinstances
+    Type: InstanceBatch
   - Handle: 7394963533082166553
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_0.jpg
     Type: Texture
@@ -2585,12 +3068,18 @@ Assets:
   - Handle: 7521832725341826779
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_White_Plastic_Normal.dds
     Type: Texture
+  - Handle: 7541132486501126506
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y6_55_E_X6_Y6_55 (01).cmesh
+    Type: Mesh
   - Handle: 7542234040227484377
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Doormat_Normal.dds
     Type: Texture
   - Handle: 7548123737342555981
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Cutlery_chrome_BaseColor.dds
     Type: Texture
+  - Handle: 7569705879992647384
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_1/JungleRuins_Karma___Prototype_1_MI_RiverFamily_Trunk.cmaterial
+    Type: Material
   - Handle: 7570531264708799414
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Cutlery_details_Normal.dds
     Type: Texture
@@ -2618,9 +3107,15 @@ Assets:
   - Handle: 7627813530323723075
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X2_Y6_51_E_X2_Y6_51/JungleRuins_Karma_root_E_X2_Y6_51_E_X2_Y6_51_MI_Terrain_X2_Y6.cmaterial
     Type: Material
+  - Handle: 7632999459998171982
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y5_43_E_X2_Y5_43 (02).cmesh
+    Type: Mesh
   - Handle: 7635467131256680532
     FilePath: Resources/Meshes/Source/Default/Capsule.fbx
     Type: MeshSource
+  - Handle: 7636450816759155644
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y4_34_E_X1_Y4_34 (01).cmesh
+    Type: Mesh
   - Handle: 7658471070227190273
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/RiverSeedling/PI_S_RiverSeedling.usd
     Type: MeshSource
@@ -2696,6 +3191,9 @@ Assets:
   - Handle: 7824101596658826525
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_5.cmesh
     Type: Mesh
+  - Handle: 7832493292905329855
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_16 (01).cmesh
+    Type: Mesh
   - Handle: 7839940328981212965
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Wood_BaseColor.dds
     Type: Texture
@@ -2723,6 +3221,12 @@ Assets:
   - Handle: 7902817922619489086
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Grid1_Specular.dds
     Type: Texture
+  - Handle: 7903676867505054827
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_05_Translucent_World_RiverSapling_05_Translucent_Prototypes_RiverSapling_05_Translucent (02).cinstances
+    Type: InstanceBatch
+  - Handle: 7909293853072889143
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_3/JungleRuins_Karma___Prototype_3_MI_RiverFamily_Branches.cmaterial
+    Type: Material
   - Handle: 7911721951257497436
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_0.jpg
     Type: Texture
@@ -2738,6 +3242,9 @@ Assets:
   - Handle: 7939787375840885796
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_6.jpg
     Type: Texture
+  - Handle: 7955106820100583889
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_02_Translucent_World_Nettle_02_Translucent_Prototypes_Nettle_02_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 7980445015830109782
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (30).cmaterial
     Type: Material
@@ -2762,6 +3269,12 @@ Assets:
   - Handle: 8025171854910136368
     FilePath: Resources/Meshes/Source/JungleRuins/Render_Cover.png
     Type: Texture
+  - Handle: 8038140218192717986
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_16/JungleRuins_Karma___Prototype_16_MI_RiverFamily_Trunk.cmaterial
+    Type: Material
+  - Handle: 8044715070224043213
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_05_Translucent_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 8102751682954992865
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Trims_Normal.dds
     Type: Texture
@@ -2774,6 +3287,9 @@ Assets:
   - Handle: 8124064055642612827
     FilePath: Resources/Materials/DiffuseMat Blue.cmaterial
     Type: Material
+  - Handle: 8135953056698141527
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_02_World_Grass_A_02_Prototypes_Grass_A_02 (01).cinstances
+    Type: InstanceBatch
   - Handle: 8148556429741518986
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_3.jpg
     Type: Texture
@@ -2786,15 +3302,27 @@ Assets:
   - Handle: 8170231201898354307
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Brick_Small_Red.cmaterial
     Type: Material
+  - Handle: 8173421708122958917
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62 (02).cmesh
+    Type: Mesh
   - Handle: 8181780150146108545
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Painted_Green_BLENDSHADER_Specular.dds
     Type: Texture
+  - Handle: 8186326916968874223
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_04_M_3x4_04 (02).cmesh
+    Type: Mesh
   - Handle: 8202262453419797704
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X1_Y0_2_E_X1_Y0_2/JungleRuins_Karma_root_E_X1_Y0_2_E_X1_Y0_2_MI_Terrain_X1_Y0.cmaterial
     Type: Material
   - Handle: 8216204498673315095
     FilePath: Resources/Meshes/Source/Default/Torus.fbx
     Type: MeshSource
+  - Handle: 8234893190310126908
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_03_World_Grass_A_03_Prototypes_Grass_A_03 (01).cinstances
+    Type: InstanceBatch
+  - Handle: 8239500357323791059
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y7_58_E_X1_Y7_58 (01).cmesh
+    Type: Mesh
   - Handle: 8250964931135339113
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_6.jpg
     Type: Texture
@@ -2834,6 +3362,9 @@ Assets:
   - Handle: 8361511796492213657
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Green_Leaves_BaseColor.dds
     Type: Texture
+  - Handle: 8377895341386536323
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_02_World_Shrub_02_Prototypes_Shrub_02 (01).cinstances
+    Type: InstanceBatch
   - Handle: 8386322448205820732
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_BaseColor_4_3.jpg
     Type: Texture
@@ -2885,6 +3416,9 @@ Assets:
   - Handle: 8569010738716706117
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_1.jpg
     Type: Texture
+  - Handle: 8570058295841289363
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_03_World_Grass_B_03_Prototypes_Grass_B_03 (02).cinstances
+    Type: InstanceBatch
   - Handle: 8577102371056933144
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Imperata_cylindrica_Leaf_01_translucency.jpg
     Type: Texture
@@ -2954,6 +3488,9 @@ Assets:
   - Handle: 8736427141947219758
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_2.jpg
     Type: Texture
+  - Handle: 8739793134412856224
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_03_Translucent_World_Nettle_03_Translucent_Prototypes_Nettle_03_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 8754688349583568312
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (12).cmaterial
     Type: Material
@@ -2969,9 +3506,15 @@ Assets:
   - Handle: 8786377305125027534
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Glass_Wine_Specular.dds
     Type: Texture
+  - Handle: 8801548993351183903
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y7_64_E_X7_Y7_64 (02).cmesh
+    Type: Mesh
   - Handle: 8809071575741071979
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_2.jpg
     Type: Texture
+  - Handle: 8821925916862931542
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y0_6_E_X5_Y0_6 (01).cmesh
+    Type: Mesh
   - Handle: 8829828513640891386
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete1_Normal.dds
     Type: Texture
@@ -3008,6 +3551,12 @@ Assets:
   - Handle: 8870301217042489004
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_01_World_Shrub_01_Prototypes_Shrub_01.cinstances
     Type: InstanceBatch
+  - Handle: 8879159468635771868
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y1_15_E_X6_Y1_15 (02).cmesh
+    Type: Mesh
+  - Handle: 8881591708996254621
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y2_20_E_X3_Y2_20 (02).cmesh
+    Type: Mesh
   - Handle: 8882354018386739971
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Nettle_03_Translucent_Prototypes_Nettle_03_Translucent/JungleRuins_Karma_World_Nettle_03_Translucent_Prototypes_Nettle_03_Translucent_MI_Nettle_01_TwoSided.cmaterial
     Type: Material
@@ -3020,6 +3569,9 @@ Assets:
   - Handle: 8918959606487151524
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Wet_Leaves_BLENDSHADER_Normal.dds
     Type: Texture
+  - Handle: 8920712684189733147
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y0_4_E_X3_Y0_4 (01).cmesh
+    Type: Mesh
   - Handle: 8929557713405506344
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_17.cinstances
     Type: InstanceBatch
@@ -3041,12 +3593,18 @@ Assets:
   - Handle: 8989028631017364859
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Frosted_Glass_BaseColor.dds
     Type: Texture
+  - Handle: 9018295335382910683
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_04_Prototypes_Shrub_04 (02).cmesh
+    Type: Mesh
   - Handle: 9019963379409367830
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_7.jpg
     Type: Texture
   - Handle: 9032482344480443705
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Ground_Wet_Normal.dds
     Type: Texture
+  - Handle: 9034026971367938485
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_02_Prototypes_Grass_A_02 (02).cmesh
+    Type: Mesh
   - Handle: 9037913122817282532
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62_0.cmaterial
     Type: Material
@@ -3062,6 +3620,9 @@ Assets:
   - Handle: 9045172586883847851
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Focus_Glass_Specular.dds
     Type: Texture
+  - Handle: 9046410026253542541
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y5_43_E_X2_Y5_43 (01).cmesh
+    Type: Mesh
   - Handle: 9057951611040569346
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/TransparentGlass_BaseColor.dds
     Type: Texture
@@ -3101,6 +3662,9 @@ Assets:
   - Handle: 9135471986096573610
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (30).cmaterial
     Type: Material
+  - Handle: 9135846065137758609
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y1_11_E_X2_Y1_11 (02).cmesh
+    Type: Mesh
   - Handle: 9136364734495420243
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Ornaments_Normal.dds
     Type: Texture
@@ -3131,6 +3695,9 @@ Assets:
   - Handle: 9183155629182047316
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_2.jpg
     Type: Texture
+  - Handle: 9187701214362114261
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_17 (01).cinstances
+    Type: InstanceBatch
   - Handle: 9197934351227858717
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Details_Dark_Normal.dds
     Type: Texture
@@ -3152,6 +3719,9 @@ Assets:
   - Handle: 9247047741029316876
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Plaster_BaseColor.dds
     Type: Texture
+  - Handle: 9263881534233172512
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_04_World_Grass_B_04_Prototypes_Grass_B_04 (02).cinstances
+    Type: InstanceBatch
   - Handle: 9266281770850353351
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Labels_BaseColor.dds
     Type: Texture
@@ -3161,6 +3731,12 @@ Assets:
   - Handle: 9306791527418515692
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaecyparis_Pisifera_Bark_01_Roughness_Processed.png
     Type: Texture
+  - Handle: 9310570219936474997
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_04_Translucent_Prototypes_RiverSapling_04_Translucent (02).cmesh
+    Type: Mesh
+  - Handle: 9316462655804500774
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_01_Translucent_World_Anthurium_01_Translucent_Prototypes_Anthurium_01_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 9318649771134324769
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Spotlight_Glass_BaseColor.dds
     Type: Texture
@@ -3176,6 +3752,9 @@ Assets:
   - Handle: 9330051152534258736
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Bistro_Main_Door_Specular.dds
     Type: Texture
+  - Handle: 9334580550804190057
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y2_21_E_X4_Y2_21 (01).cmesh
+    Type: Mesh
   - Handle: 9338232482839346773
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Trolley_Plastic.cmaterial
     Type: Material
@@ -3215,6 +3794,9 @@ Assets:
   - Handle: 9480164656474038741
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_7_2.jpg
     Type: Texture
+  - Handle: 9485366364127941758
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y1_10_E_X1_Y1_10 (02).cmesh
+    Type: Mesh
   - Handle: 9491163926288171257
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Trolley_Wheels.cmaterial
     Type: Material
@@ -3242,6 +3824,9 @@ Assets:
   - Handle: 9582291641234385343
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/LanternEmissive_Emissive.dds
     Type: Texture
+  - Handle: 9591209601991580276
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_2 (01).cmesh
+    Type: Mesh
   - Handle: 9592336832974425228
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Antenna_Metal_Specular.dds
     Type: Texture
@@ -3275,6 +3860,9 @@ Assets:
   - Handle: 9647351637704797554
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y2_19_E_X2_Y2_19.cmesh
     Type: Mesh
+  - Handle: 9652841171389005493
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62 (01).cmesh
+    Type: Mesh
   - Handle: 9657477054415758569
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_9 (02).cmaterial
     Type: Material
@@ -3290,11 +3878,20 @@ Assets:
   - Handle: 9695732217245133682
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y1_16_E_X7_Y1_16.cmesh
     Type: Mesh
+  - Handle: 9706364856128992858
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y2_23_E_X6_Y2_23 (02).cmesh
+    Type: Mesh
   - Handle: 9706415971929136921
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Foliage_Ivy_leaf_a.DoubleSided.cmaterial
     Type: Material
   - Handle: 9717373576303757039
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y0_1_E_X0_Y0_1.cmesh
+    Type: Mesh
+  - Handle: 9718275093547366552
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y5_48_E_X7_Y5_48 (01).cmesh
+    Type: Mesh
+  - Handle: 9736049989003013714
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_03_Prototypes_Grass_A_03 (02).cmesh
     Type: Mesh
   - Handle: 9747788529967255228
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaedorea_elegans_Leaf_01_albedo_E.jpg
@@ -3323,6 +3920,9 @@ Assets:
   - Handle: 9786365674318710060
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_CeilingFan_Normal.dds
     Type: Texture
+  - Handle: 9798805173229066385
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_02_Translucent_World_Nettle_02_Translucent_Prototypes_Nettle_02_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 9806563796503644722
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Blue_Color_Normal.dds
     Type: Texture
@@ -3365,8 +3965,17 @@ Assets:
   - Handle: 9956473645383396883
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_Odometer_Normal.dds
     Type: Texture
+  - Handle: 9977630433053186085
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y2_17_E_X0_Y2_17 (02).cmesh
+    Type: Mesh
+  - Handle: 9979772489628613687
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_17 (01).cmesh
+    Type: Mesh
   - Handle: 9980017483554160458
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip_res3.cmesh
+    Type: Mesh
+  - Handle: 9984611079745703571
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y6_52_E_X3_Y6_52 (02).cmesh
     Type: Mesh
   - Handle: 9989693791313252501
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_StringLights_01_Blue_Color_Emissive.cmaterial
@@ -3389,9 +3998,15 @@ Assets:
   - Handle: 10018025271551544232
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Grass_A_06_Prototypes_Grass_A_06/JungleRuins_Karma_World_Grass_A_06_Prototypes_Grass_A_06_0.cmaterial
     Type: Material
+  - Handle: 10018915112654586792
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y0_4_E_X3_Y0_4 (02).cmesh
+    Type: Mesh
   - Handle: 10024512563955049132
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Table_cloth_01_Normal.dds
     Type: Texture
+  - Handle: 10025767145744876736
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_04_M_4x3_04 (01).cmesh
+    Type: Mesh
   - Handle: 10035775286113520225
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Metallic.png
     Type: Texture
@@ -3407,6 +4022,9 @@ Assets:
   - Handle: 10071751276262285065
     FilePath: Resources/Meshes/Source/Bunny/bunny/data/top3.ply
     Type: MeshSource
+  - Handle: 10071865064991999515
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_03_Translucent_Prototypes_Nettle_03_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 10072257251079372596
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Side_Letters.cmaterial
     Type: Material
@@ -3416,6 +4034,9 @@ Assets:
   - Handle: 10080160362668619819
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Banyan_Pinus_Rigida_Bark_02_Albedo_Processed.png
     Type: Texture
+  - Handle: 10083761314109186872
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_01_World_Grass_A_01_Prototypes_Grass_A_01 (02).cinstances
+    Type: InstanceBatch
   - Handle: 10103454759880901783
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_02_albedo.jpg
     Type: Texture
@@ -3425,6 +4046,9 @@ Assets:
   - Handle: 10122102362931289848
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_6.jpg
     Type: Texture
+  - Handle: 10122179260137097447
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_04_Translucent_World_Nettle_04_Translucent_Prototypes_Nettle_04_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 10142127228782956902
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Cutlery_details.cmaterial
     Type: Material
@@ -3437,6 +4061,9 @@ Assets:
   - Handle: 10153335652134585284
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Book_Covers_Specular.dds
     Type: Texture
+  - Handle: 10162501988630068868
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_River_River (01).cmesh
+    Type: Mesh
   - Handle: 10164179974567246728
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Pharmacy_Specular.dds
     Type: Texture
@@ -3455,6 +4082,9 @@ Assets:
   - Handle: 10190986852796844352
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_5.jpg
     Type: Texture
+  - Handle: 10192298319569307729
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_03_Translucent_Prototypes_Anthurium_03_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 10194831824038989688
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X1_Y4_34_E_X1_Y4_34/JungleRuins_Karma_root_E_X1_Y4_34_E_X1_Y4_34_MI_Terrain_X1_Y4.cmaterial
     Type: Material
@@ -3506,6 +4136,9 @@ Assets:
   - Handle: 10245670748929307562
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_StringLights_01_Pink_Color_Emissive.cmaterial
     Type: Material
+  - Handle: 10247217223489482113
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y6_54_E_X5_Y6_54 (02).cmesh
+    Type: Mesh
   - Handle: 10261099502621976878
     FilePath: Resources/Meshes/Source/Default/Cylinder.fbx
     Type: MeshSource
@@ -3539,12 +4172,18 @@ Assets:
   - Handle: 10313884833040151719
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_6.jpg
     Type: Texture
+  - Handle: 10314477880813093519
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y0_7_E_X6_Y0_7 (01).cmesh
+    Type: Mesh
   - Handle: 10321873234700707994
     FilePath: Resources/Scenes/Cornell_Box_Pathtracer_test.cscene
     Type: Scene
   - Handle: 10327347095001674717
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsBottom_Normal.png
     Type: Texture
+  - Handle: 10335934279188257249
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_06_Translucent_Prototypes_Anthurium_06_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 10351816778492013574
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Caps_BaseColor.dds
     Type: Texture
@@ -3572,6 +4211,9 @@ Assets:
   - Handle: 10405489635499444322
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Grass_A_04_Prototypes_Grass_A_04/JungleRuins_Karma_World_Grass_A_04_Prototypes_Grass_A_04_0.cmaterial
     Type: Material
+  - Handle: 10406002847764784049
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y3_27_E_X2_Y3_27 (02).cmesh
+    Type: Mesh
   - Handle: 10406051304313027930
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Shopsign_Book_Store_Emissive.cmaterial
     Type: Material
@@ -3593,12 +4235,18 @@ Assets:
   - Handle: 10442958934991449140
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_StringLights_01_White_Color_Emissive.cmaterial
     Type: Material
+  - Handle: 10451381353252022532
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_05_World_Grass_B_05_Prototypes_Grass_B_05 (01).cinstances
+    Type: InstanceBatch
   - Handle: 10463847675257017861
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent/JungleRuins_Karma_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent_MI_Nettle_01_TwoSided.cmaterial
     Type: Material
   - Handle: 10464198569685439058
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/NapkinHolder_Normal.dds
     Type: Texture
+  - Handle: 10465262223899620195
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y3_28_E_X3_Y3_28 (02).cmesh
+    Type: Mesh
   - Handle: 10469688837712265183
     FilePath: Resources/Materials/Defaults/Sphere/Sphere_DefaultMaterial.cmaterial
     Type: Material
@@ -3626,12 +4274,18 @@ Assets:
   - Handle: 10498931162128314077
     FilePath: Resources/Scenes/GPUStressTest/GPUStressTest.cscene
     Type: Scene
+  - Handle: 10507187566338839450
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_05_World_Grass_B_05_Prototypes_Grass_B_05 (02).cinstances
+    Type: InstanceBatch
   - Handle: 10514143189183760044
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Metallic-Roughness.png
     Type: Texture
   - Handle: 10514580710528334036
     FilePath: Resources/Meshes/Source/Sponza/16275776544635328252.png
     Type: Texture
+  - Handle: 10518174969803438406
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y1_16_E_X7_Y1_16 (02).cmesh
+    Type: Mesh
   - Handle: 10522048766230846939
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_02_World_Shrub_02_Prototypes_Shrub_02.cinstances
     Type: InstanceBatch
@@ -3695,6 +4349,9 @@ Assets:
   - Handle: 10640735450018011668
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Paris_Lantern.cmaterial
     Type: Material
+  - Handle: 10641962078157296929
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y7_64_E_X7_Y7_64 (01).cmesh
+    Type: Mesh
   - Handle: 10669903256706017441
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Streetlight_Chains_Specular.dds
     Type: Texture
@@ -3707,6 +4364,9 @@ Assets:
   - Handle: 10691505679929123398
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trolley_Plastic_Normal.dds
     Type: Texture
+  - Handle: 10691917965470487577
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_4/JungleRuins_Karma___Prototype_4_MI_RiverFamily_Trunk.cmaterial
+    Type: Material
   - Handle: 10697078115381080625
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y7_63_E_X6_Y7_63.cmesh
     Type: Mesh
@@ -3725,21 +4385,36 @@ Assets:
   - Handle: 10718790377615829334
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Beertap_Specular.dds
     Type: Texture
+  - Handle: 10718960592944951088
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y5_45_E_X4_Y5_45 (02).cmesh
+    Type: Mesh
   - Handle: 10721080275575473468
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_WallTopR_BaseColor.png
     Type: Texture
   - Handle: 10722109600925519279
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (25).cmaterial
     Type: Material
+  - Handle: 10731980656611909384
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_01_Translucent_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 10738526175202540900
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y3_30_E_X5_Y3_30/JungleRuins_Karma_root_E_X5_Y3_30_E_X5_Y3_30_0.cmaterial
     Type: Material
+  - Handle: 10743584714156722234
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y0_1_E_X0_Y0_1 (01).cmesh
+    Type: Mesh
   - Handle: 10749937755564359296
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12_0.cmaterial
     Type: Material
   - Handle: 10752250280432762213
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_WickerBasket.cmaterial
     Type: Material
+  - Handle: 10756794749309004025
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_Creek_Creek (02).cmesh
+    Type: Mesh
+  - Handle: 10759739797778378757
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y2_22_E_X5_Y2_22 (01).cmesh
+    Type: Mesh
   - Handle: 10773713589634970541
     FilePath: Resources/Meshes/Source/Sponza/17556969131407844942.jpg
     Type: Texture
@@ -3755,15 +4430,24 @@ Assets:
   - Handle: 10786045820399956738
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Concrete1.cmaterial
     Type: Material
+  - Handle: 10792263684273896575
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_14/JungleRuins_Karma___Prototype_14_MI_Moss_01_TwoSided.cmaterial
+    Type: Material
   - Handle: 10797398673851609815
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_BaseColor_4_3.jpg
     Type: Texture
   - Handle: 10800956992242680861
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Cashregister_Buttons.cmaterial
     Type: Material
+  - Handle: 10802597191270626060
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_10 (01).cinstances
+    Type: InstanceBatch
   - Handle: 10805859548803252423
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_Chair_01.cmaterial
     Type: Material
+  - Handle: 10830689845770951995
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_04_World_Grass_A_04_Prototypes_Grass_A_04 (02).cinstances
+    Type: InstanceBatch
   - Handle: 10843285121597493035
     FilePath: Resources/Materials/Defaults/cornell_box/cornell_box_white.cmaterial
     Type: Material
@@ -3815,9 +4499,15 @@ Assets:
   - Handle: 10934818221529455474
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y4_34_E_X1_Y4_34.cmesh
     Type: Mesh
+  - Handle: 10947428504809371064
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_01_M_4x4_01 (02).cmesh
+    Type: Mesh
   - Handle: 10954988339100832198
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Emissive_StreetLight_Emissive.dds
     Type: Texture
+  - Handle: 10955223356249141031
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_14 (02).cmesh
+    Type: Mesh
   - Handle: 10976311975702283071
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/ShrubSorrel/PI_S_ShrubSorrel.usd
     Type: MeshSource
@@ -3863,6 +4553,12 @@ Assets:
   - Handle: 11088131449145518964
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_BarStool.cmaterial
     Type: Material
+  - Handle: 11091769413955676290
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_2/JungleRuins_Karma___Prototype_2_MI_RiverFamily_Branches.cmaterial
+    Type: Material
+  - Handle: 11095874156983926308
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y5_41_E_X0_Y5_41 (01).cmesh
+    Type: Mesh
   - Handle: 11101782812618756700
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Toffee_BaseColor.dds
     Type: Texture
@@ -3875,6 +4571,9 @@ Assets:
   - Handle: 11119105740735986557
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Wooden_stuco.cmaterial
     Type: Material
+  - Handle: 11125768237946559049
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y2_20_E_X3_Y2_20 (01).cmesh
+    Type: Mesh
   - Handle: 11134253075601986581
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_15/JungleRuins_Karma___Prototype_15_0.cmaterial
     Type: Material
@@ -3923,9 +4622,15 @@ Assets:
   - Handle: 11263518295952018567
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (17).cmaterial
     Type: Material
+  - Handle: 11278562000144449695
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y7_61_E_X4_Y7_61 (01).cmesh
+    Type: Mesh
   - Handle: 11278826704447878629
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MenuSign_02_Mesh.cmaterial
     Type: Material
+  - Handle: 11279748132278540562
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y6_50_E_X1_Y6_50 (01).cmesh
+    Type: Mesh
   - Handle: 11317072815160173175
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trolley_Plastic_Specular.dds
     Type: Texture
@@ -3974,6 +4679,9 @@ Assets:
   - Handle: 11407050384332395387
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_0.jpg
     Type: Texture
+  - Handle: 11411872216749625422
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y3_29_E_X4_Y3_29 (01).cmesh
+    Type: Mesh
   - Handle: 11412156467022432205
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (24).cmaterial
     Type: Material
@@ -3986,6 +4694,9 @@ Assets:
   - Handle: 11418439627367979244
     FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroExterior.fbx
     Type: MeshSource
+  - Handle: 11420869590577862558
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_03_Translucent_Prototypes_RiverSapling_03_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 11427427461882195447
     FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_1.png
     Type: Texture
@@ -4001,6 +4712,12 @@ Assets:
   - Handle: 11462210538226349026
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_02_Glass_Normal.dds
     Type: Texture
+  - Handle: 11462719440488808873
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_11 (01).cinstances
+    Type: InstanceBatch
+  - Handle: 11466633602191440071
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_05_Translucent_World_Anthurium_05_Translucent_Prototypes_Anthurium_05_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 11473052393010452032
     FilePath: Resources/Meshes/bunny.cmesh
     Type: Mesh
@@ -4040,12 +4757,18 @@ Assets:
   - Handle: 11573939810089145930
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_8/JungleRuins_Karma___Prototype_8_MI_Shrub_Sorrel_01_TwoSided.cmaterial
     Type: Material
+  - Handle: 11576723986395792734
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_02_M_3x4_02 (01).cmesh
+    Type: Mesh
   - Handle: 11590315176961131184
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y4_37_E_X4_Y4_37.cmesh
     Type: Mesh
   - Handle: 11592739188899763436
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X1_Y6_50_E_X1_Y6_50/JungleRuins_Karma_root_E_X1_Y6_50_E_X1_Y6_50_MI_Terrain_X1_Y6.cmaterial
     Type: Material
+  - Handle: 11594133580465572651
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_04_Translucent_Prototypes_Nettle_04_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 11599926297742577749
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_0.jpg
     Type: Texture
@@ -4064,6 +4787,9 @@ Assets:
   - Handle: 11625070198444162426
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_02_normal.jpg
     Type: Texture
+  - Handle: 11641923081160632579
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_03_World_Grass_B_03_Prototypes_Grass_B_03 (01).cinstances
+    Type: InstanceBatch
   - Handle: 11661594034089276216
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Radiator.cmaterial
     Type: Material
@@ -4094,6 +4820,9 @@ Assets:
   - Handle: 11747470703768678947
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12_MI_Terrain_X3_Y1.cmaterial
     Type: Material
+  - Handle: 11752174730355169943
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_02_M_4x3_02 (02).cmesh
+    Type: Mesh
   - Handle: 11755636641789723839
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_3.jpg
     Type: Texture
@@ -4178,6 +4907,9 @@ Assets:
   - Handle: 11906428688308501597
     FilePath: Resources/Meshes/Source/DamagedHelmet/Default_roughness.jpg
     Type: Texture
+  - Handle: 11978966331975564271
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_04_M_3x3_04 (02).cmesh
+    Type: Mesh
   - Handle: 11990747204907236876
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip.ply
     Type: MeshSource
@@ -4199,6 +4931,9 @@ Assets:
   - Handle: 12029842886349337989
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_3x4_02_M_3x4_02/JungleRuins_Karma_root_M_3x4_02_M_3x4_02_MI_Terrain_X3_Y4.cmaterial
     Type: Material
+  - Handle: 12031922376805319097
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_15 (01).cmesh
+    Type: Mesh
   - Handle: 12035867588837620585
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Label_Normal.dds
     Type: Texture
@@ -4238,6 +4973,9 @@ Assets:
   - Handle: 12150938742316145529
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y7_64_E_X7_Y7_64.cmesh
     Type: Mesh
+  - Handle: 12155776619844003783
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y4_39_E_X6_Y4_39 (01).cmesh
+    Type: Mesh
   - Handle: 12165309378243088907
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Side_Letters_BaseColor.dds
     Type: Texture
@@ -4247,6 +4985,9 @@ Assets:
   - Handle: 12182547026816097808
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plates_Ceramic_Normal.dds
     Type: Texture
+  - Handle: 12184041933133566158
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y3_29_E_X4_Y3_29 (02).cmesh
+    Type: Mesh
   - Handle: 12189278049341198736
     FilePath: Resources/Meshes/BistroExterior.cmesh
     Type: Mesh
@@ -4268,9 +5009,18 @@ Assets:
   - Handle: 12247910074984196742
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_7.jpg
     Type: Texture
+  - Handle: 12254441384625620374
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_02_Translucent_Prototypes_Anthurium_02_Translucent (02).cmesh
+    Type: Mesh
+  - Handle: 12274497376602299040
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_03_Translucent_World_Nettle_03_Translucent_Prototypes_Nettle_03_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 12275816205187735321
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/Banyan/Banyan.usd
     Type: MeshSource
+  - Handle: 12276180614519735815
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_03_Translucent_Prototypes_Anthurium_03_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 12283975016055647262
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_0.jpg
     Type: Texture
@@ -4295,12 +5045,18 @@ Assets:
   - Handle: 12373328793430017309
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Cobblestone_Wet_BLENDSHADER_BaseColor.dds
     Type: Texture
+  - Handle: 12385616058895000204
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_18 (02).cmesh
+    Type: Mesh
   - Handle: 12386065990059359943
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_1.jpg
     Type: Texture
   - Handle: 12390264153917908536
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X7_Y2_24_E_X7_Y2_24/JungleRuins_Karma_root_E_X7_Y2_24_E_X7_Y2_24_MI_Terrain_X7_Y2.cmaterial
     Type: Material
+  - Handle: 12391409035315332395
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_4 (01).cinstances
+    Type: InstanceBatch
   - Handle: 12397484038090915957
     FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_5.png
     Type: Texture
@@ -4331,11 +5087,17 @@ Assets:
   - Handle: 12443099843684685489
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_02_Prototypes_Grass_A_02.cmesh
     Type: Mesh
+  - Handle: 12448129478372722160
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_5 (02).cmesh
+    Type: Mesh
   - Handle: 12460092126895301161
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Glass_Dirty_MASKED_Specular.dds
     Type: Texture
   - Handle: 12463711410965825574
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y0_3_E_X2_Y0_3.cmesh
+    Type: Mesh
+  - Handle: 12465844765135125472
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y6_49_E_X0_Y6_49 (01).cmesh
     Type: Mesh
   - Handle: 12469815341070795218
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Concrete2.cmaterial
@@ -4349,12 +5111,24 @@ Assets:
   - Handle: 12485400563120470799
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X2_Y5_43_E_X2_Y5_43/JungleRuins_Karma_root_E_X2_Y5_43_E_X2_Y5_43_0.cmaterial
     Type: Material
+  - Handle: 12497249363413829581
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y2_24_E_X7_Y2_24 (01).cmesh
+    Type: Mesh
+  - Handle: 12514536267954523845
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y7_63_E_X6_Y7_63 (02).cmesh
+    Type: Mesh
   - Handle: 12516404933950348573
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_ToffeeJar_Metal.cmaterial
     Type: Material
   - Handle: 12517765121399010993
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_5.jpg
     Type: Texture
+  - Handle: 12532583764301417613
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_9/JungleRuins_Karma___Prototype_9_MI_QueenPalm_Trunk.cmaterial
+    Type: Material
+  - Handle: 12534974989506790229
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y3_32_E_X7_Y3_32 (02).cmesh
+    Type: Mesh
   - Handle: 12549618724733410122
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Shopsign_Ties_Shop.cmaterial
     Type: Material
@@ -4370,6 +5144,9 @@ Assets:
   - Handle: 12594079339379914031
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_4.jpg
     Type: Texture
+  - Handle: 12600075390445416130
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_04_World_Grass_A_04_Prototypes_Grass_A_04 (01).cinstances
+    Type: InstanceBatch
   - Handle: 12601199844996248033
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X1_Y7_58_E_X1_Y7_58/JungleRuins_Karma_root_E_X1_Y7_58_E_X1_Y7_58_MI_Terrain_X1_Y7.cmaterial
     Type: Material
@@ -4397,6 +5174,9 @@ Assets:
   - Handle: 12665595465449267782
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_3.jpg
     Type: Texture
+  - Handle: 12683030687613593137
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y2_19_E_X2_Y2_19 (01).cmesh
+    Type: Mesh
   - Handle: 12689012258421923787
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StreetPivot_BaseColor.dds
     Type: Texture
@@ -4424,9 +5204,15 @@ Assets:
   - Handle: 12724647761511345582
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/Shrub/PI_Shrub.usd
     Type: MeshSource
+  - Handle: 12729643908631559106
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_02_World_Grass_A_02_Prototypes_Grass_A_02 (02).cinstances
+    Type: InstanceBatch
   - Handle: 12737348833189299861
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobblestone_Big_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 12766377777973889015
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_9 (02).cinstances
+    Type: InstanceBatch
   - Handle: 12771769094476171046
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_3_2.jpg
     Type: Texture
@@ -4457,6 +5243,9 @@ Assets:
   - Handle: 12854565728601160781
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ElectricBox_Normal.dds
     Type: Texture
+  - Handle: 12859451102634385186
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_21 (02).cinstances
+    Type: InstanceBatch
   - Handle: 12870895536371873823
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Foliage_Flowers.DoubleSided.cmaterial
     Type: Material
@@ -4475,9 +5264,15 @@ Assets:
   - Handle: 12907010406000369335
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_5.jpg
     Type: Texture
+  - Handle: 12908793713309421421
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_03_Prototypes_Grass_B_03 (01).cmesh
+    Type: Mesh
   - Handle: 12911451789408332098
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_7.cmaterial
     Type: Material
+  - Handle: 12914781220565069651
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_06_Translucent_Prototypes_Nettle_06_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 12916884149929656009
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trashcan_Normal.dds
     Type: Texture
@@ -4490,6 +5285,9 @@ Assets:
   - Handle: 12919963353424720696
     FilePath: Resources/Editor/JPG-Icon.png
     Type: Texture
+  - Handle: 12923258710489415762
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 12923350740966839634
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Trolley_Wood_Painted_Normal.dds
     Type: Texture
@@ -4508,6 +5306,9 @@ Assets:
   - Handle: 12933047443606025001
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent/JungleRuins_Karma_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent_0.cmaterial
     Type: Material
+  - Handle: 12935971204357166488
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_01_Prototypes_Shrub_01 (02).cmesh
+    Type: Mesh
   - Handle: 12939730035276521271
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_04_Prototypes_Shrub_04.cmesh
     Type: Mesh
@@ -4517,9 +5318,18 @@ Assets:
   - Handle: 12957548953777842368
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/RiverSeedling/riverseedling_classes.usda
     Type: MeshSource
+  - Handle: 12962095634301001122
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_15 (02).cinstances
+    Type: InstanceBatch
   - Handle: 12964367064122345772
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_ToffeeJar_Label.cmaterial
     Type: Material
+  - Handle: 12970781021345569468
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y4_38_E_X5_Y4_38 (01).cmesh
+    Type: Mesh
+  - Handle: 12974188459164947526
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_13 (01).cmesh
+    Type: Mesh
   - Handle: 12986368351476390918
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Paris_Bartrim_Specular.dds
     Type: Texture
@@ -4532,6 +5342,9 @@ Assets:
   - Handle: 13003572591100865969
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Paintings_BaseColor.dds
     Type: Texture
+  - Handle: 13007241294624760934
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_04_M_4x4_04 (02).cmesh
+    Type: Mesh
   - Handle: 13011430037892141725
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y2_22_E_X5_Y2_22/JungleRuins_Karma_root_E_X5_Y2_22_E_X5_Y2_22_MI_Terrain_X5_Y2.cmaterial
     Type: Material
@@ -4553,6 +5366,9 @@ Assets:
   - Handle: 13076488075980752347
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Smooth_BaseColor.dds
     Type: Texture
+  - Handle: 13083171700796215090
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y4_34_E_X1_Y4_34 (02).cmesh
+    Type: Mesh
   - Handle: 13083996985634630579
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Bakery_Normal.dds
     Type: Texture
@@ -4580,6 +5396,9 @@ Assets:
   - Handle: 13175144047452716263
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X2_Y3_27_E_X2_Y3_27/JungleRuins_Karma_root_E_X2_Y3_27_E_X2_Y3_27_MI_Terrain_X2_Y3.cmaterial
     Type: Material
+  - Handle: 13176927208747900357
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_04_World_Shrub_04_Prototypes_Shrub_04 (01).cinstances
+    Type: InstanceBatch
   - Handle: 13204331595578809964
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Plastic_BaseColor.dds
     Type: Texture
@@ -4601,6 +5420,9 @@ Assets:
   - Handle: 13228455422950047022
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y7_61_E_X4_Y7_61.cmesh
     Type: Mesh
+  - Handle: 13234874698206505424
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_01_Translucent_World_RiverSapling_01_Translucent_Prototypes_RiverSapling_01_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 13235411063503879625
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Prunus_x_yedoensis_Leaf_03_normal.jpg
     Type: Texture
@@ -4625,6 +5447,9 @@ Assets:
   - Handle: 13262356640088835369
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (08).cmaterial
     Type: Material
+  - Handle: 13269646494714708809
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y7_58_E_X1_Y7_58 (02).cmesh
+    Type: Mesh
   - Handle: 13271950859202874512
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Bistro_Sign_Main_Normal.dds
     Type: Texture
@@ -4636,6 +5461,12 @@ Assets:
     Type: Texture
   - Handle: 13299863531588975242
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_3.cmesh
+    Type: Mesh
+  - Handle: 13308559396358167539
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_20 (01).cmesh
+    Type: Mesh
+  - Handle: 13312623408567356899
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y3_30_E_X5_Y3_30 (02).cmesh
     Type: Mesh
   - Handle: 13314016498364114460
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_1.jpg
@@ -4664,6 +5495,9 @@ Assets:
   - Handle: 13421716310161040256
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Paintings_Glass_Normal.dds
     Type: Texture
+  - Handle: 13443164311241473254
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_02_M_4x4_02 (02).cmesh
+    Type: Mesh
   - Handle: 13443927715179930529
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Paris_Lantern_Emissive.dds
     Type: Texture
@@ -4676,6 +5510,15 @@ Assets:
   - Handle: 13470390218425362976
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Streetlight_Metal_Normal.dds
     Type: Texture
+  - Handle: 13478703043280170807
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_19 (01).cmesh
+    Type: Mesh
+  - Handle: 13480351950381659021
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_16 (01).cinstances
+    Type: InstanceBatch
+  - Handle: 13482918386513987099
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_03_Prototypes_Shrub_03 (02).cmesh
+    Type: Mesh
   - Handle: 13494246080694205418
     FilePath: Resources/Meshes/Source/Sponza/4477655471536070370.jpg
     Type: Texture
@@ -4697,9 +5540,18 @@ Assets:
   - Handle: 13543206078535239770
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip_res2.ply
     Type: MeshSource
+  - Handle: 13544244404978735307
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_17 (02).cmesh
+    Type: Mesh
+  - Handle: 13551316831889711168
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y4_40_E_X7_Y4_40 (01).cmesh
+    Type: Mesh
   - Handle: 13553053645886494102
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_01_Translucent_World_RiverSapling_01_Translucent_Prototypes_RiverSapling_01_Translucent.cinstances
     Type: InstanceBatch
+  - Handle: 13559873004330455263
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_Creek_Creek (01).cmesh
+    Type: Mesh
   - Handle: 13582913120612191463
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_TableStand_Roughness.png
     Type: Texture
@@ -4715,6 +5567,9 @@ Assets:
   - Handle: 13606974734408632622
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Polished_Specular.dds
     Type: Texture
+  - Handle: 13609819004765497997
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_05_Translucent_Prototypes_Anthurium_05_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 13620551170959572841
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Plaster2.cmaterial
     Type: Material
@@ -4748,6 +5603,12 @@ Assets:
   - Handle: 13700584087603164100
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Plaster1_BLENDSHADER_Specular.dds
     Type: Texture
+  - Handle: 13703650089009397668
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y3_25_E_X0_Y3_25 (01).cmesh
+    Type: Mesh
+  - Handle: 13705714002517073096
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_05_Translucent_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 13714998724978209997
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Focus_Glass_Normal.dds
     Type: Texture
@@ -4760,6 +5621,9 @@ Assets:
   - Handle: 13727418631879572450
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaecyparis_Pisifera_Bark_01_Normal_Processed.png
     Type: Texture
+  - Handle: 13734843338035313805
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y6_52_E_X3_Y6_52 (01).cmesh
+    Type: Mesh
   - Handle: 13741868906774667842
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_7.jpg
     Type: Texture
@@ -4820,9 +5684,15 @@ Assets:
   - Handle: 13897044545161695494
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_24 (02).cmaterial
     Type: Material
+  - Handle: 13902542817129637818
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_04_Translucent_Prototypes_RiverSapling_04_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 13911666821683352692
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_1.cmaterial
     Type: Material
+  - Handle: 13922229038872788650
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y7_60_E_X3_Y7_60 (01).cmesh
+    Type: Mesh
   - Handle: 13925800104104077011
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_12 (02).cmaterial
     Type: Material
@@ -4850,12 +5720,24 @@ Assets:
   - Handle: 14004349265927932847
     FilePath: Resources/Meshes/Source/Sponza/8114461559286000061.jpg
     Type: Texture
+  - Handle: 14012057339209072773
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent (01).cmesh
+    Type: Mesh
+  - Handle: 14022704383348769001
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y6_53_E_X4_Y6_53 (01).cmesh
+    Type: Mesh
   - Handle: 14023712610534402676
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_BaseColor_3_3.jpg
     Type: Texture
+  - Handle: 14050201022011674100
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_02_M_3x4_02 (02).cmesh
+    Type: Mesh
   - Handle: 14051107415607501820
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Paris_Cashregister.cmaterial
     Type: Material
+  - Handle: 14067816755984452549
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12 (02).cmesh
+    Type: Mesh
   - Handle: 14083510629386374838
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Grass_A_05_Prototypes_Grass_A_05/JungleRuins_Karma_World_Grass_A_05_Prototypes_Grass_A_05_MI_Grass_01_TwoSided.cmaterial
     Type: Material
@@ -4877,6 +5759,9 @@ Assets:
   - Handle: 14152097657796986242
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_5.cinstances
     Type: InstanceBatch
+  - Handle: 14154520016796887720
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y6_53_E_X4_Y6_53 (02).cmesh
+    Type: Mesh
   - Handle: 14158662686232005651
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X7_Y5_48_E_X7_Y5_48/JungleRuins_Karma_root_E_X7_Y5_48_E_X7_Y5_48_MI_Terrain_X7_Y5.cmaterial
     Type: Material
@@ -4892,6 +5777,9 @@ Assets:
   - Handle: 14180229998694413389
     FilePath: Resources/Editor/Material-Icon.png
     Type: Texture
+  - Handle: 14187236429890617870
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_9 (01).cinstances
+    Type: InstanceBatch
   - Handle: 14199852282183134955
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Wood_BaseColor.dds
     Type: Texture
@@ -4904,6 +5792,9 @@ Assets:
   - Handle: 14247841347131106388
     FilePath: Resources/Materials/DiffuseMat Red.cmaterial
     Type: Material
+  - Handle: 14264715443574653574
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y3_31_E_X6_Y3_31 (01).cmesh
+    Type: Mesh
   - Handle: 14268157171119759648
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip_res4.cmesh
     Type: Mesh
@@ -4916,12 +5807,18 @@ Assets:
   - Handle: 14297827952548557950
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Rubber_Bar_Mat_01_Normal.dds
     Type: Texture
+  - Handle: 14313556885447511679
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_02_Prototypes_Shrub_02 (01).cmesh
+    Type: Mesh
   - Handle: 14323323788198623959
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X1_Y3_26_E_X1_Y3_26/JungleRuins_Karma_root_E_X1_Y3_26_E_X1_Y3_26_0.cmaterial
     Type: Material
   - Handle: 14334759076951458223
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Plants/Shrub_Sorrel_01_Normal.png
     Type: Texture
+  - Handle: 14355606075266234452
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y2_18_E_X1_Y2_18 (01).cmesh
+    Type: Mesh
   - Handle: 14360828002612963745
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Foliage_Trunk.cmaterial
     Type: Material
@@ -4946,18 +5843,30 @@ Assets:
   - Handle: 14466676742141486825
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_0.jpg
     Type: Texture
+  - Handle: 14469192038859517471
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_03_M_3x3_03 (01).cmesh
+    Type: Mesh
   - Handle: 14469198131868583127
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Green_Leaves_Normal.dds
     Type: Texture
+  - Handle: 14472674733902854917
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_03_Prototypes_Grass_B_03 (02).cmesh
+    Type: Mesh
   - Handle: 14482571589887616428
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_03_Translucent_Prototypes_RiverSapling_03_Translucent.cmesh
     Type: Mesh
+  - Handle: 14491185418133878766
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_06_World_Grass_A_06_Prototypes_Grass_A_06 (01).cinstances
+    Type: InstanceBatch
   - Handle: 14500028759464616451
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_4.jpg
     Type: Texture
   - Handle: 14500729563991024574
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_1_4.jpg
     Type: Texture
+  - Handle: 14509217570474110313
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_02_Translucent_Prototypes_RiverSapling_02_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 14526745784651003761
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y4_36_E_X3_Y4_36/JungleRuins_Karma_root_E_X3_Y4_36_E_X3_Y4_36_0.cmaterial
     Type: Material
@@ -4967,6 +5876,12 @@ Assets:
   - Handle: 14531554168995477234
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_4.jpg
     Type: Texture
+  - Handle: 14546940454673355556
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y7_60_E_X3_Y7_60 (02).cmesh
+    Type: Mesh
+  - Handle: 14550699946373445326
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_7 (01).cinstances
+    Type: InstanceBatch
   - Handle: 14556721761994011907
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Cashregister_Buttons_Normal.dds
     Type: Texture
@@ -4982,6 +5897,9 @@ Assets:
   - Handle: 14571763763791133495
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_17/JungleRuins_Karma___Prototype_17_MI_RiverFamily_Trunk.cmaterial
     Type: Material
+  - Handle: 14573470814735337691
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 14580803999630419782
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_5.jpg
     Type: Texture
@@ -4991,6 +5909,9 @@ Assets:
   - Handle: 14591676475913669157
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_4/JungleRuins_Karma___Prototype_4_MI_RiverFamily_Branches.cmaterial
     Type: Material
+  - Handle: 14593581209161470880
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y4_38_E_X5_Y4_38 (02).cmesh
+    Type: Mesh
   - Handle: 14600871775314728302
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Material.cmaterial
     Type: Material
@@ -5039,15 +5960,30 @@ Assets:
   - Handle: 14726633431289788092
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_Headlight_BaseColor.dds
     Type: Texture
+  - Handle: 14732797055219652368
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_04_M_4x4_04 (01).cmesh
+    Type: Mesh
   - Handle: 14758849329800172323
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Streetlight_Metal.cmaterial
     Type: Material
+  - Handle: 14762936954530111645
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y0_7_E_X6_Y0_7 (02).cmesh
+    Type: Mesh
+  - Handle: 14764675012032201845
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y4_35_E_X2_Y4_35 (02).cmesh
+    Type: Mesh
   - Handle: 14769316628616200897
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_06_World_Grass_A_06_Prototypes_Grass_A_06.cinstances
     Type: InstanceBatch
   - Handle: 14778249747793495023
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Curbstones.cmaterial
     Type: Material
+  - Handle: 14797717826667766756
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_6 (01).cmesh
+    Type: Mesh
+  - Handle: 14802403629489009932
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_06_Translucent_World_Nettle_06_Translucent_Prototypes_Nettle_06_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 14807621637322957601
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_4.jpg
     Type: Texture
@@ -5066,6 +6002,9 @@ Assets:
   - Handle: 14835427313950828927
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Grooved_Normal.dds
     Type: Texture
+  - Handle: 14836032476177787823
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_20 (01).cinstances
+    Type: InstanceBatch
   - Handle: 14844715360056455299
     FilePath: Resources/Meshes/Source/Sponza/5792855332885324923.jpg
     Type: Texture
@@ -5090,11 +6029,17 @@ Assets:
   - Handle: 14888492149058457369
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_6.jpg
     Type: Texture
+  - Handle: 14896476107026027280
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_14 (01).cmesh
+    Type: Mesh
   - Handle: 14900416789933447122
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_Specular.dds
     Type: Texture
   - Handle: 14901800992554441365
     FilePath: Resources/Meshes/DamagedHelmet.cmesh
+    Type: Mesh
+  - Handle: 14913616575427475492
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_04_M_3x3_04 (01).cmesh
     Type: Mesh
   - Handle: 14927377829801260686
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Paris_StringLights_01_Orange_Color_Emissive.cmaterial
@@ -5108,6 +6053,9 @@ Assets:
   - Handle: 14940902254493202912
     FilePath: Resources/Meshes/Source/Sponza/7441062115984513793.jpg
     Type: Texture
+  - Handle: 14944277804965490872
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y0_3_E_X2_Y0_3 (01).cmesh
+    Type: Mesh
   - Handle: 14964101320409599543
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomFlat_Roughness.png
     Type: Texture
@@ -5117,6 +6065,9 @@ Assets:
   - Handle: 14989513012207313756
     FilePath: Resources/Editor/Refresh.png
     Type: Texture
+  - Handle: 14990224360846776137
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_3 (02).cmesh
+    Type: Mesh
   - Handle: 15003664052831062169
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Focus_Ornament_Specular.dds
     Type: Texture
@@ -5126,12 +6077,18 @@ Assets:
   - Handle: 15011476994270153212
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_Normal.dds
     Type: Texture
+  - Handle: 15013271426717179544
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_1 (01).cmesh
+    Type: Mesh
   - Handle: 15014066350684825392
     FilePath: Resources/Meshes/Source/DamagedHelmet/Default_albedo.jpg
     Type: Texture
   - Handle: 15050714010456080506
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (15).cmaterial
     Type: Material
+  - Handle: 15058650402275105339
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_04_Translucent_World_Nettle_04_Translucent_Prototypes_Nettle_04_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 15065385737285850260
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_WallTopL_BaseColor.png
     Type: Texture
@@ -5141,6 +6098,9 @@ Assets:
   - Handle: 15068808717791430619
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_03_Glass_Normal.dds
     Type: Texture
+  - Handle: 15070868977501645883
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_05_Translucent_Prototypes_RiverSapling_05_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 15082161022366365756
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_6.jpg
     Type: Texture
@@ -5153,9 +6113,15 @@ Assets:
   - Handle: 15151996503078484625
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_1.cmesh
     Type: Mesh
+  - Handle: 15159045333958626425
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_03_World_Shrub_03_Prototypes_Shrub_03 (01).cinstances
+    Type: InstanceBatch
   - Handle: 15161585852578030622
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Awnings_Fabric_Normal.dds
     Type: Texture
+  - Handle: 15170059082121293864
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_05_World_Grass_A_05_Prototypes_Grass_A_05 (02).cinstances
+    Type: InstanceBatch
   - Handle: 15170929183176322183
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Cashregister_Normal.dds
     Type: Texture
@@ -5183,12 +6149,21 @@ Assets:
   - Handle: 15209144669583414606
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Painted3_Normal.dds
     Type: Texture
+  - Handle: 15210638278597440694
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_14 (01).cinstances
+    Type: InstanceBatch
+  - Handle: 15216418650838111042
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_03_Prototypes_Grass_A_03 (01).cmesh
+    Type: Mesh
   - Handle: 15226140887860873869
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_2_4.jpg
     Type: Texture
   - Handle: 15231470276811438675
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_Normal_4_4.jpg
     Type: Texture
+  - Handle: 15235144293537501593
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_04_World_Grass_B_04_Prototypes_Grass_B_04 (02).cinstances
+    Type: InstanceBatch
   - Handle: 15240719162999769836
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_Topper_BaseColor.png
     Type: Texture
@@ -5210,6 +6185,12 @@ Assets:
   - Handle: 15281048771822170063
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y5_44_E_X3_Y5_44/JungleRuins_Karma_root_E_X3_Y5_44_E_X3_Y5_44_0.cmaterial
     Type: Material
+  - Handle: 15281678719220070173
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y7_57_E_X0_Y7_57 (02).cmesh
+    Type: Mesh
+  - Handle: 15287254603462960051
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_6 (02).cmesh
+    Type: Mesh
   - Handle: 15303906566730923736
     FilePath: Resources/Meshes/Source/Default/Sphere.fbx
     Type: MeshSource
@@ -5222,9 +6203,15 @@ Assets:
   - Handle: 15311874596523361847
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_7.jpg
     Type: Texture
+  - Handle: 15324160623960772506
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_15 (01).cinstances
+    Type: InstanceBatch
   - Handle: 15325236575477374925
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_3_6.jpg
     Type: Texture
+  - Handle: 15339371759035365834
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_02_Translucent_World_RiverSapling_02_Translucent_Prototypes_RiverSapling_02_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 15351794633255504857
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_05_Prototypes_Grass_B_05.cmesh
     Type: Mesh
@@ -5249,6 +6236,9 @@ Assets:
   - Handle: 15408487731388337598
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_5_3.jpg
     Type: Texture
+  - Handle: 15415583816787595179
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_7 (02).cmesh
+    Type: Mesh
   - Handle: 15453936882270022307
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_16/JungleRuins_Karma___Prototype_16_MI_Moss_01_TwoSided.cmaterial
     Type: Material
@@ -5264,6 +6254,9 @@ Assets:
   - Handle: 15490390878692670894
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Brown_BaseColor.dds
     Type: Texture
+  - Handle: 15492047566576176808
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_19/JungleRuins_Karma___Prototype_19_MI_RiverFamily_Trunk.cmaterial
+    Type: Material
   - Handle: 15495015530988317661
     FilePath: Resources/Meshes/Source/Sponza/6772804448157695701.jpg
     Type: Texture
@@ -5285,6 +6278,9 @@ Assets:
   - Handle: 15585696335334242451
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Concrete_Smooth_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 15594093977519170932
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y3_32_E_X7_Y3_32 (01).cmesh
+    Type: Mesh
   - Handle: 15610902892354437875
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_01_Prototypes_Shrub_01.cmesh
     Type: Mesh
@@ -5294,6 +6290,9 @@ Assets:
   - Handle: 15619105248358482675
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Vespa_Odometer_BaseColor.dds
     Type: Texture
+  - Handle: 15622272609326701705
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y3_31_E_X6_Y3_31 (02).cmesh
+    Type: Mesh
   - Handle: 15627221724333018169
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_6_7.jpg
     Type: Texture
@@ -5303,6 +6302,9 @@ Assets:
   - Handle: 15642093752984390904
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_MASTER_Interior_01_Floor_Tile_Hexagonal_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 15644558723749872263
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_06_Translucent_World_Anthurium_06_Translucent_Prototypes_Anthurium_06_Translucent (02).cinstances
+    Type: InstanceBatch
   - Handle: 15655525323779242595
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y6_51_E_X2_Y6_51.cmesh
     Type: Mesh
@@ -5315,6 +6317,9 @@ Assets:
   - Handle: 15678409282647908823
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_2_3.jpg
     Type: Texture
+  - Handle: 15681437367663687713
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_03_Translucent_World_RiverSapling_03_Translucent_Prototypes_RiverSapling_03_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 15686737584590339245
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (29).cmaterial
     Type: Material
@@ -5354,6 +6359,9 @@ Assets:
   - Handle: 15768085910225559576
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Metal_Chrome1_Specular.dds
     Type: Texture
+  - Handle: 15769491576173459903
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y5_47_E_X6_Y5_47 (01).cmesh
+    Type: Mesh
   - Handle: 15773924403220062546
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Awning_Fabric_Red_BaseColor.dds
     Type: Texture
@@ -5381,12 +6389,21 @@ Assets:
   - Handle: 15831769060173191336
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Streetlight_Chains.cmaterial
     Type: Material
+  - Handle: 15835867405158989267
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_02_M_4x4_02 (01).cmesh
+    Type: Mesh
   - Handle: 15836829606753701051
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (27).cmaterial
     Type: Material
   - Handle: 15838354034586252885
     FilePath: Resources/Meshes/Source/Sponza/Sponza.gltf
     Type: MeshSource
+  - Handle: 15846952854582801781
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_5 (01).cinstances
+    Type: InstanceBatch
+  - Handle: 15850308054696518947
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y4_37_E_X4_Y4_37 (02).cmesh
+    Type: Mesh
   - Handle: 15854164970650633103
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Green_Wood_BaseColor.dds
     Type: Texture
@@ -5399,6 +6416,9 @@ Assets:
   - Handle: 15899631861176941434
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/RiverForest/riverforest_classes.usda
     Type: MeshSource
+  - Handle: 15915736616809714624
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_04_Prototypes_Grass_B_04 (01).cmesh
+    Type: Mesh
   - Handle: 15916022307767333053
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobble_Leaves_BLENDSHADER.cmaterial
     Type: Material
@@ -5414,6 +6434,12 @@ Assets:
   - Handle: 15932676804268640921
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Plants/Grass_Medium_01_Roughness.png
     Type: Texture
+  - Handle: 15933326464624140250
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y0_8_E_X7_Y0_8 (02).cmesh
+    Type: Mesh
+  - Handle: 15937974089366911581
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_01_World_Grass_B_01_Prototypes_Grass_B_01 (02).cinstances
+    Type: InstanceBatch
   - Handle: 15938034652585179234
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete_BaseColor.dds
     Type: Texture
@@ -5432,6 +6458,12 @@ Assets:
   - Handle: 15967647286091349530
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Pinus_Rigida_Bark_02_Normal_Processed.png
     Type: Texture
+  - Handle: 15977597620192856523
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_9 (02).cmesh
+    Type: Mesh
+  - Handle: 15987633011514387595
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_15 (02).cmesh
+    Type: Mesh
   - Handle: 15987681599922715355
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Bollards_BaseColor.dds
     Type: Texture
@@ -5444,18 +6476,33 @@ Assets:
   - Handle: 16038567511821268079
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_03_Translucent_Prototypes_Anthurium_03_Translucent.cmesh
     Type: Mesh
+  - Handle: 16047326119930354827
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_8 (01).cmesh
+    Type: Mesh
   - Handle: 16052897619156641438
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Pavement_Manhole_Cover_Specular.dds
     Type: Texture
   - Handle: 16058029629794780704
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Painting_Metal_BaseColor.dds
     Type: Texture
+  - Handle: 16059286460660269911
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y7_59_E_X2_Y7_59 (02).cmesh
+    Type: Mesh
+  - Handle: 16063785284757112279
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y5_42_E_X1_Y5_42 (01).cmesh
+    Type: Mesh
+  - Handle: 16081243979386937180
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y7_57_E_X0_Y7_57 (01).cmesh
+    Type: Mesh
   - Handle: 16083331716352919040
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Paris_Bartrim_Normal.dds
     Type: Texture
   - Handle: 16091410744734736875
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_21 (02).cmaterial
     Type: Material
+  - Handle: 16091931742913557764
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_05_World_Grass_B_05_Prototypes_Grass_B_05 (02).cinstances
+    Type: InstanceBatch
   - Handle: 16101201763102844220
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (22).cmaterial
     Type: Material
@@ -5477,6 +6524,12 @@ Assets:
   - Handle: 16162982243639053922
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_24.cmaterial
     Type: Material
+  - Handle: 16163715698674565355
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_01_Translucent_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent (01).cinstances
+    Type: InstanceBatch
+  - Handle: 16168741611060514932
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y5_47_E_X6_Y5_47 (02).cmesh
+    Type: Mesh
   - Handle: 16189288106167759474
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Orange_Color_Emissive_BaseColor.dds
     Type: Texture
@@ -5486,6 +6539,12 @@ Assets:
   - Handle: 16197014345224547946
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Brick_Large_Beige_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 16197752546604783785
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_01_Prototypes_Shrub_01 (01).cmesh
+    Type: Mesh
+  - Handle: 16202183772191872316
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_6 (02).cinstances
+    Type: InstanceBatch
   - Handle: 16207504767852398491
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Nettle_Normal.png
     Type: Texture
@@ -5573,6 +6632,12 @@ Assets:
   - Handle: 16443616481943157831
     FilePath: Resources/Meshes/Source/Sponza/Sponza.cmesh
     Type: Mesh
+  - Handle: 16464212278463179170
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_Pyramid_v1a_DT_Pyramid_v1a (02).cmesh
+    Type: Mesh
+  - Handle: 16465365089673610744
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_20 (02).cinstances
+    Type: InstanceBatch
   - Handle: 16466256668306650538
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X7_Y6_56_E_X7_Y6_56/JungleRuins_Karma_root_E_X7_Y6_56_E_X7_Y6_56_MI_Terrain_X7_Y6.cmaterial
     Type: Material
@@ -5588,9 +6653,15 @@ Assets:
   - Handle: 16503787442897024026
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_12.cmesh
     Type: Mesh
+  - Handle: 16512314324971190659
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y1_13_E_X4_Y1_13 (02).cmesh
+    Type: Mesh
   - Handle: 16535403390057981697
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_6_2.jpg
     Type: Texture
+  - Handle: 16545223352953193796
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y4_35_E_X2_Y4_35 (01).cmesh
+    Type: Mesh
   - Handle: 16547317742397558253
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/Shrub/shrub_classes.usda
     Type: MeshSource
@@ -5606,6 +6677,9 @@ Assets:
   - Handle: 16561508752932328470
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_04_World_Grass_A_04_Prototypes_Grass_A_04.cinstances
     Type: InstanceBatch
+  - Handle: 16570957709613265858
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_10 (01).cmesh
+    Type: Mesh
   - Handle: 16572640119366726061
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Green_Color_Emissive_BaseColor.dds
     Type: Texture
@@ -5621,6 +6695,9 @@ Assets:
   - Handle: 16589729601463011776
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_20/JungleRuins_Karma___Prototype_20_MI_QueenPalm_Trunk.cmaterial
     Type: Material
+  - Handle: 16595731056615015306
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_1 (02).cinstances
+    Type: InstanceBatch
   - Handle: 16607336282178803640
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Plants/Grass_Medium_01_Normal.png
     Type: Texture
@@ -5666,9 +6743,15 @@ Assets:
   - Handle: 16734924747370880959
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_1.jpg
     Type: Texture
+  - Handle: 16750928622377789636
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_06_Translucent_World_Anthurium_06_Translucent_Prototypes_Anthurium_06_Translucent (01).cinstances
+    Type: InstanceBatch
   - Handle: 16759502150989743619
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Flowers_BaseColor.dds
     Type: Texture
+  - Handle: 16766407411656702814
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_02_Translucent_Prototypes_Anthurium_02_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 16766685330029565258
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_2.jpg
     Type: Texture
@@ -5702,6 +6785,9 @@ Assets:
   - Handle: 16859806959872067150
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (26).cmaterial
     Type: Material
+  - Handle: 16870929871209889675
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y3_25_E_X0_Y3_25 (02).cmesh
+    Type: Mesh
   - Handle: 16872354223213554039
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_17 (02).cmaterial
     Type: Material
@@ -5729,6 +6815,9 @@ Assets:
   - Handle: 16921506019603731676
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_06_Translucent_World_Nettle_06_Translucent_Prototypes_Nettle_06_Translucent.cinstances
     Type: InstanceBatch
+  - Handle: 16923241610229343977
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_02_Prototypes_Grass_B_02 (02).cmesh
+    Type: Mesh
   - Handle: 16926759606838223402
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Metal_Pipe_Normal.dds
     Type: Texture
@@ -5747,6 +6836,9 @@ Assets:
   - Handle: 17000769248792951147
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster_Red_Specular.dds
     Type: Texture
+  - Handle: 17005070067387077767
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_21 (02).cmesh
+    Type: Mesh
   - Handle: 17007184324386962707
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_5_5.jpg
     Type: Texture
@@ -5792,6 +6884,12 @@ Assets:
   - Handle: 17189575984245435244
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_BaseColor_4_4.jpg
     Type: Texture
+  - Handle: 17207397983593422251
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y2_19_E_X2_Y2_19 (02).cmesh
+    Type: Mesh
+  - Handle: 17232041503481063161
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_03_Translucent_Prototypes_Nettle_03_Translucent (02).cmesh
+    Type: Mesh
   - Handle: 17233204857331303569
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Brown_Specular.dds
     Type: Texture
@@ -5810,6 +6908,12 @@ Assets:
   - Handle: 17249659246664345521
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Paris_Flowers_Specular.dds
     Type: Texture
+  - Handle: 17256252144204321792
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_02_M_4x3_02 (01).cmesh
+    Type: Mesh
+  - Handle: 17261412163274243934
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_03_M_4x3_03 (02).cmesh
+    Type: Mesh
   - Handle: 17270965269396881693
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Polished_BaseColor.dds
     Type: Texture
@@ -5837,6 +6941,9 @@ Assets:
   - Handle: 17339802386802783058
     FilePath: Resources/Meshes/Source/JungleRuins/USD/elements/RiverForest/PI_S_RiverForest.usd
     Type: MeshSource
+  - Handle: 17349641014850660157
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_03_M_3x4_03 (01).cmesh
+    Type: Mesh
   - Handle: 17355280948401173538
     FilePath: Resources/Meshes/Source/Sponza/4871783166746854860.jpg
     Type: Texture
@@ -5846,6 +6953,12 @@ Assets:
   - Handle: 17360047631766180113
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_Beige_BLENDSHADER_Specular.dds
     Type: Texture
+  - Handle: 17364830387467084497
+    FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_13/JungleRuins_Karma___Prototype_13_MI_Moss_01_TwoSided.cmaterial
+    Type: Material
+  - Handle: 17376631126023241131
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_19 (01).cinstances
+    Type: InstanceBatch
   - Handle: 17378441385791670140
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_06_Translucent_World_Anthurium_06_Translucent_Prototypes_Anthurium_06_Translucent.cinstances
     Type: InstanceBatch
@@ -5864,15 +6977,27 @@ Assets:
   - Handle: 17416431891441471737
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Linde_Tree_Large_Green_Leaves_Specular.dds
     Type: Texture
+  - Handle: 17435347560801197685
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_03_M_4x4_03 (01).cmesh
+    Type: Mesh
+  - Handle: 17440424866293465689
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y5_44_E_X3_Y5_44 (01).cmesh
+    Type: Mesh
   - Handle: 17444242944087940504
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X4_Y3_29_E_X4_Y3_29/JungleRuins_Karma_root_E_X4_Y3_29_E_X4_Y3_29_0.cmaterial
     Type: Material
   - Handle: 17446868998203609527
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X0_Y6_49_E_X0_Y6_49/JungleRuins_Karma_root_E_X0_Y6_49_E_X0_Y6_49_0.cmaterial
     Type: Material
+  - Handle: 17452224513002646335
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_2 (01).cinstances
+    Type: InstanceBatch
   - Handle: 17458421390370843556
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomWallCorner_Roughness.png
     Type: Texture
+  - Handle: 17459138358148318164
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_01_M_4x3_01 (02).cmesh
+    Type: Mesh
   - Handle: 17468606414226449490
     FilePath: Resources/Meshes/Source/Lucy/lucy.ply
     Type: MeshSource
@@ -5906,6 +7031,9 @@ Assets:
   - Handle: 17555121061572058890
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_04_Translucent_Prototypes_Nettle_04_Translucent.cmesh
     Type: Mesh
+  - Handle: 17560431792973292469
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_04_World_Shrub_04_Prototypes_Shrub_04 (02).cinstances
+    Type: InstanceBatch
   - Handle: 17565717791831456624
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_4_3.jpg
     Type: Texture
@@ -5933,11 +7061,17 @@ Assets:
   - Handle: 17665184208682628625
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Concrete3_BaseColor.dds
     Type: Texture
+  - Handle: 17668003471213483480
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_01_World_Shrub_01_Prototypes_Shrub_01 (01).cinstances
+    Type: InstanceBatch
   - Handle: 17668936036343117204
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_7_1.jpg
     Type: Texture
   - Handle: 17675449773664727406
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_02_M_3x3_02.cmesh
+    Type: Mesh
+  - Handle: 17682264819949604289
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y2_23_E_X6_Y2_23 (01).cmesh
     Type: Mesh
   - Handle: 17683712636149300012
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Forge_Metal_BaseColor.dds
@@ -5960,6 +7094,9 @@ Assets:
   - Handle: 17723741888590987508
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_17.cmesh
     Type: Mesh
+  - Handle: 17728501420936046932
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y4_33_E_X0_Y4_33 (01).cmesh
+    Type: Mesh
   - Handle: 17737154575744374287
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plates_Details_Specular.dds
     Type: Texture
@@ -5978,6 +7115,9 @@ Assets:
   - Handle: 17762486164349215564
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_05_Translucent_World_Anthurium_05_Translucent_Prototypes_Anthurium_05_Translucent.cinstances
     Type: InstanceBatch
+  - Handle: 17773233305646987167
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_01_Translucent_Prototypes_RiverSapling_01_Translucent (01).cmesh
+    Type: Mesh
   - Handle: 17782333343739806395
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Glass_Dirty_BaseColor.dds
     Type: Texture
@@ -5993,9 +7133,15 @@ Assets:
   - Handle: 17796790238765333852
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_01_Translucent_Prototypes_Anthurium_01_Translucent.cmesh
     Type: Mesh
+  - Handle: 17797799017741530046
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y2_22_E_X5_Y2_22 (02).cmesh
+    Type: Mesh
   - Handle: 17802809961341421033
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_0_3.jpg
     Type: Texture
+  - Handle: 17806584622252550805
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y2_17_E_X0_Y2_17 (01).cmesh
+    Type: Mesh
   - Handle: 17810296730783095936
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y2_22_E_X5_Y2_22/JungleRuins_Karma_root_E_X5_Y2_22_E_X5_Y2_22_0.cmaterial
     Type: Material
@@ -6017,6 +7163,9 @@ Assets:
   - Handle: 17850356784446057131
     FilePath: E:/Dev/Cerberus-Engine/Cerberus-Editor/Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Normal_4_1.jpg
     Type: Texture
+  - Handle: 17850631939727165180
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y2_21_E_X4_Y2_21 (02).cmesh
+    Type: Mesh
   - Handle: 17852098242159742035
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y0_4_E_X3_Y0_4.cmesh
     Type: Mesh
@@ -6032,6 +7181,9 @@ Assets:
   - Handle: 17875400586960322356
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Rollup_Door_BaseColor.dds
     Type: Texture
+  - Handle: 17885027951369137734
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y5_44_E_X3_Y5_44 (02).cmesh
+    Type: Mesh
   - Handle: 17897498883425425582
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Brushed_Metal_Normal.dds
     Type: Texture
@@ -6059,6 +7211,9 @@ Assets:
   - Handle: 17937846514688629532
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_M_3x3_04_M_3x3_04/JungleRuins_Karma_root_M_3x3_04_M_3x3_04_MI_Terrain_X3_Y3.cmaterial
     Type: Material
+  - Handle: 17947174540874783833
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y4_36_E_X3_Y4_36 (01).cmesh
+    Type: Mesh
   - Handle: 17971182212518744347
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_23 (02).cmaterial
     Type: Material
@@ -6125,6 +7280,9 @@ Assets:
   - Handle: 18096384048293897060
     FilePath: Resources/Meshes/Source/Sponza/13824894030729245199.jpg
     Type: Texture
+  - Handle: 18096693653352784264
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y6_55_E_X6_Y6_55 (02).cmesh
+    Type: Mesh
   - Handle: 18114929251185723815
     FilePath: Resources/Meshes/Source/JungleRuins/USD/cameras/defaultCam.usda
     Type: MeshSource
@@ -6139,6 +7297,9 @@ Assets:
     Type: Material
   - Handle: 18124249091330377966
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y4_35_E_X2_Y4_35.cmesh
+    Type: Mesh
+  - Handle: 18135556993314635712
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_12 (01).cmesh
     Type: Mesh
   - Handle: 18137361317722002620
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Plaster_Red_Normal.dds
@@ -6167,6 +7328,9 @@ Assets:
   - Handle: 18192495985290565945
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/WickerBasket_Specular.dds
     Type: Texture
+  - Handle: 18196410127403082407
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_1 (01).cinstances
+    Type: InstanceBatch
   - Handle: 18199009622743115550
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X0_Y3_25_E_X0_Y3_25/JungleRuins_Karma_root_E_X0_Y3_25_E_X0_Y3_25_MI_Terrain_X0_Y3.cmaterial
     Type: Material
@@ -6194,6 +7358,9 @@ Assets:
   - Handle: 18301155872223421975
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X1_Y1_10_E_X1_Y1_10/JungleRuins_Karma_root_E_X1_Y1_10_E_X1_Y1_10_MI_Terrain_X1_Y1.cmaterial
     Type: Material
+  - Handle: 18345262025768637260
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_02_Prototypes_Grass_B_02 (01).cmesh
+    Type: Mesh
   - Handle: 18349279486341593390
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_White_Specular.dds
     Type: Texture
@@ -6218,8 +7385,14 @@ Assets:
   - Handle: 18400298712730234772
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_8/JungleRuins_Karma___Prototype_8_0.cmaterial
     Type: Material
+  - Handle: 18401073358206515381
+    FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_03_World_Grass_B_03_Prototypes_Grass_B_03 (02).cinstances
+    Type: InstanceBatch
   - Handle: 18407892977681225494
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y1_13_E_X4_Y1_13.cmesh
+    Type: Mesh
+  - Handle: 18417169769690083916
+    FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y5_46_E_X5_Y5_46 (02).cmesh
     Type: Mesh
   - Handle: 18420697172051894571
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y5_41_E_X0_Y5_41.cmesh

@@ -149,6 +149,13 @@ namespace cerberus
 
 		if (sceneRenderer)
 		{
+			const InstanceCullWorkload workload = sceneRenderer->GetMainViewCullWorkload();
+			if (workload.HasReadback)
+			{
+				report << "\nMain view instance cull (delayed, before meshlet/HZB; 32-bit GPU counters):"
+					<< "\n  Frustum instances: " << workload.VisibleInstances << " / " << workload.RegisteredInstances
+					<< "\n  Frustum triangles: " << workload.VisibleTriangles;
+			}
 			report << "\nGPU pass timings (delayed):";
 			for (const RGPassTiming& timing : sceneRenderer->GetLastFramePassTimings())
 			{

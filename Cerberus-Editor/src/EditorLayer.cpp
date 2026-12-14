@@ -308,6 +308,8 @@ namespace cerberus
 			return;
 		}
 
+		UI_EngineSettings();
+
 		if (m_SceneRenderer)
 		{
 			m_SceneRenderer->OnImGuiRender();
@@ -421,6 +423,7 @@ namespace cerberus
 
 		SceneRendererSpecification specification;
 		specification.SwapChainTarget = false;
+		specification.GeometryPool = m_GeometryPoolSpecification;
 		specification.Resolution = {
 			static_cast<int32_t>(glm::max(m_RendererViewportSize.x, 1u)),
 			static_cast<int32_t>(glm::max(m_RendererViewportSize.y, 1u))
@@ -446,6 +449,134 @@ namespace cerberus
 			m_BenchmarkPanel->SetActiveSceneRenderer(m_SceneRenderer.get());
 		}
 		NV_CORE_INFO("Active SceneRenderer: {0}", std::string(SceneRendererTypeToString(m_ActiveRendererType)));
+	}
+
+	void EditorLayer::UI_EngineSettings()
+	{
+		if (!m_ShowEngineSettings)
+			return;
+
+		ImGui::SetNextWindowSize(ImVec2(760.0f, 340.0f), ImGuiCond_FirstUseEver);
+		if (ImGui::Begin("Engine Settings", &m_ShowEngineSettings, ImGuiWindowFlags_NoDocking))
+		{
+			if (ImGui::CollapsingHeader("Geometry Pool", ImGuiTreeNodeFlags_DefaultOpen))
+				UI_GeometryPoolSettings();
+		}
+		ImGui::End();
+	}
+
+	void EditorLayer::UI_GeometryPoolSettings()
+	{
+		constexpr uint32_t MiB = 1024u * 1024u;
+		constexpr uint32_t maxMiB = std::numeric_limits<uint32_t>::max() / MiB;
+		auto& draft = m_PendingGeometryPoolSpecification;
+		const bool canRebuild = m_Scene && !m_RendererRecreationRequested &&
+			!(m_BenchmarkPanel && m_BenchmarkPanel->IsRunning());
+		const bool hasActivePool = m_SceneRenderer != nullptr;
+		const GeometryPool::Stats stats = hasActivePool ? m_SceneRenderer->GetGeometryPoolStats() : GeometryPool::Stats{};
+
+		if (ImGui::Button("Measure scene") && canRebuild)
+		{
+			m_LastGeometryPoolRequirements = m_Scene->MeasureGeometryPoolRequirements();
+			const auto& required = m_LastGeometryPoolRequirements;
+			m_GeometryPoolMeasurementStatus = "Measured " + std::to_string(required.MeshSourceCount) + " unique mesh sources.";
+			if (required.UnresolvedReferences != 0)
+				m_GeometryPoolMeasurementStatus += " Incomplete: unresolved mesh or batch references.";
+			NV_CORE_INFO("Geometry pool requirements (bytes): vertices={}, indices={}, metadata={}, vertex references={}, local triangles={}, unresolved={}",
+				required.VertexBytes, required.IndexBytes, required.MeshletBytes, required.MeshletVertexReferenceBytes,
+				required.MeshletLocalTriangleBytes, required.UnresolvedReferences);
+		}
+
+		const bool hasMeasurement = !m_GeometryPoolMeasurementStatus.empty();
+		const auto& required = m_LastGeometryPoolRequirements;
+		const auto fits = [](uint64_t bytes) { return bytes <= uint64_t(maxMiB) * MiB; };
+		const auto roundMiB = [](uint64_t bytes)
+		{
+			return static_cast<uint32_t>(std::max(uint64_t(1), (bytes + MiB - 1) / MiB) * MiB);
+		};
+		const bool canFit = hasMeasurement && required.UnresolvedReferences == 0 &&
+			fits(required.VertexBytes) && fits(required.IndexBytes) && fits(required.MeshletBytes) &&
+			fits(required.MeshletVertexReferenceBytes) && fits(required.MeshletLocalTriangleBytes);
+		ImGui::SameLine();
+		if (ImGui::Button("Auto fit draft") && canRebuild && canFit)
+		{
+			draft.VertexCapacityBytes = roundMiB(required.VertexBytes);
+			draft.IndexCapacityBytes = roundMiB(required.IndexBytes);
+			draft.MeshletCapacityBytes = roundMiB(required.MeshletBytes);
+			draft.MeshletVertexReferenceCapacityBytes = roundMiB(required.MeshletVertexReferenceBytes);
+			draft.MeshletLocalTriangleCapacityBytes = roundMiB(required.MeshletLocalTriangleBytes);
+		}
+		if (hasMeasurement)
+		{
+			ImGui::TextWrapped("%s", m_GeometryPoolMeasurementStatus.c_str());
+			if (!canFit)
+				ImGui::TextWrapped("Auto fit unavailable: incomplete measurement or capacity exceeds the 32-bit buffer limit.");
+		}
+		ImGui::TextDisabled("Required = last measured scene snapshot. Measure again after editing the scene.");
+
+		if (ImGui::BeginTable("GeometryPoolCapacities", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+		{
+			ImGui::TableSetupColumn("Resource");
+			ImGui::TableSetupColumn("Used MiB");
+			ImGui::TableSetupColumn("Active MiB");
+			ImGui::TableSetupColumn("Required MiB");
+			ImGui::TableSetupColumn("Draft MiB");
+			ImGui::TableHeadersRow();
+			const auto drawBytes = [](uint64_t bytes, bool available)
+			{
+				if (available)
+					ImGui::Text("%.2f", static_cast<double>(bytes) / MiB);
+				else
+					ImGui::TextUnformatted("--");
+			};
+			const auto row = [&](const char* label, uint64_t used, uint64_t active, uint64_t needed, uint32_t& bytes)
+			{
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn(); ImGui::TextUnformatted(label);
+				ImGui::TableNextColumn(); drawBytes(used, hasActivePool);
+				ImGui::TableNextColumn(); drawBytes(active, hasActivePool);
+				ImGui::TableNextColumn(); drawBytes(needed, hasMeasurement);
+				ImGui::TableNextColumn();
+				ImGui::PushID(label);
+				ImGui::SetNextItemWidth(-1.0f);
+				int value = static_cast<int>(bytes / MiB);
+				if (ImGui::InputInt("##capacity", &value, 0, 0))
+					bytes = static_cast<uint32_t>(std::clamp(value, 1, static_cast<int>(maxMiB))) * MiB;
+				ImGui::PopID();
+			};
+			row("Vertices", stats.UsedVertexBytes, stats.CapacityVertexBytes, required.VertexBytes, draft.VertexCapacityBytes);
+			row("Indices", stats.UsedIndexBytes, stats.CapacityIndexBytes, required.IndexBytes, draft.IndexCapacityBytes);
+			row("Meshlet metadata", stats.UsedMeshletBytes, stats.CapacityMeshletBytes, required.MeshletBytes, draft.MeshletCapacityBytes);
+			row("Vertex references", stats.UsedMeshletVertexReferenceBytes, stats.CapacityMeshletVertexReferenceBytes, required.MeshletVertexReferenceBytes, draft.MeshletVertexReferenceCapacityBytes);
+			row("Local triangles", stats.UsedMeshletLocalTriangleBytes, stats.CapacityMeshletLocalTriangleBytes, required.MeshletLocalTriangleBytes, draft.MeshletLocalTriangleCapacityBytes);
+			ImGui::TableNextRow();
+			ImGui::TableNextColumn(); ImGui::TextUnformatted("Total");
+			ImGui::TableNextColumn(); drawBytes(stats.UsedVertexBytes + stats.UsedIndexBytes + stats.UsedMeshletBytes + stats.UsedMeshletVertexReferenceBytes + stats.UsedMeshletLocalTriangleBytes, hasActivePool);
+			ImGui::TableNextColumn(); drawBytes(stats.CapacityVertexBytes + stats.CapacityIndexBytes + stats.CapacityMeshletBytes + stats.CapacityMeshletVertexReferenceBytes + stats.CapacityMeshletLocalTriangleBytes, hasActivePool);
+			ImGui::TableNextColumn(); drawBytes(required.VertexBytes + required.IndexBytes + required.MeshletBytes + required.MeshletVertexReferenceBytes + required.MeshletLocalTriangleBytes, hasMeasurement);
+			ImGui::TableNextColumn(); drawBytes(uint64_t(draft.VertexCapacityBytes) + draft.IndexCapacityBytes + draft.MeshletCapacityBytes + draft.MeshletVertexReferenceCapacityBytes + draft.MeshletLocalTriangleCapacityBytes, true);
+			ImGui::EndTable();
+		}
+		ImGui::TextWrapped("Geometry only. Excludes instances, textures, acceleration structures and transient buffers. Not a VRAM availability check.");
+		ImGui::TextWrapped("Apply rebuilds the renderer and uploads scene geometry again.");
+		if (ImGui::Button("Restore defaults"))
+			draft = {};
+		ImGui::SameLine();
+		const auto& active = m_GeometryPoolSpecification;
+		const bool hasChanges = draft.VertexCapacityBytes != active.VertexCapacityBytes ||
+			draft.IndexCapacityBytes != active.IndexCapacityBytes ||
+			draft.MeshletCapacityBytes != active.MeshletCapacityBytes ||
+			draft.MeshletVertexReferenceCapacityBytes != active.MeshletVertexReferenceCapacityBytes ||
+			draft.MeshletLocalTriangleCapacityBytes != active.MeshletLocalTriangleCapacityBytes;
+		ImGui::BeginDisabled(!canRebuild || !hasChanges);
+		if (ImGui::Button("Apply and rebuild renderer"))
+		{
+			m_GeometryPoolSpecification = draft;
+			m_RendererRecreationRequested = true;
+		}
+		ImGui::EndDisabled();
+		if (!canRebuild)
+			ImGui::TextDisabled("Measurement and rebuild unavailable during a benchmark or pending renderer recreation.");
 	}
 
 	void EditorLayer::SelectEntities(const std::vector<Entity>& entities)
@@ -928,6 +1059,7 @@ namespace cerberus
 		auto& rootTransform = result.RootEntity.GetComponent<TransformComponent>();
 		rootTransform.SetTranslation(rootTransform.GetTranslation() + placement);
 
+		m_GeometryPoolMeasurementStatus.clear();
 		ContentBrowserPanel::Get().Refresh();
 		SelectEntity(result.RootEntity);
 
@@ -1043,6 +1175,7 @@ namespace cerberus
 
 	void EditorLayer::NewScene()
 	{
+		m_GeometryPoolMeasurementStatus.clear();
 		m_Scene = CreateRef<Scene>("New Scene");
 		m_PendingRendererType = m_Scene->GetRendererType();
 		m_RendererRecreationRequested = true;
@@ -1062,6 +1195,7 @@ namespace cerberus
 				NV_CORE_ERROR("Failed to open scene: {0}", relativePath.string());
 				return;
 			}
+			m_GeometryPoolMeasurementStatus.clear();
 			m_Scene->SetName(relativePath.stem().string());
 			m_PendingRendererType = m_Scene->GetRendererType();
 			m_RendererRecreationRequested = true;
@@ -1078,6 +1212,7 @@ namespace cerberus
 			return;
 		}
 
+		m_GeometryPoolMeasurementStatus.clear();
 		m_Scene = scene;
 		m_PendingRendererType = m_Scene->GetRendererType();
 		m_RendererRecreationRequested = true;
@@ -1287,6 +1422,11 @@ namespace cerberus
 					m_Camera.SetClipPlanes(nearClip, farClip);
 				}
 				ImGui::PopItemWidth();
+				ImGui::EndMenu();
+			}
+			if (ImGui::BeginMenu("Settings"))
+			{
+				ImGui::MenuItem("Engine Settings", nullptr, &m_ShowEngineSettings);
 				ImGui::EndMenu();
 			}
 			ImGui::EndMenuBar();
@@ -1575,9 +1715,10 @@ namespace cerberus
 
 		auto timestep = Application::Get().GetTimestep();
 		const float frameIntervalMs = timestep.GetMilliSeconds();
-		const float fps = frameIntervalMs > 0.0f ? 1000.0f / frameIntervalMs : 0.0f;
+		const float instantFPS = frameIntervalMs > 0.0f ? 1000.0f / frameIntervalMs : 0.0f;
+		const float averageFPS = ImGui::GetIO().Framerate;
 		char frameText[96];
-		std::snprintf(frameText, sizeof(frameText), "%.1f FPS  |  %.3f ms (wall)", fps, frameIntervalMs);
+		std::snprintf(frameText, sizeof(frameText), "FPS (instant): %.1f  |  %.3f ms", instantFPS, frameIntervalMs);
 		char resolutionText[64];
 		std::snprintf(resolutionText, sizeof(resolutionText), "Resolution: %u x %u",
 			static_cast<unsigned>(m_RendererViewportSize.x), static_cast<unsigned>(m_RendererViewportSize.y));
@@ -1592,6 +1733,7 @@ namespace cerberus
 		std::vector<TimingRow> gpuRows;
 		std::vector<TimingRow> cpuRows;
 		const bool profilingEnabled = Profiler::IsEnabled();
+		const InstanceCullWorkload workload = m_SceneRenderer ? m_SceneRenderer->GetMainViewCullWorkload() : InstanceCullWorkload{};
 		char cpuTotalText[64] = {};
 		char gpuTotalText[64] = {};
 		if (profilingEnabled)
@@ -1640,23 +1782,26 @@ namespace cerberus
 		const ImGuiStyle& style = ImGui::GetStyle();
 		const float lineHeight = ImGui::GetTextLineHeightWithSpacing();
 		const float headerHeight = ImGui::GetFrameHeightWithSpacing();
-		float contentWidth = std::max({ 180.0f, ImGui::CalcTextSize(frameText).x, ImGui::CalcTextSize(resolutionText).x });
-		if (profilingEnabled)
-		{
-			contentWidth = std::max({ contentWidth, ImGui::CalcTextSize(cpuTotalText).x, ImGui::CalcTextSize(gpuTotalText).x });
-		}
+		float contentWidth = 300.0f;
+		constexpr float timingColumnWidth = 120.0f;
+
 		const auto measureRows = [&](const std::vector<TimingRow>& rows)
-		{
-			for (const TimingRow& row : rows)
 			{
-				char timeText[48];
-				std::snprintf(timeText, sizeof(timeText), "%.3f ms", row.Milliseconds);
-				contentWidth = std::max(contentWidth, row.Indent + ImGui::CalcTextSize(row.Name.c_str()).x
-					+ style.ItemSpacing.x + ImGui::CalcTextSize(timeText).x);
-			}
-		};
+				for (const TimingRow& row : rows)
+				{
+					contentWidth = std::max(
+						contentWidth,
+						row.Indent +
+						ImGui::CalcTextSize(row.Name.c_str()).x +
+						style.ItemSpacing.x +
+						timingColumnWidth);
+				}
+			};
+
 		measureRows(gpuRows);
 		measureRows(cpuRows);
+
+
 		if (rendererExpanded)
 		{
 			contentWidth = std::max(contentWidth, 540.0f);
@@ -1668,9 +1813,10 @@ namespace cerberus
 		};
 		const size_t rowCount = profilingEnabled
 			? sectionRowCount(gpuExpanded, gpuRows) + sectionRowCount(cpuExpanded, cpuRows) : 1;
-		const float naturalHeight = padding * 2.0f + lineHeight * (2.0f + (profilingEnabled ? 2.0f : 0.0f) + static_cast<float>(rowCount))
+		const float naturalHeight = padding * 2.0f + lineHeight * (3.0f + (profilingEnabled ? 2.0f : 0.0f) + static_cast<float>(rowCount))
 			+ (profilingEnabled ? headerHeight * 2.0f : 0.0f)
-			+ headerHeight + (rendererExpanded ? std::max(rendererContentHeight, lineHeight) : 0.0f);
+			+ headerHeight + (rendererExpanded ? std::max(rendererContentHeight, lineHeight) : 0.0f)
+			+ (profilingEnabled ? 2.0f * lineHeight : 0.0f);
 		const float height = std::min(naturalHeight, availableHeight);
 		const float width = std::min(contentWidth + padding * 2.0f + style.ScrollbarSize + 2.0f, availableWidth);
 
@@ -1682,12 +1828,25 @@ namespace cerberus
 			| ImGuiWindowFlags_NoScrollbar;
 		if (ImGui::BeginChild("##PerformanceHUD", ImVec2(width, height), true, flags))
 		{
-			ImGui::TextColored(ImVec4(0.43f, 0.92f, 0.67f, 1.0f), "%s", frameText);
+			ImGui::TextColored(ImVec4(0.43f, 0.92f, 0.67f, 1.0f), "FPS (average): %.1f", averageFPS);
+			ImGui::TextUnformatted(frameText);
 			ImGui::TextUnformatted(resolutionText);
 			if (profilingEnabled)
 			{
 				ImGui::TextUnformatted(cpuTotalText);
 				ImGui::TextUnformatted(gpuTotalText);
+				if (workload.HasReadback)
+				{
+					ImGui::Text("Frustum instances: %llu / %u", static_cast<unsigned long long>(workload.VisibleInstances), workload.RegisteredInstances);
+					ImGui::Text("Frustum triangles*: %llu", static_cast<unsigned long long>(workload.VisibleTriangles));
+					if (ImGui::IsItemHovered())
+						ImGui::SetTooltip("Delayed instance-cull counts, before meshlet/HZB rejection. 32-bit GPU counters may wrap.");
+				}
+				else
+				{
+					ImGui::TextDisabled("Frustum instances: N/A");
+					ImGui::TextDisabled("Frustum triangles: N/A");
+				}
 			}
 
 			const auto drawRows = [&](const std::vector<TimingRow>& rows)

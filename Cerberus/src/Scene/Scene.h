@@ -10,6 +10,7 @@
 namespace cerberus
 {
 	struct SceneRendererCamera;
+	struct GeometryPoolRequirements;
 	class SceneRenderer;
 	class Entity;
 	class SceneHierarchyPanel;
@@ -26,6 +27,7 @@ namespace cerberus
 		void OnUpdate(SceneRenderer& sceneRenderer, const SceneRendererCamera& sceneRendererCamera, Timestep ts);
 
 		void SetViewport(uint32_t width, uint32_t height);
+		GeometryPoolRequirements MeasureGeometryPoolRequirements();
 
 		Entity CreateEntity(const std::string& tagName = "Entity");
 		Entity DuplicateEntity(Entity sourceEntity);

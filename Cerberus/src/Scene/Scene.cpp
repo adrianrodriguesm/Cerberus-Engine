@@ -7,6 +7,7 @@
 #include "Renderer/Core/RenderQueueManager.h"
 #include "Asset/AssetManager.h"
 #include <algorithm>
+#include <unordered_set>
 namespace cerberus
 {
 	Scene::Scene(const std::string& name)
@@ -161,6 +162,53 @@ namespace cerberus
 		{
 			renderer->Render(sceneRendererCamera);
 		});
+	}
+
+	GeometryPoolRequirements Scene::MeasureGeometryPoolRequirements()
+	{
+		GeometryPoolRequirements requirements;
+		std::unordered_set<AssetHandle> measuredMeshes;
+		std::unordered_set<AssetHandle> measuredSources;
+		const auto measureMesh = [&](AssetHandle meshHandle)
+		{
+			if (!measuredMeshes.insert(meshHandle).second)
+				return;
+			const Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(meshHandle);
+			const Ref<MeshSource> source = mesh ? mesh->GetMeshSource() : nullptr;
+			if (!source || !source->IsValid() || source->GetVertices().empty() || source->GetIndices().empty())
+			{
+				++requirements.UnresolvedReferences;
+				return;
+			}
+			if (!measuredSources.insert(source->Handle).second)
+				return;
+
+			++requirements.MeshSourceCount;
+			requirements.VertexBytes += uint64_t(source->GetVertices().size()) * GeometryPool::VertexStrideBytes;
+			requirements.IndexBytes += uint64_t(source->GetIndices().size()) * sizeof(MeshSource::Index);
+			requirements.MeshletBytes += uint64_t(source->GetMeshlets().size()) * GeometryPool::MeshletBytesPerElement;
+			requirements.MeshletVertexReferenceBytes += uint64_t(source->GetMeshletVertexReferences().size()) * sizeof(uint32_t);
+			requirements.MeshletLocalTriangleBytes += source->GetMeshletLocalTriangles().size();
+		};
+
+		auto meshes = m_Registry.view<MeshComponent>();
+		for (const auto entity : meshes)
+			measureMesh(meshes.get<MeshComponent>(entity).MeshHandle);
+
+		auto batches = m_Registry.view<InstancedMeshComponent>();
+		std::unordered_set<AssetHandle> measuredBatches;
+		for (const auto entity : batches)
+		{
+			const AssetHandle handle = batches.get<InstancedMeshComponent>(entity).InstanceBatchHandle;
+			if (!measuredBatches.insert(handle).second)
+				continue;
+			const Ref<InstanceBatchAsset> batch = AssetManager::GetAsset<InstanceBatchAsset>(handle);
+			if (!batch)
+				++requirements.UnresolvedReferences;
+			else if (!batch->GetTransforms().empty())
+				measureMesh(batch->GetMeshHandle());
+		}
+		return requirements;
 	}
 
 	void Scene::ResetRendererState()

@@ -47,6 +47,7 @@ namespace cerberus
 		std::span<const RGPassTiming> GetLastFramePassTimings() const override;
 		uint64_t GetTotalTriangleCount() const override { return m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u; }
 		uint32_t GetMeshInstanceCount() const override { return m_RenderScene ? m_RenderScene->GetMeshInstanceCount() : 0u; }
+		InstanceCullWorkload GetMainViewCullWorkload() const override;
 		GeometryPool::Stats GetGeometryPoolStats() const override { return m_RenderScene ? m_RenderScene->GetGeometryPool().GetStats() : GeometryPool::Stats{}; }
 		uint32_t GetTextureRegistryUsedCount() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetUsedCount() : 0u; }
 		uint32_t GetTextureRegistryCapacity() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetCapacity() : 0u; }
@@ -192,7 +193,7 @@ namespace cerberus
 			RGBufferHandle MeshletBoundsRG{};
 
 			// "Debug: visualize dropped-by-HZB meshlets" -- only valid when
-			// m_DebugVisualizeHZBRejects && m_UseHZBOcclusion this frame (see
+			// the HZB rejects view and HZB occlusion are enabled this frame (see
 			// SceneVisibility.h's EnsureDebugHZBRejectCapacity comment).
 			RGBufferHandle DebugHZBRejectArgsRG{};
 			RGBufferHandle DebugHZBRejectCountRG{};
@@ -507,14 +508,19 @@ namespace cerberus
 		glm::mat4 m_FrozenMainProjection{};
 		// Debug comparison: restore the cascade near-plane test to reveal missing shadow casters.
 		bool m_DebugDisableNearPlaneSkip = false;
-		// Debug-only: ForwardPBR.glsl replaces the shaded color with a flat
-		// tint per shadow cascade actually sampled by EvaluateShadow (cyan
-		// means it fell through every cascade) -- see CascadeDebugColor.
-		bool m_DebugVisualizeCascades = false;
-		// See MeshletDebugColor in ForwardPBR.glsl -- same pattern as
-		// m_DebugVisualizeCascades, its own uvec4 component
-		// (DirectionalLightParameters.z) so it doesn't need a new UBO field.
-		bool m_DebugVisualizeMeshlets = false;
+		// Order matches the Debug view combo in UI_RendererSettings.
+		enum class DebugView
+		{
+			Lit = 0,
+			Culling,
+			ShadowCascades,
+			Meshlets,
+			HZB,
+			VisibilityBuffer,
+			GBuffer,
+			HZBRejects
+		};
+		DebugView m_DebugView = DebugView::Lit;
 
 		// Compact mode reserves output slots atomically; fixed-slot mode preserves instance order.
 		bool m_UseCompactMode = true;
@@ -533,7 +539,7 @@ namespace cerberus
 		bool m_UseConeCulling = true;
 		// "Shading" toggle: Forward vs Deferred (visibility buffer + GBuffer).
 		// Deferred skips AddForwardGeometryPass and needs Meshlet granularity, same as
-		// m_DebugVisualizeGBuffer below -- VisibilityBuffer is otherwise all InvalidVisibilityId.
+		// the GBuffer debug view -- VisibilityBuffer is otherwise all InvalidVisibilityId.
 		bool m_UseDeferredShading = true;
 		// Enable HZB occlusion in both meshlet culling stages.
 		bool m_UseHZBOcclusion = true;
@@ -560,7 +566,6 @@ namespace cerberus
 		bool m_ShowSphereSanityStats = false;
 
 		// Debug frusta and instance bounds colored by main-view frustum visibility.
-		bool m_DebugVisualizeCulling = false;
 		Scope<DebugLineRenderer> m_DebugLineRenderer;
 		Handle<GraphicsPipeline> m_DebugLinePipeline;
 		Handle<BindGroupLayout> m_DebugLineBindGroupLayout;
@@ -569,20 +574,17 @@ namespace cerberus
 		Scope<HZBBuilder> m_HZBBuilder;
 		// "Debug: HZB" view; m_DebugHZBMip is clamped to
 		// [0, m_HZBBuilder->GetMipCount() - 1] when drawn.
-		bool m_DebugVisualizeHZB = false;
 		int32_t m_DebugHZBMip = 0;
 		Handle<GraphicsPipeline> m_HZBDebugPipeline;
 		Handle<BindGroupLayout> m_HZBDebugBindGroupLayout;
 		Handle<BindGroup> m_HZBDebugBindGroup;
 
 		// "Debug: visualize visibility buffer" view.
-		bool m_DebugVisualizeVisibilityBuffer = false;
 		Handle<GraphicsPipeline> m_VisibilityDebugPipeline;
 		Handle<BindGroupLayout> m_VisibilityDebugBindGroupLayout;
 		Handle<BindGroup> m_VisibilityDebugBindGroup;
 
 		// "Debug: visualize GBuffer" view; m_DebugGBufferChannel selects Albedo/Normal/Roughness-Metalness.
-		bool m_DebugVisualizeGBuffer = false;
 		int32_t m_DebugGBufferChannel = 0;
 		Handle<GraphicsPipeline> m_GBufferDebugPipeline;
 		Handle<BindGroupLayout> m_GBufferDebugBindGroupLayout;
@@ -592,7 +594,6 @@ namespace cerberus
 		bool m_DebugForceMainViewToRetest = false;
 
 		// Overlay final HZB rejects against scene depth without writing depth; visible rejects indicate possible false positives.
-		bool m_DebugVisualizeHZBRejects = false;
 		Handle<GraphicsPipeline> m_HZBRejectDebugPipeline;
 
 		// History is invalid after construction or resize until depth has been built.

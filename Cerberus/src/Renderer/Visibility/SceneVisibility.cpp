@@ -875,9 +875,8 @@ namespace cerberus
 		{
 			// Every meshlet this dispatch accepts also lands in Initial's own
 			// output, which is what makes it the frame's accumulated result --
-			// see CullPhase's comment. Capacities match (callers size both
-			// phases' buffers identically), so bucketBase/slot arithmetic is
-			// reused as-is in MeshletCull.comp.
+			// see CullPhase's comment. Both phases share the main-view bucket
+			// layout, so bucketBase/slot arithmetic is reused in MeshletCull.comp.
 			GPUBuffer* accumulatedArgsBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[(size_t)CullPhase::Initial].IndirectDrawArgs.Buffer);
 			GPUBuffer* accumulatedVisibleMeshletBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[(size_t)CullPhase::Initial].VisibleMeshlets.Buffer);
 			GPUBuffer* accumulatedCountBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[(size_t)CullPhase::Initial].Counts.Buffer);
@@ -893,11 +892,9 @@ namespace cerberus
 		compute.BindPipeline(m_MeshletCullPipeline);
 		compute.BindDescriptorSets(m_HZBBindGroup, HZBBindingSetIndex);
 
-		// One indirect dispatch per view: each view's chunk count (written by
-		// InstanceCull's Dispatch above) differs, and vkCmdDispatchIndirect
-		// has no per-dimension "rows" the way Dispatch's groupCountY trick
-		// does.
-		for (uint32_t view = 0; view < viewCount; ++view)
+		// Initial culling covers every view; HZB retest only covers the main view.
+		const uint32_t dispatchViewCount = phase == CullPhase::OcclusionRetest ? 1u : viewCount;
+		for (uint32_t view = 0; view < dispatchViewCount; ++view)
 		{
 			pushConstants.ViewIndex = view;
 			pushConstants.WorkItemChunkBase = view * maxChunksPerView;

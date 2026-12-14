@@ -14,6 +14,7 @@ namespace cerberus
 	{
 		bool SwapChainTarget = false;
 		glm::ivec2 Resolution;
+		GeometryPoolSpecification GeometryPool;
 	};
 
 	struct SceneRendererCamera
@@ -23,6 +24,14 @@ namespace cerberus
 		glm::vec3 Target;
 		glm::mat4 ViewMatrix;
 		float Near, Far;
+	};
+
+	struct InstanceCullWorkload
+	{
+		bool HasReadback = false;
+		uint32_t RegisteredInstances = 0;
+		uint64_t VisibleInstances = 0;
+		uint64_t VisibleTriangles = 0;
 	};
 
 	class SceneRenderer
@@ -61,6 +70,8 @@ namespace cerberus
 		// exactly what this counts.
 		virtual uint64_t GetTotalTriangleCount() const = 0;
 		virtual uint32_t GetMeshInstanceCount() const = 0;
+		// Delayed main-view instance-frustum counts, before meshlet/HZB rejection.
+		virtual InstanceCullWorkload GetMainViewCullWorkload() const { return {}; }
 
 		// Memory footprint for reporting (e.g. a benchmark CSV's memory
 		// section) -- this renderer's RenderScene's GeometryPool usage and

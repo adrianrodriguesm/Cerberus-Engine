@@ -17,7 +17,10 @@
 
 namespace cerberus
 {
-	RenderScene::RenderScene()
+	RenderScene::RenderScene(const GeometryPoolSpecification& specification)
+		: m_GeometryPool(specification.VertexCapacityBytes, specification.IndexCapacityBytes,
+			specification.MeshletCapacityBytes, specification.MeshletVertexReferenceCapacityBytes,
+			specification.MeshletLocalTriangleCapacityBytes)
 	{
 		m_TextureRegistry.Initialize(RendererResources::GetWhiteTexture());
 	}
@@ -39,24 +42,7 @@ namespace cerberus
 
 	uint64_t RenderScene::GetTotalTriangleCount() const
 	{
-		uint64_t triangleCount = 0;
-		for (Handle<MeshInstanceProxy> meshInstanceHandle : m_MeshRegister.RasterMeshInstances)
-		{
-			const MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
-			if (!meshInstance)
-			{
-				continue;
-			}
-
-			const MeshSourceProxy* meshSourceProxy = ResourceManager::GetMeshSourceProxy(meshInstance->MeshSource);
-			if (!meshSourceProxy || meshInstance->SubmeshIndex >= meshSourceProxy->Submeshes.size())
-			{
-				continue;
-			}
-
-			triangleCount += meshSourceProxy->Submeshes[meshInstance->SubmeshIndex].IndexCount / 3;
-		}
-		return triangleCount;
+		return m_MeshRegister.TotalTriangleCount;
 	}
 
 	void RenderScene::MarkInstanceDataDirty()
@@ -74,8 +60,7 @@ namespace cerberus
 
 		const auto& instances = m_MeshRegister.RasterMeshInstances;
 		m_OrderedRasterInstances.resize(instances.size());
-		m_RasterBucketIndices.resize(instances.size());
-		m_OrderedBucketIndices.resize(instances.size());
+		std::vector<uint8_t> rasterBucketIndices(instances.size());
 		m_DrawRanges = {};
 		// Classify once, then scatter stably into contiguous pipeline ranges.
 		// Resolved pointers are cached and scattered alongside the handles
@@ -90,7 +75,7 @@ namespace cerberus
 			resolvedInstances[i] = instance;
 			const auto& alpha = m_MeshRegister.MaterialProxies[instance->MaterialProxyIndex].GPUData.AlphaParameters;
 			const uint32_t bucket = GetRasterBucketIndex(alpha.y > 0.5f, alpha.z > 0.5f);
-			m_RasterBucketIndices[i] = bucket;
+			rasterBucketIndices[i] = static_cast<uint8_t>(bucket);
 			++m_DrawRanges[bucket].Count;
 		}
 		std::array<uint32_t, RasterBucketCount> writeOffsets{};
@@ -104,9 +89,8 @@ namespace cerberus
 		std::vector<MeshInstanceProxy*> orderedInstancePtrs(instances.size());
 		for (size_t i = 0; i < instances.size(); ++i)
 		{
-			const uint32_t dest = writeOffsets[m_RasterBucketIndices[i]]++;
+			const uint32_t dest = writeOffsets[rasterBucketIndices[i]]++;
 			m_OrderedRasterInstances[dest] = instances[i];
-			m_OrderedBucketIndices[dest] = m_RasterBucketIndices[i];
 			orderedInstancePtrs[dest] = resolvedInstances[i];
 		}
 
@@ -197,51 +181,54 @@ namespace cerberus
 		std::vector<GPUInstanceData> instances;
 		instances.reserve(instanceCount);
 
-		uint32_t orderedIndex = 0;
-		for (Handle<MeshInstanceProxy> meshInstanceHandle : m_OrderedRasterInstances)
+		const std::span<const Handle<MeshInstanceProxy>> orderedInstances = m_OrderedRasterInstances;
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 		{
-			MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
-			CORE_ASSERT(meshInstance, "Invalid MeshInstanceProxy");
+			const RasterDrawRange& range = m_DrawRanges[bucket];
+			for (Handle<MeshInstanceProxy> meshInstanceHandle : orderedInstances.subspan(range.FirstInstance, range.Count))
+			{
+				MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
+				CORE_ASSERT(meshInstance, "Invalid MeshInstanceProxy");
 
-			MeshSourceProxy* meshSource = ResourceManager::GetMeshSourceProxy(meshInstance->MeshSource);
-			CORE_ASSERT(meshSource, "MeshInstanceProxy references an invalid MeshSourceProxy");
-			CORE_ASSERT(meshInstance->SubmeshIndex < meshSource->Submeshes.size(), "MeshInstanceProxy references an invalid submesh");
+				MeshSourceProxy* meshSource = ResourceManager::GetMeshSourceProxy(meshInstance->MeshSource);
+				CORE_ASSERT(meshSource, "MeshInstanceProxy references an invalid MeshSourceProxy");
+				CORE_ASSERT(meshInstance->SubmeshIndex < meshSource->Submeshes.size(), "MeshInstanceProxy references an invalid submesh");
 
-			const SubmeshSourceProxy& submesh = meshSource->Submeshes[meshInstance->SubmeshIndex];
-			CORE_ASSERT(meshInstance->MaterialProxyIndex < m_MeshRegister.MaterialProxies.size(), "MeshInstanceProxy references an invalid raster MaterialProxy");
-			const MaterialProxy& materialProxy = m_MeshRegister.MaterialProxies[meshInstance->MaterialProxyIndex];
+				const SubmeshSourceProxy& submesh = meshSource->Submeshes[meshInstance->SubmeshIndex];
+				CORE_ASSERT(meshInstance->MaterialProxyIndex < m_MeshRegister.MaterialProxies.size(), "MeshInstanceProxy references an invalid raster MaterialProxy");
+				const MaterialProxy& materialProxy = m_MeshRegister.MaterialProxies[meshInstance->MaterialProxyIndex];
 
-			GPUInstanceData& instance = instances.emplace_back();
-			instance.WorldTransform = meshInstance->WorldTransform;
-			// Compute the inverse-transpose normal transform once per instance for non-uniform scale.
-			instance.NormalTransform = glm::mat4(glm::transpose(glm::inverse(glm::mat3(meshInstance->WorldTransform))));
+				GPUInstanceData& instance = instances.emplace_back();
+				instance.WorldTransform = meshInstance->WorldTransform;
+				// Compute the inverse-transpose normal transform once per instance for non-uniform scale.
+				instance.NormalTransform = glm::mat4(glm::transpose(glm::inverse(glm::mat3(meshInstance->WorldTransform))));
 
-			const glm::vec3 localCenter(submesh.LocalBoundingSphere);
-			const glm::vec3 worldCenter = glm::vec3(meshInstance->WorldTransform * glm::vec4(localCenter, 1.0f));
-			// Conservative upper bound on scale under non-uniform transforms:
-			// the longest transformed basis vector, rather than assuming
-			// uniform scale.
-			const glm::mat3 linearPart(meshInstance->WorldTransform);
-			const float axisLengthSq0 = glm::dot(linearPart[0], linearPart[0]);
-			const float axisLengthSq1 = glm::dot(linearPart[1], linearPart[1]);
-			const float axisLengthSq2 = glm::dot(linearPart[2], linearPart[2]);
-			const float maxAxisLengthSq = glm::max(glm::max(axisLengthSq0, axisLengthSq1), axisLengthSq2);
-			instance.WorldBoundingSphere = glm::vec4(worldCenter, submesh.LocalBoundingSphere.w * glm::sqrt(maxAxisLengthSq));
+				const glm::vec3 localCenter(submesh.LocalBoundingSphere);
+				const glm::vec3 worldCenter = glm::vec3(meshInstance->WorldTransform * glm::vec4(localCenter, 1.0f));
+				// Conservative upper bound on scale under non-uniform transforms:
+				// the longest transformed basis vector, rather than assuming
+				// uniform scale.
+				const glm::mat3 linearPart(meshInstance->WorldTransform);
+				const float axisLengthSq0 = glm::dot(linearPart[0], linearPart[0]);
+				const float axisLengthSq1 = glm::dot(linearPart[1], linearPart[1]);
+				const float axisLengthSq2 = glm::dot(linearPart[2], linearPart[2]);
+				const float maxAxisLengthSq = glm::max(glm::max(axisLengthSq0, axisLengthSq1), axisLengthSq2);
+				instance.WorldBoundingSphere = glm::vec4(worldCenter, submesh.LocalBoundingSphere.w * glm::sqrt(maxAxisLengthSq));
 
-			instance.MaterialIndex = materialProxy.GPUMaterialIndex;
-			instance.VertexOffset = meshSource->GlobalVertexOffset(submesh);
-			instance.FirstIndex = meshSource->GlobalFirstIndex(submesh);
-			instance.IndexCount = submesh.IndexCount;
-			instance.MeshletOffset = meshSource->GlobalFirstMeshlet(submesh);
-			instance.MeshletCount = submesh.MeshletCount;
-			instance.MeshletVertexReferenceOffset = meshSource->GlobalMeshletVertexReferenceOffset();
-			instance.MeshletLocalTriangleByteOffset = meshSource->GlobalMeshletLocalTriangleByteOffset();
-			instance.BucketIndex = m_OrderedBucketIndices[orderedIndex];
-			// Disable cone culling when non-uniform scale makes the transformed cone non-conservative.
-			const float minAxisLengthSq = glm::min(glm::min(axisLengthSq0, axisLengthSq1), axisLengthSq2);
-			constexpr float nonUniformToleranceSq = 1.02f * 1.02f;
-			instance.DisableConeCulling = maxAxisLengthSq > minAxisLengthSq * nonUniformToleranceSq ? 1u : 0u;
-			++orderedIndex;
+				instance.MaterialIndex = materialProxy.GPUMaterialIndex;
+				instance.VertexOffset = meshSource->GlobalVertexOffset(submesh);
+				instance.FirstIndex = meshSource->GlobalFirstIndex(submesh);
+				instance.IndexCount = submesh.IndexCount;
+				instance.MeshletOffset = meshSource->GlobalFirstMeshlet(submesh);
+				instance.MeshletCount = submesh.MeshletCount;
+				instance.MeshletVertexReferenceOffset = meshSource->GlobalMeshletVertexReferenceOffset();
+				instance.MeshletLocalTriangleByteOffset = meshSource->GlobalMeshletLocalTriangleByteOffset();
+				instance.BucketIndex = bucket;
+				// Disable cone culling when non-uniform scale makes the transformed cone non-conservative.
+				const float minAxisLengthSq = glm::min(glm::min(axisLengthSq0, axisLengthSq1), axisLengthSq2);
+				constexpr float nonUniformToleranceSq = 1.02f * 1.02f;
+				instance.DisableConeCulling = maxAxisLengthSq > minAxisLengthSq * nonUniformToleranceSq ? 1u : 0u;
+			}
 		}
 
 		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(m_InstanceBuffers[frameIndex]);
@@ -594,18 +581,6 @@ namespace cerberus
 		m_MeshRegister.ASRegisterInfo.BLASToBuild.push_back(meshProxyHandle);
 		m_MeshRegister.MeshSourceReferenceCounts[meshSourceAssetHandle] = 0;
 
-		MeshSourceProxy* meshSourceProxy = ResourceManager::GetMeshSourceProxy(meshProxyHandle);
-		CORE_ASSERT(meshSourceProxy, "Invalid MeshSourceProxy");
-
-		std::unordered_map<uint32_t, std::vector<Handle<MeshInstanceProxy>>> submeshInstances;
-		submeshInstances.reserve(meshSourceProxy->Submeshes.size());
-		for (uint32_t i = 0; i < meshSourceProxy->Submeshes.size(); i++)
-		{
-			submeshInstances[i] = std::vector<Handle<MeshInstanceProxy>>();
-		}
-
-		m_MeshRegister.MeshInstanceMap[meshProxyHandle] = submeshInstances;
-
 		return meshProxyHandle;
 	}
 
@@ -689,11 +664,11 @@ namespace cerberus
 				: transform * submeshesProxy[submeshIndex].Transform;
 
 			registeredInstance.SubmeshInstances.push_back(meshInstanceHandle);
-			m_MeshRegister.MeshInstanceMap[meshProxyHandle][submeshIndex].push_back(meshInstanceHandle);
 			m_MeshRegister.RasterMeshInstances.push_back(meshInstanceHandle);
-			m_MeshRegister.MeshInstanceCount++;
+			registeredInstance.TriangleCount += submeshesProxy[submeshIndex].IndexCount / 3;
 		}
 
+		m_MeshRegister.TotalTriangleCount += registeredInstance.TriangleCount;
 		MarkInstanceDataDirty();
 		return true;
 	}
@@ -750,12 +725,14 @@ namespace cerberus
 		const Ref<MaterialTable> effectiveMaterialTable = materialTable ? materialTable : mesh->GetMaterialTable();
 
 		// Resolve each submesh's material once for the whole batch.
+		uint64_t trianglesPerInstance = 0;
 		std::vector<uint32_t> materialProxyIndexPerSubmesh(submeshesProxy.size());
 		for (uint32_t submeshIndex = 0; submeshIndex < submeshesProxy.size(); submeshIndex++)
 		{
 			const uint32_t materialSlot = submeshesProxy[submeshIndex].MaterialIndex;
 			Ref<MaterialAsset> materialAsset = ResolveMaterialAsset(meshSource, effectiveMaterialTable, materialSlot);
 			materialProxyIndexPerSubmesh[submeshIndex] = RegisterMaterialProxy(materialAsset);
+			trianglesPerInstance += submeshesProxy[submeshIndex].IndexCount / 3;
 		}
 
 		for (const InstanceTransform& localTransform : instanceTransforms)
@@ -773,12 +750,12 @@ namespace cerberus
 				meshInstance->WorldTransform = instanceTransform * submeshesProxy[submeshIndex].Transform;
 
 				registeredInstance.SubmeshInstances.push_back(meshInstanceHandle);
-				m_MeshRegister.MeshInstanceMap[meshProxyHandle][submeshIndex].push_back(meshInstanceHandle);
 				m_MeshRegister.RasterMeshInstances.push_back(meshInstanceHandle);
-				m_MeshRegister.MeshInstanceCount++;
 			}
 		}
 
+		registeredInstance.TriangleCount = trianglesPerInstance * instanceTransforms.size();
+		m_MeshRegister.TotalTriangleCount += registeredInstance.TriangleCount;
 		MarkInstanceDataDirty();
 		return true;
 	}
@@ -854,11 +831,30 @@ namespace cerberus
 			return false;
 		}
 
+		// Each registration appends one contiguous range to the flat raster list.
+		const auto& submeshInstances = registeredIt->second.SubmeshInstances;
+		auto& rasterInstances = m_MeshRegister.RasterMeshInstances;
+		if (!submeshInstances.empty())
+		{
+			const auto first = std::find(rasterInstances.begin(), rasterInstances.end(), submeshInstances.front());
+			const bool validRange = first != rasterInstances.end() &&
+				static_cast<size_t>(rasterInstances.end() - first) >= submeshInstances.size() &&
+				std::equal(submeshInstances.begin(), submeshInstances.end(), first);
+			if (!validRange)
+			{
+				CORE_ASSERT(false, "Registered instances must form a contiguous raster range");
+				return false;
+			}
+			rasterInstances.erase(first, first + submeshInstances.size());
+		}
+
 		m_MeshRegister.ASRegisterInfo.UpdateTLAS = true;
 		m_MeshRegister.ASRegisterInfo.TLASNeedsSafeUpdate = true;
 
 		MeshRegister::RegisteredMeshInstance registeredInstance = std::move(registeredIt->second);
 		m_MeshRegister.RegisteredMeshInstances.erase(registeredIt);
+		CORE_ASSERT(m_MeshRegister.TotalTriangleCount >= registeredInstance.TriangleCount, "Registered triangle count underflow");
+		m_MeshRegister.TotalTriangleCount -= registeredInstance.TriangleCount;
 
 		auto meshSourceIt = m_MeshRegister.MeshSourceRegistered.find(registeredInstance.MeshSourceAssetHandle);
 		CORE_ASSERT(meshSourceIt != m_MeshRegister.MeshSourceRegistered.end(), "Registered mesh instance has no MeshSourceProxy");
@@ -866,28 +862,6 @@ namespace cerberus
 
 		for (Handle<MeshInstanceProxy> meshInstanceHandle : registeredInstance.SubmeshInstances)
 		{
-			const auto rasterInstanceIt = std::find(
-				m_MeshRegister.RasterMeshInstances.begin(),
-				m_MeshRegister.RasterMeshInstances.end(),
-				meshInstanceHandle);
-			if (rasterInstanceIt != m_MeshRegister.RasterMeshInstances.end())
-			{
-				m_MeshRegister.RasterMeshInstances.erase(rasterInstanceIt);
-			}
-
-			MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
-			if (meshInstance)
-			{
-				auto& instancesPerSubmesh = m_MeshRegister.MeshInstanceMap.at(meshSourceHandle).at(meshInstance->SubmeshIndex);
-				const auto instanceIt = std::find(instancesPerSubmesh.begin(), instancesPerSubmesh.end(), meshInstanceHandle);
-				if (instanceIt != instancesPerSubmesh.end())
-				{
-					instancesPerSubmesh.erase(instanceIt);
-					CORE_ASSERT(m_MeshRegister.MeshInstanceCount > 0, "MeshInstanceCount underflow");
-					m_MeshRegister.MeshInstanceCount--;
-				}
-			}
-
 			ResourceManager::DestroyMeshInstanceProxy(meshInstanceHandle);
 		}
 
@@ -898,7 +872,6 @@ namespace cerberus
 
 		if (referenceCountIt->second == 0)
 		{
-			m_MeshRegister.MeshInstanceMap.erase(meshSourceHandle);
 			m_MeshRegister.MeshSourceReferenceCounts.erase(referenceCountIt);
 			m_MeshRegister.MeshSourceRegistered.erase(registeredInstance.MeshSourceAssetHandle);
 
@@ -1009,7 +982,7 @@ namespace cerberus
 			return;
 		}
 
-		NV_CORE_INFO("RT MeshInstanceCount: {}", m_MeshRegister.MeshInstanceCount);
+		NV_CORE_INFO("RT MeshInstanceCount: {}", GetInstanceCount());
 		NV_CORE_INFO("RT RegisteredMeshInstances: {}", m_MeshRegister.RegisteredMeshInstances.size());
 		NV_CORE_INFO("RT TLAS valid before build: {}", asInfo.TLAS.IsValid());
 		NV_CORE_INFO("RT UpdateTLAS: {}", asInfo.UpdateTLAS);
@@ -1025,7 +998,7 @@ namespace cerberus
 			DeferredResourceDeletionQueue::FlushAll();
 		}
 
-		if (m_MeshRegister.MeshInstanceCount == 0)
+		if (GetInstanceCount() == 0)
 		{
 			m_RayTracingInstances.clear();
 			ResetRayTracingDirtyFlags();
@@ -1039,7 +1012,7 @@ namespace cerberus
 
 		uint32_t submittedTLASInstances = 0;
 		m_RayTracingInstances.clear();
-		m_RayTracingInstances.reserve(m_MeshRegister.MeshInstanceCount);
+		m_RayTracingInstances.reserve(GetInstanceCount());
 
 		for (const auto& [renderObjectID, registeredInstance] : m_MeshRegister.RegisteredMeshInstances)
 		{
@@ -1176,9 +1149,8 @@ namespace cerberus
 		m_MeshRegister.MeshSourceReferenceCounts.clear();
 		ClearMaterialProxies();
 		m_RayTracingInstances.clear();
-		m_MeshRegister.MeshInstanceMap.clear();
 		m_MeshRegister.RasterMeshInstances.clear();
-		m_MeshRegister.MeshInstanceCount = 0;
+		m_MeshRegister.TotalTriangleCount = 0;
 	}
 
 	void RenderScene::ResetRayTracingDirtyFlags()

@@ -102,6 +102,8 @@ namespace cerberus
 		bool ApplyMaterialFromDrop(AssetHandle materialHandle, const ViewportHit& hit);
 		void RequestSceneRenderer(SceneRendererType rendererType);
 		void RecreateSceneRenderer();
+		void UI_EngineSettings();
+		void UI_GeometryPoolSettings();
 
 		Ref<Scene> m_Scene;
 		std::vector<Entity> m_SelectedEntities;
@@ -118,6 +120,11 @@ namespace cerberus
 		SceneRendererType m_ActiveRendererType = SceneRendererType::PathTracer;
 		SceneRendererType m_PendingRendererType = SceneRendererType::PathTracer;
 		bool m_RendererRecreationRequested = false;
+		GeometryPoolSpecification m_GeometryPoolSpecification;
+		GeometryPoolSpecification m_PendingGeometryPoolSpecification;
+		std::string m_GeometryPoolMeasurementStatus;
+		GeometryPoolRequirements m_LastGeometryPoolRequirements;
+		bool m_ShowEngineSettings = false;
 		glm::uvec2 m_RendererViewportSize = glm::uvec2(1u);
 		Ref<EditorPanelManager> m_EditorPanelManager;
 		// Kept as a typed member (unlike the panels only reached through

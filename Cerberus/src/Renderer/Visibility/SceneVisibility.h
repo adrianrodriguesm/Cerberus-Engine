@@ -305,7 +305,7 @@ namespace cerberus
 		std::span<const uint32_t> ReadVisibleCounts(CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const;
 
 		// Capture finally rejected meshlets for a depth-tested overlay without writing scene depth.
-		// Capacity must cover all views; the shader bounds-checks the flat output buffer.
+		// Capacity covers the main view; the shader bounds-checks the flat output buffer.
 		void EnsureDebugHZBRejectCapacity(uint32_t frameIndex, uint32_t capacity);
 		Handle<GPUBuffer> GetDebugHZBRejectArgsBuffer(uint32_t frameIndex) const { return m_FrameResources[frameIndex].DebugHZBRejects.IndirectDrawArgsBuffer; }
 		Handle<GPUBuffer> GetDebugHZBRejectVisibleMeshletBuffer(uint32_t frameIndex) const { return m_FrameResources[frameIndex].DebugHZBRejects.VisibleMeshletBuffer; }
