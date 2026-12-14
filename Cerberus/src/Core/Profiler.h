@@ -3,19 +3,18 @@
 #include "Core/Timer.h"
 
 #include <span>
+#include <string>
 #include <vector>
 
 namespace cerberus
 {
 	class CommandBuffer;
+	class SceneRenderer;
 
 	struct CPUProfileEntry
 	{
-		// Every caller passes a string literal or __FUNCTION__ (static storage
-		// duration), so this stores the pointer directly rather than copying
-		// into an owned std::string -- one fewer allocation per scope per
-		// frame while profiling is on.
-		const char* Name = "";
+		// RenderGraph pass names may be rebuilt before the entry is displayed.
+		std::string Name;
 		float Milliseconds = 0.0f;
 		// A scope's children are exactly the ProfileScopes constructed and
 		// destroyed while it was the innermost active one -- a real tree, not
@@ -48,12 +47,10 @@ namespace cerberus
 		// completed frame; each may have nested Children. One frame of lag --
 		// see BeginFrame()'s doc comment in Profiler.cpp for why.
 		static std::span<const CPUProfileEntry> GetCPUEntries();
+		static float GetCPUTotalMilliseconds();
+		static void LogSlowFrame(CommandBuffer* mainCommandBuffer, const SceneRenderer* sceneRenderer, float frameIntervalMs);
 
-		// Draws the "Profiler" ImGui section: the enable checkbox, the CPU
-		// call tree, and -- if mainCommandBuffer is non-null -- a "Frame
-		// Total" row read from its whole-recording GPU timestamp (query index
-		// 0/1, already captured by CommandBuffer whenever profiling is on).
-		static void OnImGuiRender(CommandBuffer* mainCommandBuffer);
+		static void OnImGuiRender(CommandBuffer* mainCommandBuffer, const SceneRenderer* sceneRenderer, float frameIntervalMs);
 
 	private:
 		friend class ProfileScope;

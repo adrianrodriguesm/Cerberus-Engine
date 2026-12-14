@@ -1,0 +1,41 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+)
+
+def Xform "World"
+{
+    class Scope "_Prototypes"
+    {
+        def Mesh "Rock"
+        {
+            int[] faceVertexCounts = [3]
+            int[] faceVertexIndices = [0, 1, 2]
+            point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+        }
+
+        def Xform "Tree"
+        {
+            def Mesh "Trunk"
+            {
+                int[] faceVertexCounts = [4]
+                int[] faceVertexIndices = [0, 1, 2, 3]
+                point3f[] points = [(-0.1, 0, -0.1), (0.1, 0, -0.1), (0.1, 2, -0.1), (-0.1, 2, -0.1)]
+            }
+
+            def Mesh "Leaves"
+            {
+                int[] faceVertexCounts = [4]
+                int[] faceVertexIndices = [0, 1, 2, 3]
+                point3f[] points = [(-1, 2, -1), (1, 2, -1), (1, 2, 1), (-1, 2, 1)]
+            }
+        }
+    }
+
+    def PointInstancer "Scatter"
+    {
+        rel prototypes = [</World/_Prototypes/Rock>, </World/_Prototypes/Tree>]
+        int[] protoIndices = [0, 0, 0, 0, 0, 1, 1, 1]
+        point3f[] positions = [(0, 0, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0), (4, 0, 0), (5, 0, 0), (6, 0, 0), (7, 0, 0)]
+    }
+}

@@ -40,6 +40,12 @@ namespace cerberus
 		float Metalness = 0.0f;
 		float Roughness = 0.4f;
 		float Emission = 0.0f;
+		// Separate from Emission (intensity, pre-existing): a shading
+		// model's own emissiveColor input, e.g. USD UsdPreviewSurface or
+		// glTF KHR_materials_emissive_strength's base color. GPUMaterialData
+		// still only consumes Emission*AlbedoColor today -- this is preserved
+		// CPU-side source data pending renderer support for a distinct tint.
+		glm::vec3 EmissiveColor = glm::vec3(0.0f);
 		bool UseNormalMap = false;
 		AlphaMode Alpha = AlphaMode::Opaque;
 		float AlphaCutoff = 0.5f;
@@ -100,6 +106,9 @@ namespace cerberus
 
 		float& GetEmission();
 		void SetEmission(float value);
+
+		glm::vec3& GetEmissiveColor();
+		void SetEmissiveColor(const glm::vec3& color);
 
 		bool IsPackedSpecularGB() const;
 		void SetPackedSpecularGB(bool value);

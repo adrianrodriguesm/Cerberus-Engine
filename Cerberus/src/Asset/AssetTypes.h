@@ -18,6 +18,7 @@ namespace cerberus
 		Material = 6,
 		Texture = 7,
 		EnvMap = 8,
+		InstanceBatch = 9,
 	};
 	namespace utils 
 	{
@@ -52,6 +53,10 @@ namespace cerberus
 			{
 				return AssetType::EnvMap;
 			}
+			if (assetType == "InstanceBatch")
+			{
+				return AssetType::InstanceBatch;
+			}
 
 			CORE_ASSERT(false, "Unknown Asset Type");
 			return AssetType::None;
@@ -61,13 +66,14 @@ namespace cerberus
 		{
 			switch (assetType)
 			{
-			case AssetType::None:        return "None";
-			case AssetType::Scene:       return "Scene";
-			case AssetType::Mesh:        return "Mesh";
-			case AssetType::MeshSource:  return "MeshSource";
-			case AssetType::Material:    return "Material";
-			case AssetType::Texture:     return "Texture";
-			case AssetType::EnvMap:      return "EnvMap";
+			case AssetType::None:         return "None";
+			case AssetType::Scene:        return "Scene";
+			case AssetType::Mesh:         return "Mesh";
+			case AssetType::MeshSource:   return "MeshSource";
+			case AssetType::Material:     return "Material";
+			case AssetType::Texture:      return "Texture";
+			case AssetType::EnvMap:       return "EnvMap";
+			case AssetType::InstanceBatch: return "InstanceBatch";
 			}
 
 			CORE_ASSERT(false, "Unknown Asset Type");

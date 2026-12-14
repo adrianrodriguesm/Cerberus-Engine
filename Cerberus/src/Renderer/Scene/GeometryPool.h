@@ -54,16 +54,16 @@ namespace cerberus
 		// position, normal, tangent, binormal, uv -- 14 floats, interleaved.
 		static constexpr uint32_t VertexStrideBytes = 14u * sizeof(float);
 
-		static constexpr uint32_t DefaultVertexCapacityBytes = 512u * 1024u * 1024u;
+		static constexpr uint32_t DefaultVertexCapacityBytes = 2048u * 1024u * 1024u;
 		static constexpr uint32_t DefaultIndexCapacityBytes = 256u * 1024u * 1024u;
 		// meshletCapacityBytes budgets the combined size of the bounds, range and
 		// local-range buffers, which always hold the same meshlet count.
 		static constexpr uint32_t MeshletBytesPerElement = sizeof(GPUMeshletBounds) + sizeof(MeshletRange) + sizeof(MeshletLocalRange);
-		static constexpr uint32_t DefaultMeshletCapacityBytes = 16u * 1024u * 1024u;
+		static constexpr uint32_t DefaultMeshletCapacityBytes = 64u * 1024u * 1024u;
 		// Budgeted independently of DefaultMeshletCapacityBytes: sizing these off its
 		// worst case (every meshlet at MaxMeshletVertices/MaxMeshletTriangles) would overallocate VRAM.
-		static constexpr uint32_t DefaultMeshletVertexReferenceCapacityBytes = 64u * 1024u * 1024u;
-		static constexpr uint32_t DefaultMeshletLocalTriangleCapacityBytes = 64u * 1024u * 1024u;
+		static constexpr uint32_t DefaultMeshletVertexReferenceCapacityBytes = 256u * 1024u * 1024u;
+		static constexpr uint32_t DefaultMeshletLocalTriangleCapacityBytes = 128u * 1024u * 1024u;
 
 		explicit GeometryPool(
 			uint32_t vertexCapacityBytes = DefaultVertexCapacityBytes,

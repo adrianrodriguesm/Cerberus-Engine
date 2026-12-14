@@ -5,6 +5,7 @@
 #include "Renderer/Core/Renderer.h"
 #include <imgui/imgui.h>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -16,10 +17,24 @@
 #include "Panels/ScenePropertiesPanel.h"
 #include "Panels/ContentBrowserPanel.h"
 #include "Panels/AssetEditor.h"
+#include "Panels/UsdInspectorPanel.h"
+#include "Asset/USD/UsdSceneImporter.h"
+#include "Asset/Geometry/Importers/UsdGeometryImporterBackend.h"
 namespace cerberus
 {
 	namespace
 	{
+		// A raw USD stage file, as opposed to UsdSceneImporter's own internal
+		// ".usdmesh" dedup-key extension (see AssetExtension.h) -- only a raw
+		// stage is worth re-surveying for scene-level content on drop.
+		bool IsUsdStageExtension(const std::filesystem::path& path)
+		{
+			std::string extension = path.extension().string();
+			std::transform(extension.begin(), extension.end(), extension.begin(),
+				[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+			return extension == ".usd" || extension == ".usda" || extension == ".usdc" || extension == ".usdz";
+		}
+
 		bool RayIntersectsBounds(const glm::vec3& rayOrigin, const glm::vec3& rayDirection,
 			const glm::vec3& boundsMin, const glm::vec3& boundsMax)
 		{
@@ -91,12 +106,14 @@ namespace cerberus
 		}
 	}
 
-	EditorLayer::EditorLayer(std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath)
+	EditorLayer::EditorLayer(std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath, std::string assetTestPath, std::string usdSceneTestPath)
 		: Layer("EditorLayer")
 		, m_BenchmarkScenePath(std::move(benchmarkScenePath))
 		, m_BenchmarkOutputCSVPath(std::move(benchmarkOutputCSVPath))
 		, m_BenchmarkRunRequested(!m_BenchmarkScenePath.empty())
 		, m_OpenScenePath(std::move(openScenePath))
+		, m_AssetTestPath(std::move(assetTestPath))
+		, m_UsdSceneTestPath(std::move(usdSceneTestPath))
 	{
 	}
 
@@ -127,6 +144,51 @@ namespace cerberus
 		Ref<ScenePropertiesPanel> scenePropertiesPanel = CreateRef<ScenePropertiesPanel>(m_Scene);
 		Ref<SceneHierarchyPanel> sceneHierarchyPanel = CreateRef<SceneHierarchyPanel>(m_Scene);
 		Ref<ContentBrowserPanel> contentBrowserPanel = CreateRef<ContentBrowserPanel>();
+
+		if (!m_AssetTestPath.empty())
+		{
+			// Skips the rest of OnAttach (scene renderer, benchmark panel) and
+			// the normal Application::Close() shutdown path on purpose -- this
+			// is a run-once-and-exit diagnostic, same as --usd-inspect/
+			// --usd-test-import, so it never reaches another frame that would
+			// dereference the scene-renderer state this path never creates.
+			const AssetHandle handle = AssetManager::ImportAsset(m_AssetTestPath);
+			const Ref<MeshSource> meshSource = handle ? AssetManager::GetAsset<MeshSource>(handle) : nullptr;
+			const bool succeeded = meshSource && meshSource->GetIndices().size() > 0;
+			if (succeeded)
+			{
+				NV_CORE_INFO("[--asset-test] '{0}': submeshes={1} vertices={2} indices={3}", m_AssetTestPath,
+					meshSource->GetSubmeshes().size(), meshSource->GetVertices().size(), meshSource->GetIndices().size() * 3);
+			}
+			else
+			{
+				NV_CORE_ERROR("[--asset-test] '{0}': import failed or produced no geometry", m_AssetTestPath);
+			}
+			std::exit(succeeded ? EXIT_SUCCESS : EXIT_FAILURE);
+		}
+
+		if (!m_UsdSceneTestPath.empty())
+		{
+			// Same run-once-and-exit shape as --asset-test above, but against
+			// UsdSceneImporter and the real m_Scene instead of the single-mesh
+			// AssetManager path -- exercises exactly what the viewport's drop
+			// handler calls (EditorLayer::ImportUsdSceneFromDrop).
+			const UsdSceneImportResult result = UsdSceneImporter::ImportScene(m_UsdSceneTestPath, *m_Scene, Entity());
+			if (result.Succeeded)
+			{
+				NV_CORE_INFO("[--usd-scene-test] '{0}': entities={1} uniqueMeshes={2} standaloneMeshes={3} "
+					"instanceBatches={4} totalBatchedInstances={5} directionalLights={6} skyLights={7} "
+					"unsupportedLights={8} cameras={9} importSeconds={10}",
+					m_UsdSceneTestPath, result.EntityCount, result.UniqueMeshCount, result.StandaloneMeshCount,
+					result.InstanceBatchCount, result.TotalBatchedInstanceCount, result.DirectionalLightCount,
+					result.SkyLightCount, result.UnsupportedLightCount, result.CameraCount, result.ImportSeconds);
+			}
+			else
+			{
+				NV_CORE_ERROR("[--usd-scene-test] '{0}': {1}", m_UsdSceneTestPath, result.FailureReason);
+			}
+			std::exit(result.Succeeded ? EXIT_SUCCESS : EXIT_FAILURE);
+		}
 
 		m_BenchmarkPanel = CreateRef<BenchmarkPanel>();
 		m_BenchmarkPanel->SetSceneContext(m_Scene);
@@ -195,6 +257,9 @@ namespace cerberus
 		m_EditorPanelManager->AddPanel("SceneHierarchyPanel", { true, sceneHierarchyPanel });
 		m_EditorPanelManager->AddPanel("ContentBrowserPanel", { true, contentBrowserPanel });
 		m_EditorPanelManager->AddPanel("BenchmarkPanel", { true, m_BenchmarkPanel });
+
+		auto usdInspectorPanel = CreateRef<UsdInspectorPanel>();
+		m_EditorPanelManager->AddPanel("UsdInspectorPanel", { false, usdInspectorPanel });
 	}
 
 	void EditorLayer::OnDetach()
@@ -236,6 +301,7 @@ namespace cerberus
 		{
 			UI_DockSpace();
 		}
+		Profiler::LogSlowFrame(Renderer::GetMainCommandBuffer(), m_SceneRenderer.get(), Application::Get().GetTimestep().GetMilliSeconds());
 		UI_Viewport();
 		if (m_IsViewportMaximized)
 		{
@@ -246,7 +312,8 @@ namespace cerberus
 		{
 			m_SceneRenderer->OnImGuiRender();
 		}
-		Profiler::OnImGuiRender(Renderer::GetMainCommandBuffer());
+		auto timestep = Application::Get().GetTimestep();
+		Profiler::OnImGuiRender(Renderer::GetMainCommandBuffer(), m_SceneRenderer.get(), timestep.GetMilliSeconds());
 		m_EditorPanelManager->OnImGuiRender();
 		AssetEditorManager::OnImGuiRender();
 	}
@@ -836,6 +903,37 @@ namespace cerberus
 		return group;
 	}
 
+	Entity EditorLayer::ImportUsdSceneFromDrop(const std::filesystem::path& usdFilePath, const glm::vec3& placement, Entity parent)
+	{
+		if (!m_Scene)
+		{
+			return {};
+		}
+
+		UsdSceneImportResult result = UsdSceneImporter::ImportScene(usdFilePath.string(), *m_Scene, parent);
+		if (!result.Succeeded || !result.RootEntity)
+		{
+			NV_CORE_ERROR("Failed to import USD scene '{0}': {1}", usdFilePath.string(), result.FailureReason);
+			if (result.RootEntity)
+			{
+				m_Scene->DestroyEntity(result.RootEntity);
+			}
+			return {};
+		}
+
+		// Offset on top of the stage's own up-axis/unit correction, rather
+		// than overwriting it -- ComputeStageCorrectionTransform never
+		// authors a translation today, but this stays correct even if it
+		// someday did.
+		auto& rootTransform = result.RootEntity.GetComponent<TransformComponent>();
+		rootTransform.SetTranslation(rootTransform.GetTranslation() + placement);
+
+		ContentBrowserPanel::Get().Refresh();
+		SelectEntity(result.RootEntity);
+
+		return result.RootEntity;
+	}
+
 	void EditorLayer::RenderSubmeshSplitPopup()
 	{
 		if (ImGui::BeginPopupModal("Split Into Submeshes?", NULL, ImGuiWindowFlags_AlwaysAutoResize))
@@ -1144,6 +1242,7 @@ namespace cerberus
 				panelToggle("Scene Hierarchy", "SceneHierarchyPanel");
 				panelToggle("Content Browser", "ContentBrowserPanel");
 				panelToggle("Benchmark", "BenchmarkPanel");
+				panelToggle("USD Stage Inspector", "UsdInspectorPanel");
 
 				ImGui::EndMenu();
 			}
@@ -1298,7 +1397,19 @@ namespace cerberus
 						{
 							ViewportHit hit;
 							const bool hasSurfaceHit = RaycastScene(ray, hit);
-							if (metadata.Type == AssetType::Mesh || metadata.Type == AssetType::MeshSource)
+							// A dropped USD asset is either a single importable
+							// mesh or a complete scene (hierarchy, instancing,
+							// materials, lights, cameras) -- decide which before
+							// routing, rather than always going through the
+							// single-mesh pipeline and only finding out it
+							// refuses the file.
+							if (metadata.Type == AssetType::MeshSource && IsUsdStageExtension(metadata.FilePath) &&
+								UsdGeometryImporterBackend::IsCompleteScene(metadata.FilePath))
+							{
+								const glm::vec3 placement = ComputeDropPlacement(ray, hasSurfaceHit ? &hit : nullptr);
+								ImportUsdSceneFromDrop(metadata.FilePath, placement);
+							}
+							else if (metadata.Type == AssetType::Mesh || metadata.Type == AssetType::MeshSource)
 							{
 								const AssetHandle meshHandle = ResolveDroppedMesh(assetHandle);
 								if (meshHandle)
@@ -1462,9 +1573,11 @@ namespace cerberus
 			return;
 		}
 
-		const float fps = ImGui::GetIO().Framerate;
+		auto timestep = Application::Get().GetTimestep();
+		const float frameIntervalMs = timestep.GetMilliSeconds();
+		const float fps = frameIntervalMs > 0.0f ? 1000.0f / frameIntervalMs : 0.0f;
 		char frameText[96];
-		std::snprintf(frameText, sizeof(frameText), "%.1f FPS  |  %.3f ms", fps, fps > 0.0f ? 1000.0f / fps : 0.0f);
+		std::snprintf(frameText, sizeof(frameText), "%.1f FPS  |  %.3f ms (wall)", fps, frameIntervalMs);
 		char resolutionText[64];
 		std::snprintf(resolutionText, sizeof(resolutionText), "Resolution: %u x %u",
 			static_cast<unsigned>(m_RendererViewportSize.x), static_cast<unsigned>(m_RendererViewportSize.y));
@@ -1479,6 +1592,20 @@ namespace cerberus
 		std::vector<TimingRow> gpuRows;
 		std::vector<TimingRow> cpuRows;
 		const bool profilingEnabled = Profiler::IsEnabled();
+		char cpuTotalText[64] = {};
+		char gpuTotalText[64] = {};
+		if (profilingEnabled)
+		{
+			std::snprintf(cpuTotalText, sizeof(cpuTotalText), "CPU total (scopes): %.3f ms", Profiler::GetCPUTotalMilliseconds());
+			if (CommandBuffer* commandBuffer = Renderer::GetMainCommandBuffer())
+			{
+				std::snprintf(gpuTotalText, sizeof(gpuTotalText), "GPU total (scene): %.3f ms", commandBuffer->GetExecutionGPUTime(0));
+			}
+			else
+			{
+				std::snprintf(gpuTotalText, sizeof(gpuTotalText), "GPU total (scene): N/A");
+			}
+		}
 		if (profilingEnabled && gpuExpanded && m_SceneRenderer)
 		{
 			for (const RGPassTiming& timing : m_SceneRenderer->GetLastFramePassTimings())
@@ -1514,6 +1641,10 @@ namespace cerberus
 		const float lineHeight = ImGui::GetTextLineHeightWithSpacing();
 		const float headerHeight = ImGui::GetFrameHeightWithSpacing();
 		float contentWidth = std::max({ 180.0f, ImGui::CalcTextSize(frameText).x, ImGui::CalcTextSize(resolutionText).x });
+		if (profilingEnabled)
+		{
+			contentWidth = std::max({ contentWidth, ImGui::CalcTextSize(cpuTotalText).x, ImGui::CalcTextSize(gpuTotalText).x });
+		}
 		const auto measureRows = [&](const std::vector<TimingRow>& rows)
 		{
 			for (const TimingRow& row : rows)
@@ -1537,7 +1668,7 @@ namespace cerberus
 		};
 		const size_t rowCount = profilingEnabled
 			? sectionRowCount(gpuExpanded, gpuRows) + sectionRowCount(cpuExpanded, cpuRows) : 1;
-		const float naturalHeight = padding * 2.0f + lineHeight * (2.0f + static_cast<float>(rowCount))
+		const float naturalHeight = padding * 2.0f + lineHeight * (2.0f + (profilingEnabled ? 2.0f : 0.0f) + static_cast<float>(rowCount))
 			+ (profilingEnabled ? headerHeight * 2.0f : 0.0f)
 			+ headerHeight + (rendererExpanded ? std::max(rendererContentHeight, lineHeight) : 0.0f);
 		const float height = std::min(naturalHeight, availableHeight);
@@ -1553,6 +1684,11 @@ namespace cerberus
 		{
 			ImGui::TextColored(ImVec4(0.43f, 0.92f, 0.67f, 1.0f), "%s", frameText);
 			ImGui::TextUnformatted(resolutionText);
+			if (profilingEnabled)
+			{
+				ImGui::TextUnformatted(cpuTotalText);
+				ImGui::TextUnformatted(gpuTotalText);
+			}
 
 			const auto drawRows = [&](const std::vector<TimingRow>& rows)
 			{

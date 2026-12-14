@@ -4,19 +4,36 @@
 #include "Asset/MeshletData.h"
 #include <glm/glm.hpp>
 
-struct aiNode;
-struct aiAnimation;
-struct aiNodeAnim;
-struct aiScene;
-
-namespace Assimp {
-	class Importer;
-}
-
 namespace cerberus
 {
+	// Defined in Asset/Geometry/ProcessedMeshGeometry.h, which itself includes
+	// this header (for MeshVertex/MeshTriangleIndices/Submesh) -- forward
+	// declared here instead of included, to avoid the cycle. Only used as an
+	// rvalue-reference constructor parameter below, so the declaration alone
+	// is enough; MeshAsset.cpp includes the real header.
+	struct ProcessedMeshGeometry;
+
 	using MeshSourceHandle = AssetHandle;
 	using MeshHandle = AssetHandle;
+
+	// Lifted out of MeshSource to free scope so an importer backend
+	// (Asset/Geometry/GeometryImporterBackend.h) can fill these directly
+	// without depending on MeshSource's own definition. MeshSource::Vertex/
+	// Index below are kept as aliases, so every existing call site
+	// (BuildMeshletsForSubmesh, RenderScene's static_asserts, ...) is
+	// unaffected.
+	struct MeshVertex
+	{
+		glm::vec3 Position;
+		glm::vec3 Normal;
+		glm::vec3 Tangent;
+		glm::vec3 Binormal;
+		glm::vec2 Texcoord;
+	};
+	struct MeshTriangleIndices
+	{
+		uint32_t Index0, Index1, Index2;
+	};
 
 	class Submesh
 	{
@@ -60,20 +77,30 @@ namespace cerberus
 	class MeshSource : public Asset
 	{
 	public:
-		struct Vertex
-		{
-			glm::vec3 Position;
-			glm::vec3 Normal;
-			glm::vec3 Tangent;
-			glm::vec3 Binormal;
-			glm::vec2 Texcoord;
-		};
-		struct Index
-		{
-			uint32_t Index0, Index1, Index2;
-		};
+		// Kept as aliases (not a redefinition) so every existing call site --
+		// BuildMeshletsForSubmesh, RenderScene's static_asserts, GeometryPool
+		// upload code -- keeps compiling against MeshSource::Vertex/Index
+		// unchanged, while an importer backend fills the free-scope
+		// MeshVertex/MeshTriangleIndices above without depending on MeshSource.
+		using Vertex = MeshVertex;
+		using Index = MeshTriangleIndices;
+
 	public:
-		MeshSource(const MeshSourceProperties& properties);
+		// The only way geometry data reaches a MeshSource going forward. Never
+		// calls BuildMeshletsForSubmesh or any importer backend -- a
+		// ProcessedMeshGeometry (Asset/Geometry/ProcessedMeshGeometry.h) is
+		// fully processed by construction, so there is nothing left to do
+		// besides take ownership of its fields. No file, no Assimp, no
+		// OpenUSD knowledge required or possible here.
+		explicit MeshSource(ProcessedMeshGeometry&& geometry);
+
+		// Existing signature, now a thin wrapper: resolves the right
+		// GeometryImporterBackend by extension, runs it to get an
+		// ImportedMeshGeometry, resolves its materials, calls
+		// BuildProcessedGeometry(), and forwards the result into the
+		// constructor above. Kept so every existing call site
+		// (MeshSourceSerializer::TryToLoadData) keeps compiling unchanged.
+		explicit MeshSource(const MeshSourceProperties& properties);
 		~MeshSource();
 
 		std::vector<Submesh>& GetSubmeshes() { return m_Submeshes; }
@@ -97,20 +124,8 @@ namespace cerberus
 		static AssetType GetStaticType() { return AssetType::MeshSource; }
 		AssetType GetAssetType() const { return GetStaticType(); }
 
-
-	private:
-		void LoadGeometry();
-		// docs/tasks/T7-meshlets.md Step 1: reorders each submesh's own index
-		// range into meshlet-contiguous order (BuildMeshletsForSubmesh) --
-		// rebuilt on every load, no persistent cache yet (see the task doc's
-		// Step 1 write-up for why). Must run after LoadGeometry() has
-		// populated m_Submeshes/m_Vertices/m_Indices.
-		void BuildMeshlets();
-		void LoadMaterials();
-		void TraverseNodes(aiNode* node, const glm::mat4& parentTransform = glm::mat4(1.0f), uint32_t level = 0);
 	private:
 		MeshSourceProperties m_Properties;
-		Scope<Assimp::Importer> m_Importer;
 
 		std::vector<Index> m_Indices;
 		std::vector<Vertex> m_Vertices;
@@ -123,9 +138,6 @@ namespace cerberus
 
 		// Imported material slots. Submesh::MaterialIndex indexes this array.
 		std::vector<Ref<MaterialAsset>> m_MaterialsAsset;
-
-		// Assimp
-		const aiScene* m_Scene;
 
 		friend class MeshSourceSerializer;
 	};

@@ -58,7 +58,30 @@ project "Cerberus-Editor"
 		runtime "Debug"
 		symbols "On"
 
+		-- Cerberus now statically links OpenUSD/TBB (UsdStageInspector, T16 Step
+		-- 1b) -- this executable's import table carries that dependency through.
+		-- Re-listing the libs here (as Vulkan already is above) is needed even
+		-- though Cerberus's own links{} has them too: usd_ms.lib embeds its own
+		-- bare "tbb.lib" default-library directive, and linking "Cerberus" alone
+		-- does not propagate the vendor directory Premake adds for an explicit
+		-- lib path into this project's own library search path.
+		links { "%{Library.USD_Debug}", "%{Library.USD_TBB_Debug}" }
+		postbuildcommands
+		{
+			"{COPYFILE} %[%{wks.location}/Cerberus/vendor/usd/bin/Debug/usd_ms.dll] %[%{cfg.targetdir}]",
+			"{COPYFILE} %[%{wks.location}/Cerberus/vendor/usd/bin/Debug/tbb_debug.dll] %[%{cfg.targetdir}]",
+			"{COPYDIR} %[%{wks.location}/Cerberus/vendor/usd/resources] %[%{cfg.targetdir}/usdResources]",
+		}
+
 	filter "configurations:Release"
 		defines "NV_RELEASE"
 		runtime "Release"
 		optimize "On"
+
+		links { "%{Library.USD_Release}", "%{Library.USD_TBB_Release}" }
+		postbuildcommands
+		{
+			"{COPYFILE} %[%{wks.location}/Cerberus/vendor/usd/bin/Release/usd_ms.dll] %[%{cfg.targetdir}]",
+			"{COPYFILE} %[%{wks.location}/Cerberus/vendor/usd/bin/Release/tbb.dll] %[%{cfg.targetdir}]",
+			"{COPYDIR} %[%{wks.location}/Cerberus/vendor/usd/resources] %[%{cfg.targetdir}/usdResources]",
+		}

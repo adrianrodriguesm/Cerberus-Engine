@@ -39,7 +39,8 @@ project "Cerberus"
 		"%{IncludeDir.stb}",
 		"%{IncludeDir.shaderc_util}",
 		"%{IncludeDir.shaderc}",
-		"%{IncludeDir.meshoptimizer}"
+		"%{IncludeDir.meshoptimizer}",
+		"%{IncludeDir.USD}"
 	}
 
 	links
@@ -67,6 +68,10 @@ project "Cerberus"
 		-- symbol; harmless duplicate, the linker already keeps the first one.
 		linkoptions { "/ignore:4006" }
 
+		-- UsdStageInspector reads process working-set size as a coarse memory
+		-- proxy (GetProcessMemoryInfo); Psapi is a plain system import lib, no vendoring needed.
+		links { "Psapi" }
+
 	filter "configurations:Debug"
 		defines "NV_DEBUG"
 		runtime "Debug"
@@ -79,6 +84,8 @@ project "Cerberus"
 			"%{Library.SPIRV_Cross_Debug}",
 			"%{Library.SPIRV_Cross_GLSL_Debug}",
 			"%{Library.SPIRV_Tools_Debug}",
+			"%{Library.USD_Debug}",
+			"%{Library.USD_TBB_Debug}",
 		}
 
 	filter "configurations:Release"
@@ -92,4 +99,6 @@ project "Cerberus"
 			"%{Library.ShaderC_Utils_Release}",
 			"%{Library.SPIRV_Cross_Release}",
 			"%{Library.SPIRV_Cross_GLSL_Release}",
+			"%{Library.USD_Release}",
+			"%{Library.USD_TBB_Release}",
 		}

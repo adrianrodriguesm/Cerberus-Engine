@@ -85,7 +85,7 @@ namespace cerberus
 			directionalLightCount));
 		// Submit Meshes
 		{
-			const auto& group = m_Registry.group<TransformComponent>(entt::get<MeshComponent>);
+			const auto& group = m_Registry.group<>(entt::get<TransformComponent, MeshComponent>);
 			for (auto& entity : group)
 			{
 				auto& mesh = group.get<MeshComponent>(entity);
@@ -105,6 +105,39 @@ namespace cerberus
 				{
 					sceneRenderer.UpdateMeshTransform(renderObjectID, GetWorldSpaceTransform(meshEntity));
 				}
+			}
+		}
+		// Submit Instance Batches
+		{
+			const auto& group = m_Registry.group<>(entt::get<TransformComponent, InstancedMeshComponent>);
+			for (auto& entity : group)
+			{
+				auto& instancedMesh = group.get<InstancedMeshComponent>(entity);
+				if (instancedMesh.m_Registered)
+				{
+					// Registered batches are static; transform updates are not supported.
+					continue;
+				}
+
+				Entity batchEntity{ entity, this };
+				const RenderObjectID renderObjectID{ m_Registry.get<IDComponent>(entity).ID };
+
+				Ref<InstanceBatchAsset> instanceBatch = AssetManager::GetAsset<InstanceBatchAsset>(instancedMesh.InstanceBatchHandle);
+				Ref<Mesh> batchMesh = instanceBatch ? AssetManager::GetAsset<Mesh>(instanceBatch->GetMeshHandle()) : nullptr;
+				if (!instanceBatch || !batchMesh)
+				{
+					NV_CORE_ERROR("InstancedMeshComponent on entity '{0}' has no valid InstanceBatchAsset/Mesh", batchEntity.GetComponent<TagComponent>().Tag);
+					instancedMesh.m_Registered = true; // Do not retry every frame.
+					continue;
+				}
+
+				const bool registered = sceneRenderer.RegisterMeshInstances(
+					renderObjectID,
+					batchMesh,
+					instancedMesh.MaterialTable,
+					GetWorldSpaceTransform(batchEntity),
+					instanceBatch->GetTransforms());
+				instancedMesh.m_Registered = registered;
 			}
 		}
 		// Clear every transform's per-frame dirty flag now that this frame's
@@ -137,6 +170,11 @@ namespace cerberus
 		for (const entt::entity entity : meshView)
 		{
 			meshView.get<MeshComponent>(entity).m_Registered = false;
+		}
+		auto instancedMeshView = m_Registry.view<InstancedMeshComponent>();
+		for (const entt::entity entity : instancedMeshView)
+		{
+			instancedMeshView.get<InstancedMeshComponent>(entity).m_Registered = false;
 		}
 	}
 
@@ -197,6 +235,11 @@ namespace cerberus
 			duplicateEntity.AddComponent<MeshComponent>(sourceEntity.GetComponent<MeshComponent>());
 		}
 
+		if (sourceEntity.HasComponent<InstancedMeshComponent>())
+		{
+			duplicateEntity.AddComponent<InstancedMeshComponent>(sourceEntity.GetComponent<InstancedMeshComponent>());
+		}
+
 		if (sourceEntity.HasComponent<DirectionalLightComponent>())
 		{
 			duplicateEntity.AddComponent<DirectionalLightComponent>(sourceEntity.GetComponent<DirectionalLightComponent>());
@@ -238,7 +281,7 @@ namespace cerberus
 
 		UnparentEntity(entity);
 
-		if (entity.HasComponent<MeshComponent>())
+		if (entity.HasComponent<MeshComponent>() || entity.HasComponent<InstancedMeshComponent>())
 		{
 			const RenderObjectID renderObjectID{ entity.GetComponent<IDComponent>().ID };
 			m_MeshToRemoved.push_back(renderObjectID);

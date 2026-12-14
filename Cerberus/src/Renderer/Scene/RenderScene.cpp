@@ -37,9 +37,9 @@ namespace cerberus
 		return &m_MeshRegister.MaterialProxies[materialProxyIndex];
 	}
 
-	uint32_t RenderScene::GetTotalTriangleCount() const
+	uint64_t RenderScene::GetTotalTriangleCount() const
 	{
-		uint32_t triangleCount = 0;
+		uint64_t triangleCount = 0;
 		for (Handle<MeshInstanceProxy> meshInstanceHandle : m_MeshRegister.RasterMeshInstances)
 		{
 			const MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
@@ -59,9 +59,19 @@ namespace cerberus
 		return triangleCount;
 	}
 
+	void RenderScene::MarkInstanceDataDirty()
+	{
+		++m_InstanceDataVersion;
+	}
+
 	void RenderScene::BuildDrawStream(bool buildStream)
 	{
 		CORE_PROFILE_FUNCTION();
+		if (m_DrawStreamBuiltVersion == m_InstanceDataVersion && (m_DrawStreamEncoded || !buildStream))
+		{
+			return;
+		}
+
 		const auto& instances = m_MeshRegister.RasterMeshInstances;
 		m_OrderedRasterInstances.resize(instances.size());
 		m_RasterBucketIndices.resize(instances.size());
@@ -142,6 +152,9 @@ namespace cerberus
 		const std::span<const uint32_t> stream = builder.GetStream();
 		m_DrawStream.assign(stream.begin(), stream.end());
 		m_DrawStreamCount = builder.GetDrawCount();
+
+		m_DrawStreamBuiltVersion = m_InstanceDataVersion;
+		m_DrawStreamEncoded = buildStream;
 	}
 
 	void RenderScene::BuildInstanceBuffer(uint32_t frameIndex)
@@ -171,6 +184,13 @@ namespace cerberus
 		if (instanceCount == 0)
 		{
 			m_LastInstanceDataCPU.clear();
+			m_InstanceBufferBuiltVersion[frameIndex] = m_InstanceDataVersion;
+			return;
+		}
+
+		if (m_InstanceBufferBuiltVersion[frameIndex] == m_InstanceDataVersion)
+		{
+			// The debug CPU snapshot is not refreshed on a cache hit.
 			return;
 		}
 
@@ -240,6 +260,8 @@ namespace cerberus
 		{
 			m_LastInstanceDataCPU.clear();
 		}
+
+		m_InstanceBufferBuiltVersion[frameIndex] = m_InstanceDataVersion;
 	}
 
 	uint64_t RenderScene::GetInstanceBufferAddress(uint32_t frameIndex) const
@@ -275,6 +297,12 @@ namespace cerberus
 
 		if (instanceCount == 0)
 		{
+			m_IndirectArgsBuiltVersion[frameIndex] = m_InstanceDataVersion;
+			return;
+		}
+
+		if (m_IndirectArgsBuiltVersion[frameIndex] == m_InstanceDataVersion)
+		{
 			return;
 		}
 
@@ -309,6 +337,8 @@ namespace cerberus
 		uint8_t* dest = allocator.MapMemory<uint8_t>(gpuBuffer->Allocation);
 		std::memcpy(dest, commands.data(), commands.size() * sizeof(IndirectDrawCommand));
 		allocator.UnmapMemory(gpuBuffer->Allocation);
+
+		m_IndirectArgsBuiltVersion[frameIndex] = m_InstanceDataVersion;
 	}
 
 	void RenderScene::SetSkyLight(const Ref<EnvironmentMap>& environment, float intensity, uint32_t sampleLOD)
@@ -499,6 +529,7 @@ namespace cerberus
 		}
 
 		m_MeshRegister.MaterialProxies[materialProxyIndex].GPUData = BuildMaterialGPUData(materialAsset);
+		MarkInstanceDataDirty(); // AlphaParameters feed BuildDrawStream's bucket assignment.
 		return true;
 	}
 
@@ -513,6 +544,69 @@ namespace cerberus
 	void RenderScene::ClearTextureProxies()
 	{
 		m_TextureRegistry.Shutdown();
+	}
+
+	Handle<MeshSourceProxy> RenderScene::GetOrCreateMeshSourceProxy(const Ref<MeshSource>& meshSource)
+	{
+		const MeshSourceHandle meshSourceAssetHandle = meshSource->Handle;
+
+		const auto existing = m_MeshRegister.MeshSourceRegistered.find(meshSourceAssetHandle);
+		if (existing != m_MeshRegister.MeshSourceRegistered.end())
+		{
+			return existing->second;
+		}
+
+		if (m_MeshRegister.MeshSourceAllocationFailed.find(meshSourceAssetHandle) != m_MeshRegister.MeshSourceAllocationFailed.end())
+		{
+			// Suppress repeated allocation failures until the RenderScene is recreated.
+			return Handle<MeshSourceProxy>{};
+		}
+
+		const auto& indices = meshSource->GetIndices();
+		const auto& vertices = meshSource->GetVertices();
+		const auto& submeshes = meshSource->GetSubmeshes();
+
+		GeometryUploadData geometryData;
+		geometryData.Vertices = std::as_bytes(std::span(vertices));
+		geometryData.Indices = std::span(reinterpret_cast<const uint32_t*>(indices.data()), indices.size() * 3);
+		geometryData.MeshletBounds = meshSource->GetMeshlets();
+		geometryData.MeshletRanges = meshSource->GetMeshletRanges();
+		geometryData.MeshletLocalRanges = meshSource->GetMeshletLocalRanges();
+		geometryData.MeshletVertexReferences = meshSource->GetMeshletVertexReferences();
+		geometryData.MeshletLocalTriangles = meshSource->GetMeshletLocalTriangles();
+
+		// Count geometry before allocation so failed uploads are included.
+		AttemptedGeometryTotals& attempted = m_MeshRegister.GeometryAttempted;
+		attempted.VertexCount += static_cast<uint64_t>(vertices.size());
+		attempted.IndexCount += static_cast<uint64_t>(geometryData.Indices.size());
+		attempted.MeshletCount += static_cast<uint64_t>(geometryData.MeshletBounds.size());
+		attempted.MeshletVertexReferenceCount += static_cast<uint64_t>(geometryData.MeshletVertexReferences.size());
+		attempted.MeshletLocalTriangleByteCount += static_cast<uint64_t>(geometryData.MeshletLocalTriangles.size());
+
+		const Handle<MeshSourceProxy> meshProxyHandle = ResourceManager::CreateMeshSourceProxy(m_GeometryPool, geometryData, submeshes);
+		if (!meshProxyHandle.IsValid())
+		{
+			m_MeshRegister.MeshSourceAllocationFailed.insert(meshSourceAssetHandle);
+			return meshProxyHandle;
+		}
+
+		m_MeshRegister.MeshSourceRegistered[meshSourceAssetHandle] = meshProxyHandle;
+		m_MeshRegister.ASRegisterInfo.BLASToBuild.push_back(meshProxyHandle);
+		m_MeshRegister.MeshSourceReferenceCounts[meshSourceAssetHandle] = 0;
+
+		MeshSourceProxy* meshSourceProxy = ResourceManager::GetMeshSourceProxy(meshProxyHandle);
+		CORE_ASSERT(meshSourceProxy, "Invalid MeshSourceProxy");
+
+		std::unordered_map<uint32_t, std::vector<Handle<MeshInstanceProxy>>> submeshInstances;
+		submeshInstances.reserve(meshSourceProxy->Submeshes.size());
+		for (uint32_t i = 0; i < meshSourceProxy->Submeshes.size(); i++)
+		{
+			submeshInstances[i] = std::vector<Handle<MeshInstanceProxy>>();
+		}
+
+		m_MeshRegister.MeshInstanceMap[meshProxyHandle] = submeshInstances;
+
+		return meshProxyHandle;
 	}
 
 	bool RenderScene::RegisterMesh(
@@ -540,50 +634,11 @@ namespace cerberus
 			return false;
 		}
 
-		MeshSourceHandle meshSourceAssetHandle = meshSource->Handle;
-		Handle<MeshSourceProxy> meshProxyHandle;
-
-		if (m_MeshRegister.MeshSourceRegistered.find(meshSourceAssetHandle) == m_MeshRegister.MeshSourceRegistered.end())
+		const MeshSourceHandle meshSourceAssetHandle = meshSource->Handle;
+		const Handle<MeshSourceProxy> meshProxyHandle = GetOrCreateMeshSourceProxy(meshSource);
+		if (!meshProxyHandle.IsValid())
 		{
-			const auto& indices = meshSource->GetIndices();
-			const auto& vertices = meshSource->GetVertices();
-			const auto& submeshes = meshSource->GetSubmeshes();
-
-			GeometryUploadData geometryData;
-			geometryData.Vertices = std::as_bytes(std::span(vertices));
-			geometryData.Indices = std::span(reinterpret_cast<const uint32_t*>(indices.data()), indices.size() * 3);
-			geometryData.MeshletBounds = meshSource->GetMeshlets();
-			geometryData.MeshletRanges = meshSource->GetMeshletRanges();
-			geometryData.MeshletLocalRanges = meshSource->GetMeshletLocalRanges();
-			geometryData.MeshletVertexReferences = meshSource->GetMeshletVertexReferences();
-			geometryData.MeshletLocalTriangles = meshSource->GetMeshletLocalTriangles();
-
-			meshProxyHandle = ResourceManager::CreateMeshSourceProxy(m_GeometryPool, geometryData, submeshes);
-
-			if (!meshProxyHandle.IsValid())
-			{
-				return false;
-			}
-
-			m_MeshRegister.MeshSourceRegistered[meshSourceAssetHandle] = meshProxyHandle;
-			m_MeshRegister.ASRegisterInfo.BLASToBuild.push_back(meshProxyHandle);
-			m_MeshRegister.MeshSourceReferenceCounts[meshSourceAssetHandle] = 0;
-
-			MeshSourceProxy* meshSourceProxy = ResourceManager::GetMeshSourceProxy(meshProxyHandle);
-			CORE_ASSERT(meshSourceProxy, "Invalid MeshSourceProxy");
-
-			std::unordered_map<uint32_t, std::vector<Handle<MeshInstanceProxy>>> submeshInstances;
-			submeshInstances.reserve(meshSourceProxy->Submeshes.size());
-			for (uint32_t i = 0; i < meshSourceProxy->Submeshes.size(); i++)
-			{
-				submeshInstances[i] = std::vector<Handle<MeshInstanceProxy>>();
-			}
-
-			m_MeshRegister.MeshInstanceMap[meshProxyHandle] = submeshInstances;
-		}
-		else
-		{
-			meshProxyHandle = m_MeshRegister.MeshSourceRegistered[meshSourceAssetHandle];
+			return false;
 		}
 
 		MeshSourceProxy* meshSourceProxy = ResourceManager::GetMeshSourceProxy(meshProxyHandle);
@@ -639,6 +694,92 @@ namespace cerberus
 			m_MeshRegister.MeshInstanceCount++;
 		}
 
+		MarkInstanceDataDirty();
+		return true;
+	}
+
+	bool RenderScene::RegisterMeshInstances(
+		RenderObjectID renderObjectID,
+		const Ref<Mesh>& mesh,
+		const Ref<MaterialTable>& materialTable,
+		const glm::mat4& baseTransform,
+		std::span<const InstanceTransform> instanceTransforms)
+	{
+		if (!renderObjectID || !mesh || instanceTransforms.empty())
+		{
+			return false;
+		}
+
+		// One RenderObjectID owns the entire batch.
+		if (m_MeshRegister.RegisteredMeshInstances.find(renderObjectID) != m_MeshRegister.RegisteredMeshInstances.end())
+		{
+			return false;
+		}
+
+		Ref<MeshSource> meshSource = mesh->GetMeshSource();
+		if (!meshSource)
+		{
+			return false;
+		}
+
+		const MeshSourceHandle meshSourceAssetHandle = meshSource->Handle;
+		const Handle<MeshSourceProxy> meshProxyHandle = GetOrCreateMeshSourceProxy(meshSource);
+		if (!meshProxyHandle.IsValid())
+		{
+			return false;
+		}
+
+		MeshSourceProxy* meshSourceProxy = ResourceManager::GetMeshSourceProxy(meshProxyHandle);
+		CORE_ASSERT(meshSourceProxy, "Invalid MeshSourceProxy");
+		const auto& submeshesProxy = meshSourceProxy->Submeshes;
+
+		auto [registeredIt, inserted] = m_MeshRegister.RegisteredMeshInstances.emplace(
+			renderObjectID,
+			MeshRegister::RegisteredMeshInstance{});
+		CORE_ASSERT(inserted, "RenderObjectID was registered more than once");
+
+		MeshRegister::RegisteredMeshInstance& registeredInstance = registeredIt->second;
+		registeredInstance.MeshAssetHandle = mesh->Handle;
+		registeredInstance.MeshSourceAssetHandle = meshSourceAssetHandle;
+		registeredInstance.SubmeshInstances.reserve(submeshesProxy.size() * instanceTransforms.size());
+		m_MeshRegister.MeshSourceReferenceCounts[meshSourceAssetHandle]++;
+
+		m_MeshRegister.ASRegisterInfo.UpdateTLAS = true;
+		m_MeshRegister.ASRegisterInfo.TLASNeedsSafeUpdate = true;
+
+		const Ref<MaterialTable> effectiveMaterialTable = materialTable ? materialTable : mesh->GetMaterialTable();
+
+		// Resolve each submesh's material once for the whole batch.
+		std::vector<uint32_t> materialProxyIndexPerSubmesh(submeshesProxy.size());
+		for (uint32_t submeshIndex = 0; submeshIndex < submeshesProxy.size(); submeshIndex++)
+		{
+			const uint32_t materialSlot = submeshesProxy[submeshIndex].MaterialIndex;
+			Ref<MaterialAsset> materialAsset = ResolveMaterialAsset(meshSource, effectiveMaterialTable, materialSlot);
+			materialProxyIndexPerSubmesh[submeshIndex] = RegisterMaterialProxy(materialAsset);
+		}
+
+		for (const InstanceTransform& localTransform : instanceTransforms)
+		{
+			const glm::mat4 instanceTransform = baseTransform * localTransform.ToMatrix();
+			for (uint32_t submeshIndex = 0; submeshIndex < submeshesProxy.size(); submeshIndex++)
+			{
+				Handle<MeshInstanceProxy> meshInstanceHandle = ResourceManager::CreateMeshInstanceProxy(
+					meshProxyHandle,
+					submeshIndex,
+					materialProxyIndexPerSubmesh[submeshIndex]);
+				MeshInstanceProxy* meshInstance = ResourceManager::GetMeshInstanceProxy(meshInstanceHandle);
+				CORE_ASSERT(meshInstance, "Invalid MeshInstanceProxy");
+
+				meshInstance->WorldTransform = instanceTransform * submeshesProxy[submeshIndex].Transform;
+
+				registeredInstance.SubmeshInstances.push_back(meshInstanceHandle);
+				m_MeshRegister.MeshInstanceMap[meshProxyHandle][submeshIndex].push_back(meshInstanceHandle);
+				m_MeshRegister.RasterMeshInstances.push_back(meshInstanceHandle);
+				m_MeshRegister.MeshInstanceCount++;
+			}
+		}
+
+		MarkInstanceDataDirty();
 		return true;
 	}
 
@@ -696,6 +837,7 @@ namespace cerberus
 			}
 		}
 
+		MarkInstanceDataDirty();
 		return true;
 	}
 
@@ -779,6 +921,7 @@ namespace cerberus
 			m_MeshRegister.ASRegisterInfo.ASNeedsSafeRebuild = true;
 		}
 
+		MarkInstanceDataDirty();
 		return true;
 	}
 
@@ -809,6 +952,8 @@ namespace cerberus
 				? transform
 				: transform * submeshProxy.Transform;
 		}
+
+		MarkInstanceDataDirty();
 	}
 
 	bool RenderScene::IsRegistered(RenderObjectID renderObjectID) const

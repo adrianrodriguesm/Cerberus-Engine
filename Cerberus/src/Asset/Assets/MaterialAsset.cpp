@@ -88,6 +88,16 @@ namespace cerberus
 		m_Data.Emission = value;
 	}
 
+	glm::vec3& MaterialAsset::GetEmissiveColor()
+	{
+		return m_Data.EmissiveColor;
+	}
+
+	void MaterialAsset::SetEmissiveColor(const glm::vec3& color)
+	{
+		m_Data.EmissiveColor = color;
+	}
+
 	bool MaterialAsset::IsPackedSpecularGB() const
 	{
 		return m_Data.PackedSpecularGB;

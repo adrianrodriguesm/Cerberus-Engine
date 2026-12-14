@@ -1,6 +1,7 @@
 #pragma once
 #include "Scene/Scene.h"
 #include "Asset/Assets/MeshAsset.h"
+#include "Asset/Assets/InstanceBatchAsset.h"
 #include "Renderer/Scene/Camera.h"
 #include "Renderer/Scene/GeometryPool.h"
 #include "Renderer/RHI/Image.h"
@@ -36,6 +37,8 @@ namespace cerberus
 		// submeshIndex: -1 registers every submesh (default). >= 0 filters
 		// registration down to that single submesh index.
 		virtual bool RegisterMesh(RenderObjectID renderObjectID, const Ref<Mesh>& mesh, const Ref<MaterialTable>& materialTable, const glm::mat4& transform, int32_t submeshIndex = -1) = 0;
+		// One RenderObjectID identifies the entire static batch.
+		virtual bool RegisterMeshInstances(RenderObjectID renderObjectID, const Ref<Mesh>& mesh, const Ref<MaterialTable>& materialTable, const glm::mat4& baseTransform, std::span<const InstanceTransform> instanceTransforms) = 0;
 		virtual bool UnregisterMesh(RenderObjectID renderObjectID) = 0;
 		virtual void UpdateMeshTransform(RenderObjectID renderObjectID, const glm::mat4& transform) = 0;
 		virtual bool UpdateMeshMaterials(RenderObjectID renderObjectID, const Ref<MaterialTable>& materialTable) = 0;
@@ -56,7 +59,7 @@ namespace cerberus
 		// Scene geometric complexity, for reporting (e.g. a benchmark CSV
 		// header) -- see RenderScene::GetTotalTriangleCount()'s comment for
 		// exactly what this counts.
-		virtual uint32_t GetTotalTriangleCount() const = 0;
+		virtual uint64_t GetTotalTriangleCount() const = 0;
 		virtual uint32_t GetMeshInstanceCount() const = 0;
 
 		// Memory footprint for reporting (e.g. a benchmark CSV's memory

@@ -1,6 +1,11 @@
 #include "pch.h"
 #include "EditorLayer.h"
 #include "EntryPoint.h"
+#include "Asset/USD/UsdStageInspector.h"
+#include "Asset/Geometry/GeometryImporterBackend.h"
+#include "Asset/Geometry/ImportedMeshGeometry.h"
+
+#include <iostream>
 
 namespace cerberus
 {
@@ -8,18 +13,88 @@ namespace cerberus
 	{
 	public:
 		EditorApplication(const ApplicationSpecification& specification,
-			std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath)
+			std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath, std::string assetTestPath, std::string usdSceneTestPath)
 			: Application(specification)
 		{
 			//GetWindow()->Maximize();
-			PushLayer(new EditorLayer(std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath)));
+			PushLayer(new EditorLayer(std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath), std::move(assetTestPath), std::move(usdSceneTestPath)));
 		}
 		~EditorApplication() {}
 
 	};
 
+	// --usd-inspect <path>: T16 Step 1b headless validation path, mirroring
+	// --benchmark's own CLI-driven pattern below. Runs UsdStageInspector
+	// against the given stage and exits before any window/GLFW/Vulkan
+	// context is created -- this flag is a temporary dev tool (same status
+	// as the ImGui panel at Panels/UsdInspectorPanel.h), not a shipped
+	// Editor feature.
+	static void RunUsdInspectCommandLineAndExit(const std::string& usdFilePath)
+	{
+		const UsdInspectionReport report = UsdStageInspector::Inspect(usdFilePath);
+		std::cout << report.ToReportString() << std::endl;
+		std::exit(report.Succeeded ? EXIT_SUCCESS : EXIT_FAILURE);
+	}
+
+	// --usd-test-import <path>: T16 Step 2 / T17 headless validation path,
+	// same status and reasoning as --usd-inspect above. Exercises exactly
+	// GeometryImporterBackend::Import() (backend selection + the real USD
+	// geometry parse) with no AssetManager/MaterialAsset/GPU involvement --
+	// a backend-level check, not a full asset-import check -- so it needs
+	// no window/engine context either.
+	static void RunUsdTestImportCommandLineAndExit(const std::string& usdFilePath)
+	{
+		// Backend code logs through NV_CORE_*, which needs Log::Init(); normally
+		// that runs inside Application's constructor, but this handler
+		// intentionally runs before any Application exists (same as
+		// --usd-inspect above), so it is initialized explicitly here instead.
+		Log::Init();
+
+		const std::filesystem::path filepath = usdFilePath;
+		const Scope<GeometryImporterBackend> backend = CreateGeometryImporterBackend(filepath);
+		if (!backend)
+		{
+			std::cout << "No geometry importer backend for file: " << filepath.string() << std::endl;
+			std::exit(EXIT_FAILURE);
+		}
+
+		ImportedMeshGeometry geometry;
+		const bool succeeded = backend->Import(filepath, true, geometry);
+		std::cout << "Import " << (succeeded ? "SUCCEEDED" : "FAILED") << ": " << filepath.string() << std::endl;
+		std::cout << "  Submeshes: " << geometry.Submeshes.size() << std::endl;
+		std::cout << "  Vertices: " << geometry.Vertices.size() << std::endl;
+		std::cout << "  Triangles: " << geometry.Indices.size() << std::endl;
+		std::cout << "  Material slots: " << geometry.Materials.size() << std::endl;
+		for (size_t i = 0; i < geometry.Submeshes.size(); ++i)
+		{
+			const Submesh& submesh = geometry.Submeshes[i];
+			std::cout << "  Submesh " << i << ": '" << submesh.MeshName << "' vertices=" << submesh.VertexCount
+				<< " indices=" << submesh.IndexCount << " materialIndex=" << submesh.MaterialIndex << std::endl;
+		}
+		for (size_t i = 0; i < geometry.Materials.size(); ++i)
+		{
+			const ImportedMaterialSource& material = geometry.Materials[i];
+			std::cout << "  Material " << i << ": '" << material.Name << "' albedoTexture="
+				<< (material.AlbedoTexture.Kind == TextureImportReferenceKind::None ? "none" : material.AlbedoTexture.Path.string())
+				<< std::endl;
+		}
+		std::exit(succeeded ? EXIT_SUCCESS : EXIT_FAILURE);
+	}
+
 	Application* CreateApplication(int argc, char** argv)
 	{
+		for (int i = 1; i + 1 < argc; ++i)
+		{
+			if (std::string(argv[i]) == "--usd-inspect")
+			{
+				RunUsdInspectCommandLineAndExit(argv[i + 1]);
+			}
+			if (std::string(argv[i]) == "--usd-test-import")
+			{
+				RunUsdTestImportCommandLineAndExit(argv[i + 1]);
+			}
+		}
+
 		ApplicationSpecification specification;
 		specification.Fullscreen = false;
 		specification.EngineRoot = "Cerberus";
@@ -56,8 +131,34 @@ namespace cerberus
 			}
 		}
 
+		// --asset-test <path>: T16/T17 headless validation path, see
+		// EditorLayer::OnAttach(). Resolves one asset through the real
+		// AssetManager/MeshSourceSerializer path and closes.
+		std::string assetTestPath;
+		for (int i = 1; i + 1 < argc; ++i)
+		{
+			if (std::string(argv[i]) == "--asset-test")
+			{
+				assetTestPath = argv[i + 1];
+				break;
+			}
+		}
+
+		// --usd-scene-test <path>: T16 Step 2 headless validation path, see
+		// EditorLayer::OnAttach(). Needs the same real Scene/AssetManager
+		// context as --asset-test, so it is handled there too, not here.
+		std::string usdSceneTestPath;
+		for (int i = 1; i + 1 < argc; ++i)
+		{
+			if (std::string(argv[i]) == "--usd-scene-test")
+			{
+				usdSceneTestPath = argv[i + 1];
+				break;
+			}
+		}
+
 		return new EditorApplication(specification,
-			std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath));
+			std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath), std::move(assetTestPath), std::move(usdSceneTestPath));
 	}
 }
 

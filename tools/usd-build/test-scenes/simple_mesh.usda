@@ -1,0 +1,45 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+)
+
+def Xform "World"
+{
+    def Mesh "Quad"
+    {
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        point3f[] points = [(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)]
+        rel material:binding = </World/Materials/Simple>
+    }
+
+    def Scope "Materials"
+    {
+        def Material "Simple"
+        {
+            token outputs:surface.connect = </World/Materials/Simple/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor.connect = </World/Materials/Simple/DiffuseTexture.outputs:rgb>
+                token outputs:surface
+            }
+
+            def Shader "DiffuseTexture"
+            {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @./textures/checker.png@
+                float3 outputs:rgb
+            }
+        }
+    }
+
+    def Camera "Cam"
+    {
+    }
+
+    def SphereLight "Light"
+    {
+    }
+}

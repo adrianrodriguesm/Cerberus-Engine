@@ -1755,6 +1755,24 @@ namespace cerberus
 		return registered;
 	}
 
+	bool PathTracerSceneRenderer::RegisterMeshInstances(
+		RenderObjectID renderObjectID,
+		const Ref<Mesh>& mesh,
+		const Ref<MaterialTable>& materialTable,
+		const glm::mat4& baseTransform,
+		std::span<const InstanceTransform> instanceTransforms)
+	{
+		CORE_ASSERT(m_RenderScene, "RenderScene is not initialized");
+		const bool registered = m_RenderScene->RegisterMeshInstances(renderObjectID, mesh, materialTable, baseTransform, instanceTransforms);
+		if (registered)
+		{
+			// Same structural-edit reasoning as RegisterMesh above.
+			ResetAccumulation();
+			m_DenoiserFrameIndex = 0;
+		}
+		return registered;
+	}
+
 	void PathTracerSceneRenderer::Render(const SceneRendererCamera& sceneRendererCamera)
 	{
 		CORE_PROFILE_FUNCTION();
@@ -1937,7 +1955,7 @@ namespace cerberus
 				if (m_RenderScene)
 				{
 					ImGui::Text("Mesh instances: %zu", m_RenderScene->GetRasterMeshInstances().size());
-					ImGui::Text("Triangles: %u", m_RenderScene->GetTotalTriangleCount());
+					ImGui::Text("Triangles: %llu", static_cast<unsigned long long>(m_RenderScene->GetTotalTriangleCount()));
 					{
 						const GeometryPool::Stats poolStats = m_RenderScene->GetGeometryPool().GetStats();
 						ImGui::Text("Geometry pool vertices: %s / %s",

@@ -1,0 +1,38 @@
+Scene: New Scene
+Renderer: PathTracer
+Entities:
+  - Entity: 2515520571851902493
+    TagComponent:
+      Tag: cornell_box
+    TransformComponent:
+      Translation: [8.9422102, 8.94825554, 29.5658836]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    MeshComponent:
+      AssetHandle: 678457860395267820
+      MaterialTable:
+        0: 10843285121597493035
+        1: 17569849583478866884
+        2: 10471926735062698348
+        3: 13206853699312143257
+  - Entity: 15184249823276046041
+    TagComponent:
+      Tag: Directional Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [1.39626336, 0.17453292, 0]
+      Scale: [1, 1, 1]
+    DirectionalLightComponent:
+      Radiance: [1, 1, 1]
+      Intensity: 1
+  - Entity: 6021494551915819032
+    TagComponent:
+      Tag: Sky Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    SkyLightComponent:
+      AssetHandle: 12120527172450138203
+      Intensity: 1
+      SampleLOD: 1

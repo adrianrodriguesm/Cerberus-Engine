@@ -57,7 +57,15 @@ layout(push_constant) uniform u_Cull
 
 void main()
 {
-    uint instanceIndex = gl_GlobalInvocationID.x;
+    // X/Z cover instances; Y remains the view index.
+    uint instanceGroupIndex = gl_WorkGroupID.z * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+    uint instanceGroupCount = 1u + (Cull.InstanceCount - 1u) / gl_WorkGroupSize.x;
+    if (instanceGroupIndex >= instanceGroupCount)
+    {
+        return;
+    }
+
+    uint instanceIndex = instanceGroupIndex * gl_WorkGroupSize.x + gl_LocalInvocationID.x;
     uint viewIndex = gl_GlobalInvocationID.y;
     if (instanceIndex >= Cull.InstanceCount || viewIndex >= Cull.ViewCount)
     {
@@ -103,7 +111,7 @@ void main()
                 if (occludedByHZB)
                 {
                     atomicAdd(Cull.OutputCounts.Values[6u * countersPerRegion + viewBucketIndex], 1u);
-                    uint retestSlot = atomicAdd(Cull.InstanceRetestDispatchArgs.Values[0].x, 1u);
+                    uint retestSlot = ReserveIndirectWorkGroups(Cull.InstanceRetestDispatchArgs, 0u, 1u);
                     Cull.InstanceRetestList.Values[retestSlot] = instanceIndex;
                 }
                 else
@@ -113,8 +121,8 @@ void main()
                     uint chunkCount = (meshletCount + 63u) / 64u;
                     uint workItemViewStride = debugForceRetest ? Cull.MaxRetestChunksPerView : Cull.MaxInitialChunksPerView;
                     uint firstReservedChunk = debugForceRetest
-                        ? atomicAdd(Cull.RetestDispatchArgs.Values[viewIndex].x, chunkCount)
-                        : atomicAdd(Cull.InitialDispatchArgs.Values[viewIndex].x, chunkCount);
+                        ? ReserveIndirectWorkGroups(Cull.RetestDispatchArgs, viewIndex, chunkCount)
+                        : ReserveIndirectWorkGroups(Cull.InitialDispatchArgs, viewIndex, chunkCount);
                     for (uint chunk = 0u; chunk < chunkCount; ++chunk)
                     {
                         uint firstMeshlet = chunk * 64u;

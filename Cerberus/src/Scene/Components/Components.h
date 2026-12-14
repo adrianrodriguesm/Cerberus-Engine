@@ -5,6 +5,7 @@
 #include "Asset/AssetManager.h"
 #include "Scene/EnvironmentMap.h"
 #include "Asset/Assets/MeshAsset.h"
+#include "Asset/Assets/InstanceBatchAsset.h"
 namespace cerberus
 {
 	class Scene;
@@ -180,7 +181,64 @@ namespace cerberus
 
 		friend class Scene;
 	};
-	/////////////////////////////////////////////////////////////////////// 
+	///////////////////////////////////////////////////////////////////////
+	/// InstancedMeshComponent
+	///////////////////////////////////////////////////////////////////////
+	// One entity, one component, for an entire batch of static mesh instances
+	// (e.g. one imported USD PointInstancer/prototype) -- CPU cost scales with
+	// batch count, not instance count. See RenderScene::RegisterMeshInstances
+	// and InstanceBatchAsset.
+	struct InstancedMeshComponent
+	{
+		AssetHandle InstanceBatchHandle = 0;
+		// Optional override, shared by every instance in the batch -- see
+		// RegisterMeshInstances' own comment on why batches have no
+		// per-instance material override. Null means "use the batch Mesh's
+		// own default MaterialTable".
+		Ref<MaterialTable> MaterialTable;
+
+		InstancedMeshComponent()
+			: m_Registered(false)
+		{
+		}
+
+		InstancedMeshComponent(const InstancedMeshComponent& other)
+			: InstanceBatchHandle(other.InstanceBatchHandle),
+			  MaterialTable(other.MaterialTable ? CreateRef<cerberus::MaterialTable>(other.MaterialTable) : nullptr),
+			  m_Registered(false)
+		{
+		}
+
+		// Preserve renderer state when EnTT relocates component storage. Explicit
+		// copies represent a new logical component and intentionally reset it.
+		InstancedMeshComponent(InstancedMeshComponent&& other) noexcept = default;
+		InstancedMeshComponent& operator=(InstancedMeshComponent&& other) noexcept = default;
+
+		InstancedMeshComponent& operator=(const InstancedMeshComponent& other)
+		{
+			if (this == &other)
+			{
+				return *this;
+			}
+
+			InstanceBatchHandle = other.InstanceBatchHandle;
+			MaterialTable = other.MaterialTable ? CreateRef<cerberus::MaterialTable>(other.MaterialTable) : nullptr;
+			m_Registered = false;
+			return *this;
+		}
+
+		InstancedMeshComponent(AssetHandle instanceBatchHandle)
+			: InstanceBatchHandle(instanceBatchHandle), m_Registered(false)
+		{
+		}
+
+	protected:
+		/** Indicates whether this batch has been registered with the active RenderScene. */
+		uint8_t m_Registered : 1;
+
+		friend class Scene;
+	};
+	///////////////////////////////////////////////////////////////////////
 	/// DirectionalLightComponent
 	///////////////////////////////////////////////////////////////////////
 	struct DirectionalLightComponent

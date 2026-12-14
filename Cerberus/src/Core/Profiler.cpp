@@ -1,7 +1,13 @@
 #include "pch.h"
 #include "Profiler.h"
+#include "Core/Log.h"
+
+#include <chrono>
+#include <iomanip>
+#include <sstream>
 
 #include "Renderer/RHI/Command/CommandBuffer.h"
+#include "Renderer/SceneRenderer/SceneRenderer.h"
 
 #include <imgui/imgui.h>
 
@@ -53,6 +59,16 @@ namespace cerberus
 		return s_DisplayEntries;
 	}
 
+	float Profiler::GetCPUTotalMilliseconds()
+	{
+		float total = 0.0f;
+		for (const CPUProfileEntry& entry : s_DisplayEntries)
+		{
+			total += entry.Milliseconds;
+		}
+		return total;
+	}
+
 	void Profiler::PushScope()
 	{
 		s_ChildStack.emplace_back();
@@ -79,7 +95,7 @@ namespace cerberus
 				{
 					ImGui::Indent(indent);
 				}
-				ImGui::TextUnformatted(entry.Name);
+				ImGui::TextUnformatted(entry.Name.c_str());
 				if (indent > 0.0f)
 				{
 					ImGui::Unindent(indent);
@@ -95,7 +111,55 @@ namespace cerberus
 		}
 	}
 
-	void Profiler::OnImGuiRender(CommandBuffer* mainCommandBuffer)
+	void Profiler::LogSlowFrame(CommandBuffer* mainCommandBuffer, const SceneRenderer* sceneRenderer, float frameIntervalMs)
+	{
+		if (!s_Enabled || frameIntervalMs < 250.0f || s_DisplayEntries.empty())
+		{
+			return;
+		}
+
+		using Clock = std::chrono::steady_clock;
+		static auto lastLogTime = Clock::time_point::min();
+		const auto now = Clock::now();
+		if (lastLogTime != Clock::time_point::min() && now - lastLogTime < std::chrono::seconds(2))
+		{
+			return;
+		}
+		lastLogTime = now;
+
+		std::ostringstream report;
+		report << std::fixed << std::setprecision(3)
+			<< "Slow frame: " << frameIntervalMs << " ms (wall)"
+			<< " | CPU total (scopes): " << GetCPUTotalMilliseconds() << " ms";
+		if (mainCommandBuffer)
+		{
+			report << " | GPU total (scene, delayed): " << mainCommandBuffer->GetExecutionGPUTime(0) << " ms";
+		}
+
+		report << "\nCPU timings (inclusive, including waits):";
+		const auto appendCPUEntries = [&](const auto& self, std::span<const CPUProfileEntry> entries, size_t depth) -> void
+		{
+			for (const CPUProfileEntry& entry : entries)
+			{
+				report << '\n' << std::string(depth * 2, ' ') << entry.Name << ": " << entry.Milliseconds << " ms";
+				self(self, entry.Children, depth + 1);
+			}
+		};
+		appendCPUEntries(appendCPUEntries, s_DisplayEntries, 1);
+
+		if (sceneRenderer)
+		{
+			report << "\nGPU pass timings (delayed):";
+			for (const RGPassTiming& timing : sceneRenderer->GetLastFramePassTimings())
+			{
+				report << "\n  " << timing.Name << ": " << timing.GPUTimeMs << " ms";
+			}
+		}
+		NV_CORE_WARN("{}", report.str());
+		Log::GetCoreLogger()->flush();
+	}
+
+	void Profiler::OnImGuiRender(CommandBuffer* mainCommandBuffer, const SceneRenderer* sceneRenderer, float frameIntervalMs)
 	{
 		ImGui::Begin("Profiler");
 
@@ -109,20 +173,49 @@ namespace cerberus
 		}
 
 		ImGui::Spacing();
+		ImGui::Text("Frame interval (wall): %.3f ms", frameIntervalMs);
+		ImGui::Text("CPU total (scopes): %.3f ms", GetCPUTotalMilliseconds());
 		if (mainCommandBuffer)
 		{
-			ImGui::Text("Frame Total (GPU): %.3f ms", mainCommandBuffer->GetExecutionGPUTime(0));
+			ImGui::Text("GPU total (scene): %.3f ms", mainCommandBuffer->GetExecutionGPUTime(0));
 		}
 
-		if (ImGui::BeginTable("ProfilerCPUEntries", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
+		if (ImGui::CollapsingHeader("CPU Timings", ImGuiTreeNodeFlags_DefaultOpen))
 		{
-			ImGui::TableSetupColumn("CPU Scope");
-			ImGui::TableSetupColumn("Time");
-			ImGui::TableHeadersRow();
+			ImGui::TextDisabled("Inclusive CPU wall time, including Vulkan waits.");
+			if (ImGui::BeginTable("ProfilerCPUEntries", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
+			{
+				ImGui::TableSetupColumn("CPU Scope");
+				ImGui::TableSetupColumn("Time");
+				ImGui::TableHeadersRow();
+				DrawCPUEntries(s_DisplayEntries, 0.0f);
+				ImGui::EndTable();
+			}
+		}
 
-			DrawCPUEntries(s_DisplayEntries, 0.0f);
-
-			ImGui::EndTable();
+		if (ImGui::CollapsingHeader("GPU Pass Times", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			ImGui::TextDisabled("Delayed GPU timestamp results; not CPU scope times.");
+			const auto timings = sceneRenderer ? sceneRenderer->GetLastFramePassTimings() : std::span<const RGPassTiming>{};
+			if (timings.empty())
+			{
+				ImGui::TextDisabled("No pass timing data");
+			}
+			else if (ImGui::BeginTable("ProfilerGPUEntries", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
+			{
+				ImGui::TableSetupColumn("GPU Pass");
+				ImGui::TableSetupColumn("Time");
+				ImGui::TableHeadersRow();
+				for (const RGPassTiming& timing : timings)
+				{
+					ImGui::TableNextRow();
+					ImGui::TableNextColumn();
+					ImGui::TextUnformatted(timing.Name.data(), timing.Name.data() + timing.Name.size());
+					ImGui::TableNextColumn();
+					ImGui::Text("%.3f ms", timing.GPUTimeMs);
+				}
+				ImGui::EndTable();
+			}
 		}
 
 		ImGui::End();

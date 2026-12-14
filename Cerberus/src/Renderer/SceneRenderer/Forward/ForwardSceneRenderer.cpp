@@ -578,6 +578,17 @@ namespace cerberus
 		return m_RenderScene->RegisterMesh(renderObjectID, mesh, materialTable, transform, submeshIndex);
 	}
 
+	bool ForwardSceneRenderer::RegisterMeshInstances(
+		RenderObjectID renderObjectID,
+		const Ref<Mesh>& mesh,
+		const Ref<MaterialTable>& materialTable,
+		const glm::mat4& baseTransform,
+		std::span<const InstanceTransform> instanceTransforms)
+	{
+		CORE_ASSERT(m_RenderScene, "RenderScene is not initialized");
+		return m_RenderScene->RegisterMeshInstances(renderObjectID, mesh, materialTable, baseTransform, instanceTransforms);
+	}
+
 	bool ForwardSceneRenderer::UnregisterMesh(RenderObjectID renderObjectID)
 	{
 		CORE_ASSERT(m_RenderScene, "RenderScene is not initialized");
@@ -1014,8 +1025,8 @@ namespace cerberus
 			ImGui::TextUnformatted("Active renderer: Forward");
 			ImGui::Text("Mesh instances: %zu",
 				m_RenderScene ? m_RenderScene->GetRasterMeshInstances().size() : size_t{ 0 });
-			ImGui::Text("Scene triangles: %u",
-				m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u);
+			ImGui::Text("Scene triangles: %llu",
+				static_cast<unsigned long long>(m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u));
 			if (m_RenderScene)
 			{
 				const GeometryPool::Stats poolStats = m_RenderScene->GetGeometryPool().GetStats();

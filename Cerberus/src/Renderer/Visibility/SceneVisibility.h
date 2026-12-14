@@ -38,6 +38,7 @@ namespace cerberus
 		OcclusionRetest = 1,
 	};
 	constexpr uint32_t CullPhaseCount = 2;
+	constexpr uint32_t VisibilityMeshletSlotLimit = 1u << 25; // PackVisibilityId in MeshletData.glsl
 
 	enum CullViewFlagBits : uint32_t
 	{
@@ -90,17 +91,16 @@ namespace cerberus
 	};
 	static_assert(sizeof(MeshletWorkItem) == 12, "MeshletWorkItem must match Common/MeshletData.glsl's std430 layout");
 
-	// Mirrors VkDispatchIndirectCommand's layout exactly (same field order and
-	// widths), same reasoning as IndirectDrawCommand mirroring
-	// VkDrawIndexedIndirectCommand. Written by InstanceCull.comp, consumed by
-	// vkCmdDispatchIndirect (ComputeCommandList::DispatchIndirect).
+	// Vulkan consumes X/Y/Z; shaders also use WorkGroupCount to guard padded dispatches.
 	struct DispatchIndirectCommand
 	{
 		uint32_t X = 0;
 		uint32_t Y = 0;
 		uint32_t Z = 0;
+		uint32_t WorkGroupCount = 0;
 	};
-	static_assert(sizeof(DispatchIndirectCommand) == 12, "DispatchIndirectCommand must match VkDispatchIndirectCommand's layout");
+	static_assert(sizeof(DispatchIndirectCommand) == 16);
+	static_assert(offsetof(DispatchIndirectCommand, WorkGroupCount) == 12);
 
 	// The first three fields mirror VkDrawMeshTasksIndirectCommandEXT's layout
 	// exactly; vkCmdDrawMeshTasksIndirectEXT is called with stride == sizeof(this
@@ -359,7 +359,7 @@ namespace cerberus
 			VisibilityBuffer Counts; // View count.
 			Handle<GPUBuffer> ReadbackBuffer;
 			mutable uint32_t ReadbackViewCount = 0;
-			VisibilityBuffer MeshletWorkItems; // Chunks per view.
+			VisibilityBuffer MeshletWorkItems; // Total chunk slots across views.
 			VisibilityBuffer IndirectDispatchArgs; // View count.
 			VisibilityBuffer VisibleMeshlets; // Total draw slots.
 			VisibilityBuffer MeshTaskArgs; // viewCount * RasterBucketCount slots, this phase's own count.

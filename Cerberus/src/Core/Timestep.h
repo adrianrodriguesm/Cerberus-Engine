@@ -11,8 +11,8 @@ namespace cerberus
 
 		operator float() { return m_Time; }
 
-		inline float GetSeconds() { return m_Time; }
-		inline float GetMilliSeconds() { return m_Time * 1000.f; }
+		inline float GetSeconds() const { return m_Time; }
+		inline float GetMilliSeconds() const { return m_Time * 1000.f; }
 	private:
 		float m_Time;
 	};

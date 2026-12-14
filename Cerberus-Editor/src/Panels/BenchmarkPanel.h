@@ -117,7 +117,8 @@ namespace cerberus
 			uint32_t Samples = 0;
 			bool HasDrawCounts = false;
 			double DrawCalls = 0.0, DefaultDrawCalls = 0.0, MaskedDrawCalls = 0.0;
-			uint32_t SceneInstances = 0, SceneTriangles = 0;
+			uint32_t SceneInstances = 0;
+			uint64_t SceneTriangles = 0;
 			// Mean actual geometry submitted per sampled frame for this pass --
 			// equals SceneInstances/SceneTriangles when nothing is culled, and
 			// (since T6 step 4) the real GPU-culled visible count when this

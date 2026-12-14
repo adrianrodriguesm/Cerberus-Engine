@@ -82,10 +82,15 @@ namespace cerberus
 		submitInfo.pSignalSemaphores = &m_Semaphores.RenderComplete[m_CurrentImageIndex];	// Semaphores to signal when command buffer finishes
 		submitInfo.signalSemaphoreCount = 1;										// Number of semaphores to signal
 
-		// Manually reset (close) fences
-		VK_CHECK_RESULT(vkResetFences(m_Device->GetVulkanDevice(), 1, &m_WaitFences[m_CurrentCmdBufferIndex]));
-		// Submit command buffer to queue
-		VkResult submitResult = vkQueueSubmit(m_Device->GetGraphicsQueue(), 1, &submitInfo, m_WaitFences[m_CurrentCmdBufferIndex]);
+		{
+			CORE_PROFILE_SCOPE("SwapchainResetFence");
+			VK_CHECK_RESULT(vkResetFences(m_Device->GetVulkanDevice(), 1, &m_WaitFences[m_CurrentCmdBufferIndex]));
+		}
+		VkResult submitResult;
+		{
+			CORE_PROFILE_SCOPE("SwapchainQueueSubmit");
+			submitResult = vkQueueSubmit(m_Device->GetGraphicsQueue(), 1, &submitInfo, m_WaitFences[m_CurrentCmdBufferIndex]);
+		}
 		VulkanCheckResult(submitResult);
 
 		// A failed submit never signals RenderComplete; presenting or waiting on it regardless
@@ -105,7 +110,11 @@ namespace cerberus
 			presentInfo.pImageIndices = &m_CurrentImageIndex;						// Index of images in swapchains to present
 
 			// Present image
-			VkResult result = vkQueuePresentKHR(m_Device->GetGraphicsQueue(), &presentInfo);
+			VkResult result;
+			{
+				CORE_PROFILE_SCOPE("QueuePresent");
+				result = vkQueuePresentKHR(m_Device->GetGraphicsQueue(), &presentInfo);
+			}
 			if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
 			{
 				RecreateSwapchain();
@@ -120,7 +129,10 @@ namespace cerberus
 		const auto& config = Renderer::GetRendererConfig();
 		m_CurrentCmdBufferIndex = (m_CurrentCmdBufferIndex + 1) % config.FramesInFlight;
 		// Make sure the frame we're requesting has finished rendering
-		VK_CHECK_RESULT(vkWaitForFences(m_Device->GetVulkanDevice(), 1, &m_WaitFences[m_CurrentCmdBufferIndex], VK_TRUE, UINT64_MAX));
+		{
+			CORE_PROFILE_SCOPE("WaitForSwapchainFrameFence");
+			VK_CHECK_RESULT(vkWaitForFences(m_Device->GetVulkanDevice(), 1, &m_WaitFences[m_CurrentCmdBufferIndex], VK_TRUE, UINT64_MAX));
+		}
 		
 	}
 

@@ -7,6 +7,7 @@
 #include "Utils/FileSystem.h"
 #include "Asset/AssetImporter.h"
 #include "Asset/Assets/TextureAsset.h"
+#include "Asset/Assets/InstanceBatchAsset.h"
 #include "Renderer/Core/Renderer.h"
 #include <fstream>
 namespace cerberus
@@ -280,6 +281,36 @@ namespace cerberus
 			out << YAML::EndMap;
 		}
 
+		if (entity.HasComponent<InstancedMeshComponent>())
+		{
+			out << YAML::Key << "InstancedMeshComponent";
+			out << YAML::BeginMap; // InstancedMeshComponent
+			auto& instancedMeshComponent = entity.GetComponent<InstancedMeshComponent>();
+			out << YAML::Key << "InstanceBatchHandle" << YAML::Value << instancedMeshComponent.InstanceBatchHandle;
+			if (instancedMeshComponent.MaterialTable && instancedMeshComponent.MaterialTable->GetMaterialCount() > 0)
+			{
+				out << YAML::Key << "MaterialTable" << YAML::Value << YAML::BeginMap; // MaterialTable
+				Ref<MaterialAsset> defaultMaterial = RendererResources::GetDefaultPBRMaterial();
+				const auto& materialTable = instancedMeshComponent.MaterialTable;
+				for (uint32_t i = 0; i < materialTable->GetMaterialCount(); i++)
+				{
+					AssetHandle handle = 0;
+					if (materialTable->HasMaterial(i))
+					{
+						const AssetHandle sourceHandle = materialTable->GetMaterial(i);
+						Ref<MaterialAsset> material = AssetManager::GetAsset<MaterialAsset>(sourceHandle);
+						if (material && material != defaultMaterial)
+						{
+							handle = material->Handle;
+						}
+					}
+					out << YAML::Key << i << YAML::Value << handle;
+				}
+				out << YAML::EndMap; // MaterialTable
+			}
+			out << YAML::EndMap;
+		}
+
 		if (entity.HasComponent<SkyLightComponent>())
 		{
 			out << YAML::Key << "SkyLightComponent";
@@ -468,6 +499,32 @@ namespace cerberus
 
 				}
 
+				auto instancedMeshComponent = entity["InstancedMeshComponent"];
+				if (instancedMeshComponent)
+				{
+					auto& imc = deserializedEntity.AddComponent<InstancedMeshComponent>();
+					const AssetHandle instanceBatchHandle = instancedMeshComponent["InstanceBatchHandle"].as<uint64_t>();
+					imc.InstanceBatchHandle = AssetManager::IsAssetHandleValid(instanceBatchHandle) ? instanceBatchHandle : AssetHandle(0);
+					if (instancedMeshComponent["MaterialTable"])
+					{
+						imc.MaterialTable = CreateRef<MaterialTable>();
+						YAML::Node materialTableNode = instancedMeshComponent["MaterialTable"];
+						for (auto materialEntry : materialTableNode)
+						{
+							uint32_t index = materialEntry.first.as<uint32_t>();
+							AssetHandle materialAssetHandle = materialEntry.second.as<AssetHandle>();
+							if (materialAssetHandle && AssetManager::IsAssetHandleValid(materialAssetHandle))
+							{
+								imc.MaterialTable->SetMaterial(index, materialAssetHandle);
+							}
+							else
+							{
+								imc.MaterialTable->SetMaterial(index, 0);
+							}
+						}
+					}
+				}
+
 				auto skyLightComponent = entity["SkyLightComponent"];
 				if (skyLightComponent)
 				{
@@ -544,6 +601,7 @@ namespace cerberus
 			out << YAML::Key << "Metalness" << YAML::Value << material->GetMetalness();
 			out << YAML::Key << "Roughness" << YAML::Value << material->GetRoughness();
 			out << YAML::Key << "Emission" << YAML::Value << material->GetEmission();
+			out << YAML::Key << "EmissiveColor" << YAML::Value << material->GetEmissiveColor();
 			out << YAML::Key << "AlphaMode" << YAML::Value << (material->GetAlphaMode() == AlphaMode::Masked ? "Masked" : "Opaque");
 			out << YAML::Key << "AlphaCutoff" << YAML::Value << material->GetAlphaCutoff();
 			out << YAML::Key << "TwoSided" << YAML::Value << material->IsTwoSided();
@@ -615,6 +673,11 @@ namespace cerberus
 		if (rootNode["Emission"])
 		{
 			material->SetEmission(rootNode["Emission"].as<float>());
+		}
+
+		if (rootNode["EmissiveColor"])
+		{
+			material->SetEmissiveColor(rootNode["EmissiveColor"].as<glm::vec3>());
 		}
 
 		// Absent on every material serialized before these existed -- default
@@ -746,5 +809,77 @@ namespace cerberus
 		asset = texture;
 
 		return texture->Loaded();
+	}
+
+	namespace
+	{
+		// Bumped if InstanceTransform's layout or this header ever changes.
+		constexpr uint32_t InstanceBatchFormatVersion = 1;
+		constexpr uint32_t InstanceBatchMagic = 0x42414943; // "CIAB" little-endian, read as bytes below.
+
+		struct InstanceBatchFileHeader
+		{
+			uint32_t Magic = InstanceBatchMagic;
+			uint32_t Version = InstanceBatchFormatVersion;
+			uint64_t MeshHandle = 0;
+			uint64_t InstanceCount = 0;
+		};
+	}
+
+	void InstanceBatchAssetSerializer::Serialize(const AssetMetadata& metadata, const Ref<Asset>& asset)
+	{
+		Ref<InstanceBatchAsset> batch = std::dynamic_pointer_cast<InstanceBatchAsset>(asset);
+
+		InstanceBatchFileHeader header;
+		header.MeshHandle = static_cast<uint64_t>(batch->GetMeshHandle());
+		header.InstanceCount = batch->GetTransforms().size();
+
+		std::ofstream fout(metadata.FilePath, std::ios::binary);
+		CORE_ASSERT(fout.good(), "Invalid Path");
+		if (!fout.good())
+		{
+			return;
+		}
+
+		fout.write(reinterpret_cast<const char*>(&header), sizeof(header));
+		if (header.InstanceCount > 0)
+		{
+			fout.write(reinterpret_cast<const char*>(batch->GetTransforms().data()),
+				static_cast<std::streamsize>(header.InstanceCount * sizeof(InstanceTransform)));
+		}
+	}
+
+	bool InstanceBatchAssetSerializer::TryToLoadData(const AssetMetadata& metadata, Ref<Asset>& asset)
+	{
+		std::ifstream fin(metadata.FilePath, std::ios::binary);
+		if (!fin.good())
+		{
+			return false;
+		}
+
+		InstanceBatchFileHeader header;
+		fin.read(reinterpret_cast<char*>(&header), sizeof(header));
+		if (!fin.good() || header.Magic != InstanceBatchMagic || header.Version != InstanceBatchFormatVersion)
+		{
+			NV_CORE_ERROR("'{0}' is not a valid InstanceBatch file (bad header)", metadata.FilePath.string());
+			return false;
+		}
+
+		std::vector<InstanceTransform> transforms(header.InstanceCount);
+		if (header.InstanceCount > 0)
+		{
+			fin.read(reinterpret_cast<char*>(transforms.data()),
+				static_cast<std::streamsize>(header.InstanceCount * sizeof(InstanceTransform)));
+			if (!fin.good())
+			{
+				NV_CORE_ERROR("'{0}' is truncated (expected {1} instances)", metadata.FilePath.string(), header.InstanceCount);
+				return false;
+			}
+		}
+
+		Ref<InstanceBatchAsset> batch = CreateRef<InstanceBatchAsset>(static_cast<AssetHandle>(header.MeshHandle), std::move(transforms));
+		batch->Handle = metadata.Handle;
+		asset = batch;
+		return true;
 	}
 }

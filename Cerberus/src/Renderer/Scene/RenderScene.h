@@ -6,12 +6,14 @@
 #include "Renderer/Scene/Proxies/MaterialProxy.h"
 #include "Asset/Assets/MaterialAsset.h"
 #include "Asset/Assets/MeshAsset.h"
+#include "Asset/Assets/InstanceBatchAsset.h"
 #include "Renderer/Core/RenderObjectID.h"
 #include "Scene/SceneEnvironment.h"
 #include "Renderer/Scene/GlobalTextureRegistry.h"
 
 #include <array>
 #include <span>
+#include <unordered_set>
 
 namespace cerberus
 {
@@ -108,6 +110,16 @@ namespace cerberus
 	// It owns render proxies, GPU-facing mesh registrations, and RT acceleration
 	// structure state. SceneRenderer implementations consume this data instead of
 	// carrying scene registry state themselves.
+	// Cumulative geometry registration attempts, including failed allocations.
+	struct AttemptedGeometryTotals
+	{
+		uint64_t VertexCount = 0;
+		uint64_t IndexCount = 0;
+		uint64_t MeshletCount = 0;
+		uint64_t MeshletVertexReferenceCount = 0;
+		uint64_t MeshletLocalTriangleByteCount = 0;
+	};
+
 	class RenderScene final
 	{
 	public:
@@ -115,6 +127,8 @@ namespace cerberus
 		~RenderScene();
 
 		bool RegisterMesh(RenderObjectID renderObjectID, const Ref<Mesh>& mesh, const Ref<MaterialTable>& materialTable, const glm::mat4& transform, int32_t submeshIndex = -1);
+		// Registers a static batch under one RenderObjectID; UnregisterMesh removes the entire batch.
+		bool RegisterMeshInstances(RenderObjectID renderObjectID, const Ref<Mesh>& mesh, const Ref<MaterialTable>& materialTable, const glm::mat4& baseTransform, std::span<const InstanceTransform> instanceTransforms);
 		bool UnregisterMesh(RenderObjectID renderObjectID);
 		void UpdateMeshTransform(RenderObjectID renderObjectID, const glm::mat4& transform);
 		bool UpdateMeshMaterials(RenderObjectID renderObjectID, const Ref<MaterialTable>& materialTable);
@@ -129,6 +143,8 @@ namespace cerberus
 
 		bool HasRenderableMeshes() const { return m_MeshRegister.MeshInstanceCount > 0; }
 		uint32_t GetMeshInstanceCount() const { return m_MeshRegister.MeshInstanceCount; }
+		uint32_t GetFailedMeshSourceAllocationCount() const { return static_cast<uint32_t>(m_MeshRegister.MeshSourceAllocationFailed.size()); }
+		const AttemptedGeometryTotals& GetAttemptedGeometryTotals() const { return m_MeshRegister.GeometryAttempted; }
 		bool HasValidTLAS() const { return m_MeshRegister.ASRegisterInfo.TLAS.IsValid(); }
 		Handle<AccelerationStructure> GetTLAS() const { return m_MeshRegister.ASRegisterInfo.TLAS; }
 
@@ -139,7 +155,7 @@ namespace cerberus
 			return m_MeshRegister.RasterMeshInstances;
 		}
 		// Total scene triangles counted once per registered submesh instance, independent of render passes.
-		uint32_t GetTotalTriangleCount() const;
+		uint64_t GetTotalTriangleCount() const;
 		const MaterialProxy* GetMaterialProxy(uint32_t materialProxyIndex) const;
 		const GlobalTextureRegistry& GetTextureRegistry() const { return m_TextureRegistry; }
 
@@ -178,6 +194,8 @@ namespace cerberus
 		void Shutdown();
 
 	private:
+		Handle<MeshSourceProxy> GetOrCreateMeshSourceProxy(const Ref<MeshSource>& meshSource);
+
 		Ref<MaterialAsset> ResolveMaterialAsset(
 			const Ref<MeshSource>& meshSource,
 			const Ref<MaterialTable>& materialTable,
@@ -193,6 +211,9 @@ namespace cerberus
 		void FlushPendingRTASDeletes();
 		void DestroyAllMeshProxies();
 		void ResetRayTracingDirtyFlags();
+
+		// Invalidates the cached draw stream and per-frame instance/indirect buffers.
+		void MarkInstanceDataDirty();
 
 	private:
 		// The geometry pool must outlive its mesh proxies and deferred frees.
@@ -253,6 +274,9 @@ namespace cerberus
 			std::unordered_map<RenderObjectID, RegisteredMeshInstance> RegisteredMeshInstances;
 			std::unordered_map<MeshSourceHandle, Handle<MeshSourceProxy>> MeshSourceRegistered;
 			std::unordered_map<MeshSourceHandle, uint32_t> MeshSourceReferenceCounts;
+			// Failed allocations are not retried during this RenderScene's lifetime.
+			std::unordered_set<MeshSourceHandle> MeshSourceAllocationFailed;
+			AttemptedGeometryTotals GeometryAttempted;
 
 			// MaterialAsset handle -> RenderScene-local MaterialProxy table index.
 			// The default material is stored separately because it is a renderer resource and
@@ -280,5 +304,14 @@ namespace cerberus
 
 		std::vector<uint32_t> m_DrawStream;
 		uint32_t m_DrawStreamCount = 0;
+
+		// Never 0, so the zero-initialized "last built" versions below always
+		// miss until the first real build. See MarkInstanceDataDirty.
+		uint32_t m_InstanceDataVersion = 1;
+		uint32_t m_DrawStreamBuiltVersion = 0;
+		// BuildDrawStream(false) refreshes ranges without encoding the stream.
+		bool m_DrawStreamEncoded = false;
+		std::array<uint32_t, InstanceBufferFrameCount> m_InstanceBufferBuiltVersion{};
+		std::array<uint32_t, InstanceBufferFrameCount> m_IndirectArgsBuiltVersion{};
 	};
 }

@@ -302,6 +302,7 @@ namespace cerberus
 			const uint32_t previousQueryCount = m_SubmittedTimestampQueryCounts[frameIndex];
 			if (previousQueryCount > 0)
 			{
+				CORE_PROFILE_SCOPE("ReadGPUQueries");
 				VK_CHECK_RESULT(vkGetQueryPoolResults(
 					vulkanDevice, m_TimestampQueryPools[frameIndex], 0, previousQueryCount,
 					previousQueryCount * sizeof(uint64_t), m_TimestampQueryResults[frameIndex].data(),
@@ -324,8 +325,14 @@ namespace cerberus
 			}
 		}
 
-		VK_CHECK_RESULT(vkResetFences(vulkanDevice, 1, &m_WaitFences[frameIndex]));
-		VK_CHECK_RESULT(vkQueueSubmit(device->GetGraphicsQueue(), 1, &submitInfo, m_WaitFences[frameIndex]));
+		{
+			CORE_PROFILE_SCOPE("CommandBufferResetFence");
+			VK_CHECK_RESULT(vkResetFences(vulkanDevice, 1, &m_WaitFences[frameIndex]));
+		}
+		{
+			CORE_PROFILE_SCOPE("CommandBufferQueueSubmit");
+			VK_CHECK_RESULT(vkQueueSubmit(device->GetGraphicsQueue(), 1, &submitInfo, m_WaitFences[frameIndex]));
+		}
 		m_SubmittedTimestampQueryCounts[frameIndex] = collectQueryResults
 			? m_TimestampNextAvailableQuery
 			: 0;

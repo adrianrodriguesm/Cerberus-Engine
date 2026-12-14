@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "SceneVisibility.h"
 
+#include "Renderer/Core/Renderer.h"
 #include "Renderer/Core/RendererResources.h"
 #include "Renderer/Core/RenderQueueManager.h"
 #include "Renderer/Descriptor/BindGroup.h"
@@ -107,13 +108,15 @@ namespace cerberus
 			uint64_t AccumulatedDrawCommandBufferAddress = 0;
 			uint64_t AccumulatedVisibleMeshletBufferAddress = 0;
 			uint64_t AccumulatedCountBufferAddress = 0;
+			uint64_t InputDispatchArgsBufferAddress = 0;
 		};
-		static_assert(sizeof(MeshletCullPushConstants) == 200, "MeshletCullPushConstants must match MeshletCull.comp's push_constant block");
+		static_assert(sizeof(MeshletCullPushConstants) == 208, "MeshletCullPushConstants must match MeshletCull.comp's push_constant block");
 		static_assert(offsetof(MeshletCullPushConstants, HZBTestViewBufferAddress) == 104);
 		static_assert(offsetof(MeshletCullPushConstants, DebugDrawCommandBufferAddress) == 128);
 		static_assert(offsetof(MeshletCullPushConstants, HZBMip0Width) == 152);
 		static_assert(offsetof(MeshletCullPushConstants, Flags) == 168);
 		static_assert(offsetof(MeshletCullPushConstants, AccumulatedDrawCommandBufferAddress) == 176);
+		static_assert(offsetof(MeshletCullPushConstants, InputDispatchArgsBufferAddress) == 200);
 
 		// Mirrors InstanceCullOcclusionRetest.comp's push_constant block exactly.
 		struct InstanceOcclusionRetestPushConstants
@@ -131,9 +134,11 @@ namespace cerberus
 			uint32_t ViewCount = 0;
 			// Explicit tail padding matches the GLSL block's 8-byte alignment.
 			uint32_t TailPadding = 0;
+			uint64_t InputDispatchArgsBufferAddress = 0;
 		};
-		static_assert(sizeof(InstanceOcclusionRetestPushConstants) == 72,
+		static_assert(sizeof(InstanceOcclusionRetestPushConstants) == 80,
 			"InstanceOcclusionRetestPushConstants must match InstanceCullOcclusionRetest.comp's push_constant block");
+		static_assert(offsetof(InstanceOcclusionRetestPushConstants, InputDispatchArgsBufferAddress) == 72);
 
 		// Mirrors BuildMeshTaskArgs.comp's push_constant block exactly.
 		struct BuildMeshTaskArgsPushConstants
@@ -464,7 +469,8 @@ namespace cerberus
 		}
 
 		const size_t phaseIndex = (size_t)phase;
-		if (maxChunksPerView <= m_FrameResources[frameIndex].Phases[phaseIndex].MeshletWorkItems.Capacity)
+		const uint32_t requiredSlotCount = static_cast<uint32_t>(uint64_t(viewCount) * maxChunksPerView);
+		if (requiredSlotCount <= m_FrameResources[frameIndex].Phases[phaseIndex].MeshletWorkItems.Capacity)
 		{
 			return;
 		}
@@ -482,10 +488,10 @@ namespace cerberus
 		// same frame by MeshletCull -- same per-frame-in-flight WAR reasoning
 		// as the args buffer (EnsureIndirectDrawArgsCapacity).
 		spec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		spec.Size = viewCount * maxChunksPerView * static_cast<uint32_t>(sizeof(MeshletWorkItem));
+		spec.Size = static_cast<uint32_t>(uint64_t(requiredSlotCount) * sizeof(MeshletWorkItem));
 		spec.Usage = GPUBufferUsage::StorageBufferUsage;
 		buffer = ResourceManager::CreateBuffer(spec);
-		m_FrameResources[frameIndex].Phases[phaseIndex].MeshletWorkItems.Capacity = maxChunksPerView;
+		m_FrameResources[frameIndex].Phases[phaseIndex].MeshletWorkItems.Capacity = requiredSlotCount;
 	}
 
 	uint64_t SceneVisibility::GetWorkItemViewByteOffset(uint32_t view, uint32_t maxChunksPerView)
@@ -540,6 +546,7 @@ namespace cerberus
 			compute.FillBuffer(buffer, base + offsetof(DispatchIndirectCommand, X), sizeof(uint32_t), 0u);
 			compute.FillBuffer(buffer, base + offsetof(DispatchIndirectCommand, Y), sizeof(uint32_t), 1u);
 			compute.FillBuffer(buffer, base + offsetof(DispatchIndirectCommand, Z), sizeof(uint32_t), 1u);
+			compute.FillBuffer(buffer, base + offsetof(DispatchIndirectCommand, WorkGroupCount), sizeof(uint32_t), 0u);
 		}
 	}
 
@@ -548,7 +555,7 @@ namespace cerberus
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the MeshletCull visible-meshlet buffer set");
 
 		// Packed into PackVisibilityId's upper 25 bits -- see Common/MeshletData.glsl.
-		CORE_ASSERT(drawCommandCapacityPerView < (1u << 25),
+		CORE_ASSERT(drawCommandCapacityPerView < VisibilityMeshletSlotLimit,
 			"Draw-command capacity per view exceeds the visibility buffer's 25-bit meshlet-slot budget");
 
 		if (viewCount == 0 || drawCommandCapacityPerView == 0)
@@ -771,8 +778,13 @@ namespace cerberus
 		compute.BindDescriptorSets(m_HZBBindGroup, HZBBindingSetIndex);
 		compute.SetPushConstants(AsBytes(pushConstants));
 
-		const uint32_t groupsX = (instanceCount + InstanceCullGroupSizeX - 1) / InstanceCullGroupSizeX;
-		compute.Dispatch(groupsX, viewCount, 1);
+		const VkPhysicalDeviceLimits limits = Renderer::GetDeviceLimits();
+		const uint32_t instanceGroupCount = 1u + (instanceCount - 1u) / InstanceCullGroupSizeX;
+		const uint32_t groupsZ = 1u + (instanceGroupCount - 1u) / limits.maxComputeWorkGroupCount[0];
+		const uint32_t groupsX = 1u + (instanceGroupCount - 1u) / groupsZ;
+		CORE_ASSERT(viewCount <= limits.maxComputeWorkGroupCount[1] && groupsZ <= limits.maxComputeWorkGroupCount[2],
+			"Instance cull dispatch exceeds device limits");
+		compute.Dispatch(groupsX, viewCount, groupsZ);
 	}
 
 	void SceneVisibility::DispatchMeshletCulling(
@@ -807,6 +819,7 @@ namespace cerberus
 			"SceneVisibility MeshletCull buffers are invalid");
 
 		MeshletCullPushConstants pushConstants;
+		pushConstants.InputDispatchArgsBufferAddress = dispatchArgsBuffer->GetDeviceAddress();
 		pushConstants.InstanceBufferAddress = instanceBufferAddress;
 		pushConstants.WorkItemBufferAddress = workItemBuffer->GetDeviceAddress();
 		pushConstants.MeshletRangeBufferAddress = meshletRangeBufferAddress;
@@ -1035,6 +1048,7 @@ namespace cerberus
 		compute.FillBuffer(buffer, offsetof(DispatchIndirectCommand, X), sizeof(uint32_t), 0u);
 		compute.FillBuffer(buffer, offsetof(DispatchIndirectCommand, Y), sizeof(uint32_t), 1u);
 		compute.FillBuffer(buffer, offsetof(DispatchIndirectCommand, Z), sizeof(uint32_t), 1u);
+		compute.FillBuffer(buffer, offsetof(DispatchIndirectCommand, WorkGroupCount), sizeof(uint32_t), 0u);
 	}
 
 	void SceneVisibility::DispatchInstanceOcclusionRetest(
@@ -1053,6 +1067,7 @@ namespace cerberus
 			"SceneVisibility instance-retest buffers are invalid");
 
 		InstanceOcclusionRetestPushConstants pushConstants;
+		pushConstants.InputDispatchArgsBufferAddress = retestDispatchArgsBuffer->GetDeviceAddress();
 		pushConstants.InstanceBufferAddress = instanceBufferAddress;
 		pushConstants.RetestInstanceBufferAddress = retestInstanceBuffer->GetDeviceAddress();
 		pushConstants.HZBTestViewBufferAddress = hzbParams.TestViewBufferAddress;

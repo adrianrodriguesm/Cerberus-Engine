@@ -145,4 +145,11 @@ namespace cerberus::math
 			* glm::toMat4(glm::quat(rotation))
 			* glm::scale(glm::mat4(1.0f), scale);
 	}
+
+	const glm::mat4 MatFactory::CreateTransformMatrix(const glm::vec3& translation, const glm::quat& rotation, const glm::vec3& scale)
+	{
+		return	glm::translate(glm::mat4(1.0f), translation)
+			* glm::toMat4(rotation)
+			* glm::scale(glm::mat4(1.0f), scale);
+	}
 }

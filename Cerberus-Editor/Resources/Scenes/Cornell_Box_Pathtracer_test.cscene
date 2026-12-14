@@ -1,0 +1,95 @@
+Scene: Teapot
+Renderer: PathTracer
+Entities:
+  - Entity: 6096246719790536309
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: lucy
+    TransformComponent:
+      Translation: [1.40361214, 1.83530831, 1.35730124]
+      Rotation: [90, -5.00895794e-06, 180]
+      Scale: [0.000999696786, 0.000999525189, 0.000999525189]
+    MeshComponent:
+      AssetHandle: 3122413578279131955
+      MaterialTable:
+        0: 13781601475194840501
+  - Entity: 8048012121431748055
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: dragon_vrip
+    TransformComponent:
+      Translation: [-0.613992453, 2.13813066, -0.341425359]
+      Rotation: [0, 0, 0]
+      Scale: [5, 5, 5]
+    MeshComponent:
+      AssetHandle: 8653949300153923314
+      MaterialTable:
+        0: 1612151797505884461
+  - Entity: 751507274983790839
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: bunny
+    TransformComponent:
+      Translation: [-0.607048631, -0.140382886, 0.843998849]
+      Rotation: [0, 0, 0]
+      Scale: [4, 4, 4]
+    MeshComponent:
+      AssetHandle: 11473052393010452032
+      MaterialTable:
+        0: 16589035852976781483
+  - Entity: 2814357867653668297
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Sky Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    SkyLightComponent:
+      AssetHandle: 12120527172450138203
+      Intensity: 1
+      SampleLOD: 1
+  - Entity: 8601633369238491714
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: Directional Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [1.39626336, 0.17453292, 0]
+      Scale: [1, 1, 1]
+    DirectionalLightComponent:
+      Radiance: [1, 1, 1]
+      Intensity: 1
+  - Entity: 3958028806238989375
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        []
+    TagComponent:
+      Tag: cornell_box
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [2, 2, 2]
+    MeshComponent:
+      AssetHandle: 2919729634837527855
+      MaterialTable:
+        0: 10843285121597493035
+        1: 17569849583478866884
+        2: 10471926735062698348
+        3: 13206853699312143257

@@ -71,7 +71,7 @@ namespace cerberus
 			{
 				for (const char* name : names)
 				{
-					if (std::strcmp(entry.Name, name) == 0)
+					if (entry.Name == name)
 					{
 						totalMs += entry.Milliseconds;
 						break;
@@ -733,7 +733,8 @@ namespace cerberus
 		const Ref<Swapchain> swapchain = Application::Get().GetWindow()->GetSwapchain();
 		const VkPresentModeKHR presentMode = swapchain ? swapchain->GetPresentMode() : VK_PRESENT_MODE_FIFO_KHR;
 
-		uint32_t totalTriangleCount = 0, meshInstanceCount = 0;
+		uint64_t totalTriangleCount = 0;
+		uint32_t meshInstanceCount = 0;
 		if (m_ActiveSceneRenderer)
 		{
 			totalTriangleCount = m_ActiveSceneRenderer->GetTotalTriangleCount();

@@ -34,11 +34,16 @@ layout(push_constant) uniform u_InstanceOcclusionRetest
     uint ViewCount;
     // Keep the push constant block aligned with its CPU layout.
     uint _TailPadding;
+    DispatchIndirectCommandBuffer InputDispatchArgs;
 } Cull;
 
 void main()
 {
-    uint retestSlot = gl_GlobalInvocationID.x;
+    uint retestSlot = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+    if (retestSlot >= Cull.InputDispatchArgs.Values[0].WorkGroupCount)
+    {
+        return;
+    }
     uint instanceIndex = Cull.RetestInstances.Values[retestSlot];
     GPUInstanceData instance = Cull.Instances.Values[instanceIndex];
 
@@ -59,7 +64,7 @@ void main()
 
     uint meshletCount = max(instance.MeshletCount, 1u);
     uint chunkCount = (meshletCount + 63u) / 64u;
-    uint firstReservedChunk = atomicAdd(Cull.RetestDispatchArgs.Values[0].x, chunkCount);
+    uint firstReservedChunk = ReserveIndirectWorkGroups(Cull.RetestDispatchArgs, 0u, chunkCount);
     for (uint chunk = 0u; chunk < chunkCount; ++chunk)
     {
         uint firstMeshlet = chunk * 64u;

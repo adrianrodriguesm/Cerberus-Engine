@@ -100,7 +100,10 @@ namespace cerberus
 			{
 				CORE_PROFILE_SCOPE("FrameSubmit");
 				swapChain->UpdateNextImageToRender();
-				RenderQueueManager::ExecuteRenderQueue();
+				{
+					CORE_PROFILE_SCOPE("ExecuteRenderQueue");
+					RenderQueueManager::ExecuteRenderQueue();
+				}
 			}
 			{
 				CORE_PROFILE_SCOPE("Present");

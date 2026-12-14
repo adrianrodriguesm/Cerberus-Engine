@@ -1,0 +1,35 @@
+Scene: New Scene
+Renderer: PathTracer
+Entities:
+  - Entity: 6744031618506016606
+    TagComponent:
+      Tag: teapot
+    TransformComponent:
+      Translation: [8.01438618, 9.00978565, 29.3124809]
+      Rotation: [-87.3991394, 0, 0]
+      Scale: [0.379999995, 0.379999995, 0.379999995]
+    MeshComponent:
+      AssetHandle: 5248411957191340277
+      MaterialTable:
+        0: 8591211057802127205
+  - Entity: 8601633369238491714
+    TagComponent:
+      Tag: Directional Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [1.39626336, 0.17453292, 0]
+      Scale: [1, 1, 1]
+    DirectionalLightComponent:
+      Radiance: [1, 1, 1]
+      Intensity: 1
+  - Entity: 18113093449179334330
+    TagComponent:
+      Tag: Sky Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    SkyLightComponent:
+      AssetHandle: 12120527172450138203
+      Intensity: 1
+      SampleLOD: 1

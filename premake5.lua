@@ -39,6 +39,10 @@ IncludeDir["stb"] = "%{wks.location}/Cerberus/vendor/stb/include"
 IncludeDir["shaderc_util"] = "%{wks.location}/Cerberus/vendor/shaderc/libshaderc_util/include"
 IncludeDir["shaderc"] = "%{wks.location}/Cerberus/vendor/shaderc/include"
 IncludeDir["meshoptimizer"] = "%{wks.location}/Cerberus/vendor/meshoptimizer/src"
+-- Vendored via tools/usd-build/setup_usd.py (see Cerberus/vendor/usd/README.md), not built
+-- from source by Premake -- same precedent as SPIRV-Cross below. Covers both pxr/ and the
+-- TBB headers USD's own headers pull in; both live under this one include root.
+IncludeDir["USD"] = "%{wks.location}/Cerberus/vendor/usd/include"
 
 LibraryDir = {}
 
@@ -66,6 +70,16 @@ Library["SPIRV_Cross_Debug"] = "%{wks.location}/Cerberus/vendor/SPIRV-Cross/lib/
 Library["SPIRV_Cross_Release"] = "%{wks.location}/Cerberus/vendor/SPIRV-Cross/lib/spirv-cross-core.lib"
 Library["SPIRV_Cross_GLSL_Debug"] = "%{wks.location}/Cerberus/vendor/SPIRV-Cross/lib/spirv-cross-glsld.lib"
 Library["SPIRV_Cross_GLSL_Release"] = "%{wks.location}/Cerberus/vendor/SPIRV-Cross/lib/spirv-cross-glsl.lib"
+
+-- usd_ms is OpenUSD's monolithic import lib (--build-monolithic, see setup_usd.py); its own
+-- DLL depends only on tbb[/_debug].dll at runtime (confirmed with `dumpbin /dependents`), not
+-- the other TBB libraries setup_usd.py vendors (tbbmalloc, tbbmalloc_proxy, tbbbind, tbbproxy,
+-- tbb_preview) -- those exist on disk because TBB's own build produces them, but USD doesn't
+-- use them, so they are deliberately not linked or copied here.
+Library["USD_Debug"] = "%{wks.location}/Cerberus/vendor/usd/lib/Debug/usd_ms.lib"
+Library["USD_Release"] = "%{wks.location}/Cerberus/vendor/usd/lib/Release/usd_ms.lib"
+Library["USD_TBB_Debug"] = "%{wks.location}/Cerberus/vendor/usd/lib/Debug/tbb_debug.lib"
+Library["USD_TBB_Release"] = "%{wks.location}/Cerberus/vendor/usd/lib/Release/tbb.lib"
 
 group "Dependencies"
 	include "vendor/premake"

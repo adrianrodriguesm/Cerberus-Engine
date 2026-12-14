@@ -127,6 +127,7 @@ namespace cerberus
 		void WriteBuffer(RGBufferHandle handle, ShaderStage stage);
 		void ReadWriteBuffer(RGBufferHandle handle, ShaderStage stage);
 		void ReadIndirectArgs(RGBufferHandle handle);
+		void ReadIndirectArgs(RGBufferHandle handle, ShaderStage shaderStage);
 		void WriteTransfer(RGBufferHandle handle);
 		void ReadTransfer(RGBufferHandle handle);
 

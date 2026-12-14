@@ -25,6 +25,7 @@ namespace cerberus
 		virtual void Render(const SceneRendererCamera& sceneRendererCamera) override;
 
 		virtual bool RegisterMesh(RenderObjectID renderObjectID, const Ref<Mesh>& mesh, const Ref<MaterialTable>& materialTable, const glm::mat4& transform, int32_t submeshIndex = -1) override;
+		virtual bool RegisterMeshInstances(RenderObjectID renderObjectID, const Ref<Mesh>& mesh, const Ref<MaterialTable>& materialTable, const glm::mat4& baseTransform, std::span<const InstanceTransform> instanceTransforms) override;
 		virtual bool UnregisterMesh(RenderObjectID renderObjectID) override;
 		virtual void UpdateMeshTransform(RenderObjectID renderObjectID, const glm::mat4& transform) override;
 		virtual bool UpdateMeshMaterials(RenderObjectID renderObjectID, const Ref<MaterialTable>& materialTable) override;
@@ -40,7 +41,7 @@ namespace cerberus
 		virtual Handle<ImageView> GetFinalPassImage() const override;
 
 		virtual std::span<const RGPassTiming> GetLastFramePassTimings() const override;
-		virtual uint32_t GetTotalTriangleCount() const override { return m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u; }
+		virtual uint64_t GetTotalTriangleCount() const override { return m_RenderScene ? m_RenderScene->GetTotalTriangleCount() : 0u; }
 		virtual uint32_t GetMeshInstanceCount() const override { return m_RenderScene ? m_RenderScene->GetMeshInstanceCount() : 0u; }
 		virtual GeometryPool::Stats GetGeometryPoolStats() const override { return m_RenderScene ? m_RenderScene->GetGeometryPool().GetStats() : GeometryPool::Stats{}; }
 		virtual uint32_t GetTextureRegistryUsedCount() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetUsedCount() : 0u; }

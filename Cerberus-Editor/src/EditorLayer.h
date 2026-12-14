@@ -33,11 +33,12 @@ namespace cerberus
 
 	public:
 		// benchmarkScenePath/benchmarkOutputCSVPath come from the --benchmark
-		// <scene> <out.csv> CLI flag, openScenePath from --scene <scene> (see
-		// EditorApplication::CreateApplication); all empty means the normal
-		// interactive editor, which loads "First Scene.cscene" and never
-		// auto-starts a benchmark run.
-		EditorLayer(std::string benchmarkScenePath = {}, std::string benchmarkOutputCSVPath = {}, std::string openScenePath = {});
+		// <scene> <out.csv> CLI flag, openScenePath from --scene <scene>,
+		// assetTestPath from --asset-test <path>, usdSceneTestPath from
+		// --usd-scene-test <path> (see EditorApplication::CreateApplication);
+		// all empty means the normal interactive editor, which loads
+		// "First Scene.cscene" and never auto-starts a benchmark run.
+		EditorLayer(std::string benchmarkScenePath = {}, std::string benchmarkOutputCSVPath = {}, std::string openScenePath = {}, std::string assetTestPath = {}, std::string usdSceneTestPath = {});
 		~EditorLayer() = default;
 		virtual void OnAttach() override;
 		virtual void OnDetach() override;
@@ -87,6 +88,11 @@ namespace cerberus
 		glm::vec3 ComputeDropPlacement(const ViewportRay& ray, const ViewportHit* surfaceHit) const;
 		Entity CreateMeshEntityFromDrop(AssetHandle meshHandle, const glm::vec3& placement, Entity parent = {});
 		Entity CreateSplitMeshEntitiesFromDrop(AssetHandle meshHandle, const glm::vec3& placement, Entity parent = {});
+		// Dropping a USD asset that UsdGeometryImporterBackend::IsCompleteScene
+		// flagged as scene-level content, instead of a single importable mesh
+		// -- routes through UsdSceneImporter and places the resulting
+		// hierarchy's root at placement. Returns an invalid Entity on failure.
+		Entity ImportUsdSceneFromDrop(const std::filesystem::path& usdFilePath, const glm::vec3& placement, Entity parent = {});
 		void RenderSubmeshSplitPopup();
 		// Dropping a mesh asset onto an existing Scene Hierarchy node instead of
 		// the viewport -- same resolve/split-popup flow, but parented under the
@@ -131,6 +137,17 @@ namespace cerberus
 		// Scene.cscene" (only consulted when a benchmark run wasn't requested).
 		std::string m_OpenScenePath;
 		bool m_BenchmarkRunStarted = false;
+		// --asset-test <path>: T16/T17 headless validation path, same status
+		// as --usd-inspect/--benchmark. Resolves one asset through the real
+		// AssetManager/MeshSourceSerializer path (ContentBrowserPanel must
+		// already exist, since that's what registers it), logs the result,
+		// and closes the application -- see OnAttach()/OnUpdate().
+		std::string m_AssetTestPath;
+		// --usd-scene-test <path>: headless validation path for
+		// UsdSceneImporter, same status as --asset-test above. Imports the
+		// full stage into m_Scene (the real Scene a drag-and-drop would
+		// target) and logs UsdSceneImportResult's metrics before closing.
+		std::string m_UsdSceneTestPath;
 		FlyingCamera m_Camera;
 		std::vector<Entity> m_Entities;
 		std::unordered_map<AssetHandle, MeshBounds> m_MeshBoundsCache;

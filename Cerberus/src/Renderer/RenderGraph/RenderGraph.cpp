@@ -145,7 +145,11 @@ namespace cerberus
 
 			case RGAccessKind::ReadIndirectArgs:
 				resolved.DstAccess = VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
-				resolved.DstStage = VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
+				resolved.DstStage = access.Stages;
+				if (access.Stages & ~VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT)
+				{
+					resolved.DstAccess |= VK_ACCESS_SHADER_READ_BIT;
+				}
 				break;
 
 			case RGAccessKind::WriteTransfer:
@@ -386,6 +390,15 @@ namespace cerberus
 		m_Graph.RecordAccess(m_PassIndex, access);
 	}
 
+	void RenderGraphBuilder::ReadIndirectArgs(RGBufferHandle handle, ShaderStage shaderStage)
+	{
+		RGResourceAccess access;
+		access.BufferResource = handle;
+		access.Kind = RGAccessKind::ReadIndirectArgs;
+		access.Stages = VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | ToVkPipelineStage(shaderStage);
+		m_Graph.RecordAccess(m_PassIndex, access);
+	}
+
 	void RenderGraphBuilder::WriteTransfer(RGBufferHandle handle)
 	{
 		RGResourceAccess access;
@@ -515,6 +528,7 @@ namespace cerberus
 
 	void RenderGraph::Compile()
 	{
+		CORE_PROFILE_SCOPE("GraphCompile");
 		CORE_ASSERT(!m_Compiled, "RenderGraph::Compile called twice without Reset()");
 
 		const uint32_t passCount = static_cast<uint32_t>(m_Passes.size());
@@ -914,6 +928,7 @@ namespace cerberus
 				for (uint32_t member = orderIndex; member < groupEnd; ++member)
 				{
 					Pass& pass = m_Passes[m_ExecutionOrder[member]];
+					CORE_PROFILE_SCOPE(pass.Name.c_str());
 					if (profilingEnabled)
 					{
 						pass.GPUTimeQueryID = commandBuffer.BeginTimestampQueryRenderThread();
@@ -944,6 +959,7 @@ namespace cerberus
 				// Compute/RayTracing passes never merge (see Compile()), so
 				// this group always has exactly one member.
 				Pass& pass = m_Passes[m_ExecutionOrder[orderIndex]];
+				CORE_PROFILE_SCOPE(pass.Name.c_str());
 				if (profilingEnabled)
 				{
 					pass.GPUTimeQueryID = commandBuffer.BeginTimestampQueryRenderThread();

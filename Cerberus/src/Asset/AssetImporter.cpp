@@ -13,6 +13,7 @@ namespace cerberus
 		s_Serializers[AssetType::Material] = CreateScope<MaterialSerializer>();
 		s_Serializers[AssetType::Texture] = CreateScope<TextureSerializer>();
 		s_Serializers[AssetType::Scene] = CreateScope<SceneSerializer>();
+		s_Serializers[AssetType::InstanceBatch] = CreateScope<InstanceBatchAssetSerializer>();
 	}
 	void AssetImporter::Serialize(const AssetMetadata& metadata, const Ref<Asset>& asset)
 	{

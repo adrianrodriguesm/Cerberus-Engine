@@ -67,11 +67,16 @@ layout(push_constant) uniform u_MeshletCull
     IndirectDrawCommandBuffer AccumulatedDrawCommands;
     VisibleMeshletBuffer AccumulatedVisibleMeshlets;
     CullCountBuffer AccumulatedCounts;
+    DispatchIndirectCommandBuffer InputDispatchArgs;
 } Cull;
 
 void main()
 {
-    uint chunkIndex = gl_WorkGroupID.x;
+    uint chunkIndex = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+    if (chunkIndex >= Cull.InputDispatchArgs.Values[Cull.ViewIndex].WorkGroupCount)
+    {
+        return;
+    }
     uint meshletSlot = gl_LocalInvocationID.x;
 
     MeshletWorkItem workItem = Cull.InputWorkItems.Values[Cull.WorkItemChunkBase + chunkIndex];
@@ -133,7 +138,7 @@ void main()
                 bool queueForRetest = (Cull.Flags & FLAG_QUEUE_OCCLUDED_FOR_RETEST) != 0u;
                 if (queueForRetest)
                 {
-                    uint retestChunkIndex = atomicAdd(Cull.RetestDispatchArgs.Values[Cull.ViewIndex].x, 1u);
+                    uint retestChunkIndex = ReserveIndirectWorkGroups(Cull.RetestDispatchArgs, Cull.ViewIndex, 1u);
                     MeshletWorkItem retestWorkItem;
                     retestWorkItem.InstanceIndex = workItem.InstanceIndex;
                     retestWorkItem.FirstMeshlet = meshletIndex;

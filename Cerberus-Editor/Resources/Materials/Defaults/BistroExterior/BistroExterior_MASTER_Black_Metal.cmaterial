@@ -1,0 +1,18 @@
+Material:
+  AlbedoColor: [1, 1, 1]
+  UseNormalMap: true
+  Metalness: 1
+  Roughness: 0.55278641
+  Emission: 0
+  AlphaMode: Opaque
+  AlphaCutoff: 0.5
+  TwoSided: false
+  AlphaPropertiesImported: true
+  OpacityMapHandle: 0
+  PackedSpecularGB: false
+  ReconstructNormalZ: true
+  AlbedoMapHandle: 1713088904607471629
+  NormalMapHandle: 6199671844194130870
+  MetalnessMapHandle: 1713088904607471629
+  RoughnessMapHandle: 0
+  EmissiveMapHandle: 0

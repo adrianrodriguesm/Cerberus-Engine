@@ -1,4 +1,5 @@
 #pragma once
+#include <glm/gtc/quaternion.hpp>
 
 namespace cerberus::math
 {
@@ -20,6 +21,10 @@ namespace cerberus::math
 		static const glm::mat4 CreateRotationMat4(const glm::vec3& eulerAngles);
 		static const glm::mat4 CreateTranslationMat4(const glm::vec3& position);
 		static const glm::mat4 CreateTransformMatrix(const glm::vec3& translation, const glm::vec3& rotation, const glm::vec3& scale);
+		// Quaternion-rotation overload -- for data that is already quaternion-based
+		// (USD PointInstancer orientations, imported instance batches) and should
+		// not round-trip through Euler angles.
+		static const glm::mat4 CreateTransformMatrix(const glm::vec3& translation, const glm::quat& rotation, const glm::vec3& scale);
 
 		static const glm::mat4 CreateLookAtMatrix(const glm::vec3& eye, const glm::vec3& center, const glm::vec3& up);
 		static const glm::mat4 CreateOrthographicProjectionMatrix(const float left, const float right, const float bottom, const float top, const float nearPlane, const float farPlane);
