@@ -3,10 +3,23 @@
 
 #extension GL_EXT_buffer_reference2 : require
 
-// Matches the packed 14-float MeshSource::Vertex layout shared by raster and ray tracing.
-layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer VertexFloatBuffer
+#include "Octahedral.glsl"
+
+// std430 mirror of GPUMeshVertex: 32-byte array stride, FP32 position and UV.
+struct GPUMeshVertex
 {
-    float Values[];
+    float PositionX;
+    float PositionY;
+    float PositionZ;
+    uint NormalOct;
+    uint TangentOct;
+    uint BinormalOct;
+    vec2 TexCoord;
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer PackedVertexBuffer
+{
+    GPUMeshVertex Values[];
 };
 
 struct SurfaceVertex
@@ -18,32 +31,35 @@ struct SurfaceVertex
     vec2 TexCoord;
 };
 
-const uint CERBERUS_VERTEX_STRIDE_FLOATS = 14u;
-
-SurfaceVertex LoadSurfaceVertex(VertexFloatBuffer vertexBuffer, uint vertexIndex)
+vec3 LoadVertexPosition(PackedVertexBuffer vertexBuffer, uint vertexIndex)
 {
-    uint base = vertexIndex * CERBERUS_VERTEX_STRIDE_FLOATS;
+    return vec3(vertexBuffer.Values[vertexIndex].PositionX,
+                vertexBuffer.Values[vertexIndex].PositionY,
+                vertexBuffer.Values[vertexIndex].PositionZ);
+}
 
+vec2 LoadVertexTexCoord(PackedVertexBuffer vertexBuffer, uint vertexIndex)
+{
+    return vertexBuffer.Values[vertexIndex].TexCoord;
+}
+
+vec3 UnpackOctahedralDirection(uint packedDirection)
+{
+    // Matches the reserved invalid direction in GeometryPool.cpp.
+    if (packedDirection == 0x80008000u)
+        return vec3(0.0);
+    return OctDecode(unpackSnorm2x16(packedDirection));
+}
+
+SurfaceVertex LoadSurfaceVertex(PackedVertexBuffer vertexBuffer, uint vertexIndex)
+{
+    GPUMeshVertex encodedVertex = vertexBuffer.Values[vertexIndex];
     SurfaceVertex vertex;
-    vertex.Position = vec3(
-        vertexBuffer.Values[base + 0u],
-        vertexBuffer.Values[base + 1u],
-        vertexBuffer.Values[base + 2u]);
-    vertex.Normal = vec3(
-        vertexBuffer.Values[base + 3u],
-        vertexBuffer.Values[base + 4u],
-        vertexBuffer.Values[base + 5u]);
-    vertex.Tangent = vec3(
-        vertexBuffer.Values[base + 6u],
-        vertexBuffer.Values[base + 7u],
-        vertexBuffer.Values[base + 8u]);
-    vertex.Binormal = vec3(
-        vertexBuffer.Values[base + 9u],
-        vertexBuffer.Values[base + 10u],
-        vertexBuffer.Values[base + 11u]);
-    vertex.TexCoord = vec2(
-        vertexBuffer.Values[base + 12u],
-        vertexBuffer.Values[base + 13u]);
+    vertex.Position = vec3(encodedVertex.PositionX, encodedVertex.PositionY, encodedVertex.PositionZ);
+    vertex.Normal = UnpackOctahedralDirection(encodedVertex.NormalOct);
+    vertex.Tangent = UnpackOctahedralDirection(encodedVertex.TangentOct);
+    vertex.Binormal = UnpackOctahedralDirection(encodedVertex.BinormalOct);
+    vertex.TexCoord = encodedVertex.TexCoord;
     return vertex;
 }
 

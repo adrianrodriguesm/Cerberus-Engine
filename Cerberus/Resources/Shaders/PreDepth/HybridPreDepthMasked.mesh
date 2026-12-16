@@ -18,7 +18,7 @@ layout(std140, set = 0, binding = 0) uniform CameraData
 // Matches MeshTaskPushConstants in GraphicsCommandList.cpp.
 layout(push_constant) uniform u_Renderer
 {
-    VertexFloatBuffer VertexBuffer;
+    PackedVertexBuffer VertexBuffer;
     InstanceDataBuffer Instances;
     VisibleMeshletBuffer VisibleMeshlets;
     MeshletRangeBuffer MeshletRanges;
@@ -58,7 +58,7 @@ void main()
     // GroupCountX * GroupCountY can overshoot the real visible-meshlet count
     // (GroupCountY is a ceil); discard the excess groups instead of reading
     // past this region's own slots in VisibleMeshlets.
-    uint commandIndex = Draw.MeshTaskArgsByteOffset / 16u; // sizeof(MeshTaskIndirectCommand)
+    uint commandIndex = Draw.MeshTaskArgsByteOffset / 20u; // sizeof(MeshTaskIndirectCommand)
     uint visibleMeshletCount = Draw.MeshTaskArgs.Values[commandIndex].VisibleMeshletCount;
     if (groupIndex >= visibleMeshletCount)
     {
@@ -66,10 +66,12 @@ void main()
         return;
     }
 
-    uint visibleMeshletSlot = Draw.RegionBase + groupIndex;
+    uint visibleMeshletSlot = Draw.RegionBase + Draw.MeshTaskArgs.Values[commandIndex].FirstVisibleMeshlet + groupIndex;
     VisibleMeshlet visibleMeshlet = Draw.VisibleMeshlets.Values[visibleMeshletSlot];
     GPUInstanceData instance = Draw.Instances.Values[visibleMeshlet.InstanceIndex];
-    uint globalMeshletIndex = instance.MeshletOffset + visibleMeshlet.MeshletIndex;
+    GPUSubmeshGeometry geometry = Draw.Instances.Geometry.Values[instance.GeometryIndex];
+    mat4 worldTransform = UnpackWorldTransform(instance.WorldTransformRows);
+    uint globalMeshletIndex = geometry.MeshletOffset + visibleMeshlet.MeshletIndex;
 
     MeshletRange meshletRange = Draw.MeshletRanges.Values[globalMeshletIndex];
     MeshletLocalRange localRange = Draw.MeshletLocalRanges.Values[globalMeshletIndex];
@@ -78,17 +80,17 @@ void main()
 
     SetMeshOutputsEXT(vertexCount, triangleCount);
 
-    uint vertexReferenceBase = instance.MeshletVertexReferenceOffset + localRange.VertexReferenceOffset;
-    uint localTriangleByteBase = instance.MeshletLocalTriangleByteOffset + localRange.LocalTriangleOffset;
+    uint vertexReferenceBase = geometry.MeshletVertexReferenceOffset + localRange.VertexReferenceOffset;
+    uint localTriangleByteBase = geometry.MeshletLocalTriangleByteOffset + localRange.LocalTriangleOffset;
 
     for (uint vertex = gl_LocalInvocationIndex; vertex < vertexCount; vertex += gl_WorkGroupSize.x)
     {
         uint submeshLocalVertexIndex = Draw.MeshletVertexReferences.Values[vertexReferenceBase + vertex];
-        uint globalVertexIndex = instance.VertexOffset + submeshLocalVertexIndex;
-        SurfaceVertex surfaceVertex = LoadSurfaceVertex(Draw.VertexBuffer, globalVertexIndex);
+        uint globalVertexIndex = geometry.VertexOffset + submeshLocalVertexIndex;
+        vec3 localPosition = LoadVertexPosition(Draw.VertexBuffer, globalVertexIndex);
 
-        gl_MeshVerticesEXT[vertex].gl_Position = ComputeClipPosition(Camera.ViewProjection, instance.WorldTransform, surfaceVertex.Position);
-        v_TexCoord[vertex] = surfaceVertex.TexCoord;
+        gl_MeshVerticesEXT[vertex].gl_Position = ComputeClipPosition(Camera.ViewProjection, worldTransform, localPosition);
+        v_TexCoord[vertex] = LoadVertexTexCoord(Draw.VertexBuffer, globalVertexIndex);
         v_MaterialIndex[vertex] = instance.MaterialIndex;
         v_VisibleMeshletSlot[vertex] = visibleMeshletSlot;
     }

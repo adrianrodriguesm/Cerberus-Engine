@@ -19,6 +19,8 @@ namespace cerberus
 		// MeshletOffset is relative to the owning mesh allocation, like BaseVertex and BaseIndex.
 		uint32_t MeshletOffset = 0, MeshletCount = 0;
 		uint32_t MaterialIndex;
+		// Scratch index assigned only during BuildInstanceBuffer; reset before each rebuild.
+		uint32_t RasterGeometryIndex = std::numeric_limits<uint32_t>::max();
 		glm::mat4 Transform = math::MatFactory::CreateIdentityMat4();
 		Handle<AccelerationStructure> BLAS;
 		// Conservative local-space sphere derived from the AABB (xyz center, w radius).
@@ -61,9 +63,7 @@ namespace cerberus
 			Pool->Upload(Allocation, geometryData);
 
 			// Add the submesh info
-			const float* vertexFloats = reinterpret_cast<const float*>(geometryData.Vertices.data());
 			const uint32_t* indices = geometryData.Indices.data();
-			constexpr uint32_t positionStrideFloats = GeometryPool::VertexStrideBytes / sizeof(float);
 
 			Submeshes.reserve(submeshes.size());
 			for (const auto& submesh : submeshes)
@@ -85,9 +85,9 @@ namespace cerberus
 				for (uint32_t i = 0; i < submesh.IndexCount; ++i)
 				{
 					const uint32_t vertexIndex = submeshProxy.BaseVertex + indices[submeshProxy.BaseIndex + i];
-					const float* position = vertexFloats + static_cast<size_t>(vertexIndex) * positionStrideFloats;
-					boundsMin = glm::min(boundsMin, glm::vec3(position[0], position[1], position[2]));
-					boundsMax = glm::max(boundsMax, glm::vec3(position[0], position[1], position[2]));
+					const glm::vec3& position = geometryData.Vertices[vertexIndex].Position;
+					boundsMin = glm::min(boundsMin, position);
+					boundsMax = glm::max(boundsMax, position);
 				}
 				const glm::vec3 center = (boundsMin + boundsMax) * 0.5f;
 				const float radius = submesh.IndexCount > 0 ? glm::length(boundsMax - center) : 0.0f;

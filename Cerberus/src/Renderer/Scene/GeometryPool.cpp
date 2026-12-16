@@ -8,11 +8,36 @@
 #include "Renderer/RHI/ResourceManager.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <limits>
+#include <glm/gtc/packing.hpp>
 
 namespace cerberus
 {
+	namespace
+	{
+		uint32_t PackOctahedralDirection(const glm::vec3& direction)
+		{
+			const float absoluteSum = glm::abs(direction.x) + glm::abs(direction.y) + glm::abs(direction.z);
+			// packSnorm2x16 emits [-32767, 32767], leaving -32768 reserved.
+			// Preserve missing basis vectors (e.g. imported meshes without tangents).
+			constexpr uint32_t invalidDirection = 0x80008000u;
+			if (!std::isfinite(absoluteSum) || absoluteSum <= 0.0f)
+				return invalidDirection;
+
+			const glm::vec3 projected = direction / absoluteSum;
+			glm::vec2 oct(projected.x, projected.y);
+			if (projected.z < 0.0f)
+			{
+				const glm::vec2 sign(oct.x >= 0.0f ? 1.0f : -1.0f,
+					oct.y >= 0.0f ? 1.0f : -1.0f);
+				oct = (glm::vec2(1.0f) - glm::abs(glm::vec2(oct.y, oct.x))) * sign;
+			}
+			return glm::packSnorm2x16(oct);
+		}
+	}
+
 	void GeometryPool::FreeList::Init(uint32_t capacity)
 	{
 		Capacity = capacity;
@@ -167,7 +192,12 @@ namespace cerberus
 
 	GeometryAllocation GeometryPool::Allocate(const GeometryUploadData& data)
 	{
-		const uint32_t vertexCount = static_cast<uint32_t>(data.Vertices.size()) / VertexStrideBytes;
+		if (data.Vertices.size() > std::numeric_limits<uint32_t>::max())
+		{
+			NV_CORE_ERROR("[GeometryPool] Vertex count exceeds the 32-bit allocation range");
+			return {};
+		}
+		const uint32_t vertexCount = static_cast<uint32_t>(data.Vertices.size());
 		const uint32_t indexCount = static_cast<uint32_t>(data.Indices.size());
 		const uint32_t meshletCount = static_cast<uint32_t>(data.MeshletBounds.size());
 		const uint32_t meshletVertexReferenceCount = static_cast<uint32_t>(data.MeshletVertexReferences.size());
@@ -238,7 +268,7 @@ namespace cerberus
 	{
 		// Kept in uint64_t until stagingSize64 is validated below: narrowing any
 		// one of these before summing would let it wrap silently on its own.
-		const uint64_t vertexDataSize64 = data.Vertices.size();
+		const uint64_t vertexDataSize64 = uint64_t(data.Vertices.size()) * VertexStrideBytes;
 		const uint64_t indexDataSize64 = data.Indices.size_bytes();
 		const uint64_t meshletBoundsDataSize64 = data.MeshletBounds.size_bytes();
 		const uint64_t meshletRangeDataSize64 = data.MeshletRanges.size_bytes();
@@ -282,7 +312,19 @@ namespace cerberus
 
 		ResourceAllocator allocator("GeometryPool Staging");
 		uint8_t* dest = allocator.MapMemory<uint8_t>(staging->Allocation);
-		std::memcpy(dest, data.Vertices.data(), vertexDataSize);
+		// Pack directly into staging memory, without a second mesh-sized CPU array.
+		for (size_t i = 0; i < data.Vertices.size(); ++i)
+		{
+			const MeshVertex& source = data.Vertices[i];
+			const GPUMeshVertex vertex{
+				{ source.Position.x, source.Position.y, source.Position.z },
+				PackOctahedralDirection(source.Normal),
+				PackOctahedralDirection(source.Tangent),
+				PackOctahedralDirection(source.Binormal),
+				{ source.Texcoord.x, source.Texcoord.y }
+			};
+			std::memcpy(dest + i * VertexStrideBytes, &vertex, sizeof(vertex));
+		}
 		std::memcpy(dest + vertexDataSize, data.Indices.data(), indexDataSize);
 		uint32_t stagingWriteOffset = vertexDataSize + indexDataSize;
 		if (meshletBoundsDataSize > 0)

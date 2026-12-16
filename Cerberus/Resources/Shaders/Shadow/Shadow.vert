@@ -7,7 +7,7 @@
 // DrawStreamPushConstants occupies the first 32 bytes; LightViewProjection follows.
 layout(push_constant) uniform u_Renderer
 {
-    VertexFloatBuffer VertexBuffer;
+    PackedVertexBuffer VertexBuffer;
     InstanceDataBuffer Instances;
     VisibleMeshletBuffer VisibleMeshlets;
     uint UseMeshletGranularity;
@@ -23,6 +23,6 @@ void main()
         instanceIndex = Draw.VisibleMeshlets.Values[gl_InstanceIndex].InstanceIndex;
     }
     GPUInstanceData instance = Draw.Instances.Values[instanceIndex];
-    SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
-    gl_Position = Draw.LightViewProjection * instance.WorldTransform * vec4(vertex.Position, 1.0);
+    vec3 localPosition = LoadVertexPosition(Draw.VertexBuffer, gl_VertexIndex);
+    gl_Position = Draw.LightViewProjection * UnpackWorldTransform(instance.WorldTransformRows) * vec4(localPosition, 1.0);
 }

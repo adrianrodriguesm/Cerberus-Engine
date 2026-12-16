@@ -6,7 +6,7 @@
 // Must match cerberus::RayTracingInstanceData.
 struct RayTracingInstanceData
 {
-    VertexFloatBuffer VertexBuffer;
+    PackedVertexBuffer VertexBuffer;
     IndexUIntBuffer IndexBuffer;
     uint MaterialIndex;
     uint FirstIndex;

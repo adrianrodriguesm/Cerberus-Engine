@@ -55,7 +55,7 @@ layout(buffer_reference, std430, buffer_reference_align = 4) buffer VisibleMeshl
 // Matches the CPU MeshletLocalRange layout; parallel table to GPUMeshletBounds/
 // MeshletRange (same index). VertexReferenceOffset/LocalTriangleOffset are
 // relative to the owning instance's MeshletVertexReferenceOffset/
-// MeshletLocalTriangleByteOffset (GPUInstanceData), not to the submesh --
+// MeshletLocalTriangleByteOffset (GPUSubmeshGeometry), not to the submesh --
 // mesh-shader path only.
 struct MeshletLocalRange
 {
@@ -70,7 +70,7 @@ layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Mes
 };
 
 // Submesh-local vertex indices, same convention as the indices MeshletRange
-// points into -- add GPUInstanceData::VertexOffset to resolve to the global
+// points into -- add GPUSubmeshGeometry::VertexOffset to resolve to the global
 // vertex buffer, exactly as LoadSurfaceVertex's caller already does for
 // MeshletRange-indexed vertices.
 layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer MeshletVertexReferenceBuffer

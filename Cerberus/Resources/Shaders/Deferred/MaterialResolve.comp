@@ -28,7 +28,7 @@ layout(push_constant) uniform u_MaterialResolve
     VisibleMeshletBuffer VisibleMeshlets;
     InstanceDataBuffer Instances;
     MeshletRangeBuffer MeshletRanges;
-    VertexFloatBuffer VertexBuffer;
+    PackedVertexBuffer VertexBuffer;
     IndexUIntBuffer IndexBuffer;
     uint Width;
     uint Height;
@@ -76,10 +76,11 @@ void main()
 
     VisibleMeshlet visibleMeshlet = Draw.VisibleMeshlets.Values[meshletSlot];
     GPUInstanceData instance = Draw.Instances.Values[visibleMeshlet.InstanceIndex];
-    MeshletRange range = Draw.MeshletRanges.Values[instance.MeshletOffset + visibleMeshlet.MeshletIndex];
+    GPUSubmeshGeometry geometry = Draw.Instances.Geometry.Values[instance.GeometryIndex];
+    MeshletRange range = Draw.MeshletRanges.Values[geometry.MeshletOffset + visibleMeshlet.MeshletIndex];
 
     uvec3 vertexIndices = LoadTriangleIndices(
-        Draw.IndexBuffer, instance.FirstIndex + range.FirstIndex, instance.VertexOffset, triangleInMeshlet);
+        Draw.IndexBuffer, geometry.FirstIndex + range.FirstIndex, geometry.VertexOffset, triangleInMeshlet);
 
     SurfaceVertex localVertex[3] = SurfaceVertex[3](
         LoadSurfaceVertex(Draw.VertexBuffer, vertexIndices.x),
@@ -89,7 +90,8 @@ void main()
     // Same operation order as HybridPreDepth.vert/ForwardPBR.vert: world position
     // from WorldTransform, then clip position from Camera.ViewProjection.
     mat3 normalMatrix = mat3(instance.NormalTransform);
-    mat3 tangentMatrix = mat3(instance.WorldTransform);
+    mat4 worldTransform = UnpackWorldTransform(instance.WorldTransformRows);
+    mat3 tangentMatrix = mat3(worldTransform);
     vec3 worldPosition[3];
     vec3 worldNormal[3];
     vec3 worldTangent[3];
@@ -99,7 +101,7 @@ void main()
     float invW[3];
     for (uint i = 0u; i < 3u; ++i)
     {
-        vec4 world = instance.WorldTransform * vec4(localVertex[i].Position, 1.0);
+        vec4 world = worldTransform * vec4(localVertex[i].Position, 1.0);
         worldPosition[i] = world.xyz;
         worldNormal[i] = normalize(normalMatrix * localVertex[i].Normal);
         worldTangent[i] = normalize(tangentMatrix * localVertex[i].Tangent);

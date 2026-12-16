@@ -11,6 +11,7 @@ struct MeshTaskIndirectCommand
     uint GroupCountY;
     uint GroupCountZ;
     uint VisibleMeshletCount;
+    uint FirstVisibleMeshlet;
 };
 
 layout(buffer_reference, std430, buffer_reference_align = 4) buffer MeshTaskIndirectCommandBuffer

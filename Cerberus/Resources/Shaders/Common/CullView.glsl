@@ -46,16 +46,28 @@ bool IsSphereOutsideFrustum(vec4 sphere, CullView view)
     return false;
 }
 
-// Apex-free meshoptimizer cone test; worldConeAxis must be normalized.
-bool IsMeshletBackfaceCulled(vec4 worldSphere, vec3 worldConeAxis, float coneCutoff, CullView view)
+// Keep the meshoptimizer cone and sphere in local space: an affine transform
+// can change the cone aperture, but preserves facing for positive determinants.
+bool IsMeshletBackfaceCulled(vec4 localSphere, vec3 localConeAxis, float coneCutoff,
+    CullView view, mat3 worldToLocal, vec3 worldTranslation)
 {
+    // Meshoptimizer uses a cutoff of 1 for cones that cannot reject safely.
+    if (coneCutoff >= 1.0)
+    {
+        return false;
+    }
+
     if ((view.Flags & CULL_VIEW_ORTHOGRAPHIC) != 0u)
     {
-        return dot(view.ConeTestReference.xyz, worldConeAxis) >= coneCutoff;
+        vec3 localViewDirection = worldToLocal * view.ConeTestReference.xyz;
+        float directionLength = length(localViewDirection);
+        return directionLength > 0.0 && dot(localViewDirection, localConeAxis) >= coneCutoff * directionLength;
     }
-    vec3 cameraToSphereCenter = worldSphere.xyz - view.ConeTestReference.xyz;
+
+    vec3 localCameraPosition = worldToLocal * (view.ConeTestReference.xyz - worldTranslation);
+    vec3 cameraToSphereCenter = localSphere.xyz - localCameraPosition;
     float centerDistance = length(cameraToSphereCenter);
-    return dot(cameraToSphereCenter, worldConeAxis) >= coneCutoff * centerDistance + worldSphere.w;
+    return dot(cameraToSphereCenter, localConeAxis) >= coneCutoff * centerDistance + localSphere.w;
 }
 
 #endif // CERBERUS_COMMON_CULL_VIEW_GLSL

@@ -12,6 +12,7 @@
 #include "Renderer/RHI/Pipeline/ComputePipeline.h"
 #include "Renderer/RHI/ResourceManager.h"
 #include "Renderer/Shader/Shader.h"
+#include <algorithm>
 
 namespace cerberus
 {
@@ -81,9 +82,8 @@ namespace cerberus
 			uint32_t WorkItemChunkBase = 0;
 			uint32_t BucketFirstDrawCommand[RasterBucketCount]{};
 			uint32_t UseSubgroupCompaction = 0;
-			// Only read when the instance's bucket isn't two-sided and its
-			// scale isn't flagged non-uniform (GPUInstanceData::DisableConeCulling)
-			// -- see MeshletCull.comp.
+			// Only used for one-sided instances with a safe positive-determinant transform.
+			// See GPUInstanceData::DisableConeCulling and MeshletCull.comp.
 			uint32_t UseConeCulling = 0;
 			// The HZB camera must match the frame that generated its depth.
 			uint64_t HZBTestViewBufferAddress = 0;
@@ -97,7 +97,7 @@ namespace cerberus
 			float HZBMip0Width = 0.0f;
 			float HZBMip0Height = 0.0f;
 			uint32_t HZBMipCount = 0;
-			uint32_t RetestWorkItemChunkBase = 0;
+			uint32_t MaxRetestChunksPerView = 0;
 			// bit0 HZBTestEnabled, bit1 UseMinmaxSampler, bit2 QueueOccludedMeshletsForRetest,
 			// bit3 DebugCaptureHZBRejects, bit4 AccumulateAccepted.
 			uint32_t Flags = 0;
@@ -114,6 +114,7 @@ namespace cerberus
 		static_assert(offsetof(MeshletCullPushConstants, HZBTestViewBufferAddress) == 104);
 		static_assert(offsetof(MeshletCullPushConstants, DebugDrawCommandBufferAddress) == 128);
 		static_assert(offsetof(MeshletCullPushConstants, HZBMip0Width) == 152);
+		static_assert(offsetof(MeshletCullPushConstants, MaxRetestChunksPerView) == 164);
 		static_assert(offsetof(MeshletCullPushConstants, Flags) == 168);
 		static_assert(offsetof(MeshletCullPushConstants, AccumulatedDrawCommandBufferAddress) == 176);
 		static_assert(offsetof(MeshletCullPushConstants, InputDispatchArgsBufferAddress) == 200);
@@ -132,12 +133,12 @@ namespace cerberus
 			uint32_t HZBMipCount = 0;
 			uint32_t UseMinmaxSampler = 0;
 			uint32_t ViewCount = 0;
-			// Explicit tail padding matches the GLSL block's 8-byte alignment.
-			uint32_t TailPadding = 0;
+			uint32_t MaxRetestChunksPerView = 0;
 			uint64_t InputDispatchArgsBufferAddress = 0;
 		};
 		static_assert(sizeof(InstanceOcclusionRetestPushConstants) == 80,
 			"InstanceOcclusionRetestPushConstants must match InstanceCullOcclusionRetest.comp's push_constant block");
+		static_assert(offsetof(InstanceOcclusionRetestPushConstants, MaxRetestChunksPerView) == 68);
 		static_assert(offsetof(InstanceOcclusionRetestPushConstants, InputDispatchArgsBufferAddress) == 72);
 
 		// Mirrors BuildMeshTaskArgs.comp's push_constant block exactly.
@@ -150,10 +151,21 @@ namespace cerberus
 			uint32_t MaxMeshWorkGroupCountX = 0;
 			uint32_t MaxMeshWorkGroupCountY = 0;
 			uint32_t MaxMeshWorkGroupTotalCount = 0;
-			uint32_t Padding = 0;
+			uint32_t IsRetest = 0;
+			uint64_t AccumulatedCountBufferAddress = 0;
+			uint32_t BucketCapacity[RasterBucketCount]{};
+			uint64_t DebugCountBufferAddress = 0;
+			uint32_t DebugCapacity = 0;
+			uint32_t WriteMeshTaskArgs = 0;
+			uint64_t RetestDispatchArgsBufferAddress = 0;
 		};
-		static_assert(sizeof(BuildMeshTaskArgsPushConstants) == 40,
+		static_assert(sizeof(BuildMeshTaskArgsPushConstants) == 88,
 			"BuildMeshTaskArgsPushConstants must match BuildMeshTaskArgs.comp's push_constant block");
+		static_assert(offsetof(BuildMeshTaskArgsPushConstants, AccumulatedCountBufferAddress) == 40);
+		static_assert(offsetof(BuildMeshTaskArgsPushConstants, BucketCapacity) == 48);
+		static_assert(offsetof(BuildMeshTaskArgsPushConstants, DebugCountBufferAddress) == 64);
+		static_assert(offsetof(BuildMeshTaskArgsPushConstants, WriteMeshTaskArgs) == 76);
+		static_assert(offsetof(BuildMeshTaskArgsPushConstants, RetestDispatchArgsBufferAddress) == 80);
 
 		constexpr uint32_t MeshletCullFlagHZBTestEnabled = 1u;
 		constexpr uint32_t MeshletCullFlagUseMinmaxSampler = 2u;
@@ -164,9 +176,11 @@ namespace cerberus
 		constexpr uint32_t InstanceCullGroupSizeX = 64;
 		constexpr uint32_t HZBBindingSetIndex = 0;
 		constexpr uint32_t HZBSamplerBinding = 0;
-		// Instance, triangle, meshlet-draw/frustum/cone/HZB, and instance-
-		// retest deferred/dropped regions -- see EnsureCountCapacity's comment.
-		constexpr uint32_t CountRegionCount = 8;
+		// 0-7: existing instance/triangle/draw/rejection counters.
+		// 8,10: frustum candidate slots (low/high words), 9: overflow flags
+		// (bit 0 retest queue, bit 1 visible output), 11: admitted retest chunks.
+		// 12: requested visible slots per phase, 13: global retest requests (P2, view 0/bucket 0).
+		constexpr uint32_t CountRegionCount = SceneVisibility::RequestedRetestCountRegion + 1u;
 	}
 
 	CullView BuildCullView(const glm::mat4& viewProjection, const glm::vec3& coneTestReference, uint32_t flags)
@@ -419,6 +433,14 @@ namespace cerberus
 		bindGroup->Update();
 	}
 
+	SceneVisibility::AllocationStats SceneVisibility::GetAllocationStats(uint32_t frameIndex) const
+	{
+		const auto& initial = m_FrameResources[frameIndex].Phases[(size_t)CullPhase::Initial];
+		const auto& retest = m_FrameResources[frameIndex].Phases[(size_t)CullPhase::OcclusionRetest];
+		return { initial.IndirectDrawArgs.Capacity, retest.IndirectDrawArgs.Capacity,
+			initial.VisibleMeshlets.Capacity, initial.MeshletWorkItems.Capacity, retest.MeshletWorkItems.Capacity };
+	}
+
 	void SceneVisibility::EnsureIndirectDrawArgsCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t drawCommandCapacityPerView)
 	{
 		CORE_ASSERT(frameIndex < FrameCount, "Frame index out of range for the InstanceCull args buffer set");
@@ -595,7 +617,7 @@ namespace cerberus
 			return;
 		}
 
-		// Eight regions share view/bucket indexing; instance and meshlet draw counts also feed indirect draws.
+		// All regions share view/bucket indexing; instance and meshlet draw counts also feed indirect draws.
 		const uint32_t byteSize = viewCount * RasterBucketCount * CountRegionCount * static_cast<uint32_t>(sizeof(uint32_t));
 
 		Handle<GPUBuffer>& countBuffer = m_FrameResources[frameIndex].Phases[phaseIndex].Counts.Buffer;
@@ -664,7 +686,8 @@ namespace cerberus
 		return (uint64_t(view) * RasterBucketCount + bucket) * sizeof(MeshTaskIndirectCommand);
 	}
 
-	void SceneVisibility::DispatchBuildMeshTaskArgs(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t meshletCountViewOffset,
+	void SceneVisibility::DispatchFinalizeMeshletCounts(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t meshletCountViewOffset,
+		const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges, bool writeMeshTaskArgs, bool clampDebugCount,
 		uint32_t maxMeshWorkGroupCountX, uint32_t maxMeshWorkGroupCountY, uint32_t maxMeshWorkGroupTotalCount) const
 	{
 		if (viewCount == 0)
@@ -674,17 +697,42 @@ namespace cerberus
 
 		const size_t phaseIndex = (size_t)phase;
 		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].Counts.Buffer);
-		GPUBuffer* meshTaskArgsBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].MeshTaskArgs.Buffer);
-		CORE_ASSERT(countBuffer && meshTaskArgsBuffer, "SceneVisibility mesh-task-args buffers are invalid");
+		CORE_ASSERT(countBuffer, "SceneVisibility meshlet count buffer is invalid");
 
 		BuildMeshTaskArgsPushConstants pushConstants;
 		pushConstants.CountBufferAddress = countBuffer->GetDeviceAddress();
-		pushConstants.MeshTaskArgsBufferAddress = meshTaskArgsBuffer->GetDeviceAddress();
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+		{
+			pushConstants.BucketCapacity[bucket] = bucketRanges[bucket].Count;
+		}
+		if (writeMeshTaskArgs)
+		{
+			GPUBuffer* meshTaskArgsBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[phaseIndex].MeshTaskArgs.Buffer);
+			CORE_ASSERT(meshTaskArgsBuffer, "SceneVisibility mesh-task-args buffer is invalid");
+			pushConstants.MeshTaskArgsBufferAddress = meshTaskArgsBuffer->GetDeviceAddress();
+			pushConstants.WriteMeshTaskArgs = 1u;
+		}
 		pushConstants.ViewCount = viewCount;
 		pushConstants.MeshletCountViewOffset = meshletCountViewOffset;
 		pushConstants.MaxMeshWorkGroupCountX = maxMeshWorkGroupCountX;
 		pushConstants.MaxMeshWorkGroupCountY = maxMeshWorkGroupCountY;
 		pushConstants.MaxMeshWorkGroupTotalCount = maxMeshWorkGroupTotalCount;
+		if (phase == CullPhase::OcclusionRetest)
+		{
+			pushConstants.IsRetest = 1u;
+			pushConstants.RetestDispatchArgsBufferAddress = ResourceManager::GetBuffer(
+				m_FrameResources[frameIndex].Phases[phaseIndex].IndirectDispatchArgs.Buffer)->GetDeviceAddress();
+			pushConstants.AccumulatedCountBufferAddress = ResourceManager::GetBuffer(
+				m_FrameResources[frameIndex].Phases[(size_t)CullPhase::Initial].Counts.Buffer)->GetDeviceAddress();
+			if (clampDebugCount)
+			{
+				const auto& debug = m_FrameResources[frameIndex].DebugHZBRejects;
+				GPUBuffer* debugCountBuffer = ResourceManager::GetBuffer(debug.CountBuffer);
+				CORE_ASSERT(debugCountBuffer, "SceneVisibility debug-reject count buffer is invalid");
+				pushConstants.DebugCountBufferAddress = debugCountBuffer->GetDeviceAddress();
+				pushConstants.DebugCapacity = debug.Capacity;
+			}
+		}
 
 		compute.BindPipeline(m_BuildMeshTaskArgsPipeline);
 		compute.SetPushConstants(AsBytes(pushConstants));
@@ -832,6 +880,7 @@ namespace cerberus
 		pushConstants.DrawCommandCapacityPerView = drawCommandCapacityPerView;
 		pushConstants.UseSubgroupCompaction = useSubgroupCompaction ? 1u : 0u;
 		pushConstants.UseConeCulling = useConeCulling ? 1u : 0u;
+		pushConstants.MaxRetestChunksPerView = phase == CullPhase::OcclusionRetest ? maxChunksPerView : hzbParams.MaxRetestChunksPerView;
 		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 		{
 			pushConstants.BucketFirstDrawCommand[bucket] = bucketRanges[bucket].FirstInstance;
@@ -868,7 +917,7 @@ namespace cerberus
 			pushConstants.DebugDrawCommandBufferAddress = debugArgsBuffer->GetDeviceAddress();
 			pushConstants.DebugVisibleMeshletBufferAddress = debugVisibleMeshletBuffer->GetDeviceAddress();
 			pushConstants.DebugOutputCountBufferAddress = debugCountBuffer->GetDeviceAddress();
-			pushConstants.DebugCapacity = m_FrameResources[frameIndex].DebugHZBRejects.Capacity;
+			pushConstants.DebugCapacity = std::min(m_FrameResources[frameIndex].DebugHZBRejects.Capacity, drawCommandCapacityPerView);
 			flags |= MeshletCullFlagDebugCaptureHZBRejects;
 		}
 		if (phase == CullPhase::OcclusionRetest)
@@ -898,7 +947,6 @@ namespace cerberus
 		{
 			pushConstants.ViewIndex = view;
 			pushConstants.WorkItemChunkBase = view * maxChunksPerView;
-			pushConstants.RetestWorkItemChunkBase = view * hzbParams.MaxRetestChunksPerView;
 			compute.SetPushConstants(AsBytes(pushConstants));
 			compute.DispatchIndirect(m_FrameResources[frameIndex].Phases[phaseIndex].IndirectDispatchArgs.Buffer, GetIndirectDispatchArgsByteOffset(view));
 		}
@@ -1053,13 +1101,14 @@ namespace cerberus
 		uint32_t frameIndex,
 		uint64_t instanceBufferAddress,
 		uint32_t viewCount,
+		uint32_t maxRetestChunksPerView,
 		const InstanceCullHZBParams& hzbParams) const
 	{
 		GPUBuffer* retestInstanceBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].InstanceRetest.Instances.Buffer);
 		GPUBuffer* retestDispatchArgsBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].InstanceRetest.IndirectDispatchArgsBuffer);
 		GPUBuffer* meshletWorkItemBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[(size_t)CullPhase::OcclusionRetest].MeshletWorkItems.Buffer);
 		GPUBuffer* meshletDispatchArgsBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[(size_t)CullPhase::OcclusionRetest].IndirectDispatchArgs.Buffer);
-		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[(size_t)CullPhase::Initial].Counts.Buffer);
+		GPUBuffer* countBuffer = ResourceManager::GetBuffer(m_FrameResources[frameIndex].Phases[(size_t)CullPhase::OcclusionRetest].Counts.Buffer);
 		CORE_ASSERT(retestInstanceBuffer && retestDispatchArgsBuffer && meshletWorkItemBuffer && meshletDispatchArgsBuffer && countBuffer,
 			"SceneVisibility instance-retest buffers are invalid");
 
@@ -1076,6 +1125,7 @@ namespace cerberus
 		pushConstants.HZBMipCount = hzbParams.MipCount;
 		pushConstants.UseMinmaxSampler = hzbParams.UseMinmaxSampler ? 1u : 0u;
 		pushConstants.ViewCount = viewCount;
+		pushConstants.MaxRetestChunksPerView = maxRetestChunksPerView;
 
 		compute.BindPipeline(m_InstanceOcclusionRetestPipeline);
 		compute.BindDescriptorSets(m_HZBBindGroup, HZBBindingSetIndex);

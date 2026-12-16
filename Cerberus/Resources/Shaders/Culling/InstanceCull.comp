@@ -75,14 +75,20 @@ void main()
     GPUInstanceData instance = Cull.Instances.Values[instanceIndex];
     CullView view = Cull.Views.Values[viewIndex];
     bool outsideFrustum = IsSphereOutsideFrustum(instance.WorldBoundingSphere, view);
+    // Compact mode emits nothing for rejected instances. Avoid the geometry-table load for them.
+    if (outsideFrustum && Cull.CompactMode != 0u)
+    {
+        return;
+    }
+    GPUSubmeshGeometry geometry = Cull.Instances.Geometry.Values[instance.GeometryIndex];
 
     uint rasterBucket = instance.BucketIndex;
 
     IndirectDrawCommand drawCommand;
-    drawCommand.IndexCount = instance.IndexCount;
+    drawCommand.IndexCount = geometry.IndexCount;
     drawCommand.InstanceCount = 1u;
-    drawCommand.FirstIndex = instance.FirstIndex;
-    drawCommand.VertexOffset = int(instance.VertexOffset);
+    drawCommand.FirstIndex = geometry.FirstIndex;
+    drawCommand.VertexOffset = int(geometry.VertexOffset);
     drawCommand.FirstInstance = instanceIndex;
 
     bool insideFrustum = !outsideFrustum;
@@ -91,7 +97,15 @@ void main()
         uint viewBucketIndex = viewIndex * RASTER_BUCKET_COUNT + rasterBucket;
         uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
         uint visibleInstanceSlot = atomicAdd(Cull.OutputCounts.Values[viewBucketIndex], 1u);
-        atomicAdd(Cull.OutputCounts.Values[countersPerRegion + viewBucketIndex], instance.IndexCount / 3u);
+        atomicAdd(Cull.OutputCounts.Values[countersPerRegion + viewBucketIndex], geometry.IndexCount / 3u);
+        // Count frustum candidates even in instance-draw fallback. Carry into
+        // a second word so large scenes do not wrap the diagnostic at 2^32.
+        uint candidateCount = max(geometry.MeshletCount, 1u);
+        uint previous = atomicAdd(Cull.OutputCounts.Values[8u * countersPerRegion + viewBucketIndex], candidateCount);
+        if (previous > 0xffffffffu - candidateCount)
+        {
+            atomicAdd(Cull.OutputCounts.Values[10u * countersPerRegion + viewBucketIndex], 1u);
+        }
         if (Cull.CompactMode != 0u)
         {
             if (Cull.UseMeshletGranularity != 0u)
@@ -117,13 +131,27 @@ void main()
                 else
                 {
                     // Instances without meshlets still emit one fallback work item.
-                    uint meshletCount = max(instance.MeshletCount, 1u);
+                    uint meshletCount = max(geometry.MeshletCount, 1u);
                     uint chunkCount = (meshletCount + 63u) / 64u;
                     uint workItemViewStride = debugForceRetest ? Cull.MaxRetestChunksPerView : Cull.MaxInitialChunksPerView;
-                    uint firstReservedChunk = debugForceRetest
-                        ? ReserveIndirectWorkGroups(Cull.RetestDispatchArgs, viewIndex, chunkCount)
-                        : ReserveIndirectWorkGroups(Cull.InitialDispatchArgs, viewIndex, chunkCount);
-                    for (uint chunk = 0u; chunk < chunkCount; ++chunk)
+                    uint admitted = chunkCount;
+                    uint firstReservedChunk;
+                    if (debugForceRetest)
+                    {
+                        firstReservedChunk = ReserveBoundedIndirectWorkGroups(Cull.RetestDispatchArgs,
+                            viewIndex, chunkCount, Cull.MaxRetestChunksPerView, admitted);
+                        atomicAdd(Cull.OutputCounts.Values[11u * countersPerRegion + viewBucketIndex], admitted);
+                        if (admitted < chunkCount)
+                        {
+                            atomicOr(Cull.OutputCounts.Values[9u * countersPerRegion + viewBucketIndex], 1u);
+                        }
+                    }
+                    else
+                    {
+                        // Initial work items still have worst-case chunk capacity.
+                        firstReservedChunk = ReserveIndirectWorkGroups(Cull.InitialDispatchArgs, viewIndex, chunkCount);
+                    }
+                    for (uint chunk = 0u; chunk < admitted; ++chunk)
                     {
                         uint firstMeshlet = chunk * 64u;
                         MeshletWorkItem workItem;

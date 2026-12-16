@@ -18,7 +18,7 @@ layout(std140, set = 0, binding = 5) uniform ForwardLightingData
 {
     // x = SkyLight intensity, y = radiance display LOD.
     vec4 SkyLightParameters;
-    // x = light count; y = cascade debug tint; z = approximate meshlet debug tint.
+    // x = light count; y = cascade debug tint; z = approximate meshlet debug tint; w = 1 skips shadows.
     uvec4 DirectionalLightParameters;
     DirectionalLight DirectionalLights[4];
 } Lighting;
@@ -109,7 +109,10 @@ vec3 EvaluateDirectionalLighting(vec3 viewDirection, PBRSurface surface, vec3 wo
         DirectionalLight primaryLight = Lighting.DirectionalLights[0];
         vec3 lightDirection = normalize(primaryLight.DirectionAndIntensity.xyz);
         float distanceFromCamera = length(worldPosition - cameraPosition);
-        shadowFactor = EvaluateShadow(worldPosition, surface.Normal, lightDirection, distanceFromCamera, debugCascade);
+        if (Lighting.DirectionalLightParameters.w == 0u)
+        {
+            shadowFactor = EvaluateShadow(worldPosition, surface.Normal, lightDirection, distanceFromCamera, debugCascade);
+        }
     }
     for (uint lightIndex = 0u; lightIndex < lightCount; ++lightIndex)
     {

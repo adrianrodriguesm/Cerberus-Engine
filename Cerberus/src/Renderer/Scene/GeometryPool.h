@@ -1,20 +1,37 @@
 #pragma once
-#include "Asset/MeshletData.h" // GPUMeshletBounds, MeshletRange, MeshletLocalRange
+#include "Asset/Assets/MeshAsset.h"
 #include "Renderer/RHI/Buffers/GPUBuffer.h"
 #include "Core/Handle.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
 
 namespace cerberus
 {
-	// One mesh's worth of geometry, as GeometryPool::Allocate()/Upload() need it.
-	// Vertices are untyped (GeometryPool only knows VertexStrideBytes); every
-	// other table already has a concrete element type.
+	// GPU vertex layout, mirrored by Common/VertexPulling.glsl. Position stays
+	// at offset zero for BLAS builds; each packed uint holds an octahedral SNORM16 direction.
+	struct alignas(8) GPUMeshVertex
+	{
+		float Position[3];
+		uint32_t NormalOct;
+		uint32_t TangentOct;
+		uint32_t BinormalOct;
+		float TexCoord[2];
+	};
+	static_assert(sizeof(GPUMeshVertex) == 32);
+	static_assert(alignof(GPUMeshVertex) == 8);
+	static_assert(offsetof(GPUMeshVertex, Position) == 0);
+	static_assert(offsetof(GPUMeshVertex, NormalOct) == 12);
+	static_assert(offsetof(GPUMeshVertex, TangentOct) == 16);
+	static_assert(offsetof(GPUMeshVertex, BinormalOct) == 20);
+	static_assert(offsetof(GPUMeshVertex, TexCoord) == 24);
+
+	// Source vertices remain full precision; the pool packs them during upload.
 	struct GeometryUploadData
 	{
-		std::span<const std::byte> Vertices;
+		std::span<const MeshVertex> Vertices;
 		std::span<const uint32_t> Indices;
 		std::span<const GPUMeshletBounds> MeshletBounds;
 		std::span<const MeshletRange> MeshletRanges;
@@ -50,9 +67,7 @@ namespace cerberus
 	class GeometryPool
 	{
 	public:
-		// MeshSource::Vertex / Geometry.glsl's CERBERUS_VERTEX_STRIDE_FLOATS:
-		// position, normal, tangent, binormal, uv -- 14 floats, interleaved.
-		static constexpr uint32_t VertexStrideBytes = 14u * sizeof(float);
+		static constexpr uint32_t VertexStrideBytes = sizeof(GPUMeshVertex);
 
 		static constexpr uint32_t DefaultVertexCapacityBytes = 2048u * 1024u * 1024u;
 		static constexpr uint32_t DefaultIndexCapacityBytes = 256u * 1024u * 1024u;
@@ -166,5 +181,9 @@ namespace cerberus
 		uint64_t MeshletLocalTriangleBytes = 0;
 		uint64_t MeshSourceCount = 0;
 		uint64_t UnresolvedReferences = 0;
+		// Unlike the geometry payload, these totals count every scene occurrence.
+		uint64_t SubmeshInstanceCount = 0;
+		uint64_t PotentialMeshletSlots = 0;
+		uint64_t InitialMeshletWorkItems = 0;
 	};
 }

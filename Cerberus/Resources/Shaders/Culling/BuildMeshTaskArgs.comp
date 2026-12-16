@@ -3,13 +3,16 @@
 #extension GL_EXT_buffer_reference2 : require
 
 #include "../Common/MeshTaskIndirectCommand.glsl"
+#include "../Common/DispatchIndirectCommand.glsl"
 
 const uint RASTER_BUCKET_COUNT = 4u;
+const uint REQUESTED_VISIBLE_COUNT_REGION = 12u;
+const uint REQUESTED_RETEST_COUNT_REGION = 13u;
 
 // Same view/bucket/region layout InstanceCull.comp and MeshletCull.comp write
 // their counters into (see SceneVisibility::GetCountByteOffset); the meshlet
 // draw-count region starts at 2 * MeshletCountViewOffset views in.
-layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer CullCountBuffer
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer CullCountBuffer
 {
     uint Values[];
 };
@@ -27,7 +30,13 @@ layout(push_constant) uniform u_BuildMeshTaskArgs
     uint MaxMeshWorkGroupCountX;
     uint MaxMeshWorkGroupCountY;
     uint MaxMeshWorkGroupTotalCount;
-    uint _Padding;
+    uint IsRetest;
+    CullCountBuffer AccumulatedCounts;
+    uint BucketCapacity[RASTER_BUCKET_COUNT];
+    CullCountBuffer DebugCount;
+    uint DebugCapacity;
+    uint WriteMeshTaskArgs;
+    DispatchIndirectCommandBuffer RetestDispatchArgs;
 } BuildMeshTaskArgs;
 
 void main()
@@ -39,38 +48,59 @@ void main()
         return;
     }
 
-    uint countIndex = (2u * BuildMeshTaskArgs.MeshletCountViewOffset + view) * RASTER_BUCKET_COUNT + bucket;
-    uint visibleMeshletCount = BuildMeshTaskArgs.Counts.Values[countIndex];
+    uint countersPerRegion = BuildMeshTaskArgs.MeshletCountViewOffset * RASTER_BUCKET_COUNT;
+    uint viewBucketIndex = view * RASTER_BUCKET_COUNT + bucket;
+    uint countIndex = 2u * countersPerRegion + viewBucketIndex;
+    uint requestedIndex = REQUESTED_VISIBLE_COUNT_REGION * countersPerRegion + viewBucketIndex;
+    uint capacity = BuildMeshTaskArgs.BucketCapacity[bucket];
+    uint requestedCount = BuildMeshTaskArgs.Counts.Values[countIndex];
+    // All reservations have finished. The admitted ranges form a contiguous
+    // prefix, so the count consumed by indirect draws must stop at capacity.
+    uint visibleMeshletCount = min(requestedCount, capacity);
+    BuildMeshTaskArgs.Counts.Values[countIndex] = visibleMeshletCount;
 
+    uint firstVisibleMeshlet = 0u;
+    if (BuildMeshTaskArgs.IsRetest != 0u)
+    {
+        uint accumulatedRequested = BuildMeshTaskArgs.AccumulatedCounts.Values[countIndex];
+        uint initialAccepted = min(BuildMeshTaskArgs.AccumulatedCounts.Values[requestedIndex], capacity);
+        // P2's local counter counts admitted slots only. Its full demand is
+        // the accumulated request count minus the admitted P1 prefix.
+        requestedCount = accumulatedRequested - initialAccepted;
+        uint accumulatedCount = min(accumulatedRequested, capacity);
+        BuildMeshTaskArgs.AccumulatedCounts.Values[countIndex] = accumulatedCount;
+        firstVisibleMeshlet = accumulatedCount - visibleMeshletCount;
+        if (view == 0u && bucket == 0u)
+        {
+            // One global main-view retest queue, not one queue per bucket.
+            BuildMeshTaskArgs.Counts.Values[REQUESTED_RETEST_COUNT_REGION * countersPerRegion] = BuildMeshTaskArgs.RetestDispatchArgs.Values[0].WorkGroupCount;
+            if (BuildMeshTaskArgs.DebugCapacity != 0u)
+            {
+                BuildMeshTaskArgs.DebugCount.Values[0] = min(BuildMeshTaskArgs.DebugCount.Values[0], BuildMeshTaskArgs.DebugCapacity);
+            }
+        }
+    }
+    BuildMeshTaskArgs.Counts.Values[requestedIndex] = requestedCount;
+
+    // Indexed rendering also needs the finalized counters, but no mesh task arguments.
+    if (BuildMeshTaskArgs.WriteMeshTaskArgs == 0u)
+    {
+        return;
+    }
+
+    // The CPU caps each bucket to one legal rectangular mesh dispatch.
+    // Always write the command, including empty buckets, to avoid stale args.
     MeshTaskIndirectCommand command;
     command.VisibleMeshletCount = visibleMeshletCount;
-    if (visibleMeshletCount == 0u)
+    command.FirstVisibleMeshlet = firstVisibleMeshlet;
+    command.GroupCountX = 0u;
+    command.GroupCountY = 0u;
+    command.GroupCountZ = 1u;
+    if (visibleMeshletCount != 0u)
     {
-        command.GroupCountX = 0u;
-        command.GroupCountY = 0u;
-        command.GroupCountZ = 0u;
+        uint width = min(1024u, min(BuildMeshTaskArgs.MaxMeshWorkGroupCountX, BuildMeshTaskArgs.MaxMeshWorkGroupTotalCount));
+        command.GroupCountX = min(visibleMeshletCount, width);
+        command.GroupCountY = 1u + (visibleMeshletCount - 1u) / command.GroupCountX;
     }
-    else
-    {
-        // One mesh-shader workgroup per visible meshlet, linearised across X/Y
-        // since a conservative maxMeshWorkGroupCount[0] may be smaller than
-        // Bistro's tens of thousands of visible meshlets per view.
-        // GroupCountX * GroupCountY can exceed visibleMeshletCount (GroupCountY
-        // is a ceil); the mesh shader reconstructs the linear index as
-        // groupIndex = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x
-        // and discards groupIndex >= VisibleMeshletCount (read back from this
-        // same command, past the three Vulkan-mirrored fields).
-        command.GroupCountX = min(visibleMeshletCount, BuildMeshTaskArgs.MaxMeshWorkGroupCountX);
-        command.GroupCountY = min((visibleMeshletCount + command.GroupCountX - 1u) / command.GroupCountX, BuildMeshTaskArgs.MaxMeshWorkGroupCountY);
-        command.GroupCountZ = 1u;
-
-        // Defensive clamp against the combined-dispatch limit; current hardware's
-        // maxMeshWorkGroupTotalCount is spec-guaranteed >= 2^22, far above any
-        // per-view meshlet count this engine budgets for, so this should never bind.
-        uint maxGroupCountY = max(BuildMeshTaskArgs.MaxMeshWorkGroupTotalCount / command.GroupCountX, 1u);
-        command.GroupCountY = min(command.GroupCountY, maxGroupCountY);
-    }
-
-    uint outputIndex = view * RASTER_BUCKET_COUNT + bucket;
-    BuildMeshTaskArgs.MeshTaskArgs.Values[outputIndex] = command;
+    BuildMeshTaskArgs.MeshTaskArgs.Values[viewBucketIndex] = command;
 }

@@ -15,7 +15,7 @@ layout(std140, set = 0, binding = 0) uniform CameraData
 // Matches DrawStreamPushConstants in GraphicsCommandList.cpp.
 layout(push_constant) uniform u_Renderer
 {
-    VertexFloatBuffer VertexBuffer;
+    PackedVertexBuffer VertexBuffer;
     InstanceDataBuffer Instances;
     VisibleMeshletBuffer VisibleMeshlets;
     uint UseMeshletGranularity;
@@ -33,7 +33,7 @@ void main()
         instanceIndex = Draw.VisibleMeshlets.Values[gl_InstanceIndex].InstanceIndex;
     }
     GPUInstanceData instance = Draw.Instances.Values[instanceIndex];
-    SurfaceVertex vertex = LoadSurfaceVertex(Draw.VertexBuffer, gl_VertexIndex);
-    vec4 worldPosition = instance.WorldTransform * vec4(vertex.Position, 1.0);
+    vec3 localPosition = LoadVertexPosition(Draw.VertexBuffer, gl_VertexIndex);
+    vec4 worldPosition = UnpackWorldTransform(instance.WorldTransformRows) * vec4(localPosition, 1.0);
     gl_Position = Camera.ViewProjection * worldPosition;
 }

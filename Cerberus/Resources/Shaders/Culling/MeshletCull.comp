@@ -59,7 +59,7 @@ layout(push_constant) uniform u_MeshletCull
     float HZBMip0Width;
     float HZBMip0Height;
     uint HZBMipCount;
-    uint RetestWorkItemChunkBase;
+    uint MaxRetestChunksPerView;
     uint Flags;
     uint DebugCapacity;
     // Only valid (non-zero) when FLAG_ACCUMULATE_ACCEPTED is set -- the
@@ -70,10 +70,31 @@ layout(push_constant) uniform u_MeshletCull
     DispatchIndirectCommandBuffer InputDispatchArgs;
 } Cull;
 
+// Reserve a unique range; the post-cull pass clamps the request count before rasterization.
+uint ReserveVisibleSlots(
+    CullCountBuffer counts,
+    uint index,
+    uint requested,
+    uint capacity,
+    out uint admitted)
+{
+    uint first = atomicAdd(counts.Values[index], requested);
+
+    admitted = min(requested, capacity - min(first, capacity));
+
+    return first;
+}
+
 void main()
 {
     uint chunkIndex = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    if (chunkIndex >= Cull.InputDispatchArgs.Values[Cull.ViewIndex].WorkGroupCount)
+    uint inputWorkItemCount = Cull.InputDispatchArgs.Values[Cull.ViewIndex].WorkGroupCount;
+    // P2's indirect rectangle may contain padding after the last admitted item.
+    if ((Cull.Flags & FLAG_ACCUMULATE_ACCEPTED) != 0u)
+    {
+        inputWorkItemCount = min(inputWorkItemCount, Cull.MaxRetestChunksPerView);
+    }
+    if (chunkIndex >= inputWorkItemCount)
     {
         return;
     }
@@ -86,27 +107,29 @@ void main()
     }
 
     GPUInstanceData instance = Cull.Instances.Values[workItem.InstanceIndex];
+    GPUSubmeshGeometry geometry = Cull.Instances.Geometry.Values[instance.GeometryIndex];
     uint rasterBucket = instance.BucketIndex;
     uint meshletIndex = workItem.FirstMeshlet + meshletSlot;
 
     IndirectDrawCommand drawCommand;
     drawCommand.InstanceCount = 1u;
-    drawCommand.VertexOffset = int(instance.VertexOffset);
+    drawCommand.VertexOffset = int(geometry.VertexOffset);
 
     uint viewBucketIndex = Cull.ViewIndex * RASTER_BUCKET_COUNT + rasterBucket;
     uint countersPerRegion = Cull.ViewCount * RASTER_BUCKET_COUNT;
 
     // Instances without meshlets use the whole-instance draw after instance frustum culling.
-    if (instance.MeshletCount == 0u)
+    if (geometry.MeshletCount == 0u)
     {
-        drawCommand.IndexCount = instance.IndexCount;
-        drawCommand.FirstIndex = instance.FirstIndex;
+        drawCommand.IndexCount = geometry.IndexCount;
+        drawCommand.FirstIndex = geometry.FirstIndex;
         meshletIndex = 0u;
     }
     else
     {
-        GPUMeshletBounds meshletBounds = Cull.MeshletBounds.Values[instance.MeshletOffset + meshletIndex];
-        vec4 worldSphere = TransformMeshletSphereToWorld(meshletBounds.BoundingSphere, instance.WorldTransform);
+        GPUMeshletBounds meshletBounds = Cull.MeshletBounds.Values[geometry.MeshletOffset + meshletIndex];
+        mat4 worldTransform = UnpackWorldTransform(instance.WorldTransformRows);
+        vec4 worldSphere = TransformMeshletSphereToWorld(meshletBounds.BoundingSphere, worldTransform);
         CullView view = Cull.Views.Values[Cull.ViewIndex];
         if (IsSphereOutsideFrustum(worldSphere, view))
         {
@@ -118,8 +141,10 @@ void main()
         bool coneCullingEnabled = Cull.UseConeCulling != 0u && !isTwoSided && instance.DisableConeCulling == 0u;
         if (coneCullingEnabled)
         {
-            vec3 worldConeAxis = normalize(mat3(instance.NormalTransform) * meshletBounds.ConeAxis);
-            if (IsMeshletBackfaceCulled(worldSphere, worldConeAxis, meshletBounds.ConeCutoff, view))
+            // NormalTransform is already inverse-transpose; transposing it recovers A^-1.
+            mat3 worldToLocal = transpose(mat3(instance.NormalTransform));
+            if (IsMeshletBackfaceCulled(meshletBounds.BoundingSphere, meshletBounds.ConeAxis,
+                meshletBounds.ConeCutoff, view, worldToLocal, worldTransform[3].xyz))
             {
                 atomicAdd(Cull.OutputCounts.Values[4u * countersPerRegion + viewBucketIndex], 1u);
                 return;
@@ -138,21 +163,30 @@ void main()
                 bool queueForRetest = (Cull.Flags & FLAG_QUEUE_OCCLUDED_FOR_RETEST) != 0u;
                 if (queueForRetest)
                 {
-                    uint retestChunkIndex = ReserveIndirectWorkGroups(Cull.RetestDispatchArgs, Cull.ViewIndex, 1u);
+                    uint admitted;
+                    uint retestChunkIndex = ReserveBoundedIndirectWorkGroups(Cull.RetestDispatchArgs,
+                        Cull.ViewIndex, 1u, Cull.MaxRetestChunksPerView, admitted);
+                    if (admitted == 0u)
+                    {
+                        atomicOr(Cull.OutputCounts.Values[9u * countersPerRegion + viewBucketIndex], 1u);
+                        return;
+                    }
+                    atomicAdd(Cull.OutputCounts.Values[11u * countersPerRegion + viewBucketIndex], admitted);
                     MeshletWorkItem retestWorkItem;
                     retestWorkItem.InstanceIndex = workItem.InstanceIndex;
                     retestWorkItem.FirstMeshlet = meshletIndex;
                     retestWorkItem.MeshletCount = 1u;
-                    Cull.RetestWorkItems.Values[Cull.RetestWorkItemChunkBase + retestChunkIndex] = retestWorkItem;
+                    Cull.RetestWorkItems.Values[retestChunkIndex] = retestWorkItem;
                 }
                 else if ((Cull.Flags & FLAG_DEBUG_CAPTURE_HZB_REJECTS) != 0u)
                 {
-                    uint debugSlot = atomicAdd(Cull.DebugOutputCount.Values[0], 1u);
-                    if (debugSlot < Cull.DebugCapacity)
+                    uint admitted;
+                    uint debugSlot = ReserveVisibleSlots(Cull.DebugOutputCount, 0u, 1u, Cull.DebugCapacity, admitted);
+                    if (admitted != 0u)
                     {
-                        MeshletRange meshletRange = Cull.MeshletRanges.Values[instance.MeshletOffset + meshletIndex];
+                        MeshletRange meshletRange = Cull.MeshletRanges.Values[geometry.MeshletOffset + meshletIndex];
                         drawCommand.IndexCount = meshletRange.TriangleCount * 3u;
-                        drawCommand.FirstIndex = instance.FirstIndex + meshletRange.FirstIndex;
+                        drawCommand.FirstIndex = geometry.FirstIndex + meshletRange.FirstIndex;
                         drawCommand.FirstInstance = debugSlot;
                         VisibleMeshlet debugVisibleMeshlet;
                         debugVisibleMeshlet.InstanceIndex = workItem.InstanceIndex;
@@ -165,47 +199,63 @@ void main()
             }
         }
 
-        MeshletRange meshletRange = Cull.MeshletRanges.Values[instance.MeshletOffset + meshletIndex];
+        MeshletRange meshletRange = Cull.MeshletRanges.Values[geometry.MeshletOffset + meshletIndex];
         drawCommand.IndexCount = meshletRange.TriangleCount * 3u;
-        drawCommand.FirstIndex = instance.FirstIndex + meshletRange.FirstIndex;
+        drawCommand.FirstIndex = geometry.FirstIndex + meshletRange.FirstIndex;
     }
 
     bool accumulateAccepted = (Cull.Flags & FLAG_ACCUMULATE_ACCEPTED) != 0u;
 
-    uint visibleMeshletSlot;
-    uint accumulatedSlot = 0u;
+    uint countIndex = 2u * countersPerRegion + viewBucketIndex;
+    uint bucketEnd = rasterBucket + 1u < RASTER_BUCKET_COUNT
+        ? Cull.BucketFirstDrawCommand[rasterBucket + 1u] : Cull.DrawCommandCapacityPerView;
+    uint bucketCapacity = bucketEnd - Cull.BucketFirstDrawCommand[rasterBucket];
+
+    // Reserve from the shared P1+P2 budget first. P2's own args only contain
+    // admitted meshlets, packed independently of the accumulated slot order.
+    uint rank = 0u;
+    uint requested = 1u;
     if (Cull.UseSubgroupCompaction != 0u)
     {
-        // Surviving lanes share the same view/bucket counter because each chunk belongs to one instance.
         uvec4 ballot = subgroupBallot(true);
-        uint subgroupRank = subgroupBallotExclusiveBitCount(ballot);
-        uint survivorCount = subgroupBallotBitCount(ballot);
-        uint subgroupBaseSlot = 0u;
-        if (subgroupRank == 0u)
-        {
-            subgroupBaseSlot = atomicAdd(Cull.OutputCounts.Values[2u * countersPerRegion + viewBucketIndex], survivorCount);
-        }
-        visibleMeshletSlot = subgroupBroadcastFirst(subgroupBaseSlot) + subgroupRank;
-
-        // Same surviving lanes, so the ballot above is reused for the accumulated counter.
-        if (accumulateAccepted)
-        {
-            uint accumulatedBaseSlot = 0u;
-            if (subgroupRank == 0u)
-            {
-                accumulatedBaseSlot = atomicAdd(Cull.AccumulatedCounts.Values[2u * countersPerRegion + viewBucketIndex], survivorCount);
-            }
-            accumulatedSlot = subgroupBroadcastFirst(accumulatedBaseSlot) + subgroupRank;
-        }
+        rank = subgroupBallotExclusiveBitCount(ballot);
+        requested = subgroupBallotBitCount(ballot);
     }
-    else
+    uint baseSlot = 0u;
+    uint retestBaseSlot = 0u;
+    uint admitted = 0u;
+    if (rank == 0u)
     {
-        visibleMeshletSlot = atomicAdd(Cull.OutputCounts.Values[2u * countersPerRegion + viewBucketIndex], 1u);
         if (accumulateAccepted)
         {
-            accumulatedSlot = atomicAdd(Cull.AccumulatedCounts.Values[2u * countersPerRegion + viewBucketIndex], 1u);
+            baseSlot = ReserveVisibleSlots(Cull.AccumulatedCounts, countIndex, requested, bucketCapacity, admitted);
+            if (admitted != 0u)
+            {
+                retestBaseSlot = atomicAdd(Cull.OutputCounts.Values[countIndex], admitted);
+            }
+        }
+        else
+        {
+            baseSlot = ReserveVisibleSlots(Cull.OutputCounts, countIndex, requested, bucketCapacity, admitted);
+        }
+        if (admitted < requested)
+        {
+            atomicOr(Cull.OutputCounts.Values[9u * countersPerRegion + viewBucketIndex], 2u);
         }
     }
+    if (Cull.UseSubgroupCompaction != 0u)
+    {
+        baseSlot = subgroupBroadcastFirst(baseSlot);
+        retestBaseSlot = subgroupBroadcastFirst(retestBaseSlot);
+        admitted = subgroupBroadcastFirst(admitted);
+    }
+    if (rank >= admitted)
+    {
+        return;
+    }
+
+    uint visibleMeshletSlot = (accumulateAccepted ? retestBaseSlot : baseSlot) + rank;
+    uint accumulatedSlot = baseSlot + rank;
 
     uint bucketBase = Cull.ViewIndex * Cull.DrawCommandCapacityPerView + Cull.BucketFirstDrawCommand[rasterBucket];
     uint drawCommandSlot = bucketBase + visibleMeshletSlot;

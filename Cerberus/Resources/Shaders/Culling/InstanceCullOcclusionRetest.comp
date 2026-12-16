@@ -32,8 +32,7 @@ layout(push_constant) uniform u_InstanceOcclusionRetest
     uint HZBMipCount;
     uint UseMinmaxSampler;
     uint ViewCount;
-    // Keep the push constant block aligned with its CPU layout.
-    uint _TailPadding;
+    uint MaxRetestChunksPerView;
     DispatchIndirectCommandBuffer InputDispatchArgs;
 } Cull;
 
@@ -62,10 +61,18 @@ void main()
         return;
     }
 
-    uint meshletCount = max(instance.MeshletCount, 1u);
+    GPUSubmeshGeometry geometry = Cull.Instances.Geometry.Values[instance.GeometryIndex];
+    uint meshletCount = max(geometry.MeshletCount, 1u);
     uint chunkCount = (meshletCount + 63u) / 64u;
-    uint firstReservedChunk = ReserveIndirectWorkGroups(Cull.RetestDispatchArgs, 0u, chunkCount);
-    for (uint chunk = 0u; chunk < chunkCount; ++chunk)
+    uint admitted;
+    uint firstReservedChunk = ReserveBoundedIndirectWorkGroups(Cull.RetestDispatchArgs,
+        0u, chunkCount, Cull.MaxRetestChunksPerView, admitted);
+    atomicAdd(Cull.OutputCounts.Values[11u * countersPerRegion + viewBucketIndex], admitted);
+    if (admitted < chunkCount)
+    {
+        atomicOr(Cull.OutputCounts.Values[9u * countersPerRegion + viewBucketIndex], 1u);
+    }
+    for (uint chunk = 0u; chunk < admitted; ++chunk)
     {
         uint firstMeshlet = chunk * 64u;
         MeshletWorkItem workItem;
