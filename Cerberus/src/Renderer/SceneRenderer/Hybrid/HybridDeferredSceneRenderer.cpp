@@ -1233,6 +1233,7 @@ namespace cerberus
 		lightingData.DirectionalLightParameters.x = m_RenderScene->GetDirectionalLightCount();
 		lightingData.DirectionalLightParameters.y = (m_DebugView == DebugView::ShadowCascades) ? 1u : 0u;
 		lightingData.DirectionalLightParameters.z = (m_DebugView == DebugView::Meshlets) ? 1u : 0u;
+		lightingData.DirectionalLightParameters.w = m_ShadowsEnabled ? 0u : 1u;
 
 		const auto& directionalLights = m_RenderScene->GetDirectionalLights();
 		for (uint32_t lightIndex = 0; lightIndex < m_RenderScene->GetDirectionalLightCount(); ++lightIndex)
@@ -1525,7 +1526,10 @@ namespace cerberus
 		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 		{
 			outDeferred += m_CullStatsCache[deferredBase + bucket];
-			outDroppedAfterRetest += m_CullStatsCache[droppedBase + bucket];
+			if (m_RetestCullStatsViewCount == m_CullStatsViewCount && m_RetestCullStatsCache.size() > droppedBase + bucket)
+			{
+				outDroppedAfterRetest += m_RetestCullStatsCache[droppedBase + bucket];
+			}
 		}
 	}
 
@@ -1598,6 +1602,10 @@ namespace cerberus
 		uint64_t meshletRangeBufferAddress = 0;
 		uint64_t meshletBoundsBufferAddress = 0;
 		uint32_t maxInitialChunksPerView = 0;
+		uint32_t maxRetestChunksPerView = 0;
+		m_MeshletCapacityDiagnostics = {};
+		m_CompletedMeshletCapacityDiagnostics = {};
+		const bool meshletCapacityWasSupported = m_MeshletDrawCapacitySupported;
 		m_MeshletDrawCapacitySupported = true;
 		// Meshlet submission falls back to instance draws when disabled or beyond device limits.
 		// Benchmark submission locking must not disable meshlet draws.
@@ -1610,28 +1618,151 @@ namespace cerberus
 			{
 				meshletDrawCapacity += range.MeshletDrawCapacity;
 				meshletChunkCapacity += range.MeshletChunkCapacity;
-				m_MeshletDrawCapacitySupported &= range.MeshletDrawCapacity <= maxDrawCount;
 			}
 
 			const uint64_t maxBufferBytes = std::numeric_limits<uint32_t>::max();
 			const uint64_t maxDrawSlotsPerView = maxBufferBytes / (uint64_t(cullViewCount) * sizeof(IndirectDrawCommand));
 			const uint64_t maxVisibleSlotsPerView = maxBufferBytes / (uint64_t(cullViewCount) * sizeof(VisibleMeshlet));
-			const uint64_t maxInitialWorkItemsPerView = maxBufferBytes / (uint64_t(cullViewCount) * sizeof(MeshletWorkItem));
-			const uint64_t maxRetestWorkItems = maxBufferBytes / sizeof(MeshletWorkItem);
-			m_MeshletDrawCapacitySupported &= meshletDrawCapacity < VisibilityMeshletSlotLimit;
-			m_MeshletDrawCapacitySupported &= meshletDrawCapacity <= maxDrawSlotsPerView;
-			m_MeshletDrawCapacitySupported &= meshletDrawCapacity <= maxVisibleSlotsPerView;
-			m_MeshletDrawCapacitySupported &= meshletDrawCapacity <= maxRetestWorkItems;
-			m_MeshletDrawCapacitySupported &= meshletChunkCapacity <= maxInitialWorkItemsPerView;
+			// Initial work still covers all possible chunks. Output and retest have independent budgets.
+			const uint64_t maxIndirectWorkItems = uint64_t(1024u) * Renderer::GetDeviceLimits().maxComputeWorkGroupCount[1];
+			const uint64_t maxInitialWorkItemsPerView = std::min(maxBufferBytes / (uint64_t(cullViewCount) * sizeof(MeshletWorkItem)), maxIndirectWorkItems);
+			const uint64_t maxRetestWorkItems = std::min(maxBufferBytes / sizeof(MeshletWorkItem), maxIndirectWorkItems);
+			const uint64_t visibleBudget = std::min({ uint64_t(m_Specification.Visibility.MaxVisibleMeshletsPerView), uint64_t(VisibilityMeshletSlotLimit - 1u),
+				maxDrawSlotsPerView, maxVisibleSlotsPerView });
+			maxRetestChunksPerView = static_cast<uint32_t>(std::min({ uint64_t(m_Specification.Visibility.MaxRetestWorkItems), meshletDrawCapacity, maxRetestWorkItems }));
+
+			// Each bucket needs its own contiguous range and must fit one indirect submission.
+			uint64_t maxBucketSlots = maxDrawCount;
+			if (m_UseMeshShaderRasterization && RendererContext::GetCurrentDevice()->SupportsMeshShaders())
+			{
+				const auto& properties = RendererContext::GetCurrentDevice()->GetMeshShaderProperties();
+				const uint64_t width = std::min({ 1024u, properties.maxMeshWorkGroupCount[0], properties.maxMeshWorkGroupTotalCount });
+				const uint64_t rows = width != 0 ? std::min(uint64_t(properties.maxMeshWorkGroupCount[1]), uint64_t(properties.maxMeshWorkGroupTotalCount) / width) : 0;
+				maxBucketSlots = std::min(maxBucketSlots, width * rows);
+			}
+			// Each meshlet can request at most one retest item, or belong to one deferred instance chunk.
+			// The bounded queue's 32-bit request counter must not wrap even after overflow.
+			const bool retestRequestCountSupported = meshletDrawCapacity <= std::numeric_limits<uint32_t>::max();
+			std::array<uint64_t, RasterBucketCount> bucketLimits{};
+			std::array<uint32_t, RasterBucketCount> bucketSlots{};
+			uint64_t totalBucketLimit = 0;
+			uint32_t activeBucketCount = 0;
+			for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+			{
+				bucketLimits[bucket] = std::min(drawRanges[bucket].MeshletDrawCapacity, maxBucketSlots);
+				totalBucketLimit += bucketLimits[bucket];
+				if (bucketLimits[bucket] != 0)
+				{
+					++activeBucketCount;
+				}
+			}
+
+			const uint64_t usableBudget = std::min(visibleBudget, totalBucketLimit);
+			uint64_t remaining = usableBudget;
+			if (retestRequestCountSupported)
+			{
+				// Give every active bucket a slot when possible, even if its proportional share rounds to zero.
+				if (remaining >= activeBucketCount)
+				{
+					for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+					{
+						if (bucketLimits[bucket] != 0)
+						{
+							bucketSlots[bucket] = 1u;
+							--remaining;
+						}
+					}
+				}
+
+				// Weight by registered meshlet occurrences, not by the number of materials or instances.
+				// Redistribute slots from capped buckets and integer rounding among buckets with room.
+				while (remaining != 0)
+				{
+					uint64_t totalWeight = 0;
+					for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+					{
+						if (bucketSlots[bucket] < bucketLimits[bucket])
+						{
+							totalWeight += drawRanges[bucket].MeshletDrawCapacity;
+						}
+					}
+					if (totalWeight == 0)
+					{
+						break;
+					}
+
+					uint64_t distributed = 0;
+					for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+					{
+						const uint64_t available = bucketLimits[bucket] - bucketSlots[bucket];
+						if (available == 0)
+						{
+							continue;
+						}
+
+						// The request-count check above bounds the weights to UINT32_MAX.
+						const uint64_t proportionalShare = remaining * drawRanges[bucket].MeshletDrawCapacity / totalWeight;
+						// Reserve at least one slot for rounding remainders, without exceeding either limit.
+						const uint64_t share = std::min({ available, std::max(uint64_t(1), proportionalShare), remaining - distributed });
+						bucketSlots[bucket] += static_cast<uint32_t>(share);
+						distributed += share;
+					}
+
+					remaining -= distributed;
+				}
+			}
+			const uint32_t plannedVisibleSlots = static_cast<uint32_t>(usableBudget - remaining);
+			m_MeshletDrawCapacitySupported = meshletChunkCapacity <= maxInitialWorkItemsPerView && plannedVisibleSlots != 0 && maxRetestChunksPerView != 0 && retestRequestCountSupported;
+
+			// Cache the same CPU planner inputs used by the fallback checks, even
+			// when no meshlet buffers can be allocated. No GPU readback required.
+			auto& diagnostics = m_MeshletCapacityDiagnostics;
+			diagnostics.Evaluated = true;
+			diagnostics.InstanceCount = instanceCount;
+			diagnostics.ViewCount = cullViewCount;
+			diagnostics.PotentialDrawSlots = meshletDrawCapacity;
+			diagnostics.InitialWorkItems = meshletChunkCapacity;
+			for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+			{
+				diagnostics.BucketDrawSlots[bucket] = drawRanges[bucket].MeshletDrawCapacity;
+			}
+			diagnostics.MaxDrawCount = maxDrawCount;
+			diagnostics.MaxBucketSlots = maxBucketSlots;
+			diagnostics.MaxDrawSlotsPerView = maxDrawSlotsPerView;
+			diagnostics.MaxVisibleSlotsPerView = maxVisibleSlotsPerView;
+			diagnostics.MaxRetestWorkItems = maxRetestWorkItems;
+			diagnostics.MaxInitialWorkItemsPerView = maxInitialWorkItemsPerView;
+			diagnostics.PlannedVisibleSlots = plannedVisibleSlots;
+			diagnostics.PlannedRetestWorkItems = maxRetestChunksPerView;
+			diagnostics.PlannedBucketSlots = bucketSlots;
+			if (!m_MeshletDrawCapacitySupported && meshletCapacityWasSupported)
+			{
+				NV_CORE_WARN("Meshlet capacity fallback (initial queue, retest request counter or no valid budget): instances={}, views={}, potential draw slots per view={}, initial work-item chunks per view={}",
+					instanceCount, cullViewCount, meshletDrawCapacity, meshletChunkCapacity);
+				if (!retestRequestCountSupported)
+				{
+					NV_CORE_WARN("Retest request count exceeds the 32-bit counter limit: {} / {}", meshletDrawCapacity, std::numeric_limits<uint32_t>::max());
+				}
+				NV_CORE_WARN("Meshlet capacity per bucket: opaque={}, opaque two-sided={}, masked={}, masked two-sided={} (maxDrawIndirectCount={})",
+					drawRanges[0].MeshletDrawCapacity, drawRanges[1].MeshletDrawCapacity,
+					drawRanges[2].MeshletDrawCapacity, drawRanges[3].MeshletDrawCapacity, maxDrawCount);
+				NV_CORE_WARN("Meshlet capacity limits (required / allowed): visibility ID slots={}/{}, initial draw slots={}/{}, visible meshlet slots={}/{}, retest work items={}/{}, initial work items={}/{}",
+					meshletDrawCapacity, VisibilityMeshletSlotLimit - 1u,
+					meshletDrawCapacity, maxDrawSlotsPerView,
+					meshletDrawCapacity, maxVisibleSlotsPerView,
+					meshletDrawCapacity, maxRetestWorkItems,
+					meshletChunkCapacity, maxInitialWorkItemsPerView);
+			}
 			if (m_MeshletDrawCapacitySupported)
 			{
 				meshletRangeBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletRangeBufferAddress();
 				meshletBoundsBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletBoundsBufferAddress();
 				plan.DrawCommandCapacityPerView = 0;
-				for (auto& range : plan.ArgumentRanges)
+				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 				{
+					auto& range = plan.ArgumentRanges[bucket];
 					range.FirstInstance = plan.DrawCommandCapacityPerView;
-					range.Count = static_cast<uint32_t>(range.MeshletDrawCapacity);
+					range.Count = bucketSlots[bucket];
 					plan.DrawCommandCapacityPerView += range.Count;
 				}
 				maxInitialChunksPerView = static_cast<uint32_t>(meshletChunkCapacity);
@@ -1641,18 +1772,8 @@ namespace cerberus
 		const bool useMeshletGranularity = meshletRangeBufferAddress != 0;
 		// Mesh-task args need actual VK_EXT_mesh_shader support -- otherwise
 		// maxMeshWorkGroupCount[0] is 0 and BuildMeshTaskArgs.comp would divide
-		// by it. Skipped entirely when the indexed path is selected, since
-		// nothing else consumes these buffers.
+		// by it. The indexed path still finalizes counts but emits no mesh args.
 		plan.UseMeshShaderArgs = useMeshletGranularity && m_UseMeshShaderRasterization && RendererContext::GetCurrentDevice()->SupportsMeshShaders();
-		if (plan.UseMeshShaderArgs)
-		{
-			// Each (view, bucket) region's visible-meshlet count is capped by
-			// DrawCommandCapacityPerView; the mesh-task dispatch covering it must
-			// never need more groups than the device allows in total.
-			const uint32_t maxMeshWorkGroupTotalCount = RendererContext::GetCurrentDevice()->GetMeshShaderProperties().maxMeshWorkGroupTotalCount;
-			CORE_ASSERT(plan.DrawCommandCapacityPerView <= maxMeshWorkGroupTotalCount,
-				"DrawCommandCapacityPerView exceeds the device's maxMeshWorkGroupTotalCount; BuildMeshTaskArgs.comp would clamp and lose meshlets");
-		}
 		plan.MeshletRangeBufferAddress = meshletRangeBufferAddress;
 		plan.MeshletBoundsBufferAddress = meshletBoundsBufferAddress;
 		if (plan.UseMeshShaderArgs)
@@ -1663,6 +1784,8 @@ namespace cerberus
 			plan.MeshletLocalTriangleBufferAddress = geometryPool.GetMeshletLocalTrianglesBufferAddress();
 		}
 		plan.MaxInitialChunksPerView = maxInitialChunksPerView;
+		plan.MaxRetestChunksPerView = maxRetestChunksPerView;
+		m_MeshletCapacityDiagnostics.MeshletPathActive = useMeshletGranularity;
 
 		if (useGPUCulling)
 		{
@@ -1698,6 +1821,29 @@ namespace cerberus
 			const std::span<const uint32_t> retestCullStats = m_SceneVisibility->ReadVisibleCounts(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
 			m_RetestCullStatsCache.assign(retestCullStats.begin(), retestCullStats.end());
 			m_RetestCullStatsViewCount = cullViewCount;
+			const auto& completedPlan = m_FrameMeshletCapacityDiagnostics[frameIndex];
+			if (completedPlan.MeshletPathActive && completedPlan.ViewCount == cullViewCount && !m_CullStatsCache.empty() && !m_RetestCullStatsCache.empty())
+			{
+				m_CompletedMeshletCapacityDiagnostics = completedPlan;
+				m_CompletedVisibilityAllocations = m_SceneVisibility->GetAllocationStats(frameIndex);
+				const uint32_t stride = completedPlan.ViewCount * RasterBucketCount;
+				const uint32_t requestedBase = SceneVisibility::RequestedVisibleCountRegion * stride;
+				uint64_t totalRequested = 0;
+				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+				{
+					const uint64_t requested = uint64_t(m_CullStatsCache[requestedBase + bucket]) + m_RetestCullStatsCache[requestedBase + bucket];
+					m_PeakVisibleRequests[bucket] = std::max(m_PeakVisibleRequests[bucket], requested);
+					totalRequested += requested;
+				}
+				m_PeakTotalVisibleRequests = std::max(m_PeakTotalVisibleRequests, totalRequested);
+				m_PeakRetestRequests = std::max(m_PeakRetestRequests, m_RetestCullStatsCache[SceneVisibility::RequestedRetestCountRegion * stride]);
+			}
+			if (!useMeshletGranularity)
+			{
+				m_CompletedMeshletCapacityDiagnostics = {};
+				m_RetestCullStatsCache.clear();
+				m_SceneVisibility->InvalidateReadback(CullPhase::OcclusionRetest, frameIndex);
+			}
 
 			m_SceneVisibility->EnsureIndirectDrawArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount, plan.DrawCommandCapacityPerView);
 			m_SceneVisibility->EnsureCountCapacity(CullPhase::Initial, frameIndex, cullViewCount);
@@ -1718,8 +1864,8 @@ namespace cerberus
 				m_SceneVisibility->EnsureCountCapacity(CullPhase::OcclusionRetest, frameIndex, cullViewCount);
 				m_SceneVisibility->EnsureInstanceRetestCapacity(frameIndex, instanceCount);
 				m_SceneVisibility->EnsureWorkItemCapacity(CullPhase::Initial, frameIndex, cullViewCount, maxInitialChunksPerView);
-				// Retest needs one work item per rejected meshlet in the main view.
-				m_SceneVisibility->EnsureWorkItemCapacity(CullPhase::OcclusionRetest, frameIndex, 1u, plan.DrawCommandCapacityPerView);
+				// Retest is independently budgeted and only used by the main view.
+				m_SceneVisibility->EnsureWorkItemCapacity(CullPhase::OcclusionRetest, frameIndex, 1u, maxRetestChunksPerView);
 				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::Initial, frameIndex, cullViewCount);
 				m_SceneVisibility->EnsureIndirectDispatchArgsCapacity(CullPhase::OcclusionRetest, frameIndex, 1u);
 				if (plan.UseMeshShaderArgs)
@@ -1740,7 +1886,7 @@ namespace cerberus
 				// Reject capture is main-view only.
 				if (m_DebugView == DebugView::HZBRejects && m_UseHZBOcclusion)
 				{
-					m_SceneVisibility->EnsureDebugHZBRejectCapacity(frameIndex, plan.DrawCommandCapacityPerView);
+					m_SceneVisibility->EnsureDebugHZBRejectCapacity(frameIndex, std::min(plan.DrawCommandCapacityPerView, Renderer::GetDeviceLimits().maxDrawIndirectCount));
 					GPUBuffer* debugVisibleMeshletBuffer = ResourceManager::GetBuffer(m_SceneVisibility->GetDebugHZBRejectVisibleMeshletBuffer(frameIndex));
 					CORE_ASSERT(debugVisibleMeshletBuffer, "Invalid debug HZB-reject VisibleMeshlet buffer");
 					plan.DebugHZBRejectVisibleMeshletBufferAddress = debugVisibleMeshletBuffer->GetDeviceAddress();
@@ -1876,7 +2022,7 @@ namespace cerberus
 						builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
 					}
 				},
-				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, drawCommandCapacityPerView, useMeshletGranularity, maxInitialChunksPerView, initialHZBHistoryValid](ComputeCommandList& compute)
+				[this, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, drawCommandCapacityPerView, useMeshletGranularity, maxInitialChunksPerView, maxRetestChunksPerView, initialHZBHistoryValid](ComputeCommandList& compute)
 				{
 					InstanceCullHZBParams hzbParams;
 					hzbParams.Enabled = m_UseHZBOcclusion && initialHZBHistoryValid;
@@ -1884,7 +2030,7 @@ namespace cerberus
 					hzbParams.UseMinmaxSampler = m_HZBBuilder->UsesMinmaxSampler();
 					hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 					hzbParams.MipCount = m_HZBBuilder->GetMipCount();
-					m_SceneVisibility->DispatchInstanceCulling(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, drawCommandCapacityPerView, useMeshletGranularity, maxInitialChunksPerView, drawCommandCapacityPerView, m_DebugForceMainViewToRetest, hzbParams);
+					m_SceneVisibility->DispatchInstanceCulling(compute, frameIndex, instanceBufferAddress, instanceCount, cullViewCount, compactionMode, argumentRanges, drawCommandCapacityPerView, useMeshletGranularity, maxInitialChunksPerView, maxRetestChunksPerView, m_DebugForceMainViewToRetest, hzbParams);
 				});
 
 			if (useMeshletGranularity)
@@ -1904,7 +2050,7 @@ namespace cerberus
 						builder.ReadWriteBuffer(retestIndirectDispatchArgsRG, ShaderStage::Compute);
 						builder.ReadTexture(hzbRG, ShaderStage::Compute);
 					},
-					[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, argumentRanges, initialHZBHistoryValid](ComputeCommandList& compute)
+					[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, maxRetestChunksPerView, argumentRanges, initialHZBHistoryValid](ComputeCommandList& compute)
 					{
 						MeshletCullHZBParams hzbParams;
 						hzbParams.Enabled = m_UseHZBOcclusion && initialHZBHistoryValid;
@@ -1913,31 +2059,32 @@ namespace cerberus
 						hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 						hzbParams.MipCount = m_HZBBuilder->GetMipCount();
 						hzbParams.QueueOccludedMeshletsForRetest = true;
-						// Retest work items use the per-meshlet capacity as their view stride.
-						hzbParams.MaxRetestChunksPerView = drawCommandCapacityPerView;
+						hzbParams.MaxRetestChunksPerView = maxRetestChunksPerView;
 						m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::Initial, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
 					});
 			}
 
-			if (plan.UseMeshShaderArgs)
+			if (useMeshletGranularity)
 			{
-				// PreDepth P1's own count, read here before occlusion retest's
-				// accept-accumulate dual-write reaches cullCountRG -- mirrors
-				// the indexed path's own P1 draw, which for the same reason
-				// reads cullArgsRG/cullCountRG before AddMeshletOcclusionRetestPass runs.
+				// P1's requested slots may exceed a bucket's capacity. Finalize the
+				// counts before indirect rasterization, readback and P2 accumulation.
 				const RGBufferHandle meshTaskArgsRG = plan.MeshTaskArgsRG;
+				const bool writeMeshTaskArgs = plan.UseMeshShaderArgs;
 				m_RenderGraph.AddComputePass(
-					"BuildMeshTaskArgs",
-					[cullCountRG, meshTaskArgsRG](RenderGraphBuilder& builder)
+					writeMeshTaskArgs ? "BuildMeshTaskArgs" : "FinalizeMeshletCounts",
+					[cullCountRG, meshTaskArgsRG, writeMeshTaskArgs](RenderGraphBuilder& builder)
 					{
-						builder.ReadBuffer(cullCountRG, ShaderStage::Compute);
-						builder.WriteBuffer(meshTaskArgsRG, ShaderStage::Compute);
+						builder.ReadWriteBuffer(cullCountRG, ShaderStage::Compute);
+						if (writeMeshTaskArgs)
+						{
+							builder.WriteBuffer(meshTaskArgsRG, ShaderStage::Compute);
+						}
 					},
-					[this, frameIndex, cullViewCount](ComputeCommandList& compute)
+					[this, frameIndex, cullViewCount, argumentRanges, writeMeshTaskArgs](ComputeCommandList& compute)
 					{
-						const VkPhysicalDeviceMeshShaderPropertiesEXT& meshShaderProperties = RendererContext::GetCurrentDevice()->GetMeshShaderProperties();
-						m_SceneVisibility->DispatchBuildMeshTaskArgs(compute, CullPhase::Initial, frameIndex, cullViewCount, cullViewCount,
-							meshShaderProperties.maxMeshWorkGroupCount[0], meshShaderProperties.maxMeshWorkGroupCount[1], meshShaderProperties.maxMeshWorkGroupTotalCount);
+						const auto& properties = RendererContext::GetCurrentDevice()->GetMeshShaderProperties();
+						m_SceneVisibility->DispatchFinalizeMeshletCounts(compute, CullPhase::Initial, frameIndex, cullViewCount, cullViewCount,
+							argumentRanges, writeMeshTaskArgs, false, properties.maxMeshWorkGroupCount[0], properties.maxMeshWorkGroupCount[1], properties.maxMeshWorkGroupTotalCount);
 					});
 			}
 
@@ -1970,6 +2117,7 @@ namespace cerberus
 		// layout (see cullViews above); PreDepth and Forward both use it.
 		plan.MainViewByteBase = useGPUCulling ? SceneVisibility::GetIndirectDrawArgsViewByteOffset(0, plan.DrawCommandCapacityPerView) : 0;
 
+		m_FrameMeshletCapacityDiagnostics[frameIndex] = m_MeshletCapacityDiagnostics;
 		return plan;
 	}
 
@@ -1985,28 +2133,29 @@ namespace cerberus
 		const RGBufferHandle instanceRetestDispatchArgsRG = plan.InstanceRetestDispatchArgsRG;
 		const RGBufferHandle retestWorkItemRG = plan.RetestWorkItemRG;
 		const RGBufferHandle retestIndirectDispatchArgsRG = plan.RetestIndirectDispatchArgsRG;
-		const RGBufferHandle cullCountRG = plan.CullCountRG;
+		const RGBufferHandle retestCountRG = plan.RetestCountRG;
+		const uint32_t maxRetestChunksPerView = plan.MaxRetestChunksPerView;
 
 		// Recovered instances append meshlet work items the occlusion retest's MeshletCull pass (below) drains.
 		m_RenderGraph.AddComputePass(
 			"InstanceOcclusionRetest",
-			[instanceRetestRG, instanceRetestDispatchArgsRG, retestWorkItemRG, retestIndirectDispatchArgsRG, cullCountRG, hzbRG](RenderGraphBuilder& builder)
+			[instanceRetestRG, instanceRetestDispatchArgsRG, retestWorkItemRG, retestIndirectDispatchArgsRG, retestCountRG, hzbRG](RenderGraphBuilder& builder)
 			{
 				builder.ReadIndirectArgs(instanceRetestDispatchArgsRG, ShaderStage::Compute);
 				builder.ReadBuffer(instanceRetestRG, ShaderStage::Compute);
 				builder.WriteBuffer(retestWorkItemRG, ShaderStage::Compute);
 				builder.ReadWriteBuffer(retestIndirectDispatchArgsRG, ShaderStage::Compute);
-				builder.ReadWriteBuffer(cullCountRG, ShaderStage::Compute);
+				builder.ReadWriteBuffer(retestCountRG, ShaderStage::Compute);
 				builder.ReadTexture(hzbRG, ShaderStage::Compute);
 			},
-			[this, frameIndex, instanceBufferAddress, cullViewCount](ComputeCommandList& compute)
+			[this, frameIndex, instanceBufferAddress, cullViewCount, maxRetestChunksPerView](ComputeCommandList& compute)
 			{
 				InstanceCullHZBParams hzbParams;
 				hzbParams.TestViewBufferAddress = m_SceneVisibility->GetHZBTestViewBufferAddress(CullPhase::OcclusionRetest, frameIndex);
 				hzbParams.UseMinmaxSampler = m_HZBBuilder->UsesMinmaxSampler();
 				hzbParams.Mip0Size = glm::vec2(static_cast<float>(m_HZBBuilder->GetMipWidth(0)), static_cast<float>(m_HZBBuilder->GetMipHeight(0)));
 				hzbParams.MipCount = m_HZBBuilder->GetMipCount();
-				m_SceneVisibility->DispatchInstanceOcclusionRetest(compute, frameIndex, instanceBufferAddress, cullViewCount, hzbParams);
+				m_SceneVisibility->DispatchInstanceOcclusionRetest(compute, frameIndex, instanceBufferAddress, cullViewCount, maxRetestChunksPerView, hzbParams);
 			});
 	}
 
@@ -2027,6 +2176,7 @@ namespace cerberus
 		const uint64_t meshletRangeBufferAddress = plan.MeshletRangeBufferAddress;
 		const uint64_t meshletBoundsBufferAddress = plan.MeshletBoundsBufferAddress;
 		const uint32_t drawCommandCapacityPerView = plan.DrawCommandCapacityPerView;
+		const uint32_t maxRetestChunksPerView = plan.MaxRetestChunksPerView;
 		const std::array<RasterDrawRange, RasterBucketCount> argumentRanges = plan.ArgumentRanges;
 		const RGBufferHandle debugHZBRejectArgsRG = plan.DebugHZBRejectArgsRG;
 		const RGBufferHandle debugHZBRejectCountRG = plan.DebugHZBRejectCountRG;
@@ -2062,7 +2212,7 @@ namespace cerberus
 					builder.ReadWriteBuffer(debugHZBRejectCountRG, ShaderStage::Compute);
 				}
 			},
-			[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, argumentRanges](ComputeCommandList& compute)
+			[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxRetestChunksPerView, argumentRanges](ComputeCommandList& compute)
 			{
 				MeshletCullHZBParams hzbParams;
 				hzbParams.Enabled = m_UseHZBOcclusion;
@@ -2072,8 +2222,36 @@ namespace cerberus
 				hzbParams.MipCount = m_HZBBuilder->GetMipCount();
 				hzbParams.QueueOccludedMeshletsForRetest = false;
 				hzbParams.DebugCaptureRejects = (m_DebugView == DebugView::HZBRejects) && m_UseHZBOcclusion;
-				// Use the same per-meshlet stride as the retest work-item producers.
-				m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::OcclusionRetest, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, drawCommandCapacityPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
+				// Use the same independent queue capacity as the retest producers.
+				m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::OcclusionRetest, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxRetestChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
+			});
+
+		// Finalize P2's accumulated count (and the optional debug count) even
+		// when using indexed rendering; mesh args reuse this same dispatch.
+		const RGBufferHandle retestMeshTaskArgsRG = plan.RetestMeshTaskArgsRG;
+		const bool writeMeshTaskArgs = plan.UseMeshShaderArgs;
+		const bool clampDebugCount = debugHZBRejectCountRG.IsValid();
+		m_RenderGraph.AddComputePass(
+			writeMeshTaskArgs ? "BuildRetestMeshTaskArgs" : "FinalizeRetestMeshletCounts",
+			[retestCountRG, accumulatedCountRG, retestMeshTaskArgsRG, debugHZBRejectCountRG, retestIndirectDispatchArgsRG, writeMeshTaskArgs, clampDebugCount](RenderGraphBuilder& builder)
+			{
+				builder.ReadWriteBuffer(retestCountRG, ShaderStage::Compute);
+				builder.ReadWriteBuffer(accumulatedCountRG, ShaderStage::Compute);
+				builder.ReadBuffer(retestIndirectDispatchArgsRG, ShaderStage::Compute);
+				if (writeMeshTaskArgs)
+				{
+					builder.WriteBuffer(retestMeshTaskArgsRG, ShaderStage::Compute);
+				}
+				if (clampDebugCount)
+				{
+					builder.ReadWriteBuffer(debugHZBRejectCountRG, ShaderStage::Compute);
+				}
+			},
+			[this, frameIndex, cullViewCount, argumentRanges, writeMeshTaskArgs, clampDebugCount](ComputeCommandList& compute)
+			{
+				const auto& properties = RendererContext::GetCurrentDevice()->GetMeshShaderProperties();
+				m_SceneVisibility->DispatchFinalizeMeshletCounts(compute, CullPhase::OcclusionRetest, frameIndex, 1u, cullViewCount,
+					argumentRanges, writeMeshTaskArgs, clampDebugCount, properties.maxMeshWorkGroupCount[0], properties.maxMeshWorkGroupCount[1], properties.maxMeshWorkGroupTotalCount);
 			});
 
 		m_RenderGraph.AddComputePass(
@@ -2086,27 +2264,6 @@ namespace cerberus
 			{
 				m_SceneVisibility->CopyCountsToReadback(compute, CullPhase::OcclusionRetest, frameIndex, cullViewCount);
 			});
-
-		if (plan.UseMeshShaderArgs)
-		{
-			// PreDepth P2's own count: OcclusionRetest's newly-accepted
-			// meshlets this frame, the same region resources.RetestCountBuffer
-			// already drives for the indexed path's own P2 draw.
-			const RGBufferHandle retestMeshTaskArgsRG = plan.RetestMeshTaskArgsRG;
-			m_RenderGraph.AddComputePass(
-				"BuildRetestMeshTaskArgs",
-				[retestCountRG, retestMeshTaskArgsRG](RenderGraphBuilder& builder)
-				{
-					builder.ReadBuffer(retestCountRG, ShaderStage::Compute);
-					builder.WriteBuffer(retestMeshTaskArgsRG, ShaderStage::Compute);
-				},
-				[this, frameIndex, cullViewCount](ComputeCommandList& compute)
-				{
-					const VkPhysicalDeviceMeshShaderPropertiesEXT& meshShaderProperties = RendererContext::GetCurrentDevice()->GetMeshShaderProperties();
-					m_SceneVisibility->DispatchBuildMeshTaskArgs(compute, CullPhase::OcclusionRetest, frameIndex, 1u, cullViewCount,
-						meshShaderProperties.maxMeshWorkGroupCount[0], meshShaderProperties.maxMeshWorkGroupCount[1], meshShaderProperties.maxMeshWorkGroupTotalCount);
-				});
-		}
 	}
 
 	void HybridDeferredSceneRenderer::RenderMeshPreDepthBucket(
@@ -2156,7 +2313,7 @@ namespace cerberus
 					{
 						// BuildMeshTaskArgs's write -> mesh-task-indirect-read barrier,
 						// same convention as the indexed path's ReadIndirectArgs below.
-						builder.ReadIndirectArgs(meshTaskArgsRG);
+						builder.ReadIndirectArgs(meshTaskArgsRG, ShaderStage::Mesh);
 						if (visibleMeshletRG.IsValid())
 						{
 							builder.ReadBuffer(visibleMeshletRG, ShaderStage::Mesh);
@@ -2229,7 +2386,7 @@ namespace cerberus
 				builder.WriteColorAttachment(visibilityBufferRG, LOAD_OP::LOAD, STORE_OP::STORE);
 				if (useMeshShaderPath)
 				{
-					builder.ReadIndirectArgs(retestMeshTaskArgsRG);
+					builder.ReadIndirectArgs(retestMeshTaskArgsRG, ShaderStage::Mesh);
 					builder.ReadBuffer(visibleMeshletRG, ShaderStage::Mesh);
 				}
 				else
@@ -2792,6 +2949,9 @@ namespace cerberus
 		{
 			m_CullStatsCache.clear();
 			m_CullStatsViewCount = 0;
+			m_RetestCullStatsCache.clear();
+			m_SceneVisibility->InvalidateReadback(CullPhase::Initial, frameIndex);
+			m_SceneVisibility->InvalidateReadback(CullPhase::OcclusionRetest, frameIndex);
 		}
 
 		// Skip DrawStream/BuildIndirectArgs CPU work when GPU culling will
@@ -2936,9 +3096,128 @@ namespace cerberus
 	{
 		if (ImGui::Begin("Renderer"))
 		{
+			if (ImGui::Button("Inspect geometry and materials") && m_RenderScene)
+			{
+				const CullView* mainView = m_LastFrameCullViews.empty() ? nullptr : &m_LastFrameCullViews.front();
+				m_GeometryDiagnosticReport = m_RenderScene->BuildGeometryDiagnosticReport(mainView);
+				m_ShowGeometryDiagnosticReport = true;
+			}
 			UI_RendererSettings(false);
 		}
 		ImGui::End();
+
+		if (m_ShowGeometryDiagnosticReport)
+		{
+			ImGui::SetNextWindowSize(ImVec2(900.0f, 550.0f), ImGuiCond_FirstUseEver);
+			if (ImGui::Begin("Geometry and material diagnostics", &m_ShowGeometryDiagnosticReport, ImGuiWindowFlags_HorizontalScrollbar))
+			{
+				if (ImGui::Button("Copy report"))
+				{
+					ImGui::SetClipboardText(m_GeometryDiagnosticReport.c_str());
+				}
+				ImGui::TextDisabled("Snapshot: click Inspect again after moving the camera or changing the scene.");
+				ImGui::TextUnformatted(m_GeometryDiagnosticReport.c_str());
+			}
+			ImGui::End();
+		}
+	}
+
+	void HybridDeferredSceneRenderer::UI_VisibilityDemand()
+	{
+		const auto& sample = m_CompletedMeshletCapacityDiagnostics;
+		if (!sample.MeshletPathActive || m_CullStatsCache.empty() || m_RetestCullStatsCache.empty())
+		{
+			ImGui::TextDisabled("Waiting for a completed meshlet frame.");
+			return;
+		}
+
+		const uint32_t stride = sample.ViewCount * RasterBucketCount;
+		const uint32_t requestedBase = SceneVisibility::RequestedVisibleCountRegion * stride;
+		const uint32_t drawBase = 2u * stride;
+		uint32_t overflowFlags = 0;
+		for (uint32_t i = 0; i < stride; ++i)
+		{
+			overflowFlags |= m_CullStatsCache[9u * stride + i] | m_RetestCullStatsCache[9u * stride + i];
+		}
+		if (overflowFlags != 0u)
+		{
+			ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f), "INCOMPLETE FRAME (delayed):%s%s",
+				(overflowFlags & 1u) ? " retest overflow" : "", (overflowFlags & 2u) ? " visible overflow" : "");
+		}
+		ImGui::TextUnformatted("Main view demand (same completed frame):");
+		static const char* bucketNames[] = { "Opaque", "Opaque two-sided", "Masked", "Masked two-sided" };
+		uint64_t totalRequested = 0;
+		uint64_t totalAccepted = 0;
+		uint64_t totalCandidates = 0;
+		uint64_t totalUnused = 0;
+		uint64_t totalDropped = 0;
+		uint64_t queuedRetest = 0;
+		// Use a compact per-bucket tree rather than a wide table in the renderer panel.
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+		{
+			const uint64_t candidates = (uint64_t(m_CullStatsCache[10u * stride + bucket]) << 32u) | m_CullStatsCache[8u * stride + bucket];
+			const uint64_t requestedP1 = m_CullStatsCache[requestedBase + bucket];
+			const uint64_t requestedP2 = m_RetestCullStatsCache[requestedBase + bucket];
+			const uint64_t acceptedP1 = m_CullStatsCache[drawBase + bucket];
+			const uint64_t acceptedP2 = m_RetestCullStatsCache[drawBase + bucket];
+			const uint64_t requested = requestedP1 + requestedP2;
+			const uint64_t accepted = acceptedP1 + acceptedP2;
+			const uint64_t capacity = sample.PlannedBucketSlots[bucket];
+			const uint64_t dropped = requested > accepted ? requested - accepted : 0;
+			const uint64_t unused = capacity > accepted ? capacity - accepted : 0;
+			totalRequested += requested;
+			totalAccepted += accepted;
+			totalCandidates += candidates;
+			totalDropped += dropped;
+			totalUnused += unused;
+			queuedRetest += uint64_t(m_CullStatsCache[11u * stride + bucket]) + m_RetestCullStatsCache[11u * stride + bucket];
+			ImGui::PushID(static_cast<int>(bucket));
+			if (dropped != 0)
+			{
+				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.3f, 1.0f));
+			}
+			const bool expanded = ImGui::TreeNode("Demand", "%s: %llu / %llu accepted%s", bucketNames[bucket],
+				static_cast<unsigned long long>(accepted), static_cast<unsigned long long>(requested), dropped != 0 ? " (overflow)" : "");
+			if (dropped != 0)
+			{
+				ImGui::PopStyleColor();
+			}
+			if (expanded)
+			{
+				ImGui::Text("Potential: %llu | Frustum candidates: %llu", static_cast<unsigned long long>(sample.BucketDrawSlots[bucket]), static_cast<unsigned long long>(candidates));
+				ImGui::Text("P1 requested / accepted: %llu / %llu", static_cast<unsigned long long>(requestedP1), static_cast<unsigned long long>(acceptedP1));
+				ImGui::Text("P2 requested / accepted: %llu / %llu", static_cast<unsigned long long>(requestedP2), static_cast<unsigned long long>(acceptedP2));
+				ImGui::Text("Capacity: %llu | Unused: %llu", static_cast<unsigned long long>(capacity), static_cast<unsigned long long>(unused));
+				ImGui::Text("Dropped: %llu | Peak requested: %llu", static_cast<unsigned long long>(dropped), static_cast<unsigned long long>(m_PeakVisibleRequests[bucket]));
+				ImGui::TreePop();
+			}
+			ImGui::PopID();
+		}
+		ImGui::Text("Frustum candidate slots: %llu", static_cast<unsigned long long>(totalCandidates));
+		ImGui::Text("Requested: %llu | Accepted: %llu", static_cast<unsigned long long>(totalRequested), static_cast<unsigned long long>(totalAccepted));
+		ImGui::Text("Dropped: %llu | Unused capacity: %llu", static_cast<unsigned long long>(totalDropped), static_cast<unsigned long long>(totalUnused));
+		const uint64_t extraSlots = totalRequested > sample.PlannedVisibleSlots ? totalRequested - sample.PlannedVisibleSlots : 0;
+		ImGui::Text("Total demand above planned capacity: %llu", static_cast<unsigned long long>(extraSlots));
+		ImGui::Text("Peak total requested: %llu", static_cast<unsigned long long>(m_PeakTotalVisibleRequests));
+		const uint32_t retestRequested = m_RetestCullStatsCache[SceneVisibility::RequestedRetestCountRegion * stride];
+		ImGui::Text("Retest requested / queued / capacity: %u / %llu / %u", retestRequested, static_cast<unsigned long long>(queuedRetest), sample.PlannedRetestWorkItems);
+		ImGui::Text("Retest dropped: %llu | Peak requested: %u", static_cast<unsigned long long>(retestRequested > queuedRetest ? retestRequested - queuedRetest : 0), m_PeakRetestRequests);
+		if ((overflowFlags & 1u) != 0u)
+		{
+			ImGui::TextWrapped("Retest overflow: visible demand excludes work that never reached P2.");
+		}
+		ImGui::TextDisabled("Peaks of sampled frames since renderer creation. Demand can change when more occluders fit.");
+		if (ImGui::TreeNode("Allocated slots (completed frame, all views)"))
+		{
+			const auto& allocation = m_CompletedVisibilityAllocations;
+			ImGui::Text("Initial draw args: %u", allocation.InitialDrawSlots);
+			ImGui::Text("Retest draw args: %u", allocation.RetestDrawSlots);
+			ImGui::Text("Visible meshlets: %u", allocation.VisibleSlots);
+			ImGui::Text("Initial work items: %u", allocation.InitialWorkItems);
+			ImGui::Text("Retest work items: %u", allocation.RetestWorkItems);
+			ImGui::Text("Payload: %.2f MiB", double(allocation.GetPayloadBytes()) / (1024.0 * 1024.0));
+			ImGui::TreePop();
+		}
 	}
 
 	void HybridDeferredSceneRenderer::UI_RendererSettings(bool embedded)
@@ -2976,7 +3255,7 @@ namespace cerberus
 					ImGui::Checkbox("Draw by meshlet", &m_UseMeshletDraws);
 					if (m_UseMeshletDraws && !m_MeshletDrawCapacitySupported)
 					{
-						ImGui::TextUnformatted("Meshlet capacity exceeded. Using instance draws and forward shading.");
+						ImGui::TextUnformatted("Initial work queue or device limits unsupported. Using instance draws and forward shading.");
 					}
 					if (m_UseMeshletDraws)
 					{
@@ -3050,6 +3329,8 @@ namespace cerberus
 				ImGui::TextDisabled("Requires HZB occlusion culling.");
 			}
 
+			ImGui::Checkbox("Enable shadows", &m_ShadowsEnabled);
+
 			if (ImGui::TreeNode("Debug options"))
 			{
 				ImGui::BeginDisabled(m_SubmissionLockedForBenchmark || !m_UseGPUCulling);
@@ -3077,6 +3358,167 @@ namespace cerberus
 				ImGui::TreePop();
 			}
 
+			if (!embedded && ImGui::TreeNodeEx("Meshlet capacity", ImGuiTreeNodeFlags_DefaultOpen))
+			{
+				const auto& diagnostics = m_MeshletCapacityDiagnostics;
+				ImGui::TextWrapped("Configured budgets: %u visible / view, %u retest items (main view).", m_Specification.Visibility.MaxVisibleMeshletsPerView, m_Specification.Visibility.MaxRetestWorkItems);
+				ImGui::TextDisabled("Edit in Engine Settings > Visibility Pool.");
+				if (!diagnostics.Evaluated)
+				{
+					ImGui::TextWrapped("No meshlet capacity check in the last frame. Requires GPU culling, compact mode and Draw by meshlet.");
+				}
+				else
+				{
+					if (m_MeshletDrawCapacitySupported)
+					{
+						ImGui::TextUnformatted("Meshlet path enabled (bounded outputs).");
+					}
+					else
+					{
+						ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f), "Fallback: instance draws");
+					}
+					ImGui::Text("Instances: %u | Views: %u", diagnostics.InstanceCount, diagnostics.ViewCount);
+					ImGui::TextWrapped("Potential meshlet slots per view: %llu", static_cast<unsigned long long>(diagnostics.PotentialDrawSlots));
+					ImGui::TextWrapped("Planned slots per view: %u | Retest work items: %u", diagnostics.PlannedVisibleSlots, diagnostics.PlannedRetestWorkItems);
+					const uint64_t plannedPayload = uint64_t(diagnostics.PlannedVisibleSlots) * (uint64_t(diagnostics.ViewCount) * (sizeof(IndirectDrawCommand) + sizeof(VisibleMeshlet)) + sizeof(IndirectDrawCommand))
+						+ uint64_t(diagnostics.ViewCount) * diagnostics.InitialWorkItems * sizeof(MeshletWorkItem)
+						+ uint64_t(diagnostics.PlannedRetestWorkItems) * sizeof(MeshletWorkItem);
+					ImGui::Text("Planned payload: %.2f MiB / frame slot", double(plannedPayload) / (1024.0 * 1024.0));
+					const uint64_t hardVisibleLimit = std::min({ uint64_t(VisibilityMeshletSlotLimit - 1u), diagnostics.MaxDrawSlotsPerView,
+						diagnostics.MaxVisibleSlotsPerView, uint64_t(RasterBucketCount) * diagnostics.MaxBucketSlots });
+					ImGui::Text("Hard visible limit / view (all buckets): %llu | Per bucket: %llu",
+						static_cast<unsigned long long>(hardVisibleLimit), static_cast<unsigned long long>(diagnostics.MaxBucketSlots));
+					uint64_t sceneBucketLimit = 0;
+					for (uint64_t potentialSlots : diagnostics.BucketDrawSlots)
+					{
+						sceneBucketLimit += std::min(potentialSlots, diagnostics.MaxBucketSlots);
+					}
+					const uint64_t sceneVisibleLimit = std::min(hardVisibleLimit, sceneBucketLimit);
+					ImGui::Text("Scene visible limit / view: %llu", static_cast<unsigned long long>(sceneVisibleLimit));
+					ImGui::TextDisabled("Format/device limits only, not a VRAM availability check.");
+					ImGui::Text("Budget not planned: %u slots / view", m_Specification.Visibility.MaxVisibleMeshletsPerView - diagnostics.PlannedVisibleSlots);
+					ImGui::TextDisabled("Bucket allocation weighted by registered meshlet occurrences.");
+					uint64_t allocatedPayload = 0;
+					for (uint32_t slot = 0; slot < SceneVisibility::FrameCount; ++slot)
+					{
+						allocatedPayload += m_SceneVisibility->GetAllocationStats(slot).GetPayloadBytes();
+					}
+					ImGui::Text("Allocated payload (all frame slots): %.2f MiB", double(allocatedPayload) / (1024.0 * 1024.0));
+					ImGui::TextDisabled("Five draw/visible/work buffers only; retained allocations may exceed the current plan.");
+					if (ImGui::TreeNode("Device-local memory budget"))
+					{
+						const auto physicalDevice = RendererContext::GetCurrentDevice()->GetPhysicalDevice();
+						const bool hasMemoryBudget = physicalDevice->IsExtensionSupported(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+						VkPhysicalDeviceMemoryBudgetPropertiesEXT memoryBudget{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT };
+						VkPhysicalDeviceMemoryProperties2 memoryProperties{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2 };
+						memoryProperties.pNext = hasMemoryBudget ? &memoryBudget : nullptr;
+						vkGetPhysicalDeviceMemoryProperties2(physicalDevice->GetVulkanPhysicalDevice(), &memoryProperties);
+						constexpr double bytesPerMiB = 1024.0 * 1024.0;
+						for (uint32_t heap = 0; heap < memoryProperties.memoryProperties.memoryHeapCount; ++heap)
+						{
+							const auto& properties = memoryProperties.memoryProperties.memoryHeaps[heap];
+							if ((properties.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) == 0)
+							{
+								continue;
+							}
+							ImGui::Text("Heap %u physical capacity: %.2f MiB", heap, double(properties.size) / bytesPerMiB);
+							if (hasMemoryBudget)
+							{
+								const uint64_t budget = memoryBudget.heapBudget[heap];
+								const uint64_t usage = memoryBudget.heapUsage[heap];
+								const uint64_t headroom = budget > usage ? budget - usage : 0;
+								ImGui::Text("  Process usage / budget: %.2f / %.2f MiB", double(usage) / bytesPerMiB, double(budget) / bytesPerMiB);
+								ImGui::Text("  Estimated headroom: %.2f MiB", double(headroom) / bytesPerMiB);
+							}
+						}
+						if (hasMemoryBudget)
+						{
+							ImGui::TextWrapped("Driver estimates, not guaranteed allocatable memory. No allocations are changed here.");
+						}
+						else
+						{
+							ImGui::TextDisabled("VK_EXT_memory_budget unavailable; heap capacity is not free memory.");
+						}
+						ImGui::TreePop();
+					}
+					UI_VisibilityDemand();
+					ImGui::TextWrapped("Planned requirements / device limits:");
+					const auto showLimit = [](const char* label, uint64_t required, uint64_t limit)
+					{
+						const bool exceeded = required > limit;
+						if (exceeded)
+						{
+							ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.3f, 1.0f));
+						}
+						ImGui::TextWrapped("%s: %llu / %llu%s", label,
+							static_cast<unsigned long long>(required), static_cast<unsigned long long>(limit),
+							exceeded ? " (exceeded)" : "");
+						if (exceeded)
+						{
+							ImGui::PopStyleColor();
+						}
+					};
+					const uint64_t drawSlots = diagnostics.PotentialDrawSlots;
+					showLimit("Visibility ID slots", diagnostics.PlannedVisibleSlots, VisibilityMeshletSlotLimit - 1u);
+					showLimit("Initial draw slots / view", diagnostics.PlannedVisibleSlots, diagnostics.MaxDrawSlotsPerView);
+					showLimit("Visible meshlet slots / view", diagnostics.PlannedVisibleSlots, diagnostics.MaxVisibleSlotsPerView);
+					showLimit("Retest work items (main view)", diagnostics.PlannedRetestWorkItems, diagnostics.MaxRetestWorkItems);
+					showLimit("Initial work items / view", diagnostics.InitialWorkItems, diagnostics.MaxInitialWorkItemsPerView);
+
+					if (ImGui::TreeNode("Draw capacity per bucket"))
+					{
+						static const char* bucketNames[] = { "Opaque", "Opaque two-sided", "Masked", "Masked two-sided" };
+						for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+						{
+							const uint64_t bucketLimit = std::min(diagnostics.BucketDrawSlots[bucket], diagnostics.MaxBucketSlots);
+							showLimit(bucketNames[bucket], diagnostics.PlannedBucketSlots[bucket], bucketLimit);
+							ImGui::Text("  Potential: %llu", static_cast<unsigned long long>(diagnostics.BucketDrawSlots[bucket]));
+						}
+						ImGui::TreePop();
+					}
+
+					// Preserve the original unbounded planner diagnostics separately from the active budget checks.
+					if (ImGui::TreeNode("Unbounded requirements / device limits"))
+					{
+						ImGui::TextWrapped("Hypothetical worst case before culling. Exceeded limits here do not imply an active fallback or overflow.");
+						showLimit("Visibility ID slots", drawSlots, VisibilityMeshletSlotLimit - 1u);
+						showLimit("Initial draw slots / view", drawSlots, diagnostics.MaxDrawSlotsPerView);
+						showLimit("Visible meshlet slots / view", drawSlots, diagnostics.MaxVisibleSlotsPerView);
+						showLimit("Retest work items (main view)", drawSlots, diagnostics.MaxRetestWorkItems);
+						showLimit("Initial work items / view", diagnostics.InitialWorkItems, diagnostics.MaxInitialWorkItemsPerView);
+						static const char* bucketNames[] = { "Opaque", "Opaque two-sided", "Masked", "Masked two-sided" };
+						for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+						{
+							showLimit(bucketNames[bucket], diagnostics.BucketDrawSlots[bucket], diagnostics.MaxDrawCount);
+						}
+						ImGui::TreePop();
+					}
+
+					if (ImGui::TreeNode("Worst-case payload without budgets / frame slot"))
+					{
+						const uint64_t views = diagnostics.ViewCount;
+						const uint64_t initialDrawBytes = views * drawSlots * sizeof(IndirectDrawCommand);
+						const uint64_t retestDrawBytes = drawSlots * sizeof(IndirectDrawCommand);
+						const uint64_t visibleBytes = views * drawSlots * sizeof(VisibleMeshlet);
+						const uint64_t initialWorkBytes = views * diagnostics.InitialWorkItems * sizeof(MeshletWorkItem);
+						const uint64_t retestWorkBytes = drawSlots * sizeof(MeshletWorkItem);
+						const auto showMiB = [](const char* label, uint64_t bytes)
+						{
+							ImGui::TextWrapped("%s: %.2f MiB", label, double(bytes) / (1024.0 * 1024.0));
+						};
+						showMiB("Initial draw args", initialDrawBytes);
+						showMiB("Retest draw args", retestDrawBytes);
+						showMiB("Visible meshlets", visibleBytes);
+						showMiB("Initial work items", initialWorkBytes);
+						showMiB("Retest work items", retestWorkBytes);
+						showMiB("Total", initialDrawBytes + retestDrawBytes + visibleBytes + initialWorkBytes + retestWorkBytes);
+						ImGui::TextWrapped("Worst-case payload only; not allocated VRAM. Excludes other buffers and allocation overhead.");
+						ImGui::TreePop();
+					}
+				}
+				ImGui::TreePop();
+			}
+
 			// Visible instance/triangle counts from SceneVisibility::
 			// ReadVisibleCounts (see Render()). Both compaction modes track
 			// these the same way. Shown whenever GPU culling has produced a
@@ -3097,7 +3539,8 @@ namespace cerberus
 					for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 					{
 						const uint32_t drawCount = m_CullStatsCache[drawBase + bucket];
-						emittedDraws += drawCount != 0 ? drawCount : m_CullStatsCache[bucket];
+						emittedDraws += m_UseCompactMode && m_UseMeshletDraws && m_MeshletDrawCapacitySupported
+							? drawCount : m_CullStatsCache[bucket];
 					}
 					ImGui::Text("Indirect draw commands (initial pass, estimated): %u", emittedDraws);
 					if (m_UseMeshletDraws)

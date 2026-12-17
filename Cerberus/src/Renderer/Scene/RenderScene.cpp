@@ -10,10 +10,18 @@
 #include "Renderer/Draw/DrawStreamBuilder.h"
 #include "Asset/Assets/TextureAsset.h"
 #include "Asset/AssetManager.h"
+#include "Renderer/Visibility/SceneVisibility.h"
 
 #include <algorithm>
+#include <array>
+#include <meshoptimizer.h>
 #include <cmath>
 #include <span>
+#include <limits>
+#include <map>
+#include <sstream>
+#include <tuple>
+#include <stdexcept>
 
 namespace cerberus
 {
@@ -43,6 +51,360 @@ namespace cerberus
 	uint64_t RenderScene::GetTotalTriangleCount() const
 	{
 		return m_MeshRegister.TotalTriangleCount;
+	}
+
+	// Inspect the resident CPU mesh only; comparison builds never replace its indices or meshlets.
+	static void AppendMeshletUtilizationReport(std::ostringstream& report, const MeshSource& source, uint32_t submeshIndex,
+		uint32_t expectedMeshletCount, uint32_t expectedTriangleCount, bool compareBuilds)
+	{
+		const auto& submeshes = source.GetSubmeshes();
+		if (submeshIndex >= submeshes.size())
+		{
+			report << "\n  Meshlet utilization: submesh unavailable";
+			return;
+		}
+
+		const Submesh& submesh = submeshes[submeshIndex];
+		const auto& ranges = source.GetMeshletRanges();
+		const auto& localRanges = source.GetMeshletLocalRanges();
+		const size_t firstMeshlet = submesh.MeshletOffset;
+		const size_t meshletCount = submesh.MeshletCount;
+		const size_t endMeshlet = firstMeshlet + meshletCount;
+		if (meshletCount == 0 || meshletCount != expectedMeshletCount || submesh.IndexCount / 3u != expectedTriangleCount ||
+			endMeshlet > ranges.size() || endMeshlet > localRanges.size())
+		{
+			report << "\n  Meshlet utilization: missing or mismatched CPU meshlet data";
+			return;
+		}
+
+		uint64_t totalVertexReferences = 0;
+		uint64_t totalTriangles = 0;
+		uint32_t minVertices = MaxMeshletVertices;
+		uint32_t maxVertices = 0;
+		uint32_t minTriangles = MaxMeshletTriangles;
+		uint32_t maxTriangles = 0;
+		uint32_t nearVertexLimit = 0;
+		uint32_t atTriangleLimit = 0;
+		for (size_t meshletIndex = firstMeshlet; meshletIndex < endMeshlet; ++meshletIndex)
+		{
+			const uint32_t vertexCount = localRanges[meshletIndex].VertexCount;
+			const uint32_t triangleCount = ranges[meshletIndex].TriangleCount;
+			totalVertexReferences += vertexCount;
+			totalTriangles += triangleCount;
+			minVertices = std::min(minVertices, vertexCount);
+			maxVertices = std::max(maxVertices, vertexCount);
+			minTriangles = std::min(minTriangles, triangleCount);
+			maxTriangles = std::max(maxTriangles, triangleCount);
+			if (vertexCount >= MaxMeshletVertices - 2u)
+			{
+				++nearVertexLimit;
+			}
+			if (triangleCount == MaxMeshletTriangles)
+			{
+				++atTriangleLimit;
+			}
+		}
+
+		report << "\n  Meshlet utilization (unique geometry): avg vertices " << double(totalVertexReferences) / meshletCount
+			<< " / " << MaxMeshletVertices << " (min/max " << minVertices << " / " << maxVertices << ")"
+			<< " | avg triangles " << double(totalTriangles) / meshletCount << " / " << MaxMeshletTriangles
+			<< " (min/max " << minTriangles << " / " << maxTriangles << ")"
+			<< "\n  Meshlets near vertex limit (last 3 counts): " << nearVertexLimit << " / " << meshletCount
+			<< " | At triangle limit: " << atTriangleLimit << " / " << meshletCount;
+		if (totalTriangles != expectedTriangleCount)
+		{
+			report << " | WARNING: triangle total mismatch (" << totalTriangles << ")";
+			return;
+		}
+		if (!compareBuilds)
+		{
+			return;
+		}
+
+		const auto& sourceVertices = source.GetVertices();
+		const auto& sourceIndices = source.GetIndices();
+		const size_t firstVertex = submesh.BaseVertex;
+		const size_t vertexCount = submesh.VertexCount;
+		const size_t firstTriangle = submesh.BaseIndex / 3u;
+		const size_t triangleCount = submesh.IndexCount / 3u;
+		if (vertexCount == 0 || triangleCount == 0 || submesh.BaseIndex % 3u != 0 || submesh.IndexCount % 3u != 0 ||
+			firstVertex + vertexCount > sourceVertices.size() || firstTriangle + triangleCount > sourceIndices.size())
+		{
+			report << "\n  Comparison builds: invalid CPU geometry ranges";
+			return;
+		}
+
+		const MeshVertex* vertices = sourceVertices.data() + firstVertex;
+		std::vector<unsigned int> indices;
+		indices.reserve(triangleCount * 3u);
+		std::vector<bool> referenced(vertexCount, false);
+		size_t referencedVertexCount = 0;
+		for (size_t triangleIndex = firstTriangle; triangleIndex < firstTriangle + triangleCount; ++triangleIndex)
+		{
+			const auto& triangle = sourceIndices[triangleIndex];
+			for (uint32_t index : { triangle.Index0, triangle.Index1, triangle.Index2 })
+			{
+				if (index >= vertexCount)
+				{
+					report << "\n  Comparison builds: out-of-range local vertex index";
+					return;
+				}
+				indices.push_back(index);
+				if (!referenced[index])
+				{
+					referenced[index] = true;
+					++referencedVertexCount;
+				}
+			}
+		}
+
+		// Use the same byte-exact remap as the USD reader. A position-only remap is
+		// a diagnostic of attribute splits, never a safe replacement for the full vertex.
+		std::vector<unsigned int> remap(vertexCount);
+		const size_t uniqueFullVertices = meshopt_generateVertexRemap(remap.data(), indices.data(), indices.size(),
+			vertices, vertexCount, sizeof(MeshVertex));
+		std::vector<std::array<float, 3>> positions(vertexCount);
+		for (size_t vertexIndex = 0; vertexIndex < vertexCount; ++vertexIndex)
+		{
+			const glm::vec3& position = vertices[vertexIndex].Position;
+			positions[vertexIndex] = { position.x, position.y, position.z };
+		}
+		const size_t uniquePositions = meshopt_generateVertexRemap(remap.data(), indices.data(), indices.size(),
+			positions.data(), vertexCount, sizeof(positions[0]));
+		report << "\n  Referenced vertices: " << referencedVertexCount << " / " << vertexCount
+			<< " | Byte-unique full vertices: " << uniqueFullVertices << " | Byte-unique positions: " << uniquePositions
+			<< " | Meshlet vertex references: " << totalVertexReferences;
+
+		// All trials use the same already-reordered CPU index stream. Rebuild the
+		// baseline too, so differences in input order do not bias the comparison.
+		const auto compareMeshletBuild = [&](uint32_t maxVerticesPerMeshlet, float coneWeight)
+		{
+			const size_t maxMeshlets = meshopt_buildMeshletsBound(indices.size(), maxVerticesPerMeshlet, MaxMeshletTriangles);
+			std::vector<meshopt_Meshlet> meshlets(maxMeshlets);
+			std::vector<unsigned int> vertexReferences(maxMeshlets * maxVerticesPerMeshlet);
+			std::vector<unsigned char> localTriangles(maxMeshlets * MaxMeshletTriangles * 3u);
+			const size_t count = meshopt_buildMeshlets(meshlets.data(), vertexReferences.data(), localTriangles.data(),
+				indices.data(), indices.size(), &vertices[0].Position.x, vertexCount, sizeof(MeshVertex),
+				maxVerticesPerMeshlet, MaxMeshletTriangles, coneWeight);
+			uint64_t vertexSum = 0;
+			uint64_t triangleSum = 0;
+			for (size_t meshletIndex = 0; meshletIndex < count; ++meshletIndex)
+			{
+				vertexSum += meshlets[meshletIndex].vertex_count;
+				triangleSum += meshlets[meshletIndex].triangle_count;
+			}
+			report << "\n    " << maxVerticesPerMeshlet << "v/" << MaxMeshletTriangles << "t cone weight " << coneWeight
+				<< ": " << count << " meshlets | avg vertices " << (count ? double(vertexSum) / count : 0.0)
+				<< " | avg triangles " << (count ? double(triangleSum) / count : 0.0)
+				<< " | Triangle total: " << triangleSum;
+		};
+		report << "\n  Offline comparison (same geometry, no renderer changes; 128v requires separate device/shader validation):";
+		compareMeshletBuild(MaxMeshletVertices, 0.25f);
+		compareMeshletBuild(MaxMeshletVertices, 0.0f);
+		compareMeshletBuild(128u, 0.25f);
+	}
+
+	std::string RenderScene::BuildGeometryDiagnosticReport(const CullView* mainView) const
+	{
+		struct GeometryRow
+		{
+			uint64_t Instances = 0;
+			uint64_t FrustumInstances = 0;
+			uint64_t InvalidBounds = 0;
+			uint64_t NonUniformScale = 0;
+			uint32_t TriangleCount = 0;
+			uint32_t MeshletCount = 0;
+			glm::vec4 LocalSphere{};
+			float MinWorldRadius = std::numeric_limits<float>::max();
+			float MaxWorldRadius = 0.0f;
+			glm::vec3 LargestSphereCenter{};
+		};
+
+		// Group by the geometry actually registered and its effective material.
+		// Run only on request, never from Render() or the per-frame UI.
+		using GeometryKey = std::tuple<uint64_t, uint32_t, uint32_t>;
+		std::map<GeometryKey, GeometryRow> rows;
+		uint64_t unresolvedInstances = 0;
+		for (const auto& entry : m_MeshRegister.RegisteredMeshInstances)
+		{
+			const auto& registration = entry.second;
+			for (const auto instanceHandle : registration.SubmeshInstances)
+			{
+				const MeshInstanceProxy* instance = ResourceManager::GetMeshInstanceProxy(instanceHandle);
+				const MeshSourceProxy* source = instance ? ResourceManager::GetMeshSourceProxy(instance->MeshSource) : nullptr;
+				if (!source || instance->SubmeshIndex >= source->Submeshes.size())
+				{
+					++unresolvedInstances;
+					continue;
+				}
+
+				const auto& submesh = source->Submeshes[instance->SubmeshIndex];
+				const GeometryKey key{ static_cast<uint64_t>(registration.MeshSourceAssetHandle), instance->SubmeshIndex, instance->MaterialProxyIndex };
+				GeometryRow& row = rows[key];
+				++row.Instances;
+				row.TriangleCount = submesh.IndexCount / 3u;
+				row.MeshletCount = submesh.MeshletCount;
+				row.LocalSphere = submesh.LocalBoundingSphere;
+
+				// Match BuildInstanceBuffer's sphere calculation and report nonuniform scale separately.
+				const glm::mat3 linearPart(instance->WorldTransform);
+				const float axisLengthSq0 = glm::dot(linearPart[0], linearPart[0]);
+				const float axisLengthSq1 = glm::dot(linearPart[1], linearPart[1]);
+				const float axisLengthSq2 = glm::dot(linearPart[2], linearPart[2]);
+				const float maxAxisLengthSq = glm::max(glm::max(axisLengthSq0, axisLengthSq1), axisLengthSq2);
+				const float minAxisLengthSq = glm::min(glm::min(axisLengthSq0, axisLengthSq1), axisLengthSq2);
+				const glm::vec3 center(instance->WorldTransform * glm::vec4(glm::vec3(row.LocalSphere), 1.0f));
+				const float radius = row.LocalSphere.w * glm::sqrt(maxAxisLengthSq);
+				if (!std::isfinite(radius) || radius < 0.0f || !std::isfinite(center.x) || !std::isfinite(center.y) || !std::isfinite(center.z))
+				{
+					++row.InvalidBounds;
+					continue;
+				}
+				row.MinWorldRadius = std::min(row.MinWorldRadius, radius);
+				if (radius >= row.MaxWorldRadius)
+				{
+					row.MaxWorldRadius = radius;
+					row.LargestSphereCenter = center;
+				}
+				constexpr float nonUniformToleranceSq = 1.02f * 1.02f;
+				if (maxAxisLengthSq > minAxisLengthSq * nonUniformToleranceSq)
+				{
+					++row.NonUniformScale;
+				}
+
+				if (mainView)
+				{
+					bool outsideFrustum = false;
+					for (uint32_t planeIndex = 0; planeIndex < 6; ++planeIndex)
+					{
+						if (planeIndex == 4 && (mainView->Flags & CullView_SkipNearPlane) != 0u)
+						{
+							continue;
+						}
+						const glm::vec4& plane = mainView->FrustumPlanes[planeIndex];
+						if (glm::dot(glm::vec3(plane), center) + plane.w < -radius)
+						{
+							outsideFrustum = true;
+							break;
+						}
+					}
+					if (!outsideFrustum)
+					{
+						++row.FrustumInstances;
+					}
+				}
+			}
+		}
+
+		const auto potentialSlots = [](const GeometryRow& row)
+		{
+			return row.Instances * std::max(1u, row.MeshletCount);
+		};
+		const auto candidateSlots = [](const GeometryRow& row)
+		{
+			return row.FrustumInstances * std::max(1u, row.MeshletCount);
+		};
+		std::vector<const std::pair<const GeometryKey, GeometryRow>*> rankedRows;
+		rankedRows.reserve(rows.size());
+		uint64_t totalPotential = 0, totalCandidates = 0, invalidBounds = 0, twoSidedInstances = 0;
+		for (const auto& row : rows)
+		{
+			rankedRows.push_back(&row);
+			totalPotential += potentialSlots(row.second);
+			totalCandidates += candidateSlots(row.second);
+			invalidBounds += row.second.InvalidBounds;
+
+			const MaterialProxy* rowMaterial = GetMaterialProxy(std::get<2>(row.first));
+			if (rowMaterial && rowMaterial->GPUData.AlphaParameters.z > 0.5f)
+			{
+				twoSidedInstances += row.second.Instances;
+			}
+		}
+		std::sort(rankedRows.begin(), rankedRows.end(), [&](const auto* a, const auto* b)
+		{
+			return mainView ? candidateSlots(a->second) > candidateSlots(b->second) : potentialSlots(a->second) > potentialSlots(b->second);
+		});
+
+		std::ostringstream report;
+		report << "Registered submesh instances: " << GetMeshInstanceCount()
+			<< "\nFailed mesh source allocations: " << GetFailedMeshSourceAllocationCount()
+			<< "\nPotential draw slots: " << totalPotential
+			<< "\nInvalid world bounds: " << invalidBounds
+			<< " | Unresolved registered instances: " << unresolvedInstances
+			<< "\nTwo-sided submesh instances (cone culling off): " << twoSidedInstances << '\n';
+		if (mainView)
+		{
+			report << "CPU frustum candidate slots: " << totalCandidates << '\n';
+		}
+		else
+		{
+			report << "No current culling view; ranked by potential draw slots.\n";
+		}
+		report << "Snapshot of registered geometry, not a GPU readback. Invalid bounds excluded from CPU frustum estimate.\n"
+			<< "Top 25 source/submesh/material groups by " << (mainView ? "frustum candidates" : "potential slots")
+			<< " (" << rows.size() << " groups total)\n";
+
+		const auto textureStatus = [](uint32_t index)
+		{
+			return index != InvalidMaterialTextureIndex ? "bound" : "absent";
+		};
+		for (size_t rank = 0; rank < std::min<size_t>(25, rankedRows.size()); ++rank)
+		{
+			const auto& [key, row] = *rankedRows[rank];
+			const auto& [sourceHandle, submeshIndex, materialIndex] = key;
+			const auto& sourceMetadata = AssetManager::GetMetadata(AssetHandle(sourceHandle));
+			report << "\n#" << rank + 1 << " " << sourceMetadata.FilePath.string() << " [" << sourceHandle << "]"
+				<< "\n  Submesh " << submeshIndex << " | Instances: " << row.Instances
+				<< " | Meshlets/instance: " << row.MeshletCount << " | Triangles/instance: " << row.TriangleCount
+				<< "\n  Potential slots: " << potentialSlots(row);
+			if (mainView)
+			{
+				report << " | Frustum instances: " << row.FrustumInstances << " | Candidate slots: " << candidateSlots(row);
+			}
+			report << "\n  Local sphere radius: " << row.LocalSphere.w;
+			if (row.InvalidBounds < row.Instances)
+			{
+				report << " | World radius min/max: " << row.MinWorldRadius << " / " << row.MaxWorldRadius
+					<< "\n  Largest sphere center: " << row.LargestSphereCenter.x << ", " << row.LargestSphereCenter.y << ", " << row.LargestSphereCenter.z;
+			}
+			report << "\n  Invalid bounds: " << row.InvalidBounds << " | Nonuniform scale: " << row.NonUniformScale;
+			// Only inspect already-loaded assets. Never trigger a load or reimport from the report.
+			if (sourceMetadata.IsDataLoaded)
+			{
+				const Ref<MeshSource> meshSource = AssetManager::GetAsset<MeshSource>(AssetHandle(sourceHandle));
+				if (meshSource)
+				{
+					AppendMeshletUtilizationReport(report, *meshSource, submeshIndex, row.MeshletCount, row.TriangleCount, rank < 5);
+				}
+				else
+				{
+					report << "\n  Meshlet utilization: CPU mesh source unavailable";
+				}
+			}
+			else
+			{
+				report << "\n  Meshlet utilization: CPU mesh source not loaded";
+			}
+			const MaterialProxy* material = GetMaterialProxy(materialIndex);
+			if (material)
+			{
+				const auto& data = material->GPUData;
+				const auto& materialMetadata = AssetManager::GetMetadata(material->SourceMaterialAsset);
+				report << "\n  Material: " << materialMetadata.FilePath.string() << " [" << static_cast<uint64_t>(material->SourceMaterialAsset) << "]"
+					<< " | " << (data.AlphaParameters.y > 0.5f ? "Masked" : "Opaque")
+					<< " | " << (data.AlphaParameters.z > 0.5f ? "Two-sided" : "One-sided")
+					<< "\n  Albedo RGB: " << data.AlbedoColor.x << ", " << data.AlbedoColor.y << ", " << data.AlbedoColor.z
+					<< " | Albedo: " << textureStatus(data.TextureIndices.x)
+					<< " | Normal: " << textureStatus(data.TextureIndices.y)
+					<< " | Opacity: " << textureStatus(data.TextureIndices2.y);
+			}
+			else
+			{
+				report << "\n  Missing material proxy";
+			}
+			report << '\n';
+		}
+		return report.str();
 	}
 
 	void RenderScene::MarkInstanceDataDirty()
@@ -148,23 +510,6 @@ namespace cerberus
 
 		const uint32_t instanceCount = GetInstanceCount();
 
-		if (instanceCount > m_InstanceBufferCapacity[frameIndex])
-		{
-			Handle<GPUBuffer>& buffer = m_InstanceBuffers[frameIndex];
-			if (buffer.IsValid())
-			{
-				ResourceManager::DestroyBuffer(buffer);
-			}
-
-			GPUBufferSpecification spec;
-			spec.DebugName = "GPUInstanceData";
-			spec.MemoryUsage = VMA_MEMORY_USAGE_CPU_TO_GPU;
-			spec.Size = instanceCount * static_cast<uint32_t>(sizeof(GPUInstanceData));
-			spec.Usage = GPUBufferUsage::InstanceBufferUsage;
-			buffer = ResourceManager::CreateBuffer(spec);
-			m_InstanceBufferCapacity[frameIndex] = instanceCount;
-		}
-
 		if (instanceCount == 0)
 		{
 			m_LastInstanceDataCPU.clear();
@@ -180,6 +525,18 @@ namespace cerberus
 
 		std::vector<GPUInstanceData> instances;
 		instances.reserve(instanceCount);
+		std::vector<GPUSubmeshGeometry> geometry;
+		constexpr uint32_t invalidGeometryIndex = std::numeric_limits<uint32_t>::max();
+		// Reset only the unique submeshes, not the potentially millions of instances.
+		for (const auto& [assetHandle, sourceHandle] : m_MeshRegister.MeshSourceRegistered)
+		{
+			MeshSourceProxy* source = ResourceManager::GetMeshSourceProxy(sourceHandle);
+			CORE_ASSERT(source, "Invalid registered MeshSourceProxy");
+			for (SubmeshSourceProxy& submesh : source->Submeshes)
+			{
+				submesh.RasterGeometryIndex = invalidGeometryIndex;
+			}
+		}
 
 		const std::span<const Handle<MeshInstanceProxy>> orderedInstances = m_OrderedRasterInstances;
 		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
@@ -194,14 +551,24 @@ namespace cerberus
 				CORE_ASSERT(meshSource, "MeshInstanceProxy references an invalid MeshSourceProxy");
 				CORE_ASSERT(meshInstance->SubmeshIndex < meshSource->Submeshes.size(), "MeshInstanceProxy references an invalid submesh");
 
-				const SubmeshSourceProxy& submesh = meshSource->Submeshes[meshInstance->SubmeshIndex];
+				SubmeshSourceProxy& submesh = meshSource->Submeshes[meshInstance->SubmeshIndex];
 				CORE_ASSERT(meshInstance->MaterialProxyIndex < m_MeshRegister.MaterialProxies.size(), "MeshInstanceProxy references an invalid raster MaterialProxy");
 				const MaterialProxy& materialProxy = m_MeshRegister.MaterialProxies[meshInstance->MaterialProxyIndex];
 
 				GPUInstanceData& instance = instances.emplace_back();
-				instance.WorldTransform = meshInstance->WorldTransform;
+				const glm::mat4 worldTransformRows = glm::transpose(meshInstance->WorldTransform);
+				// Raster instance transforms are affine, as are the existing TLAS transforms.
+				// Allow small numerical errors from matrix composition/inversion, not projective transforms.
+				CORE_ASSERT(glm::all(glm::lessThanEqual(
+					glm::abs(worldTransformRows[3] - glm::vec4(0.0f, 0.0f, 0.0f, 1.0f)), glm::vec4(1.0e-5f))),
+					"GPUInstanceData requires an affine world transform");
+				instance.WorldTransformRows = glm::mat3x4(worldTransformRows[0], worldTransformRows[1], worldTransformRows[2]);
 				// Compute the inverse-transpose normal transform once per instance for non-uniform scale.
-				instance.NormalTransform = glm::mat4(glm::transpose(glm::inverse(glm::mat3(meshInstance->WorldTransform))));
+				const glm::mat3 normalTransform = glm::transpose(glm::inverse(glm::mat3(meshInstance->WorldTransform)));
+				instance.NormalTransform = glm::mat3x4(
+					glm::vec4(normalTransform[0], 0.0f),
+					glm::vec4(normalTransform[1], 0.0f),
+					glm::vec4(normalTransform[2], 0.0f));
 
 				const glm::vec3 localCenter(submesh.LocalBoundingSphere);
 				const glm::vec3 worldCenter = glm::vec3(meshInstance->WorldTransform * glm::vec4(localCenter, 1.0f));
@@ -216,27 +583,65 @@ namespace cerberus
 				instance.WorldBoundingSphere = glm::vec4(worldCenter, submesh.LocalBoundingSphere.w * glm::sqrt(maxAxisLengthSq));
 
 				instance.MaterialIndex = materialProxy.GPUMaterialIndex;
-				instance.VertexOffset = meshSource->GlobalVertexOffset(submesh);
-				instance.FirstIndex = meshSource->GlobalFirstIndex(submesh);
-				instance.IndexCount = submesh.IndexCount;
-				instance.MeshletOffset = meshSource->GlobalFirstMeshlet(submesh);
-				instance.MeshletCount = submesh.MeshletCount;
-				instance.MeshletVertexReferenceOffset = meshSource->GlobalMeshletVertexReferenceOffset();
-				instance.MeshletLocalTriangleByteOffset = meshSource->GlobalMeshletLocalTriangleByteOffset();
+				if (submesh.RasterGeometryIndex == invalidGeometryIndex)
+				{
+					submesh.RasterGeometryIndex = static_cast<uint32_t>(geometry.size());
+					GPUSubmeshGeometry& sharedGeometry = geometry.emplace_back();
+					sharedGeometry.VertexOffset = meshSource->GlobalVertexOffset(submesh);
+					sharedGeometry.FirstIndex = meshSource->GlobalFirstIndex(submesh);
+					sharedGeometry.IndexCount = submesh.IndexCount;
+					sharedGeometry.MeshletOffset = meshSource->GlobalFirstMeshlet(submesh);
+					sharedGeometry.MeshletCount = submesh.MeshletCount;
+					sharedGeometry.MeshletVertexReferenceOffset = meshSource->GlobalMeshletVertexReferenceOffset();
+					sharedGeometry.MeshletLocalTriangleByteOffset = meshSource->GlobalMeshletLocalTriangleByteOffset();
+				}
+				instance.GeometryIndex = submesh.RasterGeometryIndex;
 				instance.BucketIndex = bucket;
-				// Disable cone culling when non-uniform scale makes the transformed cone non-conservative.
-				const float minAxisLengthSq = glm::min(glm::min(axisLengthSq0, axisLengthSq1), axisLengthSq2);
-				constexpr float nonUniformToleranceSq = 1.02f * 1.02f;
-				instance.DisableConeCulling = maxAxisLengthSq > minAxisLengthSq * nonUniformToleranceSq ? 1u : 0u;
+				// The local-space cone supports nonuniform scale. Skip mirrored transforms
+				// (reversed winding) and nearly singular transforms (unstable inverse).
+				const float determinant = glm::determinant(linearPart);
+				const float determinantTolerance = 1.0e-6f * maxAxisLengthSq * glm::sqrt(maxAxisLengthSq);
+				const bool validConeTransform = std::isfinite(determinant) && determinant > determinantTolerance;
+				instance.DisableConeCulling = validConeTransform ? 0u : 1u;
 			}
 		}
 
-		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(m_InstanceBuffers[frameIndex]);
-		CORE_ASSERT(gpuBuffer, "Invalid instance buffer");
+		const uint64_t instanceBytes = uint64_t(instances.size()) * sizeof(GPUInstanceData);
+		const uint64_t geometryBytes = uint64_t(geometry.size()) * sizeof(GPUSubmeshGeometry);
+		const uint64_t geometryOffset = sizeof(GPUInstanceBufferHeader) + instanceBytes;
+		const uint64_t requiredBytes = geometryOffset + geometryBytes;
+		// GPUBufferSpecification still has a 32-bit byte size; never truncate it.
+		if (requiredBytes > std::numeric_limits<uint32_t>::max())
+		{
+			NV_CORE_ERROR("GPU instance/geometry buffer exceeds the 32-bit buffer size limit: {} bytes", requiredBytes);
+			throw std::overflow_error("GPU instance/geometry buffer exceeds the 32-bit buffer size limit");
+		}
 
+		Handle<GPUBuffer>& buffer = m_InstanceBuffers[frameIndex];
+		if (!buffer.IsValid() || requiredBytes > m_InstanceBufferCapacityBytes[frameIndex])
+		{
+			if (buffer.IsValid())
+			{
+				ResourceManager::DestroyBuffer(buffer);
+			}
+			GPUBufferSpecification spec;
+			spec.DebugName = "GPUInstanceData";
+			spec.MemoryUsage = VMA_MEMORY_USAGE_CPU_TO_GPU;
+			spec.Size = static_cast<uint32_t>(requiredBytes);
+			spec.Usage = GPUBufferUsage::InstanceBufferUsage;
+			buffer = ResourceManager::CreateBuffer(spec);
+			m_InstanceBufferCapacityBytes[frameIndex] = spec.Size;
+		}
+
+		GPUBuffer* gpuBuffer = ResourceManager::GetBuffer(buffer);
+		CORE_ASSERT(gpuBuffer, "Invalid instance buffer");
+		GPUInstanceBufferHeader header;
+		header.GeometryAddress = gpuBuffer->GetDeviceAddress() + geometryOffset;
 		ResourceAllocator allocator("GPUInstanceData");
 		uint8_t* dest = allocator.MapMemory<uint8_t>(gpuBuffer->Allocation);
-		std::memcpy(dest, instances.data(), instances.size() * sizeof(GPUInstanceData));
+		std::memcpy(dest, &header, sizeof(header));
+		std::memcpy(dest + sizeof(header), instances.data(), instanceBytes);
+		std::memcpy(dest + geometryOffset, geometry.data(), geometryBytes);
 		allocator.UnmapMemory(gpuBuffer->Allocation);
 
 		if (m_CacheInstanceDataForDebug)
@@ -554,7 +959,7 @@ namespace cerberus
 		const auto& submeshes = meshSource->GetSubmeshes();
 
 		GeometryUploadData geometryData;
-		geometryData.Vertices = std::as_bytes(std::span(vertices));
+		geometryData.Vertices = vertices;
 		geometryData.Indices = std::span(reinterpret_cast<const uint32_t*>(indices.data()), indices.size() * 3);
 		geometryData.MeshletBounds = meshSource->GetMeshlets();
 		geometryData.MeshletRanges = meshSource->GetMeshletRanges();

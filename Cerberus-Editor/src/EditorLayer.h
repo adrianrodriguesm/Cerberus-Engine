@@ -103,7 +103,10 @@ namespace cerberus
 		void RequestSceneRenderer(SceneRendererType rendererType);
 		void RecreateSceneRenderer();
 		void UI_EngineSettings();
-		void UI_GeometryPoolSettings();
+		void UI_GeometryPoolSettings(bool reviewBeforeRender = false);
+		void MeasureGeometryPool();
+		void BeginGeometryPoolReview();
+		void UI_GeometryPoolReview();
 
 		Ref<Scene> m_Scene;
 		std::vector<Entity> m_SelectedEntities;
@@ -122,9 +125,12 @@ namespace cerberus
 		bool m_RendererRecreationRequested = false;
 		GeometryPoolSpecification m_GeometryPoolSpecification;
 		GeometryPoolSpecification m_PendingGeometryPoolSpecification;
+		SceneVisibilitySpecification m_VisibilitySpecification;
+		SceneVisibilitySpecification m_PendingVisibilitySpecification;
 		std::string m_GeometryPoolMeasurementStatus;
 		GeometryPoolRequirements m_LastGeometryPoolRequirements;
 		bool m_ShowEngineSettings = false;
+		bool m_GeometryPoolReviewPending = false;
 		glm::uvec2 m_RendererViewportSize = glm::uvec2(1u);
 		Ref<EditorPanelManager> m_EditorPanelManager;
 		// Kept as a typed member (unlike the panels only reached through

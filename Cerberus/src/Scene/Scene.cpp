@@ -229,12 +229,9 @@ namespace cerberus
 	GeometryPoolRequirements Scene::MeasureGeometryPoolRequirements()
 	{
 		GeometryPoolRequirements requirements;
-		std::unordered_set<AssetHandle> measuredMeshes;
 		std::unordered_set<AssetHandle> measuredSources;
-		const auto measureMesh = [&](AssetHandle meshHandle)
+		const auto measureMesh = [&](AssetHandle meshHandle, uint64_t occurrenceCount, int32_t submeshFilter)
 		{
-			if (!measuredMeshes.insert(meshHandle).second)
-				return;
 			const Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(meshHandle);
 			const Ref<MeshSource> source = mesh ? mesh->GetMeshSource() : nullptr;
 			if (!source || !source->IsValid() || source->GetVertices().empty() || source->GetIndices().empty())
@@ -242,9 +239,32 @@ namespace cerberus
 				++requirements.UnresolvedReferences;
 				return;
 			}
-			if (!measuredSources.insert(source->Handle).second)
+			const auto& submeshes = source->GetSubmeshes();
+			if (submeshFilter >= 0 && static_cast<size_t>(submeshFilter) >= submeshes.size())
+			{
+				++requirements.UnresolvedReferences;
 				return;
+			}
 
+			// Match RenderScene's draw ranges: a filtered entity registers one submesh,
+			// a batch registers every submesh for every transform. No per-instance loop.
+			for (size_t submeshIndex = 0; submeshIndex < submeshes.size(); ++submeshIndex)
+			{
+				if (submeshFilter >= 0 && submeshIndex != static_cast<size_t>(submeshFilter))
+				{
+					continue;
+				}
+				const uint64_t slots = std::max(1u, submeshes[submeshIndex].MeshletCount);
+				requirements.SubmeshInstanceCount += occurrenceCount;
+				requirements.PotentialMeshletSlots += slots * occurrenceCount;
+				requirements.InitialMeshletWorkItems += ((slots + 63u) / 64u) * occurrenceCount;
+			}
+
+			// GeometryPool stores each source only once, even when it is instanced.
+			if (!measuredSources.insert(source->Handle).second)
+			{
+				return;
+			}
 			++requirements.MeshSourceCount;
 			requirements.VertexBytes += uint64_t(source->GetVertices().size()) * GeometryPool::VertexStrideBytes;
 			requirements.IndexBytes += uint64_t(source->GetIndices().size()) * sizeof(MeshSource::Index);
@@ -253,22 +273,26 @@ namespace cerberus
 			requirements.MeshletLocalTriangleBytes += source->GetMeshletLocalTriangles().size();
 		};
 
-		auto meshes = m_Registry.view<MeshComponent>();
+		auto meshes = m_Registry.view<TransformComponent, MeshComponent>();
 		for (const auto entity : meshes)
-			measureMesh(meshes.get<MeshComponent>(entity).MeshHandle);
+		{
+			const auto& mesh = meshes.get<MeshComponent>(entity);
+			measureMesh(mesh.MeshHandle, 1u, mesh.SubmeshIndex);
+		}
 
-		auto batches = m_Registry.view<InstancedMeshComponent>();
-		std::unordered_set<AssetHandle> measuredBatches;
+		auto batches = m_Registry.view<TransformComponent, InstancedMeshComponent>();
 		for (const auto entity : batches)
 		{
 			const AssetHandle handle = batches.get<InstancedMeshComponent>(entity).InstanceBatchHandle;
-			if (!measuredBatches.insert(handle).second)
-				continue;
 			const Ref<InstanceBatchAsset> batch = AssetManager::GetAsset<InstanceBatchAsset>(handle);
 			if (!batch)
+			{
 				++requirements.UnresolvedReferences;
+			}
 			else if (!batch->GetTransforms().empty())
-				measureMesh(batch->GetMeshHandle());
+			{
+				measureMesh(batch->GetMeshHandle(), batch->GetTransforms().size(), -1);
+			}
 		}
 		return requirements;
 	}

@@ -189,6 +189,7 @@ namespace cerberus
 			uint64_t MeshletVertexReferenceBufferAddress = 0;
 			uint64_t MeshletLocalTriangleBufferAddress = 0;
 			uint32_t MaxInitialChunksPerView = 0;
+			uint32_t MaxRetestChunksPerView = 0;
 			// Reuse the imported buffers to preserve graph dependency tracking.
 			RGBufferHandle MeshletRangeRG{};
 			RGBufferHandle MeshletBoundsRG{};
@@ -399,7 +400,7 @@ namespace cerberus
 			glm::vec4 SkyLightParameters = glm::vec4(0.0f);
 			// x = active directional-light count, y = debug: visualize shadow
 			// cascades, z = debug: visualize meshlets (see MeshletDebugColor
-			// in ForwardPBR.glsl), w = unused.
+			// in ForwardPBR.glsl), w = 1 disables directional shadow evaluation.
 			glm::uvec4 DirectionalLightParameters = glm::uvec4(0u);
 			std::array<DirectionalLightGPU, MaxDirectionalLightCount> DirectionalLights{};
 		};
@@ -509,6 +510,7 @@ namespace cerberus
 		glm::mat4 m_FrozenMainProjection{};
 		// Debug comparison: restore the cascade near-plane test to reveal missing shadow casters.
 		bool m_DebugDisableNearPlaneSkip = false;
+		bool m_ShadowsEnabled = true;
 		// Order matches the Debug view combo in UI_RendererSettings.
 		enum class DebugView
 		{
@@ -528,11 +530,38 @@ namespace cerberus
 		// In Compact mode, select per-meshlet rather than whole-instance indirect draws.
 		bool m_UseMeshletDraws = true;
 		bool m_MeshletDrawCapacitySupported = true;
+		struct MeshletCapacityDiagnostics
+		{
+			bool Evaluated = false;
+			bool MeshletPathActive = false;
+			uint32_t InstanceCount = 0;
+			uint32_t ViewCount = 0;
+			uint64_t PotentialDrawSlots = 0;
+			uint64_t InitialWorkItems = 0;
+			std::array<uint64_t, RasterBucketCount> BucketDrawSlots{};
+			uint64_t MaxDrawCount = 0;
+			uint64_t MaxBucketSlots = 0;
+			uint64_t MaxDrawSlotsPerView = 0;
+			uint64_t MaxVisibleSlotsPerView = 0;
+			uint64_t MaxRetestWorkItems = 0;
+			uint64_t MaxInitialWorkItemsPerView = 0;
+			uint32_t PlannedVisibleSlots = 0;
+			uint32_t PlannedRetestWorkItems = 0;
+			std::array<uint32_t, RasterBucketCount> PlannedBucketSlots{};
+		};
+		void UI_VisibilityDemand();
+		MeshletCapacityDiagnostics m_MeshletCapacityDiagnostics;
+		std::array<MeshletCapacityDiagnostics, SceneVisibility::FrameCount> m_FrameMeshletCapacityDiagnostics{};
+		MeshletCapacityDiagnostics m_CompletedMeshletCapacityDiagnostics;
+		SceneVisibility::AllocationStats m_CompletedVisibilityAllocations;
+		std::array<uint64_t, RasterBucketCount> m_PeakVisibleRequests{};
+		uint64_t m_PeakTotalVisibleRequests = 0;
+		uint32_t m_PeakRetestRequests = 0;
 		// Only read when m_UseMeshletDraws: toggles MeshletCull's output-slot
 		// reservation between a plain atomic per surviving thread and
 		// subgroup-ballot compaction (one atomic per subgroup). Same visible
 		// output either way -- this exists to A/B the two paths.
-		bool m_UseSubgroupCompaction = false;
+		bool m_UseSubgroupCompaction = true;
 		// Only read when m_UseMeshletDraws: toggles MeshletCull's backface
 		// cone test (skipped per-instance for two-sided buckets and
 		// non-uniform scale regardless). On by default -- cone culling only
@@ -565,6 +594,8 @@ namespace cerberus
 		// RenderScene's cached CPU instance array (see
 		// SetCacheInstanceDataForDebug in Render()).
 		bool m_ShowSphereSanityStats = false;
+		bool m_ShowGeometryDiagnosticReport = false;
+		std::string m_GeometryDiagnosticReport;
 
 		// Debug frusta and instance bounds colored by main-view frustum visibility.
 		Scope<DebugLineRenderer> m_DebugLineRenderer;

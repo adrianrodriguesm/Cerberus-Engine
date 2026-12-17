@@ -84,6 +84,8 @@ namespace cerberus
 		std::vector<std::vector<uint64_t>> m_TimestampQueryResults;
 		std::vector<std::vector<float>> m_ExecutionGPUTimes;
 		std::vector<uint32_t> m_SubmittedTimestampQueryCounts;
+		bool m_RecordingPipelineStatistics = false;
+		std::vector<uint8_t> m_SubmittedPipelineStatistics;
 
 
 	};

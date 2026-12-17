@@ -71,7 +71,7 @@ namespace cerberus
 
 	// One visible meshlet: which instance it belongs to and which of that
 	// instance's meshlets (indexes into GeometryPool's MeshletRange table via
-	// GPUInstanceData::MeshletOffset). Mirrors Common/MeshletData.glsl's
+	// GPUSubmeshGeometry::MeshletOffset). Mirrors Common/MeshletData.glsl's
 	// VisibleMeshlet exactly.
 	struct VisibleMeshlet
 	{
@@ -91,7 +91,7 @@ namespace cerberus
 	};
 	static_assert(sizeof(MeshletWorkItem) == 12, "MeshletWorkItem must match Common/MeshletData.glsl's std430 layout");
 
-	// Vulkan consumes X/Y/Z; shaders also use WorkGroupCount to guard padded dispatches.
+	// Vulkan consumes X/Y/Z; shaders use WorkGroupCount (requests, clamped for bounded queues) to guard padded dispatches.
 	struct DispatchIndirectCommand
 	{
 		uint32_t X = 0;
@@ -102,21 +102,18 @@ namespace cerberus
 	static_assert(sizeof(DispatchIndirectCommand) == 16);
 	static_assert(offsetof(DispatchIndirectCommand, WorkGroupCount) == 12);
 
-	// The first three fields mirror VkDrawMeshTasksIndirectCommandEXT's layout
-	// exactly; vkCmdDrawMeshTasksIndirectEXT is called with stride == sizeof(this
-	// struct) so it skips VisibleMeshletCount. Written by BuildMeshTaskArgs.comp,
-	// one per (view, bucket). VisibleMeshletCount is the real, unclamped visible-
-	// meshlet count the group counts were derived from -- GroupCountX * GroupCountY
-	// can overshoot it (GroupCountY is a ceil), so the mesh shader reads this back
-	// to discard the excess linearised group indices instead of processing garbage.
+	// The first three fields mirror VkDrawMeshTasksIndirectCommandEXT. The mesh
+	// shader reads the trailing admitted count and bucket-relative offset to
+	// address its P1/P2 slice and reject padded workgroups.
 	struct MeshTaskIndirectCommand
 	{
 		uint32_t GroupCountX = 0;
 		uint32_t GroupCountY = 0;
 		uint32_t GroupCountZ = 0;
 		uint32_t VisibleMeshletCount = 0;
+		uint32_t FirstVisibleMeshlet = 0; // offset within the bucket (P2 starts after P1)
 	};
-	static_assert(sizeof(MeshTaskIndirectCommand) == 16, "MeshTaskIndirectCommand must match Common/MeshTaskIndirectCommand.glsl's layout");
+	static_assert(sizeof(MeshTaskIndirectCommand) == 20, "MeshTaskIndirectCommand must match Common/MeshTaskIndirectCommand.glsl's layout");
 
 	// Normalized inward-facing frustum planes in left, right, bottom, top, near, far order.
 	// ConeTestReference is a camera position for perspective or a unit direction for orthographic views.
@@ -169,6 +166,27 @@ namespace cerberus
 	class SceneVisibility
 	{
 	public:
+		static constexpr uint32_t FrameCount = 3;
+		static constexpr uint32_t RequestedVisibleCountRegion = 12;
+		static constexpr uint32_t RequestedRetestCountRegion = 13;
+
+		struct AllocationStats
+		{
+			uint32_t InitialDrawSlots = 0;
+			uint32_t RetestDrawSlots = 0;
+			uint32_t VisibleSlots = 0;
+			uint32_t InitialWorkItems = 0;
+			uint32_t RetestWorkItems = 0;
+
+			uint64_t GetPayloadBytes() const
+			{
+				return (uint64_t(InitialDrawSlots) + RetestDrawSlots) * sizeof(IndirectDrawCommand)
+					+ uint64_t(VisibleSlots) * sizeof(VisibleMeshlet)
+					+ (uint64_t(InitialWorkItems) + RetestWorkItems) * sizeof(MeshletWorkItem);
+			}
+		};
+		AllocationStats GetAllocationStats(uint32_t frameIndex) const;
+
 		SceneVisibility();
 		~SceneVisibility();
 
@@ -193,7 +211,7 @@ namespace cerberus
 		// on top, exactly like RenderScene's single-view CPU args buffer.
 		static uint64_t GetIndirectDrawArgsViewByteOffset(uint32_t view, uint32_t drawCommandCapacityPerView);
 
-		// Eight counter regions, each indexed by view * RasterBucketCount + bucket -- see CountRegionCount.
+		// Counter regions share view/bucket indexing; the final two preserve demand before clamping.
 		void EnsureCountCapacity(CullPhase phase, uint32_t frameIndex, uint32_t viewCount);
 
 		Handle<GPUBuffer> GetCountBuffer(CullPhase phase, uint32_t frameIndex) const { return m_FrameResources[frameIndex].Phases[(size_t)phase].Counts.Buffer; }
@@ -214,14 +232,12 @@ namespace cerberus
 		Handle<GPUBuffer> GetMeshTaskArgsBuffer(CullPhase phase, uint32_t frameIndex) const { return m_FrameResources[frameIndex].Phases[(size_t)phase].MeshTaskArgs.Buffer; }
 		static uint64_t GetMeshTaskArgsByteOffset(uint32_t view, uint32_t bucket);
 
-		// Builds one MeshTaskIndirectCommand per (view, bucket) from that
-		// phase's own visible-meshlet count (GetCountBuffer(phase, ...),
-		// GetCountByteOffset's meshletCountViewOffset region). The three
-		// device limits are Device::GetMeshShaderProperties()'s
-		// maxMeshWorkGroupCount[0]/[1] and maxMeshWorkGroupTotalCount.
-		// Declare a read of GetCountBuffer(phase, frameIndex) and a write of
-		// GetMeshTaskArgsBuffer(phase, frameIndex) before dispatch.
-		void DispatchBuildMeshTaskArgs(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t meshletCountViewOffset,
+		// Clamp request counts after culling, before any indirect draw or readback.
+		// Optionally emit mesh-task args in the same dispatch. Retest also clamps
+		// the accumulated count and, if enabled, the HZB debug draw count.
+		// Declare read/write access for count buffers, a retest dispatch-args read in P2, and a write for mesh-task args.
+		void DispatchFinalizeMeshletCounts(ComputeCommandList& compute, CullPhase phase, uint32_t frameIndex, uint32_t viewCount, uint32_t meshletCountViewOffset,
+			const std::array<RasterDrawRange, RasterBucketCount>& bucketRanges, bool writeMeshTaskArgs, bool clampDebugCount,
 			uint32_t maxMeshWorkGroupCountX, uint32_t maxMeshWorkGroupCountY, uint32_t maxMeshWorkGroupTotalCount) const;
 
 		// Clear counters before culling using a transfer write; fixed-slot mode still needs statistics.
@@ -303,6 +319,10 @@ namespace cerberus
 		// Read the previous counters for this frame slot after its fence wait, before reusing its buffers.
 		// Returns an empty span before the slot has completed a readback.
 		std::span<const uint32_t> ReadVisibleCounts(CullPhase phase, uint32_t frameIndex, uint32_t viewCount) const;
+		void InvalidateReadback(CullPhase phase, uint32_t frameIndex)
+		{
+			m_FrameResources[frameIndex].Phases[(size_t)phase].ReadbackViewCount = 0;
+		}
 
 		// Capture finally rejected meshlets for a depth-tested overlay without writing scene depth.
 		// Capacity covers the main view; the shader bounds-checks the flat output buffer.
@@ -333,10 +353,10 @@ namespace cerberus
 			uint32_t frameIndex,
 			uint64_t instanceBufferAddress,
 			uint32_t viewCount,
+			uint32_t maxRetestChunksPerView,
 			const InstanceCullHZBParams& hzbParams) const;
 
 	private:
-		static constexpr uint32_t FrameCount = 3;
 
 		Handle<ComputePipeline> m_InstanceCullPipeline;
 		Handle<ComputePipeline> m_MeshletCullPipeline;

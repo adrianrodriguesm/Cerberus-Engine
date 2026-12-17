@@ -11,11 +11,18 @@
 #include <span>
 namespace cerberus
 {
+	struct SceneVisibilitySpecification
+	{
+		uint32_t MaxVisibleMeshletsPerView = 4u * 1024u * 1024u;
+		uint32_t MaxRetestWorkItems = 4u * 1024u * 1024u;
+	};
+
 	struct SceneRendererSpecification
 	{
 		bool SwapChainTarget = false;
 		glm::ivec2 Resolution;
 		GeometryPoolSpecification GeometryPool;
+		SceneVisibilitySpecification Visibility;
 	};
 
 	struct SceneRendererCamera

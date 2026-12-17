@@ -12,7 +12,9 @@
 #include "Renderer/Scene/GlobalTextureRegistry.h"
 
 #include <array>
+#include <cstddef>
 #include <span>
+#include <string>
 #include <unordered_set>
 
 namespace cerberus
@@ -35,11 +37,11 @@ namespace cerberus
 	{
 		return uint32_t(masked) * 2u + uint32_t(twoSided);
 	}
+	struct CullView;
 	class Texture2D;
 	class TextureCube;
 	struct EnvironmentMap;
 
-	static_assert(sizeof(MeshSource::Vertex) == 14 * sizeof(float), "RT vertex fetch expects MeshSource::Vertex to contain 14 tightly packed floats");
 	static_assert(sizeof(MeshSource::Index) == 3 * sizeof(uint32_t), "RT index fetch expects tightly packed uint32 triangle indices");
 
 	// GPU-facing data indexed by gl_InstanceCustomIndexEXT. There is one entry for
@@ -56,37 +58,52 @@ namespace cerberus
 
 	static_assert(sizeof(RayTracingInstanceData) == 32, "RayTracingInstanceData must match the std430 shader layout");
 
-	// Per-instance GPU data indexed by gl_InstanceIndex; includes transforms and world-space bounds.
-	// alignas(16) matches std430's base alignment for a struct containing mat4 members,
-	// so sizeof() here already reflects the GLSL array stride instead of a tightly-packed size.
-	struct alignas(16) GPUInstanceData
+	// Shared by every raster instance of the same MeshSource submesh.
+	struct GPUSubmeshGeometry
 	{
-		glm::mat4 WorldTransform = math::MatFactory::CreateIdentityMat4();
-		glm::mat4 NormalTransform = math::MatFactory::CreateIdentityMat4();
-		glm::vec4 WorldBoundingSphere = glm::vec4(0.0f);
-		uint32_t MaterialIndex = 0;
-		uint32_t VertexOffset = 0; // global, from GeometryPool
-		uint32_t FirstIndex = 0;   // global
+		uint32_t VertexOffset = 0;
+		uint32_t FirstIndex = 0;
 		uint32_t IndexCount = 0;
-		// Meshlet ranges use global pool indices; BucketIndex identifies the opaque/masked and cull-mode bucket.
-		// Non-uniform scale disables cone culling when the transformed cone is not conservative.
 		uint32_t MeshletOffset = 0;
 		uint32_t MeshletCount = 0;
-		uint32_t BucketIndex = 0;
-		uint32_t DisableConeCulling = 0;
-		// Global pool bases for MeshletLocalRange's own vertex-reference/local-triangle
-		// offsets (mesh-shader path only); same for every submesh of this instance's asset.
 		uint32_t MeshletVertexReferenceOffset = 0;
 		uint32_t MeshletLocalTriangleByteOffset = 0;
-		// Pads the struct to a multiple of 16 bytes: std430's array stride for a
-		// struct containing mat4 members rounds up to its 16-byte base alignment,
-		// so the CPU layout must match that padded size, not the tightly-packed one.
-		uint32_t Padding0 = 0;
-		uint32_t Padding1 = 0;
+	};
+	static_assert(sizeof(GPUSubmeshGeometry) == 28);
+	static_assert(offsetof(GPUSubmeshGeometry, MeshletLocalTriangleByteOffset) == 24);
+
+	// Layout of the single per-frame buffer: header, instances, shared geometry.
+	// The header's address refers to the geometry table inside the same allocation.
+	struct alignas(16) GPUInstanceBufferHeader
+	{
+		uint64_t GeometryAddress = 0;
+		uint64_t Padding = 0;
+	};
+	static_assert(sizeof(GPUInstanceBufferHeader) == 16);
+	static_assert(offsetof(GPUInstanceBufferHeader, GeometryAddress) == 0);
+
+	// Indexed by gl_InstanceIndex; geometry is shared, material and transforms are per instance.
+	struct alignas(16) GPUInstanceData
+	{
+		glm::mat3x4 WorldTransformRows = glm::mat3x4(1.0f);
+		glm::mat3x4 NormalTransform = glm::mat3x4(1.0f);
+		glm::vec4 WorldBoundingSphere = glm::vec4(0.0f);
+		uint32_t MaterialIndex = 0;
+		uint32_t GeometryIndex = 0;
+		uint32_t BucketIndex = 0;
+		uint32_t DisableConeCulling = 0; // Mirrored or numerically unsafe inverse.
 	};
 
-	static_assert(sizeof(GPUInstanceData) == 192, "GPUInstanceData must match the std430 shader layout");
-	static_assert(alignof(GPUInstanceData) == 16, "GPUInstanceData must match std430's base alignment for a struct containing mat4 members");
+	static_assert(sizeof(glm::mat3x4) == 48);
+	static_assert(sizeof(GPUInstanceData) == 128);
+	static_assert(alignof(GPUInstanceData) == 16);
+	static_assert(offsetof(GPUInstanceData, WorldTransformRows) == 0);
+	static_assert(offsetof(GPUInstanceData, NormalTransform) == 48);
+	static_assert(offsetof(GPUInstanceData, WorldBoundingSphere) == 96);
+	static_assert(offsetof(GPUInstanceData, MaterialIndex) == 112);
+	static_assert(offsetof(GPUInstanceData, GeometryIndex) == 116);
+	static_assert(offsetof(GPUInstanceData, BucketIndex) == 120);
+	static_assert(offsetof(GPUInstanceData, DisableConeCulling) == 124);
 
 	struct SkyLightProxy
 	{
@@ -156,6 +173,7 @@ namespace cerberus
 		}
 		// Total scene triangles counted once per registered submesh instance, independent of render passes.
 		uint64_t GetTotalTriangleCount() const;
+		std::string BuildGeometryDiagnosticReport(const CullView* mainView) const;
 		const MaterialProxy* GetMaterialProxy(uint32_t materialProxyIndex) const;
 		const GlobalTextureRegistry& GetTextureRegistry() const { return m_TextureRegistry; }
 
@@ -221,10 +239,10 @@ namespace cerberus
 		std::vector<Handle<MeshInstanceProxy>> m_OrderedRasterInstances;
 		std::array<RasterDrawRange, RasterBucketCount> m_DrawRanges{};
 
-		// One instance buffer per frame slot, recreated only when the instance count exceeds capacity.
+		// One instance/geometry buffer per frame slot, grown when the combined byte size exceeds capacity.
 		static constexpr uint32_t InstanceBufferFrameCount = 3;
 		std::array<Handle<GPUBuffer>, InstanceBufferFrameCount> m_InstanceBuffers;
-		std::array<uint32_t, InstanceBufferFrameCount> m_InstanceBufferCapacity{};
+		std::array<uint32_t, InstanceBufferFrameCount> m_InstanceBufferCapacityBytes{};
 		std::array<Handle<GPUBuffer>, InstanceBufferFrameCount> m_IndirectArgsBuffers;
 		std::array<uint32_t, InstanceBufferFrameCount> m_IndirectArgsCapacity{};
 

@@ -12,6 +12,10 @@
 
 Only one renderer is alive at a time. What is shared (GeometryPool, GPUInstanceData, buckets, RenderGraph with buffers, culling module) lives outside the renderers; each renderer only owns the wiring of its passes.
 
+## Shared GPU geometry format
+
+The CPU MeshVertex remains the full-precision import and mesh-processing format. GeometryPool packs vertices directly into staging on upload: FP32 position at byte 0, three uint32 words containing independent octahedral SNORM16 normal/tangent/binormal directions at bytes 12/16/20, and FP32 UV at byte 24. The 32-byte std430 stride is shared by raster vertex pulling, mesh shaders, material resolve and ray tracing. BLAS builds continue to read R32G32B32_SFLOAT positions using GeometryPool::VertexStrideBytes. No 16-bit storage or arithmetic feature is required: shaders unpack the uint32 words to FP32 and use the shared OctDecode. Zero or non-finite directions use a reserved code and decode to zero. The format retains basis directions rather than vector lengths; quantization is lossy. All three directions are stored independently to preserve imported basis orientation and avoid requiring orthogonality. Positions, UVs and index topology are unchanged.
+
 ## Target frame
 
 ```text

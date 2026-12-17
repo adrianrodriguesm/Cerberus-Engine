@@ -5,6 +5,7 @@
 #include "Renderer/Memory/DeferredResourceDeletionQueue.h"
 #include "Core/Profiler.h"
 #include "Core/Window.h"
+#include <algorithm>
 
 namespace cerberus
 {
@@ -100,6 +101,7 @@ namespace cerberus
 		m_TimestampQueryResults.clear();
 		m_ExecutionGPUTimes.clear();
 		m_SubmittedTimestampQueryCounts.clear();
+		m_SubmittedPipelineStatistics.clear();
 	}
 
 	void CommandBuffer::Begin()
@@ -239,6 +241,7 @@ namespace cerberus
 		bufferBeginInfo.pNext = nullptr;
 		VK_CHECK_RESULT(vkBeginCommandBuffer(commandBuffer, &bufferBeginInfo));
 
+		m_RecordingPipelineStatistics = enableQueries && enablePipelineStatistics;
 		if (!enableQueries)
 		{
 			return;
@@ -249,9 +252,8 @@ namespace cerberus
 
 		// Its INPUT_ASSEMBLY/VERTEX_SHADER/CLIPPING counters are only valid for the fixed-function
 		// vertex pipeline; left active, a mesh-shader draw recorded later in this command buffer
-		// would be a Vulkan validation error. Left untouched (not reset) when skipped, so a stale
-		// result from an earlier indexed frame is what GetPipelineStatistics() reads back meanwhile.
-		if (enablePipelineStatistics)
+		// would be a Vulkan validation error. Do not read this query after a submission that skipped it.
+		if (m_RecordingPipelineStatistics)
 		{
 			vkCmdResetQueryPool(commandBuffer, m_PipelineStatisticsQueryPools[frameIndex], 0, m_PipelineQueryCount);
 			vkCmdBeginQuery(commandBuffer, m_PipelineStatisticsQueryPools[frameIndex], 0, 0);
@@ -303,25 +305,48 @@ namespace cerberus
 			if (previousQueryCount > 0)
 			{
 				CORE_PROFILE_SCOPE("ReadGPUQueries");
-				VK_CHECK_RESULT(vkGetQueryPoolResults(
+				const VkResult timestampResult = vkGetQueryPoolResults(
 					vulkanDevice, m_TimestampQueryPools[frameIndex], 0, previousQueryCount,
 					previousQueryCount * sizeof(uint64_t), m_TimestampQueryResults[frameIndex].data(),
-					sizeof(uint64_t), VK_QUERY_RESULT_64_BIT));
+					sizeof(uint64_t), VK_QUERY_RESULT_64_BIT);
 
-				for (uint32_t i = 0; i < previousQueryCount; i += 2)
+				if (timestampResult == VK_SUCCESS)
 				{
-					const uint64_t startTime = m_TimestampQueryResults[frameIndex][i];
-					const uint64_t endTime = m_TimestampQueryResults[frameIndex][i + 1];
-					const float nsTime = endTime > startTime
-						? (endTime - startTime) * Renderer::GetDeviceLimits().timestampPeriod
-						: 0.0f;
-					m_ExecutionGPUTimes[frameIndex][i / 2] = nsTime * 0.000001f;
+					for (uint32_t i = 0; i < previousQueryCount; i += 2)
+					{
+						const uint64_t startTime = m_TimestampQueryResults[frameIndex][i];
+						const uint64_t endTime = m_TimestampQueryResults[frameIndex][i + 1];
+						const float nsTime = endTime > startTime
+							? (endTime - startTime) * Renderer::GetDeviceLimits().timestampPeriod
+							: 0.0f;
+						m_ExecutionGPUTimes[frameIndex][i / 2] = nsTime * 0.000001f;
+					}
+				}
+				else
+				{
+					NV_CORE_ERROR("Timestamp query readback failed: command buffer={}, frame slot={}, query count={}",
+						m_DebugName, frameIndex, previousQueryCount);
+					std::fill(m_ExecutionGPUTimes[frameIndex].begin(), m_ExecutionGPUTimes[frameIndex].end(), 0.0f);
+					VK_CHECK_RESULT(timestampResult);
 				}
 
-				VK_CHECK_RESULT(vkGetQueryPoolResults(
-					vulkanDevice, m_PipelineStatisticsQueryPools[frameIndex], 0, 1,
-					sizeof(PipelineStatistics), &m_PipelineStatisticsQueryResults[frameIndex],
-					sizeof(uint64_t), VK_QUERY_RESULT_64_BIT));
+				// Read the previous submission's statistics, not the current recording's flags.
+				m_PipelineStatisticsQueryResults[frameIndex] = {};
+				if (m_SubmittedPipelineStatistics[frameIndex])
+				{
+					PipelineStatistics statistics{};
+					const VkResult statisticsResult = vkGetQueryPoolResults(
+						vulkanDevice, m_PipelineStatisticsQueryPools[frameIndex], 0, 1,
+						sizeof(PipelineStatistics), &statistics, sizeof(PipelineStatistics), VK_QUERY_RESULT_64_BIT);
+					if (statisticsResult == VK_SUCCESS)
+						m_PipelineStatisticsQueryResults[frameIndex] = statistics;
+					else
+					{
+						NV_CORE_ERROR("Pipeline statistics query readback failed: command buffer={}, frame slot={}",
+							m_DebugName, frameIndex);
+						VK_CHECK_RESULT(statisticsResult);
+					}
+				}
 			}
 		}
 
@@ -329,13 +354,17 @@ namespace cerberus
 			CORE_PROFILE_SCOPE("CommandBufferResetFence");
 			VK_CHECK_RESULT(vkResetFences(vulkanDevice, 1, &m_WaitFences[frameIndex]));
 		}
+		VkResult submitResult;
 		{
 			CORE_PROFILE_SCOPE("CommandBufferQueueSubmit");
-			VK_CHECK_RESULT(vkQueueSubmit(device->GetGraphicsQueue(), 1, &submitInfo, m_WaitFences[frameIndex]));
+			submitResult = vkQueueSubmit(device->GetGraphicsQueue(), 1, &submitInfo, m_WaitFences[frameIndex]);
+			VK_CHECK_RESULT(submitResult);
 		}
-		m_SubmittedTimestampQueryCounts[frameIndex] = collectQueryResults
+		const bool submittedQueries = submitResult == VK_SUCCESS && collectQueryResults;
+		m_SubmittedTimestampQueryCounts[frameIndex] = submittedQueries
 			? m_TimestampNextAvailableQuery
 			: 0;
+		m_SubmittedPipelineStatistics[frameIndex] = submittedQueries && m_RecordingPipelineStatistics;
 	}
 
 	Ref<CommandBuffer> CommandBuffer::CreateFromSwapchain()
@@ -391,6 +420,7 @@ namespace cerberus
 			executionGPUTimes.resize(m_TimestampQueryCount / 2);
 		}
 		m_SubmittedTimestampQueryCounts.assign(count, 0);
+		m_SubmittedPipelineStatistics.assign(count, 0);
 
 		for (auto& timestampQueryPools : m_TimestampQueryPools)
 		{
