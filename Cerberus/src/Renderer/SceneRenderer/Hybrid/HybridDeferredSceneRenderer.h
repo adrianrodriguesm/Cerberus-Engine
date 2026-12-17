@@ -50,6 +50,7 @@ namespace cerberus
 		InstanceCullWorkload GetMainViewCullWorkload() const override;
 		GeometryPool::Stats GetGeometryPoolStats() const override { return m_RenderScene ? m_RenderScene->GetGeometryPool().GetStats() : GeometryPool::Stats{}; }
 		uint32_t GetTextureRegistryUsedCount() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetUsedCount() : 0u; }
+		GlobalTextureRegistry::Diagnostics GetTextureRegistryDiagnostics() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().CollectDiagnostics() : GlobalTextureRegistry::Diagnostics{}; }
 		uint32_t GetTextureRegistryCapacity() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetCapacity() : 0u; }
 
 		// Byte size of each visibility-buffer-pipeline render target, one mip, no array layers.

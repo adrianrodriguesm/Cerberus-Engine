@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "AssetManager.h"
 #include "Utils/FileSystem.h"
+#include "Asset/AssetMemoryDiagnostics.h"
 #include "Asset/AssetExtension.h"
 #include "Utils/StringUtils.h"
 #include <yaml-cpp/yaml.h>
@@ -18,6 +19,7 @@ namespace cerberus
 		ProcessDirectory(FileSystem::GetProjectConfig().AssetDirectory);
 		// Update the asset registry (serialize)
 		WriteRegistryToFile();
+		AssetMemoryDiagnostics::LogDuplicateIdentities();
 	}
 
 

@@ -35,6 +35,10 @@ namespace cerberus
 		RGBA,
 		RGBA16F,
 		RGBA32F,
+		// Full 16-bit-per-channel precision without the half-float exponent/mantissa
+		// tradeoff -- for data textures (heightmaps, displacement, masks) where an
+		// 8-bit UNORM source would lose precision but a float encoding isn't needed.
+		RGBA16_UNORM,
 		RG16F,
 		RG32F,
 		RG16_SNORM,
@@ -69,6 +73,9 @@ namespace cerberus
 	{
 		// Canonical conversion from ImageFormat to VkFormat.
 		VkFormat VulkanImageFormat(ImageFormat format);
+		// Queries the selected GPU's actual format properties rather than assuming
+		// every format supports blit-based mip generation with linear filtering.
+		bool SupportsLinearBlitMipGeneration(ImageFormat format);
 	}
 
 	struct ImageSpecification
@@ -140,6 +147,7 @@ namespace cerberus
 			case ImageFormat::SRGBA:    return 4;
 			case ImageFormat::RGBA16F:	return 2 * 4;
 			case ImageFormat::RGBA32F:	return 4 * 4;
+			case ImageFormat::RGBA16_UNORM: return 2 * 4;
 			case ImageFormat::RG16F:		return 2 * 2;
 			case ImageFormat::RG32F:		return 2 * 4;
 			case ImageFormat::RG16_SNORM:	return 2 * 2;

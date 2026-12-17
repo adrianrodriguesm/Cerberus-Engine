@@ -4,6 +4,7 @@
 #include "Renderer/RHI/Command/ComputeCommandList.h"
 #include "Renderer/RHI/Command/TransferCommandList.h"
 #include "Renderer/RHI/ResourceManager.h"
+#include "Renderer/RHI/TextureUploadStats.h"
 #include "Asset/Assets/TextureAsset.h"
 #include "Renderer/Core/RendererResources.h"
 #include "Renderer/Core/RenderQueueManager.h"
@@ -12,7 +13,7 @@ namespace cerberus
 {
 	namespace
 	{
-		const TextureAsset& RequireLoadedTextureAsset(const Ref<TextureAsset>& textureAsset)
+		TextureAsset& RequireLoadedTextureAsset(const Ref<TextureAsset>& textureAsset)
 		{
 			CORE_ASSERT(textureAsset && textureAsset->Loaded(), "Texture2D requires a loaded TextureAsset");
 			return *textureAsset;
@@ -68,7 +69,30 @@ namespace cerberus
 				return srgb ? ImageFormat::BC7_SRGBA : ImageFormat::BC7_RGBA;
 			}
 
+			// RGBA16_UNORM has no sRGB counterpart -- it is for linear data
+			// textures (heightmaps, masks), never color data needing gamma decode.
 			return format;
+		}
+
+		// Resolves whether blit-based mip generation should actually run for a texture
+		// of this format. Skips the GPU format-feature query entirely when mips were
+		// never requested, and degrades to no mips (logged, not a crash) when the
+		// selected GPU lacks blit/linear-filter support for this format -- an external
+		// texture import, or environment-map bake, should still load/complete rather
+		// than take down the editor over a GPU capability gap.
+		bool ResolveGenerateMips(bool requested, ImageFormat format, const std::string& debugName)
+		{
+			if (!requested)
+			{
+				return false;
+			}
+			if (!utils::SupportsLinearBlitMipGeneration(format))
+			{
+				NV_CORE_ERROR("GPU lacks linear-filtered blit support for format {0}; '{1}' will load without generated mips",
+					static_cast<int>(format), debugName);
+				return false;
+			}
+			return true;
 		}
 	}
 
@@ -108,7 +132,10 @@ namespace cerberus
 
 	Texture2D::Texture2D(const Ref<TextureAsset>& textureAsset, TextureColorSpace colorSpace)
 	{
-		const TextureAsset& sourceAsset = RequireLoadedTextureAsset(textureAsset);
+		TextureAsset& sourceAsset = RequireLoadedTextureAsset(textureAsset);
+		// The lease reloads released pixels and keeps them alive until the upload below has completed.
+		TextureAsset::PixelLease pixels = sourceAsset.AcquirePixels();
+		CORE_ASSERT(pixels, "Texture2D could not obtain pixels for its TextureAsset");
 		const TextureMetadata& metadata = sourceAsset.GetTextureMetadata();
 		m_Properties = BuildTextureProperties(metadata, colorSpace);
 		m_TextureAsset = sourceAsset.Handle;
@@ -117,9 +144,9 @@ namespace cerberus
 			ResolveTextureFormat(sourceAsset, ResolveTextureSRGB(metadata, colorSpace)),
 			sourceAsset.GetWidth(),
 			sourceAsset.GetHeight(),
-			sourceAsset.GetPixelData().Data,
-			sourceAsset.GetPixelData().Size,
-			sourceAsset.GetMipData());
+			pixels.GetPixelData().Data,
+			pixels.GetPixelData().Size,
+			pixels.GetMipData());
 	}
 
 	void Texture2D::Initialize(ImageFormat format, uint32_t width, uint32_t height, const void* data,
@@ -128,12 +155,20 @@ namespace cerberus
 		uint32_t imageSize = dataSize != 0 ? dataSize : Image::GetImageMemorySize(format, width, height);
 		if (data && imageSize)
 		{
-			m_ImageData = Buffer::Copy(data, imageSize);
+			m_UploadData = data;
+			m_UploadSize = imageSize;
 		}
 		m_SourceMips.assign(sourceMips.begin(), sourceMips.end());
 
-		CORE_ASSERT(m_ImageData.Data || m_Properties.Storage, "Texture2D requires source data unless it is a storage texture");
+		CORE_ASSERT(m_UploadData || m_Properties.Storage, "Texture2D requires source data unless it is a storage texture");
 		CORE_ASSERT(!m_Properties.Storage || !m_Properties.GenerateMips, "Storage Texture2D mip generation is not supported yet");
+
+		// Source mips (e.g. DDS) already give a full chain and never call the blit-based
+		// GenerateMips() below, so the capability query only runs when it would matter.
+		if (m_SourceMips.empty())
+		{
+			m_Properties.GenerateMips = ResolveGenerateMips(m_Properties.GenerateMips, format, m_Properties.DebugName);
+		}
 
 		ImageSpecification imageSpec;
 		imageSpec.DebugName = m_Properties.DebugName;
@@ -162,22 +197,15 @@ namespace cerberus
 	{
 		ResourceManager::DestroyImageView(m_ImageView);
 		ResourceManager::DestroyImage(m_Image);
-
-		if (m_ImageData)
-		{
-			m_ImageData.Release();
-		}
 	}
 
 	Texture2D::Texture2D(Texture2D&& other) noexcept
 		: m_Properties(std::move(other.m_Properties))
-		, m_ImageData(other.m_ImageData)
 		, m_Image(other.m_Image)
 		, m_ImageView(other.m_ImageView)
 		, m_TextureAsset(other.m_TextureAsset)
 		, m_SourceMips(std::move(other.m_SourceMips))
 	{
-		other.m_ImageData = Buffer{};
 		other.m_Image = Handle<Image>{};
 		other.m_ImageView = Handle<ImageView>{};
 	}
@@ -258,7 +286,7 @@ namespace cerberus
 		viewProp.SamplerSpec = samplerSpec;
 		imgView->Invalidate();
 
-		if (!m_ImageData.Data)
+		if (!m_UploadData)
 		{
 			CORE_ASSERT(m_Properties.Storage, "Texture2D without source data must be a storage texture");
 			TransientCommandBuffer layoutCommandBuffer = Renderer::GetTransientCommandExecutor().BeginGraphics();
@@ -282,7 +310,7 @@ namespace cerberus
 
 		VkImage vkImage = image->GetHandle();
 
-		VkDeviceSize size = (uint64_t)m_ImageData.Size;
+		VkDeviceSize size = (uint64_t)m_UploadSize;
 		////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 		// STAGING BUFFER
 		////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -298,9 +326,10 @@ namespace cerberus
 		VmaAllocation stagingBufferAllocation = allocator.AllocateBuffer(bufferCreateInfo, VMA_MEMORY_USAGE_CPU_TO_GPU, stagingBuffer);
 		// Copy data to staging buffer
 		uint8_t* destData = allocator.MapMemory<uint8_t>(stagingBufferAllocation);
-		CORE_ASSERT(m_ImageData.Data, "Texture does not hold any data!");
-		memcpy(destData, m_ImageData.Data, size);
+		CORE_ASSERT(m_UploadData, "Texture does not hold any data!");
+		memcpy(destData, m_UploadData, size);
 		allocator.UnmapMemory(stagingBufferAllocation);
+		TextureUploadStats::OnStagingAllocated(size);
 
 		// Get Copy/Transfer Command Buffer
 		TransientCommandBuffer copyCommandBuffer = Renderer::GetTransientCommandExecutor().BeginGraphics();
@@ -367,17 +396,18 @@ namespace cerberus
 
 
 		// Flush Copy/Transfer Command Buffer (not longer needed)
+		// The staging buffer must outlive the transfer: SubmitAndWait returns only after the GPU copy finished.
 		copyCommandBuffer.SubmitAndWait();
 		allocator.DestroyBuffer(stagingBuffer, stagingBufferAllocation);
+		TextureUploadStats::OnStagingReleased(size);
 
 		if (m_Properties.GenerateMips && m_SourceMips.empty())
 		{
 			GenerateMips();
 		}
 
-		// TextureAsset owns persistent source pixels. Texture2D only keeps this
-		// temporary copy for the staging upload.
-		m_ImageData.Release();
+		m_UploadData = nullptr;
+		m_UploadSize = 0;
 	}
 
 	uint32_t Texture2D::GetMipLevelCount() const
@@ -482,10 +512,17 @@ namespace cerberus
 	TextureCube::TextureCube(ImageFormat format, uint32_t width, uint32_t height, TextureProperties properties, const void* data)
 		: m_Format(format), m_Width(width), m_Height(height), m_Properties(properties)
 	{
+		// Resolved once, up front, so the image below is allocated with the mip count
+		// that will actually be populated -- GenerateMips(), called later by the
+		// caller (e.g. EnvironmentMapBaker), trusts m_Properties.GenerateMips rather
+		// than re-querying: with only 1 mip allocated, its blit loop is simply a no-op.
+		m_Properties.GenerateMips = ResolveGenerateMips(m_Properties.GenerateMips, format, m_Properties.DebugName);
+
 		if (data)
 		{
 			uint32_t imageSize = Image::GetImageMemorySize(m_Format, m_Width, m_Height) * 6; // six layers
-			m_ImageData = Buffer::Copy(data, imageSize);
+			m_UploadData = data;
+			m_UploadSize = imageSize;
 		}
 
 		if (m_Properties.GenerateMips)
@@ -543,16 +580,14 @@ namespace cerberus
 		, m_Image(other.m_Image)
 		, m_ImageView(other.m_ImageView)
 		, m_TextureAsset(other.m_TextureAsset)
-		, m_ImageData(other.m_ImageData)
 	{
 		other.m_Image = Handle<Image>{};
 		other.m_ImageView = Handle<ImageView>{};
-		other.m_ImageData = Buffer{};
 	}
 
 	void TextureCube::Release()
 	{
-		NV_CORE_WARN("TextureCube::Release ImageView ({1})", m_Properties.DebugName);
+		NV_CORE_WARN("TextureCube::Release ImageView ({0})", m_Properties.DebugName);
 		// Vulkan image views must be released before their backing image.
 		ResourceManager::DestroyImageView(m_ImageView);
 		ResourceManager::DestroyImage(m_Image);
@@ -703,10 +738,10 @@ namespace cerberus
 		////// Staging Buffer
 		/////////////////////////////////////////////////
 		// Copy data if present
-		if (m_ImageData)
+		if (m_UploadData)
 		{
 			ResourceAllocator allocator("TextureCube");
-			VkDeviceSize size = (uint64_t)m_ImageData.Size;
+			VkDeviceSize size = (uint64_t)m_UploadSize;
 			// Create staging buffer
 			// Create staging buffer to hold loaded data, ready to copy to device
 			VkBuffer stagingBuffer;
@@ -719,8 +754,9 @@ namespace cerberus
 			VmaAllocation stagingBufferAllocation = allocator.AllocateBuffer(bufferCreateInfo, VMA_MEMORY_USAGE_CPU_TO_GPU, stagingBuffer);
 			// Copy data to staging buffer
 			uint8_t* destData = allocator.MapMemory<uint8_t>(stagingBufferAllocation);
-			memcpy(destData, m_ImageData.Data, size);
+			memcpy(destData, m_UploadData, size);
 			allocator.UnmapMemory(stagingBufferAllocation);
+			TextureUploadStats::OnStagingAllocated(size);
 
 			// Get Copy/Transfer Command Buffer
 			TransientCommandBuffer copyCommandBuffer = Renderer::GetTransientCommandExecutor().BeginGraphics();
@@ -772,6 +808,9 @@ namespace cerberus
 
 			copyCommandBuffer.SubmitAndWait();
 			allocator.DestroyBuffer(stagingBuffer, stagingBufferAllocation);
+			TextureUploadStats::OnStagingReleased(size);
+			m_UploadData = nullptr;
+			m_UploadSize = 0;
 		}
 		else
 		{
@@ -983,7 +1022,7 @@ namespace cerberus
 			image = m_Image;
 		}
 
-		NV_CORE_WARN("RenderTargetTexture::Release ImageView ({1})", m_Properties.DebugName);
+		NV_CORE_WARN("RenderTargetTexture::Release ImageView ({0})", m_Properties.DebugName);
 		// Main Image
 		ResourceManager::DestroyImage(image); // If image is invalid the ResourceManager will ignore it
 		ResourceManager::DestroyImageView(m_ImageView);

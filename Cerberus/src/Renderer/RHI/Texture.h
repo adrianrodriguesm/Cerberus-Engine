@@ -75,7 +75,10 @@ namespace cerberus
 		void GenerateMips();
 	private:
 		TextureProperties m_Properties;
-		Buffer m_ImageData;
+		// Non-owning view of the pixels being uploaded. Valid only inside the constructor: the staging
+		// copy completes (SubmitAndWait) before the source memory is released.
+		const void* m_UploadData = nullptr;
+		uint32_t m_UploadSize = 0;
 		Handle<Image> m_Image;
 		Handle<ImageView> m_ImageView;
 		AssetHandle m_TextureAsset;
@@ -124,8 +127,9 @@ namespace cerberus
 		Handle<ImageView> m_ImageView;
 		AssetHandle m_TextureAsset;
 
-		// 6 sides of the cube
-		Buffer m_ImageData;
+		// Caller-owned pixels for the six faces; only valid while the constructor uploads them.
+		const void* m_UploadData = nullptr;
+		uint32_t m_UploadSize = 0;
 	};
 
 	struct RenderTargetProperties

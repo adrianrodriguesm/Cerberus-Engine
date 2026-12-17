@@ -8,7 +8,11 @@
 #include "Renderer/RHI/Texture.h"
 #include "Renderer/Scene/Proxies/MaterialProxy.h"
 
+#include "Renderer/RHI/Image.h"
+#include "Utils/FileSystem.h"
+
 #include <algorithm>
+#include <map>
 
 namespace cerberus
 {
@@ -89,6 +93,55 @@ namespace cerberus
 		m_Entries.emplace(key, Entry{ slot, 1 });
 		++m_Revision;
 		return slot;
+	}
+
+	GlobalTextureRegistry::Diagnostics GlobalTextureRegistry::CollectDiagnostics() const
+	{
+		struct IdentityGroup
+		{
+			uint32_t Registrations = 0;
+			uint64_t BaseLevelBytes = 0;
+		};
+
+		std::map<std::pair<std::wstring, bool>, IdentityGroup> groups;
+		for (const auto& [key, entry] : m_Entries)
+		{
+			const AssetMetadata& metadata = AssetManager::GetMetadata(key.Asset);
+			if (!metadata.IsValid())
+			{
+				continue;
+			}
+
+			IdentityGroup& group = groups[{ FileSystem::CanonicalizeAssetPath(metadata.FilePath).IdentityKey, key.SRGB }];
+			++group.Registrations;
+			if (const Ref<TextureAsset> textureAsset = AssetManager::GetAsset<TextureAsset>(key.Asset))
+			{
+				group.BaseLevelBytes = Image::GetImageMemorySize(textureAsset->GetFormat(), textureAsset->GetWidth(), textureAsset->GetHeight());
+			}
+		}
+
+		Diagnostics diagnostics;
+		diagnostics.RegisteredTextures = GetUsedCount();
+		for (const auto& [key, entry] : m_Entries)
+		{
+			const Texture2D* texture = ResourceManager::GetTexture2D(m_TextureSlots[entry.Slot]);
+			if (!texture)
+			{
+				continue;
+			}
+			diagnostics.SingleMipTextures += texture->GetMipLevelCount() <= 1 ? 1u : 0u;
+			diagnostics.AnisotropicTextures += texture->GetTextureProperties().Anisotropy ? 1u : 0u;
+		}
+		for (const auto& [identity, group] : groups)
+		{
+			if (group.Registrations > 1)
+			{
+				++diagnostics.DuplicateIdentityGroups;
+				diagnostics.RedundantRegistrations += group.Registrations - 1;
+				diagnostics.RedundantBaseLevelBytes += group.BaseLevelBytes * (group.Registrations - 1);
+			}
+		}
+		return diagnostics;
 	}
 
 	void GlobalTextureRegistry::ReleaseTexture(AssetHandle textureAssetHandle, bool srgb)

@@ -28,6 +28,19 @@ namespace cerberus
 		// for reporting (e.g. a benchmark CSV's memory section), not a hot path.
 		uint32_t GetUsedCount() const { return static_cast<uint32_t>(m_Entries.size()); }
 		uint64_t GetRevision() const { return m_Revision; }
+
+		// Registrations whose asset handles differ but point at the same file and colour space each own a GPU texture.
+		struct Diagnostics
+		{
+			uint32_t RegisteredTextures = 0;
+			uint32_t DuplicateIdentityGroups = 0;
+			uint32_t RedundantRegistrations = 0;
+			uint64_t RedundantBaseLevelBytes = 0;
+			// Sampling quality of the registered textures, for diagnosing blur/aliasing reports.
+			uint32_t SingleMipTextures = 0;
+			uint32_t AnisotropicTextures = 0;
+		};
+		Diagnostics CollectDiagnostics() const;
 		std::span<const Handle<Texture2D>> GetTextureHandles() const { return m_TextureSlots; }
 
 	private:

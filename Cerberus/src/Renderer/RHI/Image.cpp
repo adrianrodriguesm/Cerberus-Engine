@@ -39,11 +39,51 @@ namespace cerberus
 			case ImageFormat::BC7_SRGBA:       return VK_FORMAT_BC7_SRGB_BLOCK;
 			case ImageFormat::RGBA16F:         return VK_FORMAT_R16G16B16A16_SFLOAT;
 			case ImageFormat::RGBA32F:         return VK_FORMAT_R32G32B32A32_SFLOAT;
+			case ImageFormat::RGBA16_UNORM:    return VK_FORMAT_R16G16B16A16_UNORM;
 			case ImageFormat::DEPTH32F:        return VK_FORMAT_D32_SFLOAT;
 			case ImageFormat::DEPTH24STENCIL8: return RendererContext::GetCurrentDevice()->GetPhysicalDevice()->GetDepthFormat();
 			}
 			CORE_ASSERT(false, "Image format does not exits!");
 			return VK_FORMAT_UNDEFINED;
+		}
+
+		bool SupportsLinearBlitMipGeneration(ImageFormat format)
+		{
+			// Cache validity assumptions, both currently true and both required for
+			// this cache to be correct -- re-check if either changes:
+			// 1. Single physical device for the process lifetime: PhysicalDevice is
+			//    selected once in its constructor (Device.cpp) and never reselected;
+			//    there is no GPU hot-swap or multi-adapter path. Keying by VkFormat
+			//    alone (not also by device) therefore cannot mix results from two
+			//    different GPUs.
+			// 2. Single-threaded access: TextureAsset construction (where this is
+			//    reached, via Texture2D::Initialize/TextureCube's constructor) runs
+			//    synchronously on the calling thread today -- Cerberus has no async
+			//    texture loading or worker-thread asset streaming. An unsynchronized
+			//    static map is unsafe the moment that changes; adding one would need
+			//    a mutex (std::shared_mutex, read-locked on the hit path) here.
+			static std::unordered_map<VkFormat, bool> s_SupportCache;
+
+			const VkFormat vulkanFormat = VulkanImageFormat(format);
+			auto cached = s_SupportCache.find(vulkanFormat);
+			if (cached != s_SupportCache.end())
+			{
+				return cached->second;
+			}
+
+			VkFormatProperties formatProperties{};
+			vkGetPhysicalDeviceFormatProperties(
+				RendererContext::GetCurrentDevice()->GetPhysicalDevice()->GetVulkanPhysicalDevice(),
+				vulkanFormat,
+				&formatProperties);
+
+			constexpr VkFormatFeatureFlags required =
+				VK_FORMAT_FEATURE_BLIT_SRC_BIT |
+				VK_FORMAT_FEATURE_BLIT_DST_BIT |
+				VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+			const bool supported = (formatProperties.optimalTilingFeatures & required) == required;
+			s_SupportCache.emplace(vulkanFormat, supported);
+			return supported;
 		}
 
 

@@ -2,6 +2,7 @@
 #include "BenchmarkPanel.h"
 
 #include "Asset/AssetManager.h"
+#include "Asset/AssetMemoryDiagnostics.h"
 #include "Core/Application.h"
 #include "Core/Profiler.h"
 #include "Renderer/Core/Renderer.h"
@@ -784,6 +785,12 @@ namespace cerberus
 			out << "# geometry_pool_meshlet_capacity_bytes: " << poolStats.CapacityMeshletBytes << "\n";
 			out << "# texture_registry_used: " << m_ActiveSceneRenderer->GetTextureRegistryUsedCount() << "\n";
 			out << "# texture_registry_capacity: " << m_ActiveSceneRenderer->GetTextureRegistryCapacity() << "\n";
+			const GlobalTextureRegistry::Diagnostics textureDiagnostics = m_ActiveSceneRenderer->GetTextureRegistryDiagnostics();
+			AssetMemoryDiagnostics::WriteBenchmarkHeader(out, &textureDiagnostics);
+		}
+		else
+		{
+			AssetMemoryDiagnostics::WriteBenchmarkHeader(out, nullptr);
 		}
 		if (m_ActiveHybridRenderer)
 		{
@@ -796,7 +803,8 @@ namespace cerberus
 			out << "# gbuffer_roughness_metalness_bytes: " << gBufferStats.GBufferRoughnessMetalnessBytes << "\n";
 		}
 
-		out << "# schema_version: 6\n";
+		out << "# schema_version: 7\n";
+		out << "# schema_7_additions: asset_* and texture_cpu_*/texture_staging_*/texture_gpu_* memory header lines\n";
 		out << "# draw_calls_semantics: mean CPU API submissions per sampled frame; indirect batches count once\n";
 		out << "# scene_counts_semantics: scene instances and triangles, not per-pass submitted totals\n";
 		out << "# submitted_semantics: mean actual geometry submitted per sampled frame for this pass; equals scene_instances/scene_triangles unless GPU culling (culling=GPU) is active, in which case it is the real visible count read back from InstanceCull\n";

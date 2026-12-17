@@ -45,6 +45,7 @@ namespace cerberus
 		virtual uint32_t GetMeshInstanceCount() const override { return m_RenderScene ? m_RenderScene->GetMeshInstanceCount() : 0u; }
 		virtual GeometryPool::Stats GetGeometryPoolStats() const override { return m_RenderScene ? m_RenderScene->GetGeometryPool().GetStats() : GeometryPool::Stats{}; }
 		virtual uint32_t GetTextureRegistryUsedCount() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetUsedCount() : 0u; }
+		virtual GlobalTextureRegistry::Diagnostics GetTextureRegistryDiagnostics() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().CollectDiagnostics() : GlobalTextureRegistry::Diagnostics{}; }
 		virtual uint32_t GetTextureRegistryCapacity() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetCapacity() : 0u; }
 
 		// Real-time (denoised) vs. reference-accumulation mode -- same flag the

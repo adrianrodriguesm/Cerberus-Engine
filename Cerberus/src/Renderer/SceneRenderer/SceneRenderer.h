@@ -4,6 +4,7 @@
 #include "Asset/Assets/InstanceBatchAsset.h"
 #include "Renderer/Scene/Camera.h"
 #include "Renderer/Scene/GeometryPool.h"
+#include "Renderer/Scene/GlobalTextureRegistry.h"
 #include "Renderer/RHI/Image.h"
 #include "Renderer/Core/RenderObjectID.h"
 #include "Renderer/RenderGraph/RenderGraph.h"
@@ -78,6 +79,7 @@ namespace cerberus
 		// bindless texture registry occupancy.
 		virtual GeometryPool::Stats GetGeometryPoolStats() const = 0;
 		virtual uint32_t GetTextureRegistryUsedCount() const = 0;
+		virtual GlobalTextureRegistry::Diagnostics GetTextureRegistryDiagnostics() const = 0;
 		virtual uint32_t GetTextureRegistryCapacity() const = 0;
 	};
 }
