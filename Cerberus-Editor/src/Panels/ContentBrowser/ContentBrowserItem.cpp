@@ -196,12 +196,13 @@ namespace cerberus
 
 	bool ContentBrowserDirectory::Move(const std::filesystem::path& destination)
 	{
-		bool wasMoved = FileSystem::MoveFile(FileSystem::GetProjectConfig().AssetDirectory / m_DirectoryInfo->FilePath, FileSystem::GetProjectConfig().AssetDirectory / destination);
-		if (!wasMoved)
+		const std::filesystem::path oldDirectory = m_DirectoryInfo->FilePath;
+		if (!FileSystem::MoveFile(oldDirectory, destination))
 		{
 			return false;
 		}
 
+		AssetManager::OnDirectoryMoved(oldDirectory, destination / oldDirectory.filename());
 		return true;
 	}
 
@@ -254,13 +255,18 @@ namespace cerberus
 
 	void ContentBrowserDirectory::OnRenamed(const std::string& newName)
 	{
-		if (FileSystem::Exists(FileSystem::GetProjectConfig().AssetDirectory / m_DirectoryInfo->FilePath.parent_path() / newName))
+		const std::filesystem::path oldDirectory = m_DirectoryInfo->FilePath;
+		const std::filesystem::path newDirectory = oldDirectory.parent_path() / newName;
+		if (FileSystem::AssetPathExists(newDirectory))
 		{
 			NV_CORE_ERROR("A directory with that name already exists!");
 			return;
 		}
 
-		FileSystem::Rename(m_DirectoryInfo->FilePath, m_DirectoryInfo->FilePath.parent_path() / newName);
+		if (FileSystem::Rename(oldDirectory, newDirectory))
+		{
+			AssetManager::OnDirectoryMoved(oldDirectory, newDirectory);
+		}
 	}
 
 	void ContentBrowserDirectory::UpdateDrop(CBItemActionResult& actionResult)
@@ -328,7 +334,7 @@ namespace cerberus
 	bool ContentBrowserAsset::Move(const std::filesystem::path& destination)
 	{
 		auto filepath = m_AssetInfo.FilePath;
-		bool wasMoved = FileSystem::MoveFile(filepath, FileSystem::GetProjectConfig().AssetDirectory / destination);
+		bool wasMoved = FileSystem::MoveFile(filepath, destination);
 		if (!wasMoved)
 		{
 			NV_CORE_ERROR("Couldn't move {0} to {1}", m_AssetInfo.FilePath, destination);

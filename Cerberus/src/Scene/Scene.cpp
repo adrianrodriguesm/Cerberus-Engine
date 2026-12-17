@@ -84,6 +84,27 @@ namespace cerberus
 		sceneRenderer.SetDirectionalLights(std::span<const DirectionalLight>(
 			m_LightEnvironment.DirectionalLights.data(),
 			directionalLightCount));
+		// One summary line per submission pass instead of a line per entity.
+		struct RegistrationReport
+		{
+			uint32_t MeshesRegistered = 0;
+			uint32_t MeshesRejected = 0;
+			uint32_t MeshesUnresolved = 0;
+			uint32_t BatchesRegistered = 0;
+			uint64_t BatchInstancesRegistered = 0;
+			uint32_t BatchesRejected = 0;
+			uint32_t BatchesUnresolved = 0;
+			std::vector<std::string> UnresolvedExamples;
+
+			void NoteUnresolved(const std::string& entityName)
+			{
+				if (UnresolvedExamples.size() < 3)
+				{
+					UnresolvedExamples.push_back(entityName);
+				}
+			}
+		} registrationReport;
+
 		// Submit Meshes
 		{
 			const auto& group = m_Registry.group<>(entt::get<TransformComponent, MeshComponent>);
@@ -94,13 +115,24 @@ namespace cerberus
 				const RenderObjectID renderObjectID{ m_Registry.get<IDComponent>(entity).ID };
 				if (!mesh.m_Registered)
 				{
+					Ref<Mesh> meshAsset = AssetManager::GetAsset<Mesh>(mesh.MeshHandle);
+					if (!meshAsset)
+					{
+						++registrationReport.MeshesUnresolved;
+						registrationReport.NoteUnresolved(meshEntity.GetComponent<TagComponent>().Tag);
+						mesh.m_Registered = true; // Do not reload a missing asset every frame.
+						continue;
+					}
+
 					bool registered = sceneRenderer.RegisterMesh(
 						renderObjectID,
-						AssetManager::GetAsset<Mesh>(mesh.MeshHandle),
+						meshAsset,
 						mesh.MaterialTable,
 						GetWorldSpaceTransform(meshEntity),
 						mesh.SubmeshIndex);
 					mesh.m_Registered = registered;
+					registrationReport.MeshesRegistered += registered ? 1u : 0u;
+					registrationReport.MeshesRejected += registered ? 0u : 1u;
 				}
 				else if (IsWorldTransformDirty(meshEntity))
 				{
@@ -127,7 +159,8 @@ namespace cerberus
 				Ref<Mesh> batchMesh = instanceBatch ? AssetManager::GetAsset<Mesh>(instanceBatch->GetMeshHandle()) : nullptr;
 				if (!instanceBatch || !batchMesh)
 				{
-					NV_CORE_ERROR("InstancedMeshComponent on entity '{0}' has no valid InstanceBatchAsset/Mesh", batchEntity.GetComponent<TagComponent>().Tag);
+					++registrationReport.BatchesUnresolved;
+					registrationReport.NoteUnresolved(batchEntity.GetComponent<TagComponent>().Tag);
 					instancedMesh.m_Registered = true; // Do not retry every frame.
 					continue;
 				}
@@ -139,6 +172,35 @@ namespace cerberus
 					GetWorldSpaceTransform(batchEntity),
 					instanceBatch->GetTransforms());
 				instancedMesh.m_Registered = registered;
+				if (registered)
+				{
+					++registrationReport.BatchesRegistered;
+					registrationReport.BatchInstancesRegistered += instanceBatch->GetTransforms().size();
+				}
+				else
+				{
+					++registrationReport.BatchesRejected;
+				}
+			}
+		}
+		{
+			const uint32_t unresolved = registrationReport.MeshesUnresolved + registrationReport.BatchesUnresolved;
+			if (registrationReport.MeshesRegistered + registrationReport.BatchesRegistered + unresolved +
+				registrationReport.MeshesRejected + registrationReport.BatchesRejected > 0)
+			{
+				NV_CORE_INFO("[Scene] Render registration: {0} meshes, {1} instance batches ({2} instances) registered; {3} mesh and {4} batch registrations rejected",
+					registrationReport.MeshesRegistered, registrationReport.BatchesRegistered, registrationReport.BatchInstancesRegistered,
+					registrationReport.MeshesRejected, registrationReport.BatchesRejected);
+			}
+			if (unresolved > 0)
+			{
+				std::string examples;
+				for (const std::string& name : registrationReport.UnresolvedExamples)
+				{
+					examples += (examples.empty() ? " e.g. '" : ", '") + name + "'";
+				}
+				NV_CORE_ERROR("[Scene] {0} mesh and {1} instance batch component(s) could not be reconstructed (asset or geometry missing){2}",
+					registrationReport.MeshesUnresolved, registrationReport.BatchesUnresolved, examples);
 			}
 		}
 		// Clear every transform's per-frame dirty flag now that this frame's

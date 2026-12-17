@@ -2,6 +2,7 @@
 #include "Utils/FileSystem.h"
 #include "shellapi.h"
 #include <array>
+#include <cwctype>
 #include <algorithm>
 #include <vector>
 
@@ -183,18 +184,6 @@ namespace cerberus
 		return path;
 	}
 
-	std::filesystem::path FileSystem::ResolveFileSystemPath(const std::string& filepath)
-	{
-		std::filesystem::path path(filepath);
-
-		if (path.is_absolute())
-		{
-			return path;
-		}
-
-		return std::filesystem::absolute(std::filesystem::current_path() / path);
-	}
-
 	std::filesystem::path FileSystem::ResolveProjectPath(const std::filesystem::path& filepath)
 	{
 		if (filepath.empty())
@@ -215,6 +204,74 @@ namespace cerberus
 		}
 
 		return (GetProjectRoot() / path).lexically_normal();
+	}
+
+	std::filesystem::path FileSystem::ResolveAssetPath(const std::filesystem::path& assetPath)
+	{
+		if (assetPath.empty())
+		{
+			return {};
+		}
+		return ResolveProjectPath(assetPath);
+	}
+
+	bool FileSystem::AssetPathExists(const std::filesystem::path& assetPath)
+	{
+		std::error_code error;
+		return std::filesystem::exists(ResolveAssetPath(assetPath), error);
+	}
+
+	CanonicalAssetPath FileSystem::CanonicalizeAssetPath(const std::filesystem::path& assetPath)
+	{
+		CanonicalAssetPath result;
+		if (assetPath.empty())
+		{
+			return result;
+		}
+
+		std::error_code error;
+		std::filesystem::path absolute = std::filesystem::weakly_canonical(ResolveAssetPath(assetPath), error);
+		if (error)
+		{
+			absolute = ResolveAssetPath(assetPath).lexically_normal();
+		}
+		result.AbsolutePath = absolute;
+
+		error.clear();
+		std::filesystem::path projectRoot = std::filesystem::weakly_canonical(GetProjectRoot(), error);
+		if (error)
+		{
+			projectRoot = GetProjectRoot().lexically_normal();
+		}
+
+		// NTFS is case-insensitive but path comparison is not, so identity compares a case-folded copy
+		// while StoragePath keeps the authored case.
+		auto foldCase = [](std::filesystem::path path)
+		{
+			std::wstring key = path.make_preferred().wstring();
+			for (wchar_t& character : key)
+			{
+				character = static_cast<wchar_t>(std::towlower(character));
+			}
+			return key;
+		};
+		result.IdentityKey = foldCase(absolute);
+
+		const std::wstring projectKey = foldCase(projectRoot);
+		const bool insideProject = result.IdentityKey.size() > projectKey.size() &&
+			result.IdentityKey.compare(0, projectKey.size(), projectKey) == 0 &&
+			(result.IdentityKey[projectKey.size()] == L'\\' || result.IdentityKey[projectKey.size()] == L'/');
+		if (insideProject)
+		{
+			result.Kind = AssetPathKind::Internal;
+			result.StoragePath = std::filesystem::path(NormalizeSlashes(absolute.lexically_relative(projectRoot).string()));
+		}
+		else
+		{
+			result.Kind = AssetPathKind::External;
+			result.StoragePath = std::filesystem::path(NormalizeSlashes(absolute.string()));
+		}
+		return result;
 	}
 
 	std::filesystem::path FileSystem::GetRelativePathFromAbsolute(const std::filesystem::path absolutePath)
@@ -255,7 +312,7 @@ namespace cerberus
 	}
 	bool FileSystem::Exists(const std::filesystem::path& filepath)
 	{
-		return std::filesystem::exists(ResolveFileSystemPath(filepath.string()));
+		return AssetPathExists(filepath);
 	}
 	bool FileSystem::Exists(const std::string& filepath)
 	{
@@ -264,7 +321,7 @@ namespace cerberus
 
 	bool FileSystem::CreateDirectory(const std::filesystem::path& directory)
 	{
-		return std::filesystem::create_directories(directory);
+		return std::filesystem::create_directories(ResolveAssetPath(directory));
 	}
 
 	bool FileSystem::CreateDirectory(const std::string& directory)
@@ -281,23 +338,27 @@ namespace cerberus
 
 	bool FileSystem::Move(const std::filesystem::path& oldFilepath, const std::filesystem::path& newFilepath)
 	{
-		if (FileSystem::Exists(newFilepath) || oldFilepath == newFilepath)
+		const std::filesystem::path resolvedOld = ResolveAssetPath(oldFilepath);
+		const std::filesystem::path resolvedNew = ResolveAssetPath(newFilepath);
+		if (std::filesystem::exists(resolvedNew) || resolvedOld == resolvedNew)
 		{
 			return false;
 		}
 
-		std::filesystem::rename(oldFilepath, newFilepath);
+		std::filesystem::rename(resolvedOld, resolvedNew);
 		return true;
 	}
 
 	bool FileSystem::Copy(const std::filesystem::path& oldFilepath, const std::filesystem::path& newFilepath)
 	{
-		if (FileSystem::Exists(newFilepath) || oldFilepath == newFilepath)
+		const std::filesystem::path resolvedOld = ResolveAssetPath(oldFilepath);
+		const std::filesystem::path resolvedNew = ResolveAssetPath(newFilepath);
+		if (std::filesystem::exists(resolvedNew) || resolvedOld == resolvedNew)
 		{
 			return false;
 		}
 
-		std::filesystem::copy(oldFilepath, newFilepath);
+		std::filesystem::copy(resolvedOld, resolvedNew);
 		return true;
 	}
 
@@ -324,27 +385,29 @@ namespace cerberus
 
 	bool FileSystem::DeleteFile(const std::filesystem::path& filepath)
 	{
-		if (!FileSystem::Exists(filepath))
+		const std::filesystem::path resolved = ResolveAssetPath(filepath);
+		if (!std::filesystem::exists(resolved))
 		{
 			return false;
 		}
 
-		if (std::filesystem::is_directory(filepath))
+		if (std::filesystem::is_directory(resolved))
 		{
-			return std::filesystem::remove_all(filepath) > 0;
+			return std::filesystem::remove_all(resolved) > 0;
 		}
-		return std::filesystem::remove(filepath);
+		return std::filesystem::remove(resolved);
 	}
 
 	bool FileSystem::IsDirectory(const std::filesystem::path& filepath)
 	{
-		return std::filesystem::is_directory(filepath);
+		return std::filesystem::is_directory(ResolveAssetPath(filepath));
 	}
 
 	bool FileSystem::ShowFileInExplorer(const std::filesystem::path& path)
 	{
-		auto absolutePath = std::filesystem::canonical(path);
-		if (!Exists(absolutePath))
+		std::error_code canonicalError;
+		const std::filesystem::path absolutePath = std::filesystem::canonical(ResolveAssetPath(path), canonicalError);
+		if (canonicalError)
 		{
 			return false;
 		}
@@ -356,8 +419,9 @@ namespace cerberus
 
 	bool FileSystem::OpenDirectoryInExplorer(const std::filesystem::path& path)
 	{
-		auto absolutePath = std::filesystem::canonical(path);
-		if (!Exists(absolutePath))
+		std::error_code canonicalError;
+		const std::filesystem::path absolutePath = std::filesystem::canonical(ResolveAssetPath(path), canonicalError);
+		if (canonicalError)
 		{
 			return false;
 		}

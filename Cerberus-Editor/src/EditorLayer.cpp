@@ -19,6 +19,7 @@
 #include "Panels/AssetEditor.h"
 #include "Panels/UsdInspectorPanel.h"
 #include "Asset/USD/UsdSceneImporter.h"
+#include "Scene/SceneRoundTripTest.h"
 #include "Asset/Geometry/Importers/UsdGeometryImporterBackend.h"
 namespace cerberus
 {
@@ -106,7 +107,8 @@ namespace cerberus
 		}
 	}
 
-	EditorLayer::EditorLayer(std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath, std::string assetTestPath, std::string usdSceneTestPath)
+	EditorLayer::EditorLayer(std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath, std::string assetTestPath, std::string usdSceneTestPath,
+		std::vector<std::string> sceneRoundTripArguments)
 		: Layer("EditorLayer")
 		, m_BenchmarkScenePath(std::move(benchmarkScenePath))
 		, m_BenchmarkOutputCSVPath(std::move(benchmarkOutputCSVPath))
@@ -114,6 +116,7 @@ namespace cerberus
 		, m_OpenScenePath(std::move(openScenePath))
 		, m_AssetTestPath(std::move(assetTestPath))
 		, m_UsdSceneTestPath(std::move(usdSceneTestPath))
+		, m_SceneRoundTripArguments(std::move(sceneRoundTripArguments))
 	{
 	}
 
@@ -165,6 +168,26 @@ namespace cerberus
 				NV_CORE_ERROR("[--asset-test] '{0}': import failed or produced no geometry", m_AssetTestPath);
 			}
 			std::exit(succeeded ? EXIT_SUCCESS : EXIT_FAILURE);
+		}
+
+		if (!m_SceneRoundTripArguments.empty())
+		{
+			const std::string& phase = m_SceneRoundTripArguments.front();
+			int exitCode = EXIT_FAILURE;
+			if (phase == "save" && m_SceneRoundTripArguments.size() == 3)
+			{
+				exitCode = SceneRoundTripTest::RunSavePhase(m_SceneRoundTripArguments[1], m_SceneRoundTripArguments[2]);
+			}
+			else if (phase == "verify" && m_SceneRoundTripArguments.size() == 2)
+			{
+				exitCode = SceneRoundTripTest::RunVerifyPhase(m_SceneRoundTripArguments[1]);
+			}
+			else
+			{
+				NV_CORE_ERROR("[RoundTrip] usage: --scene-roundtrip save <usd stage> <scene name> | --scene-roundtrip verify <scene name>");
+			}
+			Log::Flush();
+			std::exit(exitCode);
 		}
 
 		if (!m_UsdSceneTestPath.empty())
@@ -1243,26 +1266,32 @@ namespace cerberus
 		std::string filepath = FileDialogs::SaveFile("Cerberus Scene (*.cscene)\0*.cscene\0");
 		if (!filepath.empty())
 		{
-			std::filesystem::path relativePath = FileSystem::GetRelativePathFromAbsolute(filepath);
+			StoreEditorCameraToScene();
+			const std::filesystem::path relativePath = FileSystem::GetRelativePathFromAbsolute(filepath);
 
-			if (AssetManager::GetMetadata(relativePath).IsValid())
+			// An existing scene file keeps its handle; serializing m_Scene under its own handle would
+			// overwrite whichever scene was opened instead of the file the user chose.
+			const bool saved = AssetManager::StoreAsset(m_Scene, relativePath.filename().string(), relativePath.parent_path().string());
+			if (saved)
 			{
-				AssetImporter::Serialize(m_Scene);
+				ContentBrowserPanel::Get().Refresh();
 			}
 			else
 			{
-				bool succeded = AssetManager::LoadMemoryAsset(m_Scene, relativePath.filename().string(), relativePath.parent_path().string());
-				if (succeded)
-				{
-					ContentBrowserPanel::Get().Refresh();
-				}
+				NV_CORE_ERROR("Save Scene As: '{0}' was not written", relativePath.string());
 			}
-
 		}
 	}
 
 	void EditorLayer::SaveScene()
 	{
+		if (!AssetManager::IsAssetHandleValid(m_Scene->Handle))
+		{
+			SaveSceneAs();
+			return;
+		}
+
+		StoreEditorCameraToScene();
 		AssetImporter::Serialize(m_Scene);
 	}
 
@@ -1544,10 +1573,10 @@ namespace cerberus
 							// single-mesh pipeline and only finding out it
 							// refuses the file.
 							if (metadata.Type == AssetType::MeshSource && IsUsdStageExtension(metadata.FilePath) &&
-								UsdGeometryImporterBackend::IsCompleteScene(metadata.FilePath))
+								UsdGeometryImporterBackend::IsCompleteScene(FileSystem::ResolveAssetPath(metadata.FilePath)))
 							{
 								const glm::vec3 placement = ComputeDropPlacement(ray, hasSurfaceHit ? &hit : nullptr);
-								ImportUsdSceneFromDrop(metadata.FilePath, placement);
+								ImportUsdSceneFromDrop(FileSystem::ResolveAssetPath(metadata.FilePath), placement);
 							}
 							else if (metadata.Type == AssetType::Mesh || metadata.Type == AssetType::MeshSource)
 							{

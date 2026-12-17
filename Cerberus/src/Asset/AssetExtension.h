@@ -32,6 +32,12 @@ namespace cerberus
 		{ ".jpg", AssetType::Texture },
 		{ ".jpeg", AssetType::Texture },
 		{ ".dds", AssetType::Texture },
+		// TIFF/EXR source assets (e.g. Jungle Ruins' baseColor/normal/roughness
+		// maps) are ordinary material textures, not environment maps -- routed
+		// through TextureAsset like PNG/JPG/DDS, not EnvMap like .hdr.
+		{ ".tif", AssetType::Texture },
+		{ ".tiff", AssetType::Texture },
+		{ ".exr", AssetType::Texture },
 		{ ".hdr", AssetType::EnvMap },
 	};
 }

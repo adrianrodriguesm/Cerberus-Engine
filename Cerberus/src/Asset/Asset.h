@@ -13,6 +13,9 @@ namespace cerberus
 
 		std::filesystem::path FilePath;
 		bool IsDataLoaded = false;
+		// Runtime-only: the file could not be found when the registry was loaded. The entry is kept so the
+		// handle stays reserved and the registry round-trips; it is never a reason to drop the row.
+		bool PathUnresolved = false;
 
 		bool IsValid() const { return Handle != 0; }
 	};

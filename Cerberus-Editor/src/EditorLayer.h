@@ -38,7 +38,7 @@ namespace cerberus
 		// --usd-scene-test <path> (see EditorApplication::CreateApplication);
 		// all empty means the normal interactive editor, which loads
 		// "First Scene.cscene" and never auto-starts a benchmark run.
-		EditorLayer(std::string benchmarkScenePath = {}, std::string benchmarkOutputCSVPath = {}, std::string openScenePath = {}, std::string assetTestPath = {}, std::string usdSceneTestPath = {});
+		EditorLayer(std::string benchmarkScenePath = {}, std::string benchmarkOutputCSVPath = {}, std::string openScenePath = {}, std::string assetTestPath = {}, std::string usdSceneTestPath = {}, std::vector<std::string> sceneRoundTripArguments = {});
 		~EditorLayer() = default;
 		virtual void OnAttach() override;
 		virtual void OnDetach() override;
@@ -155,6 +155,7 @@ namespace cerberus
 		// full stage into m_Scene (the real Scene a drag-and-drop would
 		// target) and logs UsdSceneImportResult's metrics before closing.
 		std::string m_UsdSceneTestPath;
+		std::vector<std::string> m_SceneRoundTripArguments;
 		FlyingCamera m_Camera;
 		std::vector<Entity> m_Entities;
 		std::unordered_map<AssetHandle, MeshBounds> m_MeshBoundsCache;

@@ -13,6 +13,20 @@ namespace cerberus
 		std::string MeshSourcePath;
 	};
 
+	enum class AssetPathKind
+	{
+		Internal, // under the project root; stored project-root-relative
+		External  // outside the project root; stored absolute
+	};
+
+	struct CanonicalAssetPath
+	{
+		std::filesystem::path StoragePath;  // serialized form: forward slashes, project-relative when Internal
+		std::filesystem::path AbsolutePath; // always absolute; use this for every file access
+		std::wstring IdentityKey;           // case-folded AbsolutePath; equal keys mean the same physical file
+		AssetPathKind Kind = AssetPathKind::Internal;
+	};
+
 	class FileSystem
 	{
 	public:
@@ -31,7 +45,12 @@ namespace cerberus
 		// Resolves project-owned files for both reads and writes. Unlike ResolvePath,
 		// this does not require the destination to exist already.
 		static std::filesystem::path ResolveProjectPath(const std::filesystem::path& filepath);
-		static std::filesystem::path ResolveFileSystemPath(const std::string& filepath);
+		// Asset paths are stored relative to the project root, never to the process working directory.
+		// CanonicalizeAssetPath is the single place that decides asset identity (resolves ., .., symlinks,
+		// separators and case); ResolveAssetPath is the cheap variant for opening a file.
+		static CanonicalAssetPath CanonicalizeAssetPath(const std::filesystem::path& assetPath);
+		static std::filesystem::path ResolveAssetPath(const std::filesystem::path& assetPath);
+		static bool AssetPathExists(const std::filesystem::path& assetPath);
 		static bool IsVirtualPath(const std::string& filepath);
 
 		static std::filesystem::path GetRelativePathFromAbsolute(const std::filesystem::path absolutePath);

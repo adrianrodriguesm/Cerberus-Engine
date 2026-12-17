@@ -43,7 +43,7 @@ namespace cerberus
 				const std::filesystem::path& droppedPath = AssetManager::GetMetadata(droppedHandle).FilePath;
 				if (HasUsdExtension(droppedPath))
 				{
-					const std::string pathString = droppedPath.string();
+					const std::string pathString = FileSystem::ResolveAssetPath(droppedPath).string();
 					strncpy_s(m_FilePathBuffer, pathString.c_str(), sizeof(m_FilePathBuffer) - 1);
 				}
 			}

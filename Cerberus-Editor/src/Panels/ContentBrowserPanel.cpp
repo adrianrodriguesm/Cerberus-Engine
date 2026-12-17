@@ -430,15 +430,12 @@ namespace cerberus
 
 			if (ImGui::MenuItem("Import Asset"))
 			{
-				std::string filepathString = FileDialogs::OpenFile();
-				std::filesystem::path filepath = filepathString;
+				const std::string filepathString = FileDialogs::OpenFile();
 				if (!filepathString.empty())
 				{
-					FileSystem::MoveFile(filepath, m_CurrentDirectory->FilePath);
+					AssetManager::ImportAsset(std::filesystem::path(filepathString), m_CurrentDirectory->FilePath);
+					Refresh();
 				}
-
-				AssetManager::ImportAsset(filepath);
-				Refresh();
 			}
 
 			ImGui::Separator();
@@ -514,28 +511,29 @@ namespace cerberus
 		directoryInfo->Parent = parent;
 
 		directoryInfo->FilePath = directoryPath;
-		for (auto entry : std::filesystem::directory_iterator(directoryPath))
+		for (const auto& entry : std::filesystem::directory_iterator(FileSystem::ResolveAssetPath(directoryPath)))
 		{
+			// Directory and asset paths are kept in registry storage form so every later file operation resolves the same way.
+			const std::filesystem::path entryStoragePath = FileSystem::CanonicalizeAssetPath(entry.path()).StoragePath;
 			// Process the subdirectory in a recursive way
 			if (entry.is_directory())
 			{
-				AssetHandle subdirHandle = ProcessDirectory(entry.path(), directoryInfo);
+				AssetHandle subdirHandle = ProcessDirectory(entryStoragePath, directoryInfo);
 				directoryInfo->SubDirectories[subdirHandle] = m_Directories[subdirHandle];
 				continue;
 			}
 			// Otherwise the entry is an asset
-			//std::filesystem::path path = std::filesystem::relative(entry.path(), s_AssetDirectory);
-			AssetMetadata metadata = AssetManager::GetMetadata(entry.path());
-			
+			AssetMetadata metadata = AssetManager::GetMetadata(entryStoragePath);
+
 			if (!metadata.IsValid())
 			{
-				AssetType type = AssetManager::GetAssetTypeFromPath(entry.path());
+				AssetType type = AssetManager::GetAssetTypeFromPath(entryStoragePath);
 				if (type == AssetType::None)
 				{
 					continue;
 				}
 
-				metadata.Handle = AssetManager::ImportAsset(entry.path());
+				metadata.Handle = AssetManager::ImportAsset(entryStoragePath);
 				// If the metadata still is invalid then continue to the next entry
 				if (!metadata.IsValid())
 				{

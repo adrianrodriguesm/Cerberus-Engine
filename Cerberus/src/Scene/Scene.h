@@ -103,6 +103,7 @@ namespace cerberus
 
 		friend class Entity;
 		friend class SceneSerializer;
+		friend class SceneRoundTripTest;
 		friend class SceneHierarchyPanel;
 		friend class ScenePropertiesPanel;
 		// Editor-only scene queries (viewport picking) stay outside the renderer.

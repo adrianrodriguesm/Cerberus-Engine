@@ -13,11 +13,12 @@ namespace cerberus
 	{
 	public:
 		EditorApplication(const ApplicationSpecification& specification,
-			std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath, std::string assetTestPath, std::string usdSceneTestPath)
+			std::string benchmarkScenePath, std::string benchmarkOutputCSVPath, std::string openScenePath, std::string assetTestPath, std::string usdSceneTestPath,
+			std::vector<std::string> sceneRoundTripArguments)
 			: Application(specification)
 		{
 			//GetWindow()->Maximize();
-			PushLayer(new EditorLayer(std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath), std::move(assetTestPath), std::move(usdSceneTestPath)));
+			PushLayer(new EditorLayer(std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath), std::move(assetTestPath), std::move(usdSceneTestPath), std::move(sceneRoundTripArguments)));
 		}
 		~EditorApplication() {}
 
@@ -158,8 +159,28 @@ namespace cerberus
 			}
 		}
 
+		// --scene-roundtrip save <usd stage> <scene name>  /  --scene-roundtrip verify <scene name>:
+		// scene persistence regression test, two processes (see SceneRoundTripTest). Handled in
+		// EditorLayer::OnAttach because it needs the real AssetManager and Scene context.
+		std::vector<std::string> sceneRoundTripArguments;
+		for (int i = 1; i + 2 < argc; ++i)
+		{
+			if (std::string(argv[i]) == "--scene-roundtrip")
+			{
+				const std::string phase = argv[i + 1];
+				sceneRoundTripArguments.push_back(phase);
+				const int argumentCount = phase == "save" ? 2 : 1;
+				for (int offset = 0; offset < argumentCount && i + 2 + offset < argc; ++offset)
+				{
+					sceneRoundTripArguments.push_back(argv[i + 2 + offset]);
+				}
+				break;
+			}
+		}
+
 		return new EditorApplication(specification,
-			std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath), std::move(assetTestPath), std::move(usdSceneTestPath));
+			std::move(benchmarkScenePath), std::move(benchmarkOutputCSVPath), std::move(openScenePath), std::move(assetTestPath), std::move(usdSceneTestPath),
+			std::move(sceneRoundTripArguments));
 	}
 }
 

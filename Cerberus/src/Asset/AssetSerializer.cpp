@@ -8,13 +8,14 @@
 #include "Asset/AssetImporter.h"
 #include "Asset/Assets/TextureAsset.h"
 #include "Asset/Assets/InstanceBatchAsset.h"
+#include "Asset/Geometry/NativeMeshFile.h"
 #include "Renderer/Core/Renderer.h"
 #include <fstream>
 namespace cerberus
 {
 	void MeshSourceSerializer::Serialize(const AssetMetadata& metadata, const Ref<Asset>& asset)
 	{
-		const auto& filepath = (metadata.FilePath.string() + ".meta");
+		const std::filesystem::path filepath = FileSystem::ResolveAssetPath(metadata.FilePath).string() + ".meta";
 		YAML::Emitter out;
 		out << YAML::BeginMap;
 		out << YAML::Key << "MeshSourceImporter" << YAML::Value << YAML::BeginMap;
@@ -43,12 +44,23 @@ namespace cerberus
 		out << YAML::EndMap;
 		std::ofstream fout(filepath);
 		fout << out.c_str();
+		fout.close();
 
+		// Geometry that has no original source file is persisted next to its .meta so a saved scene
+		// can rebuild it without repeating the import.
+		if (NativeMeshFile::IsNativeMeshPath(metadata.FilePath) && !meshSource->GetIndices().empty())
+		{
+			const std::filesystem::path geometryPath = FileSystem::ResolveAssetPath(metadata.FilePath);
+			if (!NativeMeshFile::Write(geometryPath, *meshSource))
+			{
+				NV_CORE_ERROR("[MeshSource] Failed to write native geometry file '{0}'", geometryPath.string());
+			}
+		}
 	}
 
 	static MeshSourceProperties LoadMeshSourceImportSettings(const std::filesystem::path filepath)
 	{
-		std::filesystem::path metafilepath = (filepath.string() + ".meta");
+		std::filesystem::path metafilepath = FileSystem::ResolveAssetPath(filepath).string() + ".meta";
 		// Verify if it is a valid filepath
 		std::ifstream stream(metafilepath);
 		if (!stream)
@@ -126,7 +138,47 @@ namespace cerberus
 	{
 		// MeshSource Importer
 		MeshSourceProperties meshSourceProperties = LoadMeshSourceImportSettings(metadata.FilePath);
-		meshSourceProperties.Filepath = metadata.FilePath.string();
+		meshSourceProperties.Filepath = FileSystem::ResolveAssetPath(metadata.FilePath);
+
+		if (NativeMeshFile::IsNativeMeshPath(metadata.FilePath))
+		{
+			ProcessedMeshGeometry geometry;
+			std::string errorMessage;
+			if (!NativeMeshFile::Read(meshSourceProperties.Filepath, geometry, errorMessage))
+			{
+				NV_CORE_ERROR("[MeshSource] Cannot load native geometry '{0}': {1}. Re-import the scene that produced it.",
+					metadata.FilePath.string(), errorMessage);
+				return false;
+			}
+
+			uint32_t missingMaterialSlots = 0;
+			const Ref<MaterialAsset> defaultMaterial = RendererResources::GetDefaultPBRMaterial();
+			for (uint32_t slot = 0; slot < geometry.Materials.size(); ++slot)
+			{
+				const auto slotEntry = meshSourceProperties.MaterialSlots.find(slot);
+				Ref<MaterialAsset> material = slotEntry != meshSourceProperties.MaterialSlots.end()
+					? AssetManager::GetAsset<MaterialAsset>(slotEntry->second)
+					: nullptr;
+				if (!material)
+				{
+					++missingMaterialSlots;
+					material = defaultMaterial;
+				}
+				geometry.Materials[slot] = material;
+			}
+			if (missingMaterialSlots > 0)
+			{
+				NV_CORE_WARN("[MeshSource] '{0}': {1} of {2} material slot(s) unresolved; using the default material",
+					metadata.FilePath.string(), missingMaterialSlots, geometry.Materials.size());
+			}
+
+			Ref<MeshSource> nativeMeshSource = CreateRef<MeshSource>(std::move(geometry));
+			nativeMeshSource->m_Properties = meshSourceProperties;
+			nativeMeshSource->Handle = metadata.Handle;
+			asset = nativeMeshSource;
+			return !nativeMeshSource->GetIndices().empty();
+		}
+
 		asset = CreateRef<MeshSource>(meshSourceProperties);
 		asset->Handle = metadata.Handle;
 
@@ -148,20 +200,27 @@ namespace cerberus
 		}
 		out << YAML::EndMap;
 
-		auto serializePath = metadata.FilePath;
+		const std::filesystem::path serializePath = FileSystem::ResolveAssetPath(metadata.FilePath);
 		NV_CORE_WARN("Serializing to {0}", serializePath.string());
 		std::ofstream fout(serializePath);
-		CORE_ASSERT(fout.good(), "Invalid Path");
 		if (fout.good())
 		{
 			fout << out.c_str();
 		}
+		else
+		{
+			NV_CORE_ERROR("[Mesh] Cannot write '{0}'", serializePath.string());
+		}
 	}
 	bool MeshSerializer::TryToLoadData(const AssetMetadata& metadata, Ref<Asset>& asset)
 	{
-		auto filepath = metadata.FilePath;
+		const std::filesystem::path filepath = FileSystem::ResolveAssetPath(metadata.FilePath);
 		std::ifstream stream(filepath);
-		CORE_ASSERT(stream, "Invalid Filepath!");
+		if (!stream)
+		{
+			NV_CORE_ERROR("[Mesh] Cannot open '{0}'", filepath.string());
+			return false;
+		}
 		std::stringstream strStream;
 		strStream << stream.rdbuf();
 
@@ -325,6 +384,78 @@ namespace cerberus
 		out << YAML::EndMap; // Entity
 	}
 
+	namespace
+	{
+		struct SceneDependencyReport
+		{
+			uint32_t MeshComponents = 0;
+			uint32_t InstancedComponents = 0;
+			uint64_t Instances = 0;
+			uint32_t UnresolvedMeshes = 0;
+			uint32_t UnresolvedBatches = 0;
+			std::vector<std::string> Examples;
+
+			uint32_t UnresolvedCount() const { return UnresolvedMeshes + UnresolvedBatches; }
+
+			void NoteUnresolved(const std::string& entityName, const char* reason)
+			{
+				if (Examples.size() < 3)
+				{
+					Examples.push_back("'" + entityName + "' (" + reason + ")");
+				}
+			}
+		};
+
+		bool AssetFileExists(AssetHandle handle)
+		{
+			const AssetMetadata& metadata = AssetManager::GetMetadata(handle);
+			return metadata.IsValid() && FileSystem::AssetPathExists(metadata.FilePath);
+		}
+
+		// A saved scene must be reloadable without the original import: every mesh and batch it names has
+		// to resolve now and its persisted files have to exist.
+		SceneDependencyReport CollectSceneDependencies(Scene& scene, entt::registry& registry)
+		{
+			SceneDependencyReport report;
+			registry.view<MeshComponent>().each([&](entt::entity entityID, MeshComponent& component)
+			{
+				++report.MeshComponents;
+				Entity entity = { entityID, &scene };
+				Ref<Mesh> mesh = AssetManager::GetAsset<Mesh>(component.MeshHandle);
+				if (!mesh || !mesh->GetMeshSource())
+				{
+					++report.UnresolvedMeshes;
+					report.NoteUnresolved(entity.GetComponent<TagComponent>().Tag, "mesh handle does not resolve");
+				}
+				else if (!AssetFileExists(component.MeshHandle) || !AssetFileExists(mesh->GetMeshSource()->Handle))
+				{
+					++report.UnresolvedMeshes;
+					report.NoteUnresolved(entity.GetComponent<TagComponent>().Tag, "mesh or mesh source file is missing on disk");
+				}
+			});
+			registry.view<InstancedMeshComponent>().each([&](entt::entity entityID, InstancedMeshComponent& component)
+			{
+				++report.InstancedComponents;
+				Entity entity = { entityID, &scene };
+				Ref<InstanceBatchAsset> batch = AssetManager::GetAsset<InstanceBatchAsset>(component.InstanceBatchHandle);
+				Ref<Mesh> mesh = batch ? AssetManager::GetAsset<Mesh>(batch->GetMeshHandle()) : nullptr;
+				if (!batch || !mesh || !mesh->GetMeshSource())
+				{
+					++report.UnresolvedBatches;
+					report.NoteUnresolved(entity.GetComponent<TagComponent>().Tag, "instance batch or its mesh does not resolve");
+					return;
+				}
+				report.Instances += batch->GetTransforms().size();
+				if (!AssetFileExists(component.InstanceBatchHandle) || !AssetFileExists(batch->GetMeshHandle()) || !AssetFileExists(mesh->GetMeshSource()->Handle))
+				{
+					++report.UnresolvedBatches;
+					report.NoteUnresolved(entity.GetComponent<TagComponent>().Tag, "batch, mesh or mesh source file is missing on disk");
+				}
+			});
+			return report;
+		}
+	}
+
 	void SceneSerializer::Serialize(const AssetMetadata& metadata, const Ref<Asset>& asset)
 	{
 		Ref<Scene> scene = std::dynamic_pointer_cast<Scene>(asset);
@@ -379,22 +510,98 @@ namespace cerberus
 			return;
 		}
 
-		std::ofstream fout(filepath, std::ios::out | std::ios::trunc);
-		if (!fout.is_open())
+		const SceneDependencyReport dependencies = CollectSceneDependencies(*scene, scene->m_Registry);
+
+		// Write beside the target and rename, so a failed save never destroys the previous file.
+		const std::filesystem::path temporaryPath = filepath.string() + ".tmp";
 		{
-			NV_CORE_ERROR("Cannot open scene '{0}' for serialization", filepath.string());
+			std::ofstream fout(temporaryPath, std::ios::out | std::ios::trunc);
+			if (!fout.is_open())
+			{
+				AssetImporter::RecordSerializeFailure("scene '" + scene->m_Name + "' cannot be opened for writing: " + temporaryPath.string());
+				return;
+			}
+
+			fout << out.c_str();
+			fout.flush();
+			if (!fout.good())
+			{
+				AssetImporter::RecordSerializeFailure("scene '" + scene->m_Name + "' could not be written completely: " + temporaryPath.string());
+				return;
+			}
+		}
+
+		std::error_code renameError;
+		std::filesystem::rename(temporaryPath, filepath, renameError);
+		if (renameError)
+		{
+			std::filesystem::remove(filepath, renameError);
+			std::filesystem::rename(temporaryPath, filepath, renameError);
+		}
+		if (renameError)
+		{
+			AssetImporter::RecordSerializeFailure("scene '" + scene->m_Name + "' could not replace '" + filepath.string() + "': " + renameError.message());
 			return;
 		}
 
-		fout << out.c_str();
-		fout.flush();
-		if (!fout.good())
+		NV_CORE_INFO("Serialized scene '{0}' to '{1}': {2} mesh components, {3} instanced components ({4} instances)",
+			scene->m_Name, filepath.string(), dependencies.MeshComponents, dependencies.InstancedComponents, dependencies.Instances);
+		if (dependencies.UnresolvedCount() > 0)
 		{
-			NV_CORE_ERROR("Failed to serialize scene '{0}'", filepath.string());
-			return;
+			std::string examples;
+			for (const std::string& example : dependencies.Examples)
+			{
+				examples += (examples.empty() ? " e.g. " : ", ") + example;
+			}
+			AssetImporter::RecordSerializeFailure("scene '" + scene->m_Name + "' was saved with " + std::to_string(dependencies.UnresolvedMeshes) +
+				" mesh and " + std::to_string(dependencies.UnresolvedBatches) + " instance batch reference(s) that will not reload" + examples);
 		}
+	}
 
-		NV_CORE_INFO("Serialized scene '{0}' to '{1}'", scene->m_Name, filepath.string());
+	namespace
+	{
+		// One summary per scene load instead of a line per entity: a scene can hold tens of thousands of them.
+		struct SceneLoadReport
+		{
+			uint32_t Entities = 0;
+			uint32_t MeshComponents = 0;
+			uint32_t InstancedComponents = 0;
+			uint32_t MaterialSlotReferences = 0;
+			std::unordered_set<uint64_t> MissingMeshHandles;
+			std::unordered_set<uint64_t> MissingBatchHandles;
+			std::unordered_set<uint64_t> MissingMaterialHandles;
+
+			static void AppendExamples(std::string& text, const std::unordered_set<uint64_t>& handles)
+			{
+				uint32_t listed = 0;
+				for (uint64_t handle : handles)
+				{
+					text += (listed == 0 ? " e.g. " : ", ") + std::to_string(handle);
+					if (++listed == 3)
+					{
+						break;
+					}
+				}
+			}
+
+			void Log(const std::string& sceneName) const
+			{
+				NV_CORE_INFO("[Scene] '{0}' deserialized: {1} entities, {2} mesh components, {3} instanced components, {4} material slot references",
+					sceneName, Entities, MeshComponents, InstancedComponents, MaterialSlotReferences);
+				if (MissingMeshHandles.empty() && MissingBatchHandles.empty() && MissingMaterialHandles.empty())
+				{
+					return;
+				}
+
+				std::string meshExamples, batchExamples, materialExamples;
+				AppendExamples(meshExamples, MissingMeshHandles);
+				AppendExamples(batchExamples, MissingBatchHandles);
+				AppendExamples(materialExamples, MissingMaterialHandles);
+				NV_CORE_ERROR("[Scene] '{0}' references handles missing from the asset registry: {1} mesh{2}; {3} instance batch{4}; {5} material{6}",
+					sceneName, MissingMeshHandles.size(), meshExamples, MissingBatchHandles.size(), batchExamples,
+					MissingMaterialHandles.size(), materialExamples);
+			}
+		};
 	}
 
 	bool SceneSerializer::TryToLoadData(const AssetMetadata& metadata, Ref<Asset>& asset)
@@ -423,11 +630,13 @@ namespace cerberus
 
 		NV_CORE_TRACE("Deserializing scene '{0}'", sceneName);
 
+		SceneLoadReport loadReport;
 		auto entities = data["Entities"];
 		if (entities)
 		{
 			for (auto entity : entities)
 			{
+				++loadReport.Entities;
 				uint64_t uuid = entity["Entity"].as<uint64_t>();
 
 				std::string name;
@@ -477,6 +686,11 @@ namespace cerberus
 				{
 					auto& mc = deserializedEntity.AddComponent<MeshComponent>();
 					mc.MeshHandle = meshComponent["AssetHandle"].as<uint64_t>();
+					++loadReport.MeshComponents;
+					if (!AssetManager::IsAssetHandleValid(mc.MeshHandle))
+					{
+						loadReport.MissingMeshHandles.insert(static_cast<uint64_t>(mc.MeshHandle));
+					}
 					mc.SubmeshIndex = meshComponent["SubmeshIndex"] ? meshComponent["SubmeshIndex"].as<int32_t>() : -1;
 					mc.MaterialTable = CreateRef<MaterialTable>();
 					if (meshComponent["MaterialTable"])
@@ -486,6 +700,11 @@ namespace cerberus
 						{
 							uint32_t index = materialEntry.first.as<uint32_t>();
 							AssetHandle materialAssetHandle = materialEntry.second.as<AssetHandle>();
+							++loadReport.MaterialSlotReferences;
+							if (materialAssetHandle && !AssetManager::IsAssetHandleValid(materialAssetHandle))
+							{
+								loadReport.MissingMaterialHandles.insert(static_cast<uint64_t>(materialAssetHandle));
+							}
 							if (materialAssetHandle && AssetManager::IsAssetHandleValid(materialAssetHandle))
 							{
 								mc.MaterialTable->SetMaterial(index, materialAssetHandle);
@@ -504,6 +723,11 @@ namespace cerberus
 				{
 					auto& imc = deserializedEntity.AddComponent<InstancedMeshComponent>();
 					const AssetHandle instanceBatchHandle = instancedMeshComponent["InstanceBatchHandle"].as<uint64_t>();
+					++loadReport.InstancedComponents;
+					if (!AssetManager::IsAssetHandleValid(instanceBatchHandle))
+					{
+						loadReport.MissingBatchHandles.insert(static_cast<uint64_t>(instanceBatchHandle));
+					}
 					imc.InstanceBatchHandle = AssetManager::IsAssetHandleValid(instanceBatchHandle) ? instanceBatchHandle : AssetHandle(0);
 					if (instancedMeshComponent["MaterialTable"])
 					{
@@ -513,6 +737,11 @@ namespace cerberus
 						{
 							uint32_t index = materialEntry.first.as<uint32_t>();
 							AssetHandle materialAssetHandle = materialEntry.second.as<AssetHandle>();
+							++loadReport.MaterialSlotReferences;
+							if (materialAssetHandle && !AssetManager::IsAssetHandleValid(materialAssetHandle))
+							{
+								loadReport.MissingMaterialHandles.insert(static_cast<uint64_t>(materialAssetHandle));
+							}
 							if (materialAssetHandle && AssetManager::IsAssetHandleValid(materialAssetHandle))
 							{
 								imc.MaterialTable->SetMaterial(index, materialAssetHandle);
@@ -564,6 +793,7 @@ namespace cerberus
 			}
 		}
 
+		loadReport.Log(metadata.FilePath.stem().string());
 		scene->SetName(metadata.FilePath.stem().string());
 		scene->Handle = metadata.Handle;
 		asset = scene;
@@ -573,7 +803,7 @@ namespace cerberus
 
 	bool EnvironmentMapSerializer::TryToLoadData(const AssetMetadata& metadata, Ref<Asset>& asset)
 	{
-		const auto& filepath = metadata.FilePath;
+		const std::filesystem::path filepath = FileSystem::ResolveAssetPath(metadata.FilePath);
 
 		Ref<EnvironmentMap> environment = Renderer::CreateEnvironmentMap(filepath.string());
 		if (!environment)
@@ -621,13 +851,19 @@ namespace cerberus
 		}
 		out << YAML::EndMap; // Material
 
-		std::ofstream fout(metadata.FilePath);
+		const std::filesystem::path materialPath = FileSystem::ResolveAssetPath(metadata.FilePath);
+		std::ofstream fout(materialPath);
+		if (!fout.good())
+		{
+			NV_CORE_ERROR("[Material] Cannot write '{0}'", materialPath.string());
+			return;
+		}
 		fout << out.c_str();
 	}
 
 	bool MaterialSerializer::TryToLoadData(const AssetMetadata& metadata, Ref<Asset>& asset)
 	{
-		const auto& filepath = metadata.FilePath.string();
+		const std::string filepath = FileSystem::ResolveAssetPath(metadata.FilePath).string();
 		YAML::Node data = YAML::LoadFile(filepath);
 		if (!data["Material"])
 		{
@@ -735,7 +971,7 @@ namespace cerberus
 		Ref<TextureAsset> texture = std::dynamic_pointer_cast<TextureAsset>(asset);
 		CORE_ASSERT(texture, "TextureSerializer received a non-TextureAsset resource");
 		const TextureMetadata& textureMetadata = texture->GetTextureMetadata();
-		const auto& filepath = (metadata.FilePath.string() + ".meta");
+		const std::filesystem::path filepath = FileSystem::ResolveAssetPath(metadata.FilePath).string() + ".meta";
 		YAML::Emitter out;
 		out << YAML::BeginMap; // Texture2D
 		out << YAML::Key << "TextureImporter";
@@ -757,10 +993,10 @@ namespace cerberus
 
 	static TextureProperties LoadTextureImportSettings(const std::filesystem::path filepath)
 	{
-		std::filesystem::path metafilepath = (filepath.string() + ".meta");
+		std::filesystem::path metafilepath = FileSystem::ResolveAssetPath(filepath).string() + ".meta";
 		// Verify if it is a valid filepath
 		std::ifstream stream(metafilepath);
-		if (!stream || !FileSystem::Exists(metafilepath))
+		if (!stream)
 		{
 			return TextureProperties();
 		}
@@ -794,7 +1030,7 @@ namespace cerberus
 		textureMetadata.DebugName = textureProp.DebugName == "None"
 			? metadata.FilePath.stem().string()
 			: textureProp.DebugName;
-		textureMetadata.FilePath = metadata.FilePath;
+		textureMetadata.FilePath = FileSystem::ResolveAssetPath(metadata.FilePath);
 		textureMetadata.TextureType = TextureType::Texture2D;
 		textureMetadata.SamplerWrap = textureProp.SamplerWrap;
 		textureMetadata.SamplerFilter = textureProp.SamplerFilter;
@@ -834,10 +1070,10 @@ namespace cerberus
 		header.MeshHandle = static_cast<uint64_t>(batch->GetMeshHandle());
 		header.InstanceCount = batch->GetTransforms().size();
 
-		std::ofstream fout(metadata.FilePath, std::ios::binary);
-		CORE_ASSERT(fout.good(), "Invalid Path");
+		std::ofstream fout(FileSystem::ResolveAssetPath(metadata.FilePath), std::ios::binary);
 		if (!fout.good())
 		{
+			NV_CORE_ERROR("[InstanceBatch] Cannot write '{0}'", metadata.FilePath.string());
 			return;
 		}
 
@@ -851,7 +1087,7 @@ namespace cerberus
 
 	bool InstanceBatchAssetSerializer::TryToLoadData(const AssetMetadata& metadata, Ref<Asset>& asset)
 	{
-		std::ifstream fin(metadata.FilePath, std::ios::binary);
+		std::ifstream fin(FileSystem::ResolveAssetPath(metadata.FilePath), std::ios::binary);
 		if (!fin.good())
 		{
 			return false;

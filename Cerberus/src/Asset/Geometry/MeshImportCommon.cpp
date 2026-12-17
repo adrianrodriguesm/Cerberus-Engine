@@ -2,13 +2,27 @@
 #include "MeshImportCommon.h"
 
 #include "Asset/AssetManager.h"
+#include "Asset/AssetNaming.h"
 #include "Asset/Assets/TextureAsset.h"
+#include "Utils/FileSystem.h"
 
 #include <algorithm>
 #include <cctype>
 
 namespace cerberus
 {
+	// A material texture slot needs (re)resolving when it is empty or points at a handle the registry no
+	// longer knows or whose file is missing -- a stale reference left behind by an earlier failed import.
+	static bool TextureSlotNeedsResolution(AssetHandle handle)
+	{
+		if (handle == 0)
+		{
+			return true;
+		}
+		const AssetMetadata& metadata = AssetManager::GetMetadata(handle);
+		return !metadata.IsValid() || metadata.PathUnresolved;
+	}
+
 	static std::string ToLowerAscii(std::string value)
 	{
 		std::transform(value.begin(), value.end(), value.begin(),
@@ -33,12 +47,19 @@ namespace cerberus
 		return index;
 	}
 
+	namespace
+	{
+		constexpr size_t MaxMaterialDirectoryNameLength = 64;
+		constexpr size_t MaxMaterialFileNameLength = 80;
+	}
+
 	std::filesystem::path GetImportedMaterialAssetPath(
 		const std::string& meshSourceName, uint32_t materialIndex, const std::string& sourceMaterialName)
 	{
 		const std::string materialName = meshSourceName + "_"
 			+ (sourceMaterialName.empty() ? std::to_string(materialIndex) : sourceMaterialName);
-		return AssetManager::GetAssetPath() / "Materials/Defaults" / meshSourceName / (materialName + ".cmaterial");
+		return AssetManager::GetAssetPath() / "Materials/Defaults" / MakeBoundedAssetName(meshSourceName, MaxMaterialDirectoryNameLength)
+			/ (MakeBoundedAssetName(materialName, MaxMaterialFileNameLength) + ".cmaterial");
 	}
 
 	// Resolves one texture reference to an importable asset handle, or 0 if
@@ -77,7 +98,7 @@ namespace cerberus
 			texturePath = (sourceFileDirectory / texturePath).lexically_normal();
 		}
 
-		if (!std::filesystem::exists(texturePath))
+		if (!FileSystem::AssetPathExists(texturePath))
 		{
 			const std::string filename = ToLowerAscii(originalPath.filename().string());
 			const auto foundTexture = textureFilenameIndex.find(filename);
@@ -132,7 +153,17 @@ namespace cerberus
 			changed = true;
 		}
 
-		if (materialAsset->GetAlbedoMapHandle() == 0)
+		if (materialAsset->GetOpacityMapHandle() != 0 && TextureSlotNeedsResolution(materialAsset->GetOpacityMapHandle()))
+		{
+			const AssetHandle opacityMap = resolve(source.OpacityTexture);
+			if (opacityMap)
+			{
+				materialAsset->SetOpacityMap(opacityMap);
+				changed = true;
+			}
+		}
+
+		if (TextureSlotNeedsResolution(materialAsset->GetAlbedoMapHandle()))
 		{
 			const AssetHandle albedoMap = resolve(source.AlbedoTexture);
 			if (albedoMap)
@@ -142,7 +173,7 @@ namespace cerberus
 			}
 		}
 
-		if (materialAsset->GetNormalMapHandle() == 0)
+		if (TextureSlotNeedsResolution(materialAsset->GetNormalMapHandle()))
 		{
 			const AssetHandle normalMap = resolve(source.NormalTexture);
 			if (normalMap)
@@ -152,7 +183,7 @@ namespace cerberus
 			}
 		}
 
-		if (materialAsset->GetMetalnessMapHandle() == 0)
+		if (TextureSlotNeedsResolution(materialAsset->GetMetalnessMapHandle()))
 		{
 			const AssetHandle metalnessMap = resolve(source.MetalnessTexture);
 			if (metalnessMap)
@@ -163,7 +194,7 @@ namespace cerberus
 			}
 		}
 
-		if (materialAsset->GetRoughnessMapHandle() == 0)
+		if (TextureSlotNeedsResolution(materialAsset->GetRoughnessMapHandle()))
 		{
 			const AssetHandle roughnessMap = resolve(source.RoughnessTexture);
 			if (roughnessMap)
@@ -174,7 +205,7 @@ namespace cerberus
 			}
 		}
 
-		if (materialAsset->GetEmissiveMapHandle() == 0)
+		if (TextureSlotNeedsResolution(materialAsset->GetEmissiveMapHandle()))
 		{
 			const AssetHandle emissiveMap = resolve(source.EmissiveTexture);
 			if (emissiveMap)
@@ -232,7 +263,7 @@ namespace cerberus
 		// Import it instead of calling CreateNewAsset, which would generate
 		// "(01)", "(02)", ...
 		AssetHandle materialHandle = AssetManager::GetAssetHandleFromFilePath(materialPath);
-		if (!materialHandle && std::filesystem::exists(materialPath))
+		if (!materialHandle && FileSystem::AssetPathExists(materialPath))
 		{
 			materialHandle = AssetManager::ImportAsset(materialPath);
 		}
@@ -248,15 +279,21 @@ namespace cerberus
 				}
 				return materialAsset;
 			}
-			NV_CORE_WARN("Failed to load existing material asset {0}; a replacement will be created", materialPath.string());
+			NV_CORE_WARN("Material {0} could not be loaded; regenerating it from the source under its existing handle", materialPath.string());
 		}
 
 		const std::string filename = materialPath.filename().string();
 		const std::string materialDirectory = materialPath.parent_path().string();
-		const std::string materialName = meshSourceName + "_"
-			+ (source.Name.empty() ? std::to_string(materialIndex) : source.Name);
+		const std::string materialName = materialPath.stem().string();
 
-		Ref<MaterialAsset> materialAsset = AssetManager::CreateNewAsset<MaterialAsset>(filename, materialDirectory, materialName);
+		Ref<MaterialAsset> materialAsset = materialHandle
+			? AssetManager::OverrideAsset<MaterialAsset>(materialHandle, materialName)
+			: AssetManager::CreateNewAsset<MaterialAsset>(filename, materialDirectory, materialName);
+		if (!materialAsset)
+		{
+			NV_CORE_ERROR("Cannot create material asset for {0}", materialPath.string());
+			return nullptr;
+		}
 		materialAsset->SetAlbedoColor(source.AlbedoColor);
 		materialAsset->SetUseNormalMap(false);
 		materialAsset->SetMetalness(source.Metalness);

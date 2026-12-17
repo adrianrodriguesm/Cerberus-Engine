@@ -141,3 +141,8 @@ group ""
 include "Cerberus"
 include "Cerberus-Editor"
 include "Cerberus-Runtime"
+
+group "Tools"
+	-- Offline duplicate-asset-identity reconciliation. See tools/asset-identity-migrate/README.md.
+	include "tools/asset-identity-migrate"
+group ""

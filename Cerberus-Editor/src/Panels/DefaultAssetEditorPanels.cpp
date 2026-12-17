@@ -77,7 +77,7 @@ namespace cerberus
 			std::string serializePath = m_FilepathBuffer.data();
 			serializePath = assetPath.string() + "/"+ serializePath;
 			std::filesystem::path path = serializePath;
-			if (!FileSystem::Exists(path.parent_path()))
+			if (!FileSystem::AssetPathExists(path.parent_path()))
 			{
 				FileSystem::CreateDirectory(path.parent_path());
 			}
