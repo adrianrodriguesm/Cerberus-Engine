@@ -72,7 +72,7 @@ namespace cerberus
 
 		// Bookkeeping shared across the whole inspection: the global unique-
 		// mesh dedup set (fed straight into the report), the per-prototype
-		// memo map (docs/tasks/T16-usd-import.md Step 1b's algorithm, step 2
+		// memo map (docs/tasks/done/T16-usd-import.md Step 1b's algorithm, step 2
 		// -- every distinct prototype subtree walked exactly once regardless
 		// of how many places reference it), and the material-binding caches
 		// UsdShadeMaterialBindingAPI::ComputeBoundMaterial's own docs
@@ -285,7 +285,7 @@ namespace cerberus
 
 		SubtreeStats WalkRange(InspectionState& state, pxr::UsdPrimRange range);
 
-		// Memoized per prototype path (docs/tasks/T16-usd-import.md Step 1b
+		// Memoized per prototype path (docs/tasks/done/T16-usd-import.md Step 1b
 		// algorithm, step 2): a prototype referenced from several places
 		// (two PointInstancers, or both natively and via a PointInstancer)
 		// is only ever walked once.
@@ -598,7 +598,7 @@ namespace cerberus
 
 		// Estimated engine footprint -- constants confirmed against the
 		// actual vendored engine headers (not assumed), per
-		// docs/tasks/T16-usd-import.md Step 1b's table.
+		// docs/tasks/done/T16-usd-import.md Step 1b's table.
 		report.EstimatedVertexBufferBytes = report.UniqueVertexCount * GeometryPool::VertexStrideBytes;
 		report.EstimatedIndexBufferBytes = report.UniqueTriangleCountEstimate * 3ull * sizeof(uint32_t);
 		report.EstimatedGpuInstanceDataBytes =

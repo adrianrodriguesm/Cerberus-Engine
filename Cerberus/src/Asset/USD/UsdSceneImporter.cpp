@@ -211,7 +211,7 @@ namespace cerberus
 
 		// Any other UsdLux light type (point/sphere/spot/rect/disk/geometry)
 		// -- no native scene representation exists yet (see
-		// docs/tasks/T16-usd-import.md: the preserved-light component is a
+		// docs/tasks/done/T16-usd-import.md: the preserved-light component is a
 		// pending design, not implemented in this pass). Counted so the
 		// caller can report it rather than silently losing the content.
 		bool IsOtherLightPrim(const pxr::UsdPrim& prim)

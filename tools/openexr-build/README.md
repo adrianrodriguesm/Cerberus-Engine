@@ -1,6 +1,6 @@
 # openexr-build: fetch, build and vendor OpenEXR (+ Imath)
 
-Automates Stage 1 (EXR texture import support, see `docs/tasks/T16-usd-import.md`'s Stage 1 plan) dependency setup: clones pinned OpenEXR and Imath releases, builds Imath first (static), then builds OpenEXR against that Imath (static, matching Cerberus's dynamic CRT, using OpenEXR's own bundled internal libdeflate), and copies the result into `Cerberus/vendor/openexr/` in the layout `Cerberus/vendor/openexr/README.md` documents. The generated libs are local and ignored by Git. This script does not modify engine source or Premake configuration — that is a separate, later step, done once these files actually exist on disk.
+Automates Stage 1 (EXR texture import support, see `docs/tasks/done/T16-usd-import.md`'s Stage 1 plan) dependency setup: clones pinned OpenEXR and Imath releases, builds Imath first (static), then builds OpenEXR against that Imath (static, matching Cerberus's dynamic CRT, using OpenEXR's own bundled internal libdeflate), and copies the result into `Cerberus/vendor/openexr/` in the layout `Cerberus/vendor/openexr/README.md` documents. The generated libs are local and ignored by Git. This script does not modify engine source or Premake configuration — that is a separate, later step, done once these files actually exist on disk.
 
 Read the prerequisites and usage below before running the script.
 

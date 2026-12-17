@@ -1,6 +1,6 @@
 # T16 — OpenUSD scene import (Jungle Ruins validation target)
 
-**Status: approved to start, scope narrowed to Step 1 (Adrian, 2026-12-11).** Only read-only OpenUSD dependency integration and stage inspection are in scope right now — no geometry import, no GPU allocation, no scene/entity creation. Steps 2+ are re-planned once Step 1 produces real numbers from the Jungle Ruins stage. No source files have been created or modified for this task yet; this document plus the Step 1 plan below are for review before Adrian implements anything. Follows the Manual Implementation Workflow in `CLAUDE.md`: Claude is advisor/architect here, Adrian implements.
+**Status: closed (Adrian, 2026-12-17).** USD dependency integration, stage inspection, geometry and full-scene import, native instances, PointInstancer batches, deterministic asset identity, scene persistence, texture import (TIFF/EXR) and double-sided material variants are implemented and were build- and runtime-validated locally by Adrian. Known limitations and deferred material features are listed in `TODO.md` (Backlog) and in the Result section. Earlier status lines below are historical.
 
 **Scope note (Scope rules, `TODO.md`):** new, unplanned scope, additive to the current roadmap (`T10` mesh shaders → `T11`/`T12` RT shadows/TLAS culling → `T15` ORCA). Approved to run independently/in parallel — see Decisions §5 below.
 
@@ -435,6 +435,20 @@ pack itself; only the new test fixtures (point 4) will cover those paths.
 
 ## Result
 
-The standalone smoke-test project was useful during SDK integration and is now removed. OpenUSD v25.08 and TBB are generated locally by the setup scripts; only the build recipe and integration are versioned. Jungle Ruins source and generated imports remain local. The small synthetic USD fixtures are retained for regression checks.
+Closed 2026-12-17. All eight commits of the closing checkpoint were validated locally by Adrian (clean build, shader compilation, runtime checks, scene round trip, double-sided fixture and Jungle Ruins). Claude did not build or run anything; the validation is Adrian's.
 
-The USD geometry and full-scene import paths, native instances, PointInstancer batches and stabilization passes 1-7 (including profiling totals) are implemented. Jungle Ruins has loaded in the editor during testing but has severe performance and capacity limitations; this is not a full-scene correctness or performance sign-off. The current checkpoint still requires build and runtime validation. Further geometry/instance compaction, configurable pools and scalable visibility allocation are separate work.
+**Delivered**
+
+- OpenUSD v25.08 integration (locally generated, recipe versioned), stage inspector, geometry and full-scene import, native instances and PointInstancer batches.
+- Deterministic asset identity, bounded generated names, native `.usdmesh` persistence and verifiable scene save/load (`docs/architecture/asset-identity.md`, `docs/architecture/scene-persistence.md`).
+- TIFF/EXR texture import with per-usage color space (`docs/architecture/texture-import.md`).
+- Double-sided material variants (`<name>-DoubleSided`) reusing the existing `TwoSided` raster/shadow/cone-culling support.
+- Path Tracer "Shading normals" debug view. The Path Tracer and Hybrid normals match; the terrain tile patterns come from the authored data and are not a renderer bug. Imported normals and the shading pipeline were intentionally not modified.
+
+**Known limitations (tracked in `TODO.md` Backlog)**
+
+- `sourceColorSpace` override, texture channel selection, `UsdGeomSubset`, material reimport and UDIM are not implemented.
+- Reimporting a stage that gains `-DoubleSided` variants can shift per-entity material slot indices; there is no entity-level reimport.
+- The Path Tracer treats all geometry as double-sided regardless of the material flag.
+- Two different USD materials with the same leaf name inside one mesh source still share one asset.
+- Jungle Ruins scalability (capacity, visibility cost) is not signed off here; it continues as separate renderer work, starting with an architecture review before any implementation.

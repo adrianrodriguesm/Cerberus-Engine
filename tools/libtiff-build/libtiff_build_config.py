@@ -2,7 +2,7 @@
 
 See Cerberus/vendor/libtiff/README.md for the vendoring rationale (why static,
 why a private zlib, which codecs are enabled/disabled and why) and
-docs/tasks/T16-usd-import.md's Stage 1 plan for the task context. This module
+docs/tasks/done/T16-usd-import.md's Stage 1 plan for the task context. This module
 holds no logic, only the constants setup_libtiff.py drives off -- mirrors
 tools/usd-build/usd_build_config.py's own "pinned version + local path
 constants at the top of the file" convention.

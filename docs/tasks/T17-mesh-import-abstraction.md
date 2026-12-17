@@ -1,6 +1,6 @@
 # T17 — Decouple MeshSource from Assimp (common geometry-import representation)
 
-**Status: proposal only, not authorised, not implemented.** Written at Adrian's request while reviewing `T16`'s OpenUSD plan (`docs/tasks/T16-usd-import.md`, Decision #1), revised 2026-12-11 after Adrian's review of the first draft. No source files have been created or modified for this task. `GeometryPool`, `RenderScene`, `GPUInstanceData`, `SceneVisibility` and the renderer are explicitly out of scope — this stays a behavior-preserving refactor of the import path only.
+**Status: proposal only, not authorised, not implemented.** Written at Adrian's request while reviewing `T16`'s OpenUSD plan (`docs/tasks/done/T16-usd-import.md`, Decision #1), revised 2026-12-11 after Adrian's review of the first draft. No source files have been created or modified for this task. `GeometryPool`, `RenderScene`, `GPUInstanceData`, `SceneVisibility` and the renderer are explicitly out of scope — this stays a behavior-preserving refactor of the import path only.
 
 ## Spec
 

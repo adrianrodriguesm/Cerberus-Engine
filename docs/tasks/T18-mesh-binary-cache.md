@@ -129,7 +129,7 @@ serialized assets without relying on external importers at runtime."
 (and the Release equivalents) directly in its own `links{}`, and its
 per-config `postbuildcommands` copy `usd_ms.dll`/`tbb[_debug].dll` and the
 `usdResources` plugin directory into its own output folder. This was added
-in `T16` Step 1b (`docs/tasks/T16-usd-import.md`'s Progress, 2026-12-11
+in `T16` Step 1b (`docs/tasks/done/T16-usd-import.md`'s Progress, 2026-12-11
 entry) **not** because `Cerberus-Runtime` calls into USD itself — it
 doesn't, today — but because `Cerberus-Runtime` statically links the
 `Cerberus` engine library, and `Cerberus` itself now links `usd_ms.lib`

@@ -10,7 +10,7 @@ implementation of:
   files read-only after cloning (sometimes the whole working tree), and
   plain shutil.rmtree fails on the first one it hits with
   PermissionError (WinError 5) -- confirmed directly against a real
-  setup_libtiff.py run, not a hypothetical (see docs/tasks/T16-usd-import.md
+  setup_libtiff.py run, not a hypothetical (see docs/tasks/done/T16-usd-import.md
   Stage 1 Progress log).
 - CheckoutMarker: tracking which pinned tag a scratch git checkout actually
   contains, without re-deriving it from `git describe --tags --exact-match`

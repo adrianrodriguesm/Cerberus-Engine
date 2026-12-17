@@ -2,7 +2,7 @@
 
 See Cerberus/vendor/usd/README.md for the full rationale (why this is vendored
 rather than built by Premake, why dynamic linking, etc.) and
-docs/tasks/T16-usd-import.md SS3/SS7 for the task context. This module holds no
+docs/tasks/done/T16-usd-import.md SS3/SS7 for the task context. This module holds no
 logic, only the constants setup_usd.py drives off -- mirrors scripts/Vulkan.py's
 "pinned version + local path constants at the top of the file" convention.
 """

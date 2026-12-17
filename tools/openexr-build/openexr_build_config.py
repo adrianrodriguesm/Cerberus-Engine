@@ -2,7 +2,7 @@
 
 See Cerberus/vendor/openexr/README.md for the vendoring rationale (DWAA/DWAB
 compression support, why no external zlib is needed) and
-docs/tasks/T16-usd-import.md's Stage 1 plan for the task context. This module
+docs/tasks/done/T16-usd-import.md's Stage 1 plan for the task context. This module
 holds no logic, only the constants setup_openexr.py drives off -- mirrors
 tools/usd-build/usd_build_config.py's own convention.
 

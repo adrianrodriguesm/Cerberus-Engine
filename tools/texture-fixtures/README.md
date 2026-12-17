@@ -43,7 +43,7 @@ shows up as a specific wrong pixel value, not a uniform color that could hide a 
 | `exr_half_rgba.exr` | HALF R/G/B/A → `ImageFormat::RGBA16F`, alpha detected |
 | `exr_float_rgba.exr` | FLOAT R/G/B/A → `ImageFormat::RGBA32F`, alpha detected |
 | `exr_half_rgb_noalpha.exr` | HALF R/G/B, no `A` channel → `fillValue` synthesizes opaque alpha, no alpha detected |
-| `exr_half_nonzero_origin.exr` | HALF R/G/B/A with `dataWindow` origin (1000, 2000), not (0, 0) — regression fixture for correct origin-offset addressing (see Stage 1 point-2 validation in `docs/tasks/T16-usd-import.md`) |
+| `exr_half_nonzero_origin.exr` | HALF R/G/B/A with `dataWindow` origin (1000, 2000), not (0, 0) — regression fixture for correct origin-offset addressing (see Stage 1 point-2 validation in `docs/tasks/done/T16-usd-import.md`) |
 | `exr_half_grayscale.exr` | single HALF channel named `Y` → R=G=B broadcast, no alpha |
 
 ### Expected to be **rejected** (log an `NV_CORE_ERROR`, `TextureAsset::Loaded()` stays false)

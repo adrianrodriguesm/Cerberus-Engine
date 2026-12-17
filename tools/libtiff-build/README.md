@@ -1,6 +1,6 @@
 # libtiff-build: fetch, build and vendor libtiff (+ a private zlib)
 
-Automates Stage 1 (TIFF texture import support, see `docs/tasks/T16-usd-import.md`'s Stage 1 plan) dependency setup: clones pinned libtiff and zlib releases, builds zlib first (static, private to libtiff only), then builds libtiff against that zlib (static, matching Cerberus's dynamic CRT, with only Deflate/LZW codecs enabled), and copies the result into `Cerberus/vendor/libtiff/` in the layout `Cerberus/vendor/libtiff/README.md` documents. The generated libs are local and ignored by Git. This script does not modify engine source or Premake configuration — that is a separate, later step, done once these files actually exist on disk.
+Automates Stage 1 (TIFF texture import support, see `docs/tasks/done/T16-usd-import.md`'s Stage 1 plan) dependency setup: clones pinned libtiff and zlib releases, builds zlib first (static, private to libtiff only), then builds libtiff against that zlib (static, matching Cerberus's dynamic CRT, with only Deflate/LZW codecs enabled), and copies the result into `Cerberus/vendor/libtiff/` in the layout `Cerberus/vendor/libtiff/README.md` documents. The generated libs are local and ignored by Git. This script does not modify engine source or Premake configuration — that is a separate, later step, done once these files actually exist on disk.
 
 Read the prerequisites and usage below before running the script.
 
