@@ -174,7 +174,9 @@ review — it is a review, not an authorized change.
   implementation. Design sketch only; nothing implemented. The
   OpenUSD-as-Runtime-dependency review above was written as part of this
   document per the same request.
+- 2026-12-16 — `NativeMeshFile` implemented for `.usdmesh` MeshSources as
+  part of T16 scene persistence.
 
 ## Result
 
-Not started.
+Closed 2026-12-17 (Adrian) with partial scope. `NativeMeshFile` (`Asset/Geometry/NativeMeshFile.*`) persists the processed geometry of `.usdmesh` MeshSources: versioned header, FNV-1a checksum, write to `.tmp` and rename (see `docs/architecture/scene-persistence.md`). Not done, tracked in the `TODO.md` Backlog: the other source formats (FBX, glTF, OBJ, PLY) and staleness checks against the source file. T20.3 extends this format with the hierarchical geometry.

@@ -245,4 +245,4 @@ Runtime validation performed (Adrian's explicit, one-time request, per-occasion 
 
 ## Result
 
-*(empty until it closes)*
+Closed 2026-12-09 (Adrian). Delivered: HZB build (Step 1), two-phase plumbing (Step 2), meshlet occlusion test (Step 3), instance occlusion pretest (Step 4), and the unified visibility result with inline dual-write (measurements in `docs/benchmarks/t8-inline-dual-write.md`). Later changes to the retest (main view only, bounded budgets) belong to T19.

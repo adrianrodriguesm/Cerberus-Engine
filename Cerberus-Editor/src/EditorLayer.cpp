@@ -144,7 +144,7 @@ namespace cerberus
 			45.f,
 			static_cast<float>(resolution.first) / static_cast<float>(std::max(resolution.second, 1u)),
 			0.1f,
-			1000.f);
+			10000.f);
 		ApplyEditorCameraFromScene();
 
 

@@ -183,4 +183,4 @@ Review feedback on Step 2 (Adrian): the vertex-reference/local-triangle capaciti
 
 ## Result
 
-*(empty until it closes)*
+Closed 2026-12-17 (Adrian). Delivered: optional `VK_EXT_mesh_shader` support (Step 1), meshlet local data in GeometryPool (Step 2), mesh-task indirect arguments (Step 3) and mesh-shader PreDepth rasterization as an alternative to the indexed path (Step 4). Single-command mesh-task submission per bucket was later restored in T19.

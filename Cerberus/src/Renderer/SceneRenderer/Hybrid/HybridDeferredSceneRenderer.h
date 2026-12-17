@@ -578,8 +578,9 @@ namespace cerberus
 		// shaders instead of vertex-pulling + the indexed index buffer. An
 		// alternative rasterization path for A/B comparison, not a replacement --
 		// off by default, Indexed stays the validated baseline everywhere else.
-		bool m_UseMeshShaderRasterization = false;
-		// Initial culling readback cached after frame-slot completion for statistics.
+		bool m_UseMeshShaderRasterization = true;
+		// Initial culling readback cached after fram
+		// e-slot completion for statistics.
 		std::vector<uint32_t> m_CullStatsCache;
 		uint32_t m_CullStatsViewCount = 0;
 		// Retest readback contains meshlet counters only, not a second instance-cull count.
