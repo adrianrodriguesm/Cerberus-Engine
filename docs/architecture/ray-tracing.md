@@ -36,6 +36,8 @@ A shadow or reflection ray can hit geometry off-screen or behind the camera. Eng
 
 **ORCA:** indirect lighting needs an RT scene with off-screen and occluded geometry. The sun-shadow TLAS (caster volume) **is not enough** for ORCA → `orca.md`.
 
+**Two-sided materials:** ray tracing ignores the material `TwoSided` flag. Every BLAS instance is built with `VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR` (`AccelerationStructure.cpp`) and rays carry no cull flags, so the Path Tracer and any RT shadow ray treat all geometry as double-sided, while the raster paths cull back faces for one-sided materials. One-sided geometry can therefore cast shadows from its back face in RT that the raster path would cull.
+
 ## References
 
 - Epic, Hardware Ray Tracing Tips and Tricks — https://dev.epicgames.com/documentation/en-us/unreal-engine/hardware-ray-tracing-tips-and-tricks-in-unreal-engine

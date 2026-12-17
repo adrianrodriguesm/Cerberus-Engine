@@ -40,7 +40,7 @@ Status as of 2026-12-09. This file is the single source of truth for **what is b
 | T15 | ORCA: sparse paths + world-space radiance cache (indirect lighting) | Design reference ready; breakdown proposed, not authorised. Depends on T9, T11 and a TLAS policy for indirect | `docs/architecture/orca.md` |
 | T16 | OpenUSD scene import (Jungle Ruins validation target) | **Step 1a/1b validated (Release). Step 2 (single-mesh USD geometry import) implemented and runtime-validated 2026-12-11** (real `AssetManager`-level import confirmed via headless CLI test; scene refusal confirmed for a PointInstancer stage). Jungle Ruins (full-scene import) still needs the source file from Adrian and a scene-level importer (not started — see doc). Viewport-render visual confirmation still needs manual/GUI check. Runs independently of T10-T12/T15 | `docs/tasks/T16-usd-import.md` |
 | T17 | Decouple MeshSource from Assimp (common geometry-import representation) | **Implemented and runtime-validated 2026-12-11** (autonomous authorization, Adrian). `MeshVertex`/`MeshTriangleIndices` lifted to free scope, `ImportedMeshGeometry`/`ProcessedMeshGeometry`/`GeometryImporterBackend` split, `AssimpGeometryImporterBackend` extracted, `MeshImportCommon` shared material resolution, `MeshProcessing::BuildProcessedGeometry`. Build clean in Release (90 warnings, zero new/attributable); FBX/glTF/OBJ/PLY regression-checked, vertex/index/material counts unchanged | `docs/tasks/T17-mesh-import-abstraction.md` |
-| T18 | Native binary geometry cache (format-agnostic, not USD-specific) | Design document written 2026-12-11; not started. See doc for the `Cerberus-Runtime`/OpenUSD dependency review | `docs/tasks/T18-mesh-binary-cache.md` |
+| T18 | Native binary geometry cache (format-agnostic, not USD-specific) | Design document written 2026-12-11. Partially implemented 2026-12-16: `.usdmesh` MeshSources persist native geometry (`NativeMeshFile`), see `docs/architecture/scene-persistence.md`; other formats and staleness checks not started. See doc for the `Cerberus-Runtime`/OpenUSD dependency review | `docs/tasks/T18-mesh-binary-cache.md` |
 
 Cut order if the schedule tightens: RTAO first. T8–T12 are never cut.
 
@@ -52,6 +52,10 @@ Cut order if the schedule tightens: RTAO first. T8–T12 are never cut.
 - No change to the raster submission path without a profile that shows a submission problem. The baseline for any raster comparison is the T6 indexed per-instance path.
 - The visible-meshlet list (`VisibleMeshlet { InstanceIndex, MeshletIndex }`) is the visibility contract; raster paths consume it and do not change its meaning.
 - Do not optimise a stage before the stage that feeds it exists (e.g. submission before meshlet culling).
+
+## Backlog
+
+- **T16 USD materials (not started, Adrian 2026-12-17):** `sourceColorSpace` per-usage override (needs per-slot state in `MaterialAsset`, serialization and registry acquire/release symmetry), texture channel selection, `UsdGeomSubset`, material reimport, UDIM. Details in `docs/tasks/T16-usd-import.md`.
 
 ## Out of scope (v2)
 
