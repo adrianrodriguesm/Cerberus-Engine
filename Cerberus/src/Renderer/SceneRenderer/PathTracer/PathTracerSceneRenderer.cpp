@@ -715,7 +715,7 @@ namespace cerberus
 		createGBufferImage("RT GBuffer PositionMeshID", ImageFormat::RGBA32F, m_RT_GBufferPositionMeshIDImage, m_RT_GBufferPositionMeshIDImageView);
 		createGBufferImage("RT GBuffer Albedo", ImageFormat::RGBA16F, m_RT_GBufferAlbedoImage, m_RT_GBufferAlbedoImageView);
 		createGBufferImage("RT Motion Vector", ImageFormat::RG16F, m_RT_MotionVectorImage, m_RT_MotionVectorImageView);
-		createGBufferImage("RT GBuffer Material", ImageFormat::RG16F, m_RT_GBufferMaterialImage, m_RT_GBufferMaterialImageView);
+		createGBufferImage("RT GBuffer Material", ImageFormat::RGBA16F, m_RT_GBufferMaterialImage, m_RT_GBufferMaterialImageView);
 
 		// Diffuse/specular split (demodulated illumination) + raw emissive. RGBA32F
 		// to match the denoiser chain that will consume them; the raygen writes all
@@ -2061,7 +2061,8 @@ namespace cerberus
 					"Material (rough/metal/tightness)",
 					"Split: recombined (raw)",
 					"Split: spec alpha/history (R=a G=hist)", "Split: spec EMA raw",
-					"Split: diff alpha/history (R=a G=hist)" };
+					"Split: diff alpha/history (R=a G=hist)",
+					"Shading normals" };
 				ImGui::Combo("Debug view", &m_DebugView, kDebugViews, IM_ARRAYSIZE(kDebugViews));
 				SettingHelp("Replaces the lit image with a raw denoiser input for inspection: "
 					"motion vectors, world normals, linear depth, primary albedo, a per-instance "

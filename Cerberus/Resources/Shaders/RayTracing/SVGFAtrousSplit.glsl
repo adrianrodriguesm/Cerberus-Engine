@@ -11,7 +11,7 @@ layout(binding = 1, rgba32f) readonly  uniform image2D u_NormalDepth;     // .xy
 layout(binding = 2, rgba32f) readonly  uniform image2D u_PositionMeshID;  // .w uintBitsToFloat(meshID)
 layout(binding = 3, rgba32f) readonly  uniform image2D u_Moments;         // .x E[l] .y E[l^2] .z history length .w applied alpha
 layout(binding = 4, rgba16f) writeonly uniform image2D u_OutColor;
-layout(binding = 5, rg16f)   readonly  uniform image2D u_Material;        // .x roughness, .y metalness
+layout(binding = 5, rgba16f) readonly  uniform image2D u_Material;        // .x roughness, .y metalness
 layout(binding = 6, rg16f)   readonly  uniform image2D u_HitDistance;    // .x camera->hit, .y hit->specular bounce hit
 
 layout(push_constant) uniform Push

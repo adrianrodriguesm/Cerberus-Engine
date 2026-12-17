@@ -20,8 +20,8 @@ layout(rg16f, set = 0, binding = 12) writeonly uniform image2D RTMotionVector;
 // Primary albedo for diffuse demodulation and recombination.
 layout(rgba16f, set = 0, binding = 13) writeonly uniform image2D RTGBufferAlbedo;
 
-// Primary material: x = roughness, y = metalness.
-layout(rg16f, set = 0, binding = 15) writeonly uniform image2D RTGBufferMaterial;
+// Primary material: x = roughness, y = metalness, zw = octahedral world shading normal (debug view only).
+layout(rgba16f, set = 0, binding = 15) writeonly uniform image2D RTGBufferMaterial;
 
 // Demodulated diffuse/specular illumination and unfiltered emissive radiance (A-SVGF/NRD).
 // Recombine as diffuse * diffuseAlbedo + specular * envBRDF + emissive.

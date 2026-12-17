@@ -27,7 +27,7 @@ layout(binding = 15, rgba32f) writeonly uniform image2D u_OutHistoryGBuffer;   /
 // Seed next-frame history with the raw EMA; the first a-trous iteration overwrites it.
 layout(binding = 16, rgba16f) writeonly uniform image2D u_OutColorHistoryDiff;
 layout(binding = 17, rgba16f) writeonly uniform image2D u_OutColorHistorySpec;
-layout(binding = 18, rg16f)   readonly  uniform image2D u_Material;         // .x roughness, .y metalness
+layout(binding = 18, rgba16f) readonly  uniform image2D u_Material;         // .x roughness, .y metalness
 layout(binding = 19, rg16f)   readonly  uniform image2D u_SpecReflCurr;     // this frame: .x virtual view Z, .y reflected-ray hit dist
 layout(binding = 20, rg16f)   readonly  uniform image2D u_SpecReflPrev;     // previous frame (ping-pong), same layout
 layout(binding = 21, rg16f)   writeonly uniform image2D u_OutSpecReflHistory;// -> ping-pong curr, = u_SpecReflCurr passthrough

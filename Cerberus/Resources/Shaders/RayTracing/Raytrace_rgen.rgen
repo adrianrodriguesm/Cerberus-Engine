@@ -9,6 +9,7 @@
 #include "DirectionalLights.glsl"
 #include "Payload.glsl"
 #include "BSDF.glsl"
+#include "../Common/Octahedral.glsl"
 
 layout(location = 0) rayPayloadEXT HitPayload Payload;
 
@@ -164,7 +165,7 @@ void main()
                     vec4(Payload.WorldPosition, uintBitsToFloat(Payload.InstanceIndex)));
                 imageStore(RTGBufferAlbedo, pixel, vec4(Payload.Albedo, 1.0));
                 imageStore(RTGBufferMaterial, pixel,
-                    vec4(Payload.Roughness, Payload.Metalness, 0.0, 0.0));
+                    vec4(Payload.Roughness, Payload.Metalness, OctEncode(normalize(Payload.ShadingNormal))));
                 imageStore(RTMotionVector, pixel, vec4(motion, 0.0, 0.0));
 
                 // Use the geometric normal for stable BRDF demodulation across frames.

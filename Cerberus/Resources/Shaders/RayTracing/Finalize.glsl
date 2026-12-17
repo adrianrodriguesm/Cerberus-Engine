@@ -3,6 +3,8 @@
 
 // Convert linear HDR to display output, optionally showing denoiser diagnostics.
 
+#include "../Common/Octahedral.glsl"
+
 layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
 
 layout(binding = 0, rgba32f) readonly  uniform image2D u_Source;
@@ -11,7 +13,7 @@ layout(binding = 2, rg16f)   readonly  uniform image2D u_MotionVector;
 layout(binding = 3, rgba32f) readonly  uniform image2D u_NormalDepth;
 layout(binding = 4, rgba16f) readonly  uniform image2D u_Albedo;
 layout(binding = 5, rgba32f) readonly  uniform image2D u_PositionMeshID;
-layout(binding = 6, rg16f)   readonly  uniform image2D u_Material;     // .x roughness, .y metalness
+layout(binding = 6, rgba16f) readonly  uniform image2D u_Material;     // .xy roughness/metalness, .zw octahedral shading normal
 // Demodulated illumination, emissive radiance and the specular demodulation factor.
 layout(binding = 7,  rgba32f) readonly uniform image2D u_RadianceDiffuse;
 layout(binding = 8,  rgba32f) readonly uniform image2D u_RadianceSpecular;
@@ -159,6 +161,8 @@ vec3 DebugColor(ivec2 pixel)
                 : imageLoad(u_SplitMomentsDiff1, pixel);
             return vec3(clamp(m.w * 50.0, 0.0, 1.0), clamp(m.z / 64.0, 0.0, 1.0), 0.0);
         }
+        case 12u:
+            return OctDecode(imageLoad(u_Material, pixel).zw) * 0.5 + 0.5;
         default:
             return vec3(0.0);
     }
