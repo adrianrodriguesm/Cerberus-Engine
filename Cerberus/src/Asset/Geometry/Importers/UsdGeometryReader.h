@@ -7,6 +7,9 @@
 #include <pxr/usd/usdShade/input.h>
 #include <pxr/base/gf/matrix4d.h>
 
+#include <string>
+#include <unordered_map>
+
 // Shared USD geometry and material conversion; internal to the USD importers.
 namespace cerberus
 {
@@ -25,4 +28,13 @@ namespace cerberus
 
 	// Resolves UsdPreviewSurface inputs; unsupported networks retain defaults.
 	ImportedMaterialSource ReadUsdPreviewSurfaceMaterial(const pxr::UsdShadeMaterial& material);
+
+	// Maps "<bound material path>" (or "<path>#doubleSided") to an ImportedMeshGeometry::Materials slot.
+	// Slot 0 is the unbound, single-sided default and is registered under the empty key by the caller.
+	using UsdMaterialSlotMap = std::unordered_map<std::string, uint32_t>;
+
+	// Meshes sharing a material but differing in `doubleSided` get separate slots, so the single-sided
+	// slot keeps its name and asset handle and the double-sided variant is a deterministic sibling.
+	uint32_t ResolveMeshMaterialSlot(const pxr::UsdPrim& meshPrim, const pxr::UsdPrim& boundMaterialPrim,
+		UsdMaterialSlotMap& slotByKey, ImportedMeshGeometry& outGeometry);
 }

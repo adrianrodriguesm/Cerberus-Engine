@@ -3,11 +3,13 @@
 #include "UsdPluginRegistration.h"
 
 #include "Asset/Geometry/Importers/UsdGeometryReader.h"
+#include "Asset/AssetNaming.h"
 #include "Asset/Geometry/MeshImportCommon.h"
 #include "Asset/Geometry/MeshProcessing.h"
 #include "Asset/Assets/MeshAsset.h"
 #include "Asset/Assets/InstanceBatchAsset.h"
 #include "Asset/AssetManager.h"
+#include "Asset/AssetImporter.h"
 #include "Math/Matrix.h"
 #include "Scene/Scene.h"
 #include "Scene/Entity.h"
@@ -44,6 +46,8 @@ namespace cerberus
 {
 	namespace
 	{
+		constexpr size_t MaxGeneratedAssetNameLength = 100;
+
 		// Sanitizes a USD prim path into a filesystem- and asset-name-safe
 		// string, e.g. "/World/Props/Tree_01" -> "World_Props_Tree_01".
 		std::string SanitizePrimPathName(const pxr::SdfPath& path)
@@ -99,9 +103,9 @@ namespace cerberus
 			pxr::UsdShadeMaterialBindingAPI::CollectionQueryCache& collectionCache,
 			ImportedMeshGeometry& outGeometry, bool includeSubtreeRootTransform)
 		{
-			std::unordered_map<std::string, uint32_t> materialSlotByPath;
+			UsdMaterialSlotMap materialSlotByKey;
 			outGeometry.Materials.emplace_back();
-			materialSlotByPath[""] = 0;
+			materialSlotByKey[""] = 0;
 
 			const glm::mat4 rootWorldInverse = glm::inverse(Mat4FromGfMatrix4d(includeSubtreeRootTransform
 				? xformCache.GetParentToWorldTransform(subtreeRoot)
@@ -116,22 +120,8 @@ namespace cerberus
 
 				const glm::mat4 localToSubtreeRoot = rootWorldInverse * Mat4FromGfMatrix4d(xformCache.GetLocalToWorldTransform(prim));
 
-				uint32_t materialIndex = 0;
-				if (const pxr::UsdPrim boundMaterialPrim = pxr::UsdShadeMaterialBindingAPI(prim).ComputeBoundMaterial(&bindingsCache, &collectionCache).GetPrim())
-				{
-					const std::string materialPath = boundMaterialPrim.GetPath().GetString();
-					const auto existingSlot = materialSlotByPath.find(materialPath);
-					if (existingSlot != materialSlotByPath.end())
-					{
-						materialIndex = existingSlot->second;
-					}
-					else
-					{
-						materialIndex = static_cast<uint32_t>(outGeometry.Materials.size());
-						materialSlotByPath[materialPath] = materialIndex;
-						outGeometry.Materials.push_back(ReadUsdPreviewSurfaceMaterial(pxr::UsdShadeMaterial(boundMaterialPrim)));
-					}
-				}
+				const pxr::UsdPrim boundMaterialPrim = pxr::UsdShadeMaterialBindingAPI(prim).ComputeBoundMaterial(&bindingsCache, &collectionCache).GetPrim();
+				const uint32_t materialIndex = ResolveMeshMaterialSlot(prim, boundMaterialPrim, materialSlotByKey, outGeometry);
 
 				ImportMeshPrim(prim, localToSubtreeRoot, outGeometry, materialIndex);
 			}
@@ -139,24 +129,21 @@ namespace cerberus
 			return !outGeometry.Submeshes.empty();
 		}
 
-		// Builds a Mesh/MeshSource pair for one already-imported geometry
-		// unit, registered under Meshes/Imported/<sceneStem>/<entryName>.* --
-		// a deterministic identity/dedup key, not an independently reloadable
-		// file: UsdSceneImporter re-running against the original stage is
-		// what repopulates these on scene reopen (see this file's own header
-		// comment; T18's native binary cache is what eventually removes this
-		// limitation for every MeshSource, not just these).
+		// Builds a Mesh/MeshSource pair for one already-imported geometry unit, registered under
+		// Meshes/Imported/<sceneStem>/<entryName>.*. The path is the identity: re-importing the same
+		// stage replaces the asset under its existing handle, and the MeshSource persists its processed
+		// geometry as a native .usdmesh file, so a saved scene reloads without the USD stage.
 		Ref<Mesh> CreateMeshAsset(const std::string& sceneStem, const std::string& entryName,
 			const std::filesystem::path& sourceFileDirectory, ImportedMeshGeometry&& imported)
 		{
-			const std::string meshSourceName = sceneStem + "_" + entryName;
+			const std::string meshSourceName = MakeBoundedAssetName(sceneStem + "_" + entryName, MaxGeneratedAssetNameLength);
 			const std::string directory = (AssetManager::GetAssetPath() / "Meshes/Imported" / sceneStem).string();
 
 			std::vector<Ref<MaterialAsset>> resolvedMaterials = ResolveImportedMeshMaterials(meshSourceName, sourceFileDirectory, imported);
 			ProcessedMeshGeometry processed = BuildProcessedGeometry(std::move(imported), std::move(resolvedMaterials));
 
-			Ref<MeshSource> meshSource = AssetManager::CreateNewAsset<MeshSource>(meshSourceName + ".usdmesh", directory, std::move(processed));
-			Ref<Mesh> mesh = AssetManager::CreateNewAsset<Mesh>(meshSourceName + ".cmesh", directory, meshSource);
+			Ref<MeshSource> meshSource = AssetManager::CreateOrReplaceAsset<MeshSource>(meshSourceName + ".usdmesh", directory, std::move(processed));
+			Ref<Mesh> mesh = AssetManager::CreateOrReplaceAsset<Mesh>(meshSourceName + ".cmesh", directory, meshSource);
 			return mesh;
 		}
 
@@ -237,6 +224,7 @@ namespace cerberus
 	UsdSceneImportResult UsdSceneImporter::ImportScene(const std::string& usdFilePath, Scene& targetScene, Entity parentEntity)
 	{
 		const auto importStartTime = std::chrono::steady_clock::now();
+		const uint32_t serializeFailuresBefore = AssetImporter::GetSerializeFailureCount();
 		UsdSceneImportResult result;
 
 		if (!RegisterUsdPluginsOnce())
@@ -463,9 +451,10 @@ namespace cerberus
 							continue;
 						}
 
-						const std::string batchName = sceneStem + "_" + SanitizePrimPathName(child.GetPath()) + "_" + SanitizePrimPathName(prototypePrim.GetPath());
+						const std::string batchName = MakeBoundedAssetName(
+							sceneStem + "_" + SanitizePrimPathName(child.GetPath()) + "_" + SanitizePrimPathName(prototypePrim.GetPath()), MaxGeneratedAssetNameLength);
 						const std::string batchDirectory = (AssetManager::GetAssetPath() / "InstanceBatches" / sceneStem).string();
-						Ref<InstanceBatchAsset> registeredBatch = AssetManager::CreateNewAsset<InstanceBatchAsset>(
+						Ref<InstanceBatchAsset> registeredBatch = AssetManager::CreateOrReplaceAsset<InstanceBatchAsset>(
 							batchName + ".cinstances", batchDirectory, prototypeMesh->Handle, instanceTransforms);
 
 						Entity batchEntity = targetScene.CreateEntity(batchName);
@@ -544,9 +533,10 @@ namespace cerberus
 				instanceTransforms.push_back(entry);
 			}
 
-			const std::string batchName = sceneStem + "_NativeInstances_" + SanitizePrimPathName(pxr::SdfPath(prototypePath));
+			const std::string batchName = MakeBoundedAssetName(
+				sceneStem + "_NativeInstances_" + SanitizePrimPathName(pxr::SdfPath(prototypePath)), MaxGeneratedAssetNameLength);
 			const std::string batchDirectory = (AssetManager::GetAssetPath() / "InstanceBatches" / sceneStem).string();
-			Ref<InstanceBatchAsset> registeredBatch = AssetManager::CreateNewAsset<InstanceBatchAsset>(
+			Ref<InstanceBatchAsset> registeredBatch = AssetManager::CreateOrReplaceAsset<InstanceBatchAsset>(
 				batchName + ".cinstances", batchDirectory, prototypeMesh->Handle, instanceTransforms);
 
 			Entity batchEntity = targetScene.CreateEntity(batchName);
@@ -599,6 +589,19 @@ namespace cerberus
 			usdFilePath, result.PointInstancerCount, result.PointInstancerSourceOccurrenceCount, result.MaskedOutInstanceCount,
 			result.InvalidProtoIndexInstanceCount, result.NativeInstanceSourceOccurrenceCount, result.UnresolvedPrototypePrimCount,
 			result.PrototypesImportedCount, result.PrototypesFailedNoGeometryCount);
+
+		const uint32_t serializeFailures = AssetImporter::GetSerializeFailureCount() - serializeFailuresBefore;
+		if (serializeFailures > 0)
+		{
+			std::string examples;
+			for (const std::string& example : AssetImporter::GetSerializeFailureExamples())
+			{
+				examples += (examples.empty() ? " e.g. " : "; ") + example;
+			}
+			result.Succeeded = false;
+			result.FailureReason = std::to_string(serializeFailures) + " generated asset file(s) could not be written to disk" + examples;
+			NV_CORE_ERROR("UsdSceneImporter: '{0}' import incomplete: {1}", usdFilePath, result.FailureReason);
+		}
 
 		return result;
 	}

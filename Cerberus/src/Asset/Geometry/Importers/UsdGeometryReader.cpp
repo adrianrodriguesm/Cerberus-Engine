@@ -291,12 +291,15 @@ namespace cerberus
 		textureShader.GetIdAttr().Get(&shaderId);
 		if (shaderId != pxr::TfToken("UsdUVTexture"))
 		{
+			NV_CORE_WARN("USD material input '{}': unsupported texture source '{}' (shader ID '{}')",
+				input.GetAttr().GetPath().GetString(), sources[0].source.GetPrim().GetPath().GetString(), shaderId.GetString());
 			return reference;
 		}
 
 		pxr::SdfAssetPath assetPath;
 		if (!textureShader.GetInput(pxr::TfToken("file")).Get(&assetPath))
 		{
+			NV_CORE_WARN("USD texture shader '{}': missing file input", textureShader.GetPrim().GetPath().GetString());
 			return reference;
 		}
 
@@ -314,6 +317,7 @@ namespace cerberus
 		const pxr::UsdShadeShader surfaceShader = material.ComputeSurfaceSource();
 		if (!surfaceShader)
 		{
+			NV_CORE_WARN("USD material '{}': no supported surface source; using defaults", material.GetPrim().GetPath().GetString());
 			return result;
 		}
 
@@ -324,6 +328,8 @@ namespace cerberus
 			// Not UsdPreviewSurface (a renderer-specific shading network)
 			// -- leave default values rather than guess at an unknown
 			// shading model's inputs.
+			NV_CORE_WARN("USD material '{}': unsupported surface shader '{}' (ID '{}'); using defaults",
+				material.GetPrim().GetPath().GetString(), surfaceShader.GetPrim().GetPath().GetString(), shaderId.GetString());
 			return result;
 		}
 
@@ -387,5 +393,36 @@ namespace cerberus
 		// fallback as a source with no alpha metadata at all.
 
 		return result;
+	}
+
+	uint32_t ResolveMeshMaterialSlot(const pxr::UsdPrim& meshPrim, const pxr::UsdPrim& boundMaterialPrim,
+		UsdMaterialSlotMap& slotByKey, ImportedMeshGeometry& outGeometry)
+	{
+		bool doubleSided = false;
+		pxr::UsdGeomMesh(meshPrim).GetDoubleSidedAttr().Get(&doubleSided);
+
+		const std::string materialPath = boundMaterialPrim ? boundMaterialPrim.GetPath().GetString() : std::string();
+		const std::string slotKey = doubleSided ? materialPath + "#doubleSided" : materialPath;
+		const auto existingSlot = slotByKey.find(slotKey);
+		if (existingSlot != slotByKey.end())
+		{
+			return existingSlot->second;
+		}
+
+		ImportedMaterialSource source = boundMaterialPrim
+			? ReadUsdPreviewSurfaceMaterial(pxr::UsdShadeMaterial(boundMaterialPrim))
+			: ImportedMaterialSource{};
+		if (doubleSided)
+		{
+			source.TwoSided = true;
+			// USD prim names allow only letters, digits and '_', so '-' cannot collide with an authored material name.
+			source.Name = (source.Name.empty() ? "Default" : source.Name) + "-DoubleSided";
+			NV_CORE_TRACE("USD material '{}': double-sided variant '{}'", materialPath, source.Name);
+		}
+
+		const uint32_t slot = static_cast<uint32_t>(outGeometry.Materials.size());
+		outGeometry.Materials.push_back(std::move(source));
+		slotByKey[slotKey] = slot;
+		return slot;
 	}
 }

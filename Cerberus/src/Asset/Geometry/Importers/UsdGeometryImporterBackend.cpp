@@ -105,33 +105,19 @@ namespace cerberus
 
 		pxr::UsdShadeMaterialBindingAPI::BindingsCache bindingsCache;
 		pxr::UsdShadeMaterialBindingAPI::CollectionQueryCache collectionCache;
-		std::unordered_map<std::string, uint32_t> materialSlotByPath;
+		UsdMaterialSlotMap materialSlotByKey;
 		// Slot 0 always exists, matching AssimpGeometryImporterBackend's own
-		// "at least one material slot" guarantee -- used by any mesh with no
-		// bound material.
+		// "at least one material slot" guarantee -- used by any single-sided
+		// mesh with no bound material.
 		outGeometry.Materials.emplace_back();
-		materialSlotByPath[""] = 0;
+		materialSlotByKey[""] = 0;
 
 		for (const pxr::UsdPrim& meshPrim : survey.MeshPrims)
 		{
 			const glm::mat4 worldTransform = correctionTransform * Mat4FromGfMatrix4d(xformCache.GetLocalToWorldTransform(meshPrim));
 
-			uint32_t materialIndex = 0;
-			if (const pxr::UsdPrim boundMaterialPrim = pxr::UsdShadeMaterialBindingAPI(meshPrim).ComputeBoundMaterial(&bindingsCache, &collectionCache).GetPrim())
-			{
-				const std::string materialPath = boundMaterialPrim.GetPath().GetString();
-				const auto existingSlot = materialSlotByPath.find(materialPath);
-				if (existingSlot != materialSlotByPath.end())
-				{
-					materialIndex = existingSlot->second;
-				}
-				else
-				{
-					materialIndex = static_cast<uint32_t>(outGeometry.Materials.size());
-					materialSlotByPath[materialPath] = materialIndex;
-					outGeometry.Materials.push_back(ReadUsdPreviewSurfaceMaterial(pxr::UsdShadeMaterial(boundMaterialPrim)));
-				}
-			}
+			const pxr::UsdPrim boundMaterialPrim = pxr::UsdShadeMaterialBindingAPI(meshPrim).ComputeBoundMaterial(&bindingsCache, &collectionCache).GetPrim();
+			const uint32_t materialIndex = ResolveMeshMaterialSlot(meshPrim, boundMaterialPrim, materialSlotByKey, outGeometry);
 
 			ImportMeshPrim(meshPrim, worldTransform, outGeometry, materialIndex);
 		}

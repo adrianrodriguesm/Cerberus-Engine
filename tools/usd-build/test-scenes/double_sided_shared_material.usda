@@ -1,0 +1,46 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+)
+
+# Two quads bound to the same material, one single-sided and one double-sided.
+# Expected import: 2 submeshes and 3 material slots (default, "Shared", "Shared-DoubleSided").
+# The single-sided quad keeps the "Shared" slot; the double-sided quad uses "Shared-DoubleSided"
+# (TwoSided = true). Both variants reference the same texture assets (none in this fixture).
+
+def Xform "World"
+{
+    def Mesh "OneSidedQuad"
+    {
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        point3f[] points = [(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)]
+        uniform bool doubleSided = 0
+        rel material:binding = </World/Materials/Shared>
+    }
+
+    def Mesh "DoubleSidedQuad"
+    {
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        point3f[] points = [(2, 0, -1), (4, 0, -1), (4, 0, 1), (2, 0, 1)]
+        uniform bool doubleSided = 1
+        rel material:binding = </World/Materials/Shared>
+    }
+
+    def Scope "Materials"
+    {
+        def Material "Shared"
+        {
+            token outputs:surface.connect = </World/Materials/Shared/PreviewSurface.outputs:surface>
+
+            def Shader "PreviewSurface"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.2, 0.6, 0.3)
+                float inputs:roughness = 0.5
+                token outputs:surface
+            }
+        }
+    }
+}
