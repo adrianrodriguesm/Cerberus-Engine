@@ -59,5 +59,6 @@ shows up as a specific wrong pixel value, not a uniform color that could hide a 
 ## Regenerating
 
 Re-run the tool after any change to the fixture formulas in `src/main.cpp`. The
-fixtures themselves are committed under `Cerberus/Resources/Tests/TextureImport/`, not
-regenerated as part of the build.
+fixtures are generated output under `Cerberus/Resources/Tests/TextureImport/` and are
+gitignored (not committed, not regenerated as part of the build). Run the tool from the
+repository root so the default path resolves there.

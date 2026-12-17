@@ -61,3 +61,7 @@ Cerberus-Editor/Resources/Meshes/Source/Test/
 
 # Runtime log files (see docs/architecture/logging.md)
 **/Logs/
+
+# Generated texture-import fixtures (regenerate with tools/texture-fixtures)
+/Cerberus/Resources/Tests/TextureImport/
+/tools/texture-fixtures/Cerberus/
