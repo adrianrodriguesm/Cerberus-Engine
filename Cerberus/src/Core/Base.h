@@ -16,7 +16,7 @@
 
 #define CORE_ASSERT(x, errorMSG) if(!(x) )							\
 							{										\
-								/** /NV_CORE_ERROR("{0}", errorMSG);	*/	\
+								::cerberus::ReportAssertionFailure(#x, errorMSG, __FILE__, __LINE__);	\
 								__debugbreak();						\
 							}										\
 

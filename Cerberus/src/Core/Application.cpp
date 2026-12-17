@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Core/Application.h"
+#include "Core/CrashReporter.h"
 #include "Core/Profiler.h"
 #include "Core/Timer.h"
 #include "Renderer/Core/Renderer.h"
@@ -31,6 +32,17 @@ namespace cerberus
 		m_Window->Init();
 
 		FileSystem::Init(m_Specification.EngineRoot, m_Specification.ProjectRoot);
+		LogFileSettings logSettings;
+		logSettings.ApplicationName = m_Specification.LogName;
+		logSettings.Directory = FileSystem::GetProjectRoot() / "Logs";
+		Log::AttachFileLogging(logSettings);
+		CrashReporterSettings crashSettings;
+		crashSettings.ApplicationName = m_Specification.LogName;
+		crashSettings.Directory = logSettings.Directory;
+		CrashReporter::Init(crashSettings);
+		CrashReporter::SetCurrentThreadName("Main");
+		NV_CORE_INFO("Engine root: {0}", FileSystem::GetEngineRoot().string());
+		NV_CORE_INFO("Project root: {0}", FileSystem::GetProjectRoot().string());
 
 		Renderer::Init();
 		AssetManager::Init();
@@ -49,7 +61,7 @@ namespace cerberus
 		AssetManager::Shutdown();
 		Renderer::Shutdown();
 		m_Window->Shutdown();
-		
+		Log::Shutdown();
 	}
 
 	void Application::BlockEvents(bool allowEvents)

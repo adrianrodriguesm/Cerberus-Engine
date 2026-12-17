@@ -9,6 +9,8 @@ namespace cerberus
 	struct ApplicationSpecification
 	{
 		std::string Name = "Cerberus";
+		// Log files are written to <ProjectRoot>/Logs/<LogName>-latest.log; the editor and runtime must differ.
+		std::string LogName = "Cerberus";
 		uint32_t WindowWidth = 1600, WindowHeight = 900;
 		bool Fullscreen = false;
 

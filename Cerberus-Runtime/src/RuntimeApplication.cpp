@@ -21,6 +21,7 @@ namespace cerberus
 	{
 		ApplicationSpecification specification;
 		specification.Fullscreen = false;
+		specification.LogName = "Cerberus-Runtime";
 		return new RuntimeApplication(specification);
 	}
 }

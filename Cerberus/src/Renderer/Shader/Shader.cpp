@@ -271,7 +271,7 @@ namespace cerberus
 
 	}
 
-	static bool s_PrintShaders = true;
+	static const bool s_PrintShaders = false;
 	static std::unordered_map<uint32_t, std::unordered_map<uint32_t, Shader::UniformBuffer*>> s_UniformBuffers; // set -> binding point -> buffer
 	static std::unordered_map<uint32_t, std::unordered_map<uint32_t, Shader::StorageBuffer*>> s_StorageBuffers; // set -> binding point -> buffer
 	static std::unordered_map<uint32_t, std::unordered_map<uint32_t, Shader::AccelerationStructure*>> s_AccelerationStructure; // set -> binding point -> AS

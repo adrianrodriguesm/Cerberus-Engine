@@ -74,7 +74,7 @@ project "Cerberus"
 
 		-- UsdStageInspector reads process working-set size as a coarse memory
 		-- proxy (GetProcessMemoryInfo); Psapi is a plain system import lib, no vendoring needed.
-		links { "Psapi" }
+		links { "Psapi", "DbgHelp" }
 
 	filter "configurations:Debug"
 		defines "NV_DEBUG"

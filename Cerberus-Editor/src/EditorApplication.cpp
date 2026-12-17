@@ -97,6 +97,7 @@ namespace cerberus
 
 		ApplicationSpecification specification;
 		specification.Fullscreen = false;
+		specification.LogName = "Cerberus-Editor";
 		specification.EngineRoot = "Cerberus";
 		specification.ProjectRoot = "Cerberus-Editor";
 

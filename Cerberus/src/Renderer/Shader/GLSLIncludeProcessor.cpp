@@ -390,7 +390,7 @@ namespace cerberus
 			source = ReadFileAndSkipBOM(requestedFullPath);
 			if (source.empty())
 			{
-				CORE_ASSERT(false, fmt::format("Failed to load included file: {} in {}.", requestedFullPath.string(), requestingPath.string()));
+				CORE_ASSERT(false, fmt::format("Failed to load included file: {} in {}.", requestedFullPath.string(), requestingPath));
 			}
 			sourceHash = GenerateFNVHash(source.c_str());
 
