@@ -111,6 +111,43 @@ def verify_usd():
                            "\nRun tools/usd-build/setup_usd.py --force in an x64 VS 2022 prompt.")
 
 
+def verify_libtiff():
+    vendor = ROOT / "Cerberus" / "vendor" / "libtiff"
+    missing = [str((vendor / "include" / header).relative_to(ROOT))
+               for header in ("tiff.h", "tiffio.h")
+               if not (vendor / "include" / header).is_file()]
+    for config in ("Debug", "Release"):
+        lib_dir = vendor / "lib" / config
+        names = [path.name.lower() for path in lib_dir.glob("*.lib")] if lib_dir.is_dir() else []
+        if not any("tiff" in name for name in names):
+            missing.append(f"{lib_dir.relative_to(ROOT)}: no *tiff*.lib")
+        if not any("z" in name for name in names):
+            missing.append(f"{lib_dir.relative_to(ROOT)}: no zlib *.lib")
+    if missing:
+        raise RuntimeError("Incomplete libtiff/zlib vendor tree:\n  " + "\n  ".join(missing) +
+                           "\nRun tools/libtiff-build/setup_libtiff.py --force.")
+
+
+def verify_openexr():
+    vendor = ROOT / "Cerberus" / "vendor" / "openexr"
+    include = vendor / "include"
+    missing = []
+    if not any(include.rglob("ImfHeader.h")):
+        missing.append(f"{include.relative_to(ROOT)}: ImfHeader.h not found")
+    if not any(include.rglob("ImathBox.h")):
+        missing.append(f"{include.relative_to(ROOT)}: ImathBox.h not found")
+    for config in ("Debug", "Release"):
+        lib_dir = vendor / "lib" / config
+        names = [path.name.lower() for path in lib_dir.glob("*.lib")] if lib_dir.is_dir() else []
+        if not any("exr" in name for name in names):
+            missing.append(f"{lib_dir.relative_to(ROOT)}: no *exr*.lib")
+        if not any("imath" in name for name in names):
+            missing.append(f"{lib_dir.relative_to(ROOT)}: no *imath*.lib")
+    if missing:
+        raise RuntimeError("Incomplete OpenEXR/Imath vendor tree:\n  " + "\n  ".join(missing) +
+                           "\nRun tools/openexr-build/setup_openexr.py --force.")
+
+
 def main():
     if sys.version_info < (3, 8):
         raise RuntimeError("Python 3.8 or newer is required.")
@@ -134,8 +171,27 @@ def main():
         raise RuntimeError("Vulkan SDK debug libraries failed final validation.")
 
     ensure_cmake()
+
+    # Each dependency's own script resolves its transitive deps and their
+    # build order internally (zlib before libtiff, Imath before OpenEXR, TBB
+    # as part of build_usd.py). The three dependencies below don't depend on
+    # each other, so their relative order here doesn't affect correctness --
+    # kept stable (USD, libtiff, OpenEXR) for deterministic setup output.
+    # Each script is idempotent on its own (per-config build stamps checked
+    # against the pinned version); Setup.py always invokes them and lets
+    # them decide whether a rebuild is actually needed, rather than
+    # duplicating that version/staleness check here.
+    print("Setting up OpenUSD SDK...")
     run([sys.executable, str(ROOT / "tools" / "usd-build" / "setup_usd.py")])
     verify_usd()
+
+    print("Setting up libtiff/zlib (TIFF texture import)...")
+    run([sys.executable, str(ROOT / "tools" / "libtiff-build" / "setup_libtiff.py")])
+    verify_libtiff()
+
+    print("Setting up OpenEXR/Imath (EXR texture import)...")
+    run([sys.executable, str(ROOT / "tools" / "openexr-build" / "setup_openexr.py")])
+    verify_openexr()
 
     print("Generating Visual Studio 2022 projects...")
     run([str(ROOT / "vendor" / "premake" / "bin" / "premake5.exe"), "vs2022"])

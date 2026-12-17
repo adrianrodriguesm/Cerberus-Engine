@@ -32,6 +32,14 @@ from pathlib import Path
 
 import usd_build_config as cfg
 
+# setup_common.py lives one directory up (tools/), shared by all three
+# dependency scripts (usd-build, libtiff-build, openexr-build). This
+# script's own directory is already on sys.path (how `usd_build_config`
+# above resolves when run as `py -3 tools/usd-build/setup_usd.py`), but the
+# parent is not, by default.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import setup_common
+
 
 # ---------------------------------------------------------------------------
 # Logging / subprocess helpers
@@ -151,28 +159,20 @@ def _get_cmake_version(cmake_path: str):
 # Source fetch (idempotent: skip if already at the pinned tag)
 # ---------------------------------------------------------------------------
 
-def _git_output(args, cwd: Path) -> str:
-    return subprocess.check_output(["git", *args], cwd=str(cwd), text=True).strip()
-
-
 def fetch_source(force: bool) -> None:
-    if cfg.SRC_DIR.exists() and not force:
-        try:
-            current_tag = _git_output(["describe", "--tags", "--exact-match"], cfg.SRC_DIR)
-        except subprocess.CalledProcessError:
-            current_tag = None
+    marker = setup_common.CheckoutMarker(cfg.SRC_DIR)
 
-        if current_tag == cfg.USD_VERSION:
-            print(f"OpenUSD source already checked out at {cfg.USD_VERSION} ({cfg.SRC_DIR}) - skipping clone.\n")
-            return
-
-        print(
-            f"OpenUSD source at {cfg.SRC_DIR} is at '{current_tag}', not the pinned "
-            f"{cfg.USD_VERSION}. Re-fetching."
-        )
+    if cfg.SRC_DIR.exists() and not force and marker.matches(cfg.USD_VERSION):
+        print(f"OpenUSD source already checked out at {cfg.USD_VERSION} ({cfg.SRC_DIR}) - skipping clone.\n")
+        return
 
     if cfg.SRC_DIR.exists():
-        shutil.rmtree(cfg.SRC_DIR)
+        print(
+            f"OpenUSD source at {cfg.SRC_DIR} is missing its checkout marker, or not at the "
+            f"pinned {cfg.USD_VERSION} (or --force was passed). Re-fetching."
+        )
+        marker.clear()
+        setup_common.robust_rmtree(cfg.SRC_DIR)
 
     cfg.SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
     print(f"Cloning OpenUSD {cfg.USD_VERSION} into {cfg.SRC_DIR} ...")
@@ -181,6 +181,7 @@ def fetch_source(force: bool) -> None:
          cfg.USD_GIT_URL, str(cfg.SRC_DIR)],
         "clone",
     )
+    marker.record(cfg.USD_VERSION)
     print("Clone complete.\n")
 
 
@@ -290,8 +291,7 @@ def organize_vendor_tree(config: str) -> None:
     # config's run -- it's an overwrite of identical content, not a problem.
     install_include = install / "include"
     if install_include.exists():
-        if cfg.VENDOR_INCLUDE_DIR.exists():
-            shutil.rmtree(cfg.VENDOR_INCLUDE_DIR)
+        setup_common.robust_rmtree(cfg.VENDOR_INCLUDE_DIR)
         shutil.copytree(install_include, cfg.VENDOR_INCLUDE_DIR)
     else:
         print(f"  WARNING: {install_include} not found -- headers not copied for {config}.")

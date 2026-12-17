@@ -2,7 +2,7 @@
 
 OpenUSD v25.08 is built locally by `tools/usd-build/setup_usd.py`. The SDK output is not tracked by Git. Keep this README, the setup scripts and Premake configuration in the repository.
 
-Run `scripts/Setup.bat` for the full dependency setup and project generation. For USD-only maintenance, from the repository root in an x64 Native Tools Command Prompt for VS 2022:
+Run `scripts/Setup.bat` for the full dependency setup (OpenUSD, libtiff, OpenEXR) and project generation. For USD-only maintenance, from the repository root in an x64 Native Tools Command Prompt for VS 2022:
 
 ```powershell
 py -3 tools/usd-build/setup_usd.py

@@ -63,8 +63,18 @@ project "Cerberus-Runtime"
 		-- links{} has them too: usd_ms.lib embeds its own bare "tbb.lib"
 		-- default-library directive, and linking "Cerberus" alone does not
 		-- propagate the vendor directory Premake adds for an explicit lib path
-		-- into this project's own library search path.
-		links { "%{Library.USD_Debug}", "%{Library.USD_TBB_Debug}" }
+		-- into this project's own library search path. Same re-listing applied
+		-- below for libtiff/zlib and OpenEXR/Imath/OpenJPH, for consistency with
+		-- every other external static lib here, even though Runtime never calls
+		-- directly into texture decoding either.
+		links
+		{
+			"%{Library.USD_Debug}", "%{Library.USD_TBB_Debug}",
+			"%{Library.libtiff_Debug}", "%{Library.libtiff_zlib_Debug}",
+			"%{Library.OpenEXR_Debug}", "%{Library.OpenEXRCore_Debug}",
+			"%{Library.IlmThread_Debug}", "%{Library.Iex_Debug}",
+			"%{Library.Imath_Debug}", "%{Library.OpenJPH_Debug}",
+		}
 		postbuildcommands
 		{
 			"{COPYFILE} %[%{wks.location}/Cerberus/vendor/usd/bin/Debug/usd_ms.dll] %[%{cfg.targetdir}]",
@@ -77,7 +87,14 @@ project "Cerberus-Runtime"
 		runtime "Release"
 		optimize "On"
 
-		links { "%{Library.USD_Release}", "%{Library.USD_TBB_Release}" }
+		links
+		{
+			"%{Library.USD_Release}", "%{Library.USD_TBB_Release}",
+			"%{Library.libtiff_Release}", "%{Library.libtiff_zlib_Release}",
+			"%{Library.OpenEXR_Release}", "%{Library.OpenEXRCore_Release}",
+			"%{Library.IlmThread_Release}", "%{Library.Iex_Release}",
+			"%{Library.Imath_Release}", "%{Library.OpenJPH_Release}",
+		}
 		postbuildcommands
 		{
 			"{COPYFILE} %[%{wks.location}/Cerberus/vendor/usd/bin/Release/usd_ms.dll] %[%{cfg.targetdir}]",

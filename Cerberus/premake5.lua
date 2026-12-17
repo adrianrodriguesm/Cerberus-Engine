@@ -40,7 +40,11 @@ project "Cerberus"
 		"%{IncludeDir.shaderc_util}",
 		"%{IncludeDir.shaderc}",
 		"%{IncludeDir.meshoptimizer}",
-		"%{IncludeDir.USD}"
+		"%{IncludeDir.USD}",
+		"%{IncludeDir.libtiff}",
+		"%{IncludeDir.openexr}",
+		"%{IncludeDir.openexr_OpenEXR}",
+		"%{IncludeDir.openexr_Imath}",
 	}
 
 	links
@@ -86,6 +90,14 @@ project "Cerberus"
 			"%{Library.SPIRV_Tools_Debug}",
 			"%{Library.USD_Debug}",
 			"%{Library.USD_TBB_Debug}",
+			"%{Library.libtiff_Debug}",
+			"%{Library.libtiff_zlib_Debug}",
+			"%{Library.OpenEXR_Debug}",
+			"%{Library.OpenEXRCore_Debug}",
+			"%{Library.IlmThread_Debug}",
+			"%{Library.Iex_Debug}",
+			"%{Library.Imath_Debug}",
+			"%{Library.OpenJPH_Debug}",
 		}
 
 	filter "configurations:Release"
@@ -101,4 +113,12 @@ project "Cerberus"
 			"%{Library.SPIRV_Cross_GLSL_Release}",
 			"%{Library.USD_Release}",
 			"%{Library.USD_TBB_Release}",
+			"%{Library.libtiff_Release}",
+			"%{Library.libtiff_zlib_Release}",
+			"%{Library.OpenEXR_Release}",
+			"%{Library.OpenEXRCore_Release}",
+			"%{Library.IlmThread_Release}",
+			"%{Library.Iex_Release}",
+			"%{Library.Imath_Release}",
+			"%{Library.OpenJPH_Release}",
 		}
