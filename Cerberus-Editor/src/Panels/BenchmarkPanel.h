@@ -4,6 +4,7 @@
 #include "Renderer/SceneRenderer/SceneRenderer.h"
 #include "Renderer/SceneRenderer/Hybrid/HybridDeferredSceneRenderer.h"
 
+#include <array>
 #include <filesystem>
 #include <unordered_map>
 
@@ -108,6 +109,22 @@ namespace cerberus
 			double TrianglesSubmittedSum = 0.0;
 		};
 
+		struct VisibilityDemandAccumulator
+		{
+			uint32_t ValidSamples = 0;
+			uint32_t OverflowFlags = 0;
+			uint64_t PeakFrustumCandidates = 0;
+			uint64_t PeakRequested = 0;
+			uint64_t MinimumAccepted = 0;
+			uint64_t PeakDropped = 0;
+			std::array<uint64_t, RasterBucketCount> PeakDroppedByBucket{};
+			uint64_t LastCulledByFrustum = 0;
+			uint64_t LastCulledByCone = 0;
+			uint64_t LastInitiallyOccludedByHZB = 0;
+
+			void Accumulate(const HybridDeferredSceneRenderer::VisibilityDemandSnapshot& demand);
+		};
+
 		struct CSVRow
 		{
 			std::string Camera;
@@ -126,7 +143,8 @@ namespace cerberus
 			// pass ran under GPU culling -- see
 			// HybridDeferredSceneRenderer::GetSubmittedGeometry.
 			double SubmittedInstances = 0.0, SubmittedTriangles = 0.0;
-			uint32_t MeshletsCulledByFrustum = 0, MeshletsCulledByCone = 0;
+			VisibilityDemandAccumulator VisibilityDemand;
+			bool HasCompleteVisibilityDemand = false;
 			HybridDeferredSceneRenderer::EffectiveRenderConfiguration FirstSampleConfiguration{};
 			bool ConfigurationChangedDuringSampling = false;
 			bool RequestedPathHonored = false;
@@ -203,6 +221,7 @@ namespace cerberus
 		std::vector<float> m_FrameTotalMs; // current camera only
 		std::vector<float> m_CpuFrameMs; // current camera only
 		HybridDeferredSceneRenderer::EffectiveRenderConfiguration m_FirstSampleConfiguration{};
+		VisibilityDemandAccumulator m_VisibilityDemand;
 		bool m_ConfigurationChangedDuringSampling = false;
 		bool m_RequestedPathHonored = true;
 

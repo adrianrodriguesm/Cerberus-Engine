@@ -3159,6 +3159,23 @@ namespace cerberus
 		}
 	}
 
+	HybridDeferredSceneRenderer::VisibilityMemoryStats HybridDeferredSceneRenderer::GetVisibilityMemoryStats() const
+	{
+		const auto& plan = m_CompletedMeshletCapacityDiagnostics;
+		if (!plan.MeshletPathActive)
+		{
+			return {};
+		}
+
+		VisibilityMemoryStats stats;
+		stats.Valid = true;
+		stats.PayloadBytes = m_CompletedVisibilityAllocations.GetPayloadBytes();
+		stats.PlannedVisibleSlots = plan.PlannedVisibleSlots;
+		stats.PlannedRetestWorkItems = plan.PlannedRetestWorkItems;
+		stats.PlannedBucketSlots = plan.PlannedBucketSlots;
+		return stats;
+	}
+
 	HybridDeferredSceneRenderer::VisibilityDemandSnapshot HybridDeferredSceneRenderer::GetVisibilityDemandSnapshot() const
 	{
 		VisibilityDemandSnapshot demand{};

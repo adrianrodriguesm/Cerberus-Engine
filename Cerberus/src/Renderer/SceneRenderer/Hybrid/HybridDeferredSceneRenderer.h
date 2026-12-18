@@ -90,6 +90,16 @@ namespace cerberus
 			uint64_t GBufferRoughnessMetalnessBytes = 0;
 		};
 		GBufferMemoryStats GetGBufferMemoryStats() const;
+
+		struct VisibilityMemoryStats
+		{
+			bool Valid = false;
+			uint64_t PayloadBytes = 0;
+			uint32_t PlannedVisibleSlots = 0;
+			uint32_t PlannedRetestWorkItems = 0;
+			std::array<uint32_t, RasterBucketCount> PlannedBucketSlots{};
+		};
+		VisibilityMemoryStats GetVisibilityMemoryStats() const;
 		// Culling: Off uses this same CPU-args/DrawStream toggle as the
 		// baseline; GPU instance culling replaces it with its own path
 		// without removing this one.

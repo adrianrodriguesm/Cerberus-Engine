@@ -47,6 +47,7 @@ project "Cerberus"
 		"%{IncludeDir.openexr_Imath}",
 	}
 
+filter {}
 	links
 	{
 		"GLFW",

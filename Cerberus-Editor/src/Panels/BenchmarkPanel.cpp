@@ -25,6 +25,7 @@
 #include <ctime>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 #include <locale>
 #include <imgui/imgui.h>
 #include <yaml-cpp/yaml.h>
@@ -417,6 +418,7 @@ namespace cerberus
 		m_FrameInstancesSubmittedSum = m_FrameTrianglesSubmittedSum = 0.0;
 
 		m_FirstSampleConfiguration = {};
+		m_VisibilityDemand = {};
 		m_ConfigurationChangedDuringSampling = false;
 		m_RequestedPathHonored = true;
 	}
@@ -475,6 +477,30 @@ namespace cerberus
 		return &m_RunCamera;
 	}
 
+	void BenchmarkPanel::VisibilityDemandAccumulator::Accumulate(const HybridDeferredSceneRenderer::VisibilityDemandSnapshot& demand)
+	{
+		if (!demand.Valid)
+		{
+			return;
+		}
+
+		OverflowFlags |= demand.OverflowFlags;
+		PeakFrustumCandidates = std::max(PeakFrustumCandidates, demand.FrustumCandidates);
+		PeakRequested = std::max(PeakRequested, demand.TotalRequested);
+		MinimumAccepted = ValidSamples == 0 ? demand.TotalAccepted : std::min(MinimumAccepted, demand.TotalAccepted);
+		// Bucket peaks can occur on different frames.
+		PeakDropped = std::max(PeakDropped, demand.TotalDropped);
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+		{
+			PeakDroppedByBucket[bucket] = std::max(PeakDroppedByBucket[bucket], demand.MainViewBuckets[bucket].Dropped());
+		}
+
+		LastCulledByFrustum = demand.CulledByFrustum;
+		LastCulledByCone = demand.CulledByCone;
+		LastInitiallyOccludedByHZB = demand.InitiallyOccludedByHZB;
+		++ValidSamples;
+	}
+
 	void BenchmarkPanel::EndFrame(SceneRenderer& sceneRenderer)
 	{
 		if (!m_FrameCountsForSampling)
@@ -506,6 +532,11 @@ namespace cerberus
 			if (configuration.Rasterization != requestedRasterPath)
 			{
 				m_RequestedPathHonored = false;
+			}
+
+			if (configuration.Rasterization == RasterPath::MeshletIndexed || configuration.Rasterization == RasterPath::MeshletMeshShader)
+			{
+				m_VisibilityDemand.Accumulate(m_ActiveHybridRenderer->GetVisibilityDemandSnapshot());
 			}
 		}
 
@@ -642,19 +673,14 @@ namespace cerberus
 				row.FirstSampleConfiguration = m_FirstSampleConfiguration;
 				row.ConfigurationChangedDuringSampling = m_ConfigurationChangedDuringSampling;
 				row.RequestedPathHonored = m_RequestedPathHonored;
+				row.VisibilityDemand = m_VisibilityDemand;
+				row.HasCompleteVisibilityDemand = m_VisibilityDemand.ValidSamples > 0 && m_VisibilityDemand.ValidSamples == m_FrameCounter;
 			}
 			row.Pass = passName;
 			row.Type = typeName;
 			row.Samples = static_cast<uint32_t>(samples.size());
 			row.SceneInstances = m_ActiveSceneRenderer->GetMeshInstanceCount();
 			row.SceneTriangles = m_ActiveSceneRenderer->GetTotalTriangleCount();
-			if (m_ActiveHybridRenderer && !row.ConfigurationChangedDuringSampling &&
-				(row.FirstSampleConfiguration.Rasterization == RasterPath::MeshletIndexed ||
-				 row.FirstSampleConfiguration.Rasterization == RasterPath::MeshletMeshShader))
-			{
-				uint32_t occludedByHZB = 0;
-				m_ActiveHybridRenderer->GetMeshletCullStats(row.MeshletsCulledByFrustum, row.MeshletsCulledByCone, occludedByHZB);
-			}
 			row.HasDrawCounts = hasDrawCounts;
 			if (hasDrawCounts && row.Samples > 0)
 			{
@@ -799,6 +825,8 @@ namespace cerberus
 		}
 		out << "# resolution: " << m_Resolution.x << "x" << m_Resolution.y << "\n";
 		out << "# total_triangle_count: " << totalTriangleCount << "\n";
+		const bool triangleCountersWrapPossible = totalTriangleCount > std::numeric_limits<uint32_t>::max();
+		out << "# triangle_counters_wrap_possible: " << (triangleCountersWrapPossible ? "true" : "false") << "\n";
 		out << "# mesh_instance_count: " << meshInstanceCount << "\n";
 		out << "# gpu: " << deviceProperties.deviceName << "\n";
 		out << "# vulkan_api_version: "
@@ -831,6 +859,13 @@ namespace cerberus
 			out << "# geometry_pool_index_capacity_bytes: " << poolStats.CapacityIndexBytes << "\n";
 			out << "# geometry_pool_meshlet_used_bytes: " << poolStats.UsedMeshletBytes << "\n";
 			out << "# geometry_pool_meshlet_capacity_bytes: " << poolStats.CapacityMeshletBytes << "\n";
+			if (m_ActiveHybridRenderer)
+			{
+				out << "# geometry_pool_meshlet_vertex_reference_used_bytes: " << poolStats.UsedMeshletVertexReferenceBytes << "\n";
+				out << "# geometry_pool_meshlet_vertex_reference_capacity_bytes: " << poolStats.CapacityMeshletVertexReferenceBytes << "\n";
+				out << "# geometry_pool_meshlet_local_triangle_used_bytes: " << poolStats.UsedMeshletLocalTriangleBytes << "\n";
+				out << "# geometry_pool_meshlet_local_triangle_capacity_bytes: " << poolStats.CapacityMeshletLocalTriangleBytes << "\n";
+			}
 			out << "# texture_registry_used: " << m_ActiveSceneRenderer->GetTextureRegistryUsedCount() << "\n";
 			out << "# texture_registry_capacity: " << m_ActiveSceneRenderer->GetTextureRegistryCapacity() << "\n";
 			const GlobalTextureRegistry::Diagnostics textureDiagnostics = m_ActiveSceneRenderer->GetTextureRegistryDiagnostics();
@@ -850,6 +885,22 @@ namespace cerberus
 			out << "# requested_hzb_occlusion: " << (m_RequestedHZBOcclusion ? "On" : "Off") << "\n";
 			out << "# path_changed_during_sampling: " << configurationChanged << "\n";
 
+			const auto device = RendererContext::GetCurrentDevice();
+			const uint32_t maxMeshWorkGroups = device->SupportsMeshShaders() ? device->GetMeshShaderProperties().maxMeshWorkGroupTotalCount : 0u;
+			out << "# max_mesh_work_group_total_count: " << maxMeshWorkGroups << "\n";
+
+			const auto visibility = m_ActiveHybridRenderer->GetVisibilityMemoryStats();
+			if (visibility.Valid)
+			{
+				out << "# visibility_payload_bytes: " << visibility.PayloadBytes << "\n";
+				out << "# planned_visible_slots: " << visibility.PlannedVisibleSlots << "\n";
+				out << "# planned_retest_work_items: " << visibility.PlannedRetestWorkItems << "\n";
+				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+				{
+					out << "# planned_bucket_slots_b" << bucket << ": " << visibility.PlannedBucketSlots[bucket] << "\n";
+				}
+			}
+
 			const HybridDeferredSceneRenderer::GBufferMemoryStats gBufferStats = m_ActiveHybridRenderer->GetGBufferMemoryStats();
 			out << "# visibility_buffer_bytes: " << gBufferStats.VisibilityBufferBytes << "\n";
 			out << "# gbuffer_albedo_bytes: " << gBufferStats.GBufferAlbedoBytes << "\n";
@@ -858,13 +909,21 @@ namespace cerberus
 		}
 
 		out << "# schema_version: 8\n";
-		out << "# schema_8_changes: effective Hybrid configuration from the first valid sample per camera and submode, plus raster path, HZB and window flags\n";
+		out << "# schema_8_changes: effective Hybrid configuration, raster path, HZB, window flags, visibility demand, overflow, pool memory, budgets and triangle counter wrap risk\n";
+		out << "# visibility_memory_semantics: last completed meshlet slot at run end. Payload covers allocated draw args, visible meshlets and work items across views. Planned slots are per view, retest is main view only. Missing values are unavailable\n";
+		out << "# visibility_demand_semantics: repeated per camera/submode. Empty for instance rendering, mixed configurations or incomplete readbacks. Empty means unavailable\n";
+		out << "# overflow_flags_semantics: bitwise OR across all samples, views and phases. Bit 0 = retest overflow, bit 1 = visible overflow. Retest overflow can hide demand\n";
+		out << "# meshlet_demand_semantics: main view, initial plus retest. Requested peak, accepted minimum and dropped peak are independent extrema of per-frame totals\n";
+		out << "# meshlets_dropped_peak_semantics: maximum per-frame requested minus accepted. Independent bucket peaks in opaque, opaque two-sided, masked, masked two-sided order\n";
+		out << "# frustum_candidates_peak_semantics: maximum main-view candidate meshlets after instance frustum culling\n";
+		out << "# meshlets_culled_by_hzb_semantics: initial main-view HZB rejects in the last sample, including meshlets later accepted by retest\n";
 		out << "# requested_path_honored_semantics: 1 if every sample used the requested raster path (Instance for Off and ZeroInstance, requested_compact_raster_path for Compact)\n";
 		out << "# path_changed_during_sampling_semantics: 1 if any effective setting changed within the window. Exclude mixed windows from comparisons. Header covers all windows\n";
 		out << "# hzb_occlusion_semantics: initial meshlet path occlusion with valid history, empty for instance rendering\n";
 		out << "# draw_calls_semantics: mean CPU API submissions per sampled frame; indirect batches count once\n";
 		out << "# scene_counts_semantics: scene instances and triangles, not per-pass submitted totals\n";
-		out << "# submitted_semantics: mean actual geometry submitted per sampled frame for this pass; equals scene_instances/scene_triangles unless GPU culling (culling=GPU) is active, in which case it is the real visible count read back from InstanceCull\n";
+		out << "# submitted_semantics: mean recorded geometry counts per pass. With Hybrid GPU culling, submitted_triangles counts whole instances passing InstanceCull before meshlet rejection and capacity limits. FrameTotal sums passes and can count geometry repeatedly\n";
+		out << "# triangle_counters_wrap_semantics: true when the scene total exceeds UINT32_MAX. Per-view instance triangle counts may wrap. This flag is independent of visibility overflow and does not detect actual wrap\n";
 		out << "# cpu_frame_semantics: CPU time recording and submitting command buffers (Profiler's LayerUpdate+FrameSubmit scopes), excludes ImGui build and Present/vsync wait\n";
 		out << "# culling_semantics: Off (T4 CPU args) or GPU (InstanceCull frustum culling); empty for Forward/PathTracer rows\n";
 		out << "# compaction_semantics: ZeroInstance or Compact when GPU culling is active\n";
@@ -875,7 +934,13 @@ namespace cerberus
 		out.imbue(std::locale::classic());
 		out << std::setprecision(9);
 		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction,granularity,cone_culling,meshlets_culled_by_frustum,meshlets_culled_by_cone,shading"
-			<< ",raster_path,hzb_occlusion,requested_path_honored,path_changed_during_sampling\n";
+			<< ",raster_path,hzb_occlusion,requested_path_honored,path_changed_during_sampling"
+			<< ",overflow_flags,meshlets_requested_peak,meshlets_accepted_min,meshlets_dropped_peak";
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+		{
+			out << ",meshlets_dropped_peak_b" << bucket;
+		}
+		out << ",frustum_candidates_peak,meshlets_culled_by_hzb\n";
 
 		for (const CSVRow& row : m_PendingRows)
 		{
@@ -920,13 +985,13 @@ namespace cerberus
 			{
 				out << (configuration.ConeCullingEnabled ? "On" : "Off");
 			}
-			if (row.ConfigurationChangedDuringSampling)
+			if (row.ConfigurationChangedDuringSampling || (meshlets && !row.HasCompleteVisibilityDemand))
 			{
 				out << ",,";
 			}
 			else
 			{
-				out << "," << row.MeshletsCulledByFrustum << "," << row.MeshletsCulledByCone;
+				out << "," << row.VisibilityDemand.LastCulledByFrustum << "," << row.VisibilityDemand.LastCulledByCone;
 			}
 			out << "," << (hybrid ? ShadingPathName(configuration.Shading) : "")
 				<< "," << RasterPathName(configuration.Rasterization) << ",";
@@ -942,6 +1007,26 @@ namespace cerberus
 			{
 				out << ",,";
 			}
+			const bool hasDemand = meshlets && row.HasCompleteVisibilityDemand && !row.ConfigurationChangedDuringSampling;
+			const auto writeDemandField = [&out, hasDemand](uint64_t value)
+			{
+				out << ",";
+				if (hasDemand)
+				{
+					out << value;
+				}
+			};
+			const auto& demand = row.VisibilityDemand;
+			writeDemandField(demand.OverflowFlags);
+			writeDemandField(demand.PeakRequested);
+			writeDemandField(demand.MinimumAccepted);
+			writeDemandField(demand.PeakDropped);
+			for (uint64_t dropped : demand.PeakDroppedByBucket)
+			{
+				writeDemandField(dropped);
+			}
+			writeDemandField(demand.PeakFrustumCandidates);
+			writeDemandField(demand.LastInitiallyOccludedByHZB);
 			out << "\n";
 		}
 

@@ -415,7 +415,7 @@ Everything below was written for five cameras; with one camera, procedure steps 
 - **Files.** `BenchmarkPanel.cpp::WriteCSV` header block; small accessors on `HybridDeferredSceneRenderer` (`GetVisibilityMemoryStats()` returning payload bytes and the planned budgets from `m_CompletedMeshletCapacityDiagnostics` / `m_CompletedVisibilityAllocations`), the device limit via the existing `properties.maxMeshWorkGroupTotalCount` (`Device.cpp:491`, `:1639`).
 - **Lines added.** `geometry_pool_meshlet_vertex_reference_used_bytes` / `_capacity_bytes`, `geometry_pool_meshlet_local_triangle_used_bytes` / `_capacity_bytes` (from `GeometryPool::Stats`, F7), `visibility_payload_bytes`, `planned_visible_slots`, `planned_retest_work_items`, `planned_bucket_slots_b0..b3`, `max_mesh_work_group_total_count`. Together with the existing vertex, index and meshlet-bounds lines this gives the per-category memory that D5 asks for on the current format.
 - **Pitfalls.** Header values are read at run end (as the existing memory lines are); they describe the scene state at that time. Hybrid only; other renderers write nothing for these lines.
-- **Validation (Adrian).** The new lines appear; vertex-reference + local-triangle + bounds/range bytes are consistent with the existing `geometry_pool_meshlet_used_bytes` order of magnitude (exact relation depends on how `UsedMeshletBytes` is defined, **not checked**); `max_mesh_work_group_total_count` matches the startup log line.
+- **Validation.** Meshlet metadata uses 52 bytes per meshlet (bounds and both range tables). Vertex references and local triangles are separate allocations. Check used bytes against each capacity and the sum of bucket slots against planned visible slots. Payload covers one completed frame slot across views. Omit payload and plan fields when completed meshlet diagnostics are unavailable.
 
 ##### 2.4 Counter semantics and width (D8)
 
@@ -473,5 +473,13 @@ Still open (Q20 and Q21 block sub-step 2.4 and 2.1 respectively):
 
 - **T20.1 step 2.1 reviewed (2026-12-18).** Adrian's Bistro captures with mesh shaders and indexed rendering show the expected effective paths and matching pass sets across the sweep. Fallback and mixed windows remain untested.
 - **T20.1 step 2.2, snapshot extraction (2026-12-18).** Hybrid exposes completed visibility demand to the existing UI. Counts describe the main view and overflow flags cover all views and both phases. Debug build and UI parity checks pending, including forced overflow. CSV aggregation follows review.
+
+- **T20.1 step 2.2.2 (2026-12-18).** BenchmarkPanel accumulates one completed snapshot per sampled meshlet frame, resets per camera/submode and copies window statistics into pending rows. Missing readbacks leave timing samples intact and invalidate coverage. The existing frustum and cone columns use the last snapshot for stable, fully covered meshlet windows. New CSV columns follow separately. Pending Debug build and manual checks for transient overflow, missing readbacks and reset between windows.
+
+- **T20.1 step 2.2.3 (2026-12-18).** Adrian confirmed the 2.2.2 build. Schema 8 now appends ten visibility fields to each row. Stable meshlet windows require full readback coverage. Empty fields cannot establish zero overflow. Flags include all views, while counts cover the main view. Pending build and Bistro CSV checks with normal and reduced budgets, including bucket peaks and empty instance fields.
+
+- **T20.1 step 2.3 (2026-12-18).** Added Hybrid pool usage, capacities, device mesh workgroup limit and completed visibility budgets to the CSV header. Release x64 built successfully. The editor responded and exited normally on the default scene. The log repeated the existing Assimp material errors. Adrian will validate the CSV together with 2.2.3. No benchmark was run.
+
+- **T20.1 step 2.4 (2026-12-18).** Implemented option A. The CSV compares the 64-bit scene triangle total against UINT32_MAX and explains whole-instance counts and repeated submissions across passes. Release x64 built and the editor responded and exited normally on the default scene. The same Assimp material errors remain. Combined CSV validation pending. No Jungle capture was available to decide on widening. If the flag is true, audit the 32-bit InstanceCull producer as well as CPU sums before relying on triangle counts.
 
 ## Result
