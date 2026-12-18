@@ -1533,6 +1533,11 @@ namespace cerberus
 		}
 	}
 
+	const HybridDeferredSceneRenderer::EffectiveRenderConfiguration& HybridDeferredSceneRenderer::GetCompletedRenderConfiguration() const
+	{
+		return m_CompletedRenderConfiguration;
+	}
+
 	void HybridDeferredSceneRenderer::UpdateBuffersAndBindings()
 	{
 		CORE_PROFILE_SCOPE("UpdateBuffersAndBindings");
@@ -2934,6 +2939,9 @@ namespace cerberus
 		m_SceneRendererCamera = sceneRendererCamera;
 		const uint32_t frameIndex = Renderer::GetCurrentFrameIndex();
 
+		// Save previous configuration
+		m_CompletedRenderConfiguration = m_FrameRenderConfigurations[frameIndex];
+
 		UpdateBuffersAndBindings();
 		m_RenderScene->SetCacheInstanceDataForDebug(m_ShowSphereSanityStats || (m_DebugView == DebugView::Culling));
 
@@ -2994,6 +3002,8 @@ namespace cerberus
 			Handle<BindGroup>{}, Handle<BindGroup>{}, m_MaskedShadowBindGroup, m_MaskedShadowBindGroup };
 
 		const RGTextureHandle hzbRG = ImportHZB();
+		
+		const bool initialHZBHistoryValid = m_HZBHistoryValid;
 
 		const CullingSubmissionPlan plan = PrepareCullingAndSubmission(
 			frameIndex, useGPUCulling, hasShadowCastingLight, instanceCount, instanceBufferAddress, drawRanges, hzbRG);
@@ -3038,6 +3048,25 @@ namespace cerberus
 		resources.DebugHZBRejectArgsBuffer = plan.DebugHZBRejectArgsBuffer;
 		resources.DebugHZBRejectCountBuffer = plan.DebugHZBRejectCountBuffer;
 		resources.DebugHZBRejectVisibleMeshletBufferAddress = plan.DebugHZBRejectVisibleMeshletBufferAddress;
+		
+		const bool meshletPathActive = resources.MeshletCountViewOffset != 0;
+
+		EffectiveRenderConfiguration renderConfiguration{};
+		renderConfiguration.GPUCullingEnabled = resources.UseGPUCulling;
+		renderConfiguration.CompactModeEnabled = resources.UseCompactMode;
+		renderConfiguration.ConeCullingEnabled = meshletPathActive && m_UseConeCulling;
+		renderConfiguration.HZBOcclusionEnabled = meshletPathActive && m_UseHZBOcclusion && initialHZBHistoryValid;
+
+		if (meshletPathActive)
+		{
+			renderConfiguration.Rasterization = resources.UseMeshShaderPath
+				? RasterPath::MeshletMeshShader
+				: RasterPath::MeshletIndexed;
+		}
+		else
+		{
+			renderConfiguration.Rasterization = RasterPath::Instance;
+		}
 
 		const uint32_t cullViewCount = hasShadowCastingLight ? 1u + ShadowCascadeCount : 1u;
 
@@ -3064,10 +3093,16 @@ namespace cerberus
 			// leaving Sky's own output there untouched.
 			AddDeferredLightingPass(resources, visibilityBufferRG, sceneDepthRG, sceneColorRG,
 				gBufferAlbedoRG, gBufferNormalRG, gBufferRoughnessMetalnessRG, hasShadowCastingLight, shadowMapRG);
+				
+			if (resources.VisibleMeshletRG.IsValid())
+			{
+				renderConfiguration.Shading = GeometryShadingPath::Deferred;
+			}
 		}
 		else
 		{
 			AddForwardGeometryPass(resources, sceneColorRG, sceneDepthRG, hasShadowCastingLight, shadowMapRG);
+			renderConfiguration.Shading = GeometryShadingPath::Forward;
 		}
 		AddDebugLinePass(sceneColorRG, sceneDepthRG, frameIndex, debugLineVertexCount, useGPUCulling);
 		AddHZBRejectDebugPass(sceneColorRG, sceneDepthRG, frameIndex, resources);
@@ -3088,6 +3123,8 @@ namespace cerberus
 		{
 			AddCompositePass(sceneColorRG, compositeOutputRG);
 		}
+
+		m_FrameRenderConfigurations[frameIndex] = renderConfiguration;
 
 		CompileAndSubmitFrame(frameIndex, resources.UseMeshShaderPath);
 	}
@@ -3122,23 +3159,66 @@ namespace cerberus
 		}
 	}
 
+	HybridDeferredSceneRenderer::VisibilityDemandSnapshot HybridDeferredSceneRenderer::GetVisibilityDemandSnapshot() const
+	{
+		VisibilityDemandSnapshot demand{};
+		const auto& sample = m_CompletedMeshletCapacityDiagnostics;
+		if (!sample.MeshletPathActive || sample.ViewCount == 0 || sample.ViewCount != m_CullStatsViewCount ||
+			sample.ViewCount != m_RetestCullStatsViewCount)
+		{
+			return demand;
+		}
+
+		const uint32_t stride = sample.ViewCount * RasterBucketCount;
+		const uint32_t requestedBase = SceneVisibility::RequestedVisibleCountRegion * stride;
+		const uint32_t retestBase = SceneVisibility::RequestedRetestCountRegion * stride;
+		if (m_CullStatsCache.size() < requestedBase + stride || m_RetestCullStatsCache.size() < retestBase + stride)
+		{
+			return demand;
+		}
+
+		for (uint32_t i = 0; i < stride; ++i)
+		{
+			demand.OverflowFlags |= m_CullStatsCache[9u * stride + i] | m_RetestCullStatsCache[9u * stride + i];
+		}
+
+		// The initial readback precedes the retest append to the shared visible list.
+		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
+		{
+			auto& counts = demand.MainViewBuckets[bucket];
+			counts.FrustumCandidates = (uint64_t(m_CullStatsCache[10u * stride + bucket]) << 32u) | m_CullStatsCache[8u * stride + bucket];
+			counts.InitialRequested = m_CullStatsCache[requestedBase + bucket];
+			counts.RetestRequested = m_RetestCullStatsCache[requestedBase + bucket];
+			counts.InitialAccepted = m_CullStatsCache[2u * stride + bucket];
+			counts.RetestAccepted = m_RetestCullStatsCache[2u * stride + bucket];
+			counts.Capacity = sample.PlannedBucketSlots[bucket];
+
+			demand.FrustumCandidates += counts.FrustumCandidates;
+			demand.TotalRequested += counts.Requested();
+			demand.TotalAccepted += counts.Accepted();
+			demand.TotalDropped += counts.Dropped();
+			demand.TotalUnused += counts.Unused();
+			demand.RetestWorkItemsQueued += uint64_t(m_CullStatsCache[11u * stride + bucket]) + m_RetestCullStatsCache[11u * stride + bucket];
+			demand.CulledByFrustum += m_CullStatsCache[3u * stride + bucket];
+			demand.CulledByCone += m_CullStatsCache[4u * stride + bucket];
+			demand.InitiallyOccludedByHZB += m_CullStatsCache[5u * stride + bucket];
+		}
+		demand.RetestWorkItemsRequested = m_RetestCullStatsCache[retestBase];
+		demand.Valid = true;
+		return demand;
+	}
+
 	void HybridDeferredSceneRenderer::UI_VisibilityDemand()
 	{
-		const auto& sample = m_CompletedMeshletCapacityDiagnostics;
-		if (!sample.MeshletPathActive || m_CullStatsCache.empty() || m_RetestCullStatsCache.empty())
+		const auto demand = GetVisibilityDemandSnapshot();
+		if (!demand.Valid)
 		{
 			ImGui::TextDisabled("Waiting for a completed meshlet frame.");
 			return;
 		}
 
-		const uint32_t stride = sample.ViewCount * RasterBucketCount;
-		const uint32_t requestedBase = SceneVisibility::RequestedVisibleCountRegion * stride;
-		const uint32_t drawBase = 2u * stride;
-		uint32_t overflowFlags = 0;
-		for (uint32_t i = 0; i < stride; ++i)
-		{
-			overflowFlags |= m_CullStatsCache[9u * stride + i] | m_RetestCullStatsCache[9u * stride + i];
-		}
+		const auto& sample = m_CompletedMeshletCapacityDiagnostics;
+		const uint32_t overflowFlags = demand.OverflowFlags;
 		if (overflowFlags != 0u)
 		{
 			ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f), "INCOMPLETE FRAME (delayed):%s%s",
@@ -3146,61 +3226,42 @@ namespace cerberus
 		}
 		ImGui::TextUnformatted("Main view demand (same completed frame):");
 		static const char* bucketNames[] = { "Opaque", "Opaque two-sided", "Masked", "Masked two-sided" };
-		uint64_t totalRequested = 0;
-		uint64_t totalAccepted = 0;
-		uint64_t totalCandidates = 0;
-		uint64_t totalUnused = 0;
-		uint64_t totalDropped = 0;
-		uint64_t queuedRetest = 0;
 		// Use a compact per-bucket tree rather than a wide table in the renderer panel.
 		for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
 		{
-			const uint64_t candidates = (uint64_t(m_CullStatsCache[10u * stride + bucket]) << 32u) | m_CullStatsCache[8u * stride + bucket];
-			const uint64_t requestedP1 = m_CullStatsCache[requestedBase + bucket];
-			const uint64_t requestedP2 = m_RetestCullStatsCache[requestedBase + bucket];
-			const uint64_t acceptedP1 = m_CullStatsCache[drawBase + bucket];
-			const uint64_t acceptedP2 = m_RetestCullStatsCache[drawBase + bucket];
-			const uint64_t requested = requestedP1 + requestedP2;
-			const uint64_t accepted = acceptedP1 + acceptedP2;
-			const uint64_t capacity = sample.PlannedBucketSlots[bucket];
-			const uint64_t dropped = requested > accepted ? requested - accepted : 0;
-			const uint64_t unused = capacity > accepted ? capacity - accepted : 0;
-			totalRequested += requested;
-			totalAccepted += accepted;
-			totalCandidates += candidates;
-			totalDropped += dropped;
-			totalUnused += unused;
-			queuedRetest += uint64_t(m_CullStatsCache[11u * stride + bucket]) + m_RetestCullStatsCache[11u * stride + bucket];
+			const auto& counts = demand.MainViewBuckets[bucket];
+			const uint64_t dropped = counts.Dropped();
 			ImGui::PushID(static_cast<int>(bucket));
 			if (dropped != 0)
 			{
 				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.3f, 1.0f));
 			}
 			const bool expanded = ImGui::TreeNode("Demand", "%s: %llu / %llu accepted%s", bucketNames[bucket],
-				static_cast<unsigned long long>(accepted), static_cast<unsigned long long>(requested), dropped != 0 ? " (overflow)" : "");
+				static_cast<unsigned long long>(counts.Accepted()), static_cast<unsigned long long>(counts.Requested()), dropped != 0 ? " (overflow)" : "");
 			if (dropped != 0)
 			{
 				ImGui::PopStyleColor();
 			}
 			if (expanded)
 			{
-				ImGui::Text("Potential: %llu | Frustum candidates: %llu", static_cast<unsigned long long>(sample.BucketDrawSlots[bucket]), static_cast<unsigned long long>(candidates));
-				ImGui::Text("P1 requested / accepted: %llu / %llu", static_cast<unsigned long long>(requestedP1), static_cast<unsigned long long>(acceptedP1));
-				ImGui::Text("P2 requested / accepted: %llu / %llu", static_cast<unsigned long long>(requestedP2), static_cast<unsigned long long>(acceptedP2));
-				ImGui::Text("Capacity: %llu | Unused: %llu", static_cast<unsigned long long>(capacity), static_cast<unsigned long long>(unused));
+				ImGui::Text("Potential: %llu | Frustum candidates: %llu", static_cast<unsigned long long>(sample.BucketDrawSlots[bucket]), static_cast<unsigned long long>(counts.FrustumCandidates));
+				ImGui::Text("P1 requested / accepted: %llu / %llu", static_cast<unsigned long long>(counts.InitialRequested), static_cast<unsigned long long>(counts.InitialAccepted));
+				ImGui::Text("P2 requested / accepted: %llu / %llu", static_cast<unsigned long long>(counts.RetestRequested), static_cast<unsigned long long>(counts.RetestAccepted));
+				ImGui::Text("Capacity: %llu | Unused: %llu", static_cast<unsigned long long>(counts.Capacity), static_cast<unsigned long long>(counts.Unused()));
 				ImGui::Text("Dropped: %llu | Peak requested: %llu", static_cast<unsigned long long>(dropped), static_cast<unsigned long long>(m_PeakVisibleRequests[bucket]));
 				ImGui::TreePop();
 			}
 			ImGui::PopID();
 		}
-		ImGui::Text("Frustum candidate slots: %llu", static_cast<unsigned long long>(totalCandidates));
-		ImGui::Text("Requested: %llu | Accepted: %llu", static_cast<unsigned long long>(totalRequested), static_cast<unsigned long long>(totalAccepted));
-		ImGui::Text("Dropped: %llu | Unused capacity: %llu", static_cast<unsigned long long>(totalDropped), static_cast<unsigned long long>(totalUnused));
-		const uint64_t extraSlots = totalRequested > sample.PlannedVisibleSlots ? totalRequested - sample.PlannedVisibleSlots : 0;
+		ImGui::Text("Frustum candidate slots: %llu", static_cast<unsigned long long>(demand.FrustumCandidates));
+		ImGui::Text("Requested: %llu | Accepted: %llu", static_cast<unsigned long long>(demand.TotalRequested), static_cast<unsigned long long>(demand.TotalAccepted));
+		ImGui::Text("Dropped: %llu | Unused capacity: %llu", static_cast<unsigned long long>(demand.TotalDropped), static_cast<unsigned long long>(demand.TotalUnused));
+		const uint64_t extraSlots = demand.TotalRequested > sample.PlannedVisibleSlots ? demand.TotalRequested - sample.PlannedVisibleSlots : 0;
 		ImGui::Text("Total demand above planned capacity: %llu", static_cast<unsigned long long>(extraSlots));
 		ImGui::Text("Peak total requested: %llu", static_cast<unsigned long long>(m_PeakTotalVisibleRequests));
-		const uint32_t retestRequested = m_RetestCullStatsCache[SceneVisibility::RequestedRetestCountRegion * stride];
-		ImGui::Text("Retest requested / queued / capacity: %u / %llu / %u", retestRequested, static_cast<unsigned long long>(queuedRetest), sample.PlannedRetestWorkItems);
+		const uint64_t retestRequested = demand.RetestWorkItemsRequested;
+		const uint64_t queuedRetest = demand.RetestWorkItemsQueued;
+		ImGui::Text("Retest requested / queued / capacity: %llu / %llu / %u", static_cast<unsigned long long>(retestRequested), static_cast<unsigned long long>(queuedRetest), sample.PlannedRetestWorkItems);
 		ImGui::Text("Retest dropped: %llu | Peak requested: %u", static_cast<unsigned long long>(retestRequested > queuedRetest ? retestRequested - queuedRetest : 0), m_PeakRetestRequests);
 		if ((overflowFlags & 1u) != 0u)
 		{

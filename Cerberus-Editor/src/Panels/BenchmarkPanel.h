@@ -2,6 +2,7 @@
 #include "EditorPanel.h"
 #include "Core/FlyingCamera.h"
 #include "Renderer/SceneRenderer/SceneRenderer.h"
+#include "Renderer/SceneRenderer/Hybrid/HybridDeferredSceneRenderer.h"
 
 #include <filesystem>
 #include <unordered_map>
@@ -125,21 +126,10 @@ namespace cerberus
 			// pass ran under GPU culling -- see
 			// HybridDeferredSceneRenderer::GetSubmittedGeometry.
 			double SubmittedInstances = 0.0, SubmittedTriangles = 0.0;
-			// T6 step 4: "Off" / "GPU" and ""/"ZeroInstance"/"Compact" for a
-			// Hybrid run, empty for Forward/PathTracer (culling doesn't apply).
-			std::string Culling;
-			std::string Compaction;
-			// Meshlet culling: "Instance"/"Meshlet" and (only when Meshlet)
-			// "On"/"Off", empty unless Hybrid + Compaction == "Compact". The
-			// two counts are the main view's meshlets culled by each test
-			// this sampled frame -- see HybridDeferredSceneRenderer::
-			// GetMeshletCullStats.
-			std::string Granularity;
-			std::string ConeCulling;
 			uint32_t MeshletsCulledByFrustum = 0, MeshletsCulledByCone = 0;
-			// "Forward"/"Deferred" for a Hybrid run, empty for Forward/PathTracer
-			// (the toggle doesn't exist there) -- see HybridDeferredSceneRenderer::UsesDeferredShading.
-			std::string Shading;
+			HybridDeferredSceneRenderer::EffectiveRenderConfiguration FirstSampleConfiguration{};
+			bool ConfigurationChangedDuringSampling = false;
+			bool RequestedPathHonored = false;
 		};
 
 		std::filesystem::path GetSidecarPath() const;
@@ -153,7 +143,6 @@ namespace cerberus
 		const char* CurrentModeName() const;
 		const char* CurrentCullingName() const;
 		const char* CurrentCompactionName() const;
-		const char* CurrentShadingName() const;
 		void WriteCSV();
 
 	private:
@@ -198,7 +187,11 @@ namespace cerberus
 		// expose the same Direct/Indirect submission toggle); neither is set
 		// for a PathTracer run.
 		class ForwardSceneRenderer* m_ActiveForwardRenderer = nullptr;
-		class HybridDeferredSceneRenderer* m_ActiveHybridRenderer = nullptr;
+		HybridDeferredSceneRenderer* m_ActiveHybridRenderer = nullptr;
+		HybridDeferredSceneRenderer::RasterPath m_RequestedCompactRasterPath = HybridDeferredSceneRenderer::RasterPath::Invalid;
+		bool m_RequestedDeferredShading = false;
+		bool m_RequestedConeCulling = false;
+		bool m_RequestedHZBOcclusion = false;
 		double m_FrameDrawCallSum = 0.0, m_FrameMaskedDrawCallSum = 0.0;
 		double m_FrameInstancesSubmittedSum = 0.0, m_FrameTrianglesSubmittedSum = 0.0;
 		SceneRendererType m_RunRendererType = SceneRendererType::Forward;
@@ -209,6 +202,9 @@ namespace cerberus
 		std::unordered_map<std::string, PassAccumulator> m_PassAccumulators; // current camera only
 		std::vector<float> m_FrameTotalMs; // current camera only
 		std::vector<float> m_CpuFrameMs; // current camera only
+		HybridDeferredSceneRenderer::EffectiveRenderConfiguration m_FirstSampleConfiguration{};
+		bool m_ConfigurationChangedDuringSampling = false;
+		bool m_RequestedPathHonored = true;
 
 		std::vector<CSVRow> m_PendingRows; // across every camera this run, written out at the end
 		std::filesystem::path m_LastWrittenCSVPath;

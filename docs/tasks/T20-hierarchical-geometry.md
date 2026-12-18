@@ -396,12 +396,11 @@ Everything below was written for five cameras; with one camera, procedure steps 
 
 ##### 2.1 Effective configuration
 
-- **Files and functions.** `HybridDeferredSceneRenderer.h`: new `struct EffectiveRenderConfiguration { bool MeshletPathActive; bool MeshShaderRasterizationActive; bool DeferredShadingActive; bool HZBOcclusionActive; bool ConeCullingActive; }` and `GetEffectiveRenderConfiguration() const`. `HybridDeferredSceneRenderer.cpp`: filled in `Render()` at the existing decision points (F2) into a member, never recomputed from toggles. `BenchmarkPanel.cpp`: `FlushCurrentCameraStats`, CSV row struct and header.
-- **What changes.** `granularity` (Instance/Meshlet), `cone_culling`, `shading` are filled for **every** submode from the effective struct (today empty outside Compact). New columns `raster_path` (`InstanceFallback`, `MeshletIndexed`, `MeshletMeshShader`), `hzb_occlusion` (`On`/`Off`), `requested_path_honored` (1 if effective equals the UI request). The requested values go in the header as `# requested_*`.
-- **Per-frame consistency.** `EndFrame` compares each sampled frame's effective struct with the first; any difference sets `path_changed_during_sampling` in the row and the header.
-- **To decide while implementing (not yet verified).** The exact write sites: deferred and HZB are decided after the plan is built, so check the order against the frame-slot copies (`m_CompletedMeshletCapacityDiagnostics`, `:1827`) so the struct belongs to the frame whose stats are sampled; HZB history validity on the first frame (warm-up covers it).
-- **Pitfalls.** `Off`/`ZeroInstance` submodes must report `InstanceFallback` (effective), not the toggle; the mesh-shader checkbox is ignored when `SupportsMeshShaders()` is false, which is precisely the case this column exists for.
-- **Validation (Adrian).** Build Debug. Hybrid run on Bistro, `--benchmark` or panel: `raster_path` = `MeshletMeshShader` with the mesh-shader option on and `MeshletIndexed` with it off; turning meshlet draws off gives `InstanceFallback` and `requested_path_honored` = 0 (or 1 if you requested it off). No other change in timings or counts versus a pre-change CSV of the same scene.
+- Hybrid stores the selected configuration per frame slot. `GetCompletedRenderConfiguration()` exposes the previous use of that slot. `RasterPath::Invalid` skips unavailable samples.
+- Schema 8 keeps the first 24 columns in order. Hybrid culling, compaction, granularity, cone culling and geometry shading come from the first valid sample in each camera/submode window. Shading can be `None` if neither geometry shading path registered.
+- Append `raster_path` (Instance, MeshletIndexed, MeshletMeshShader), `hzb_occlusion` (initial test with valid history), `requested_path_honored` and `path_changed_during_sampling`. Cone and HZB are empty for instances. Other renderers leave the four new fields empty.
+- Off and ZeroInstance request Instance. Compact uses the requested path captured at run start. Any raster mismatch clears the honored flag for that window. Any effective setting change marks the window mixed and sets the run header flag. Mixed windows omit both meshlet rejection counts and should be excluded from comparisons.
+- Adrian validates Debug on Bistro across submodes, indexed and mesh shader paths, HZB and cone toggles, an intentional instance run and a fallback. Check slot alignment after warm-up and reset between windows.
 
 ##### 2.2 Visibility demand and overflow
 
@@ -470,6 +469,9 @@ Still open (Q20 and Q21 block sub-step 2.4 and 2.1 respectively):
 ## Progress
 
 - **T20.1 step 1 (Jungle reference camera): complete, 2026-12-17, scope reduced to one camera (D14).** Data only, no source change. `JungleRuins_Fixed.benchmark.yaml` holds one camera: FOV 45, near 0.1, far 10000 (file contents verified). `Bistro.benchmark.yaml` unchanged (verified from `git status`). Not confirmed: far-extent visual check from this camera, panel "Go to" check. Not done: committing `JungleRuins_Fixed.cscene` and the sidecar (both untracked); the camera is still named `Camera 1`. The other four cameras are future coverage.
-- **T20.1 step 2 (CSV schema 8): designed (4.2), not started.** Waiting for Adrian's approval of sub-step 2.1 and answers to Q20 and Q21.
+- **T20.1 step 2.1 implemented (2026-12-18).** Schema 8 exports per-window effective configuration and requested settings in the header. Both Jungle scenes and the camera sidecar were included in bb7e6a9. Static review only. Debug build, runtime sample alignment and CSV validation pending. Power Query still expects legacy headers. Visibility demand and overflow remain in step 2.2.
+
+- **T20.1 step 2.1 reviewed (2026-12-18).** Adrian's Bistro captures with mesh shaders and indexed rendering show the expected effective paths and matching pass sets across the sweep. Fallback and mixed windows remain untested.
+- **T20.1 step 2.2, snapshot extraction (2026-12-18).** Hybrid exposes completed visibility demand to the existing UI. Counts describe the main view and overflow flags cover all views and both phases. Debug build and UI parity checks pending, including forced overflow. CSV aggregation follows review.
 
 ## Result

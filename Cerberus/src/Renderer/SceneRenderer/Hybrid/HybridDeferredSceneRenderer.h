@@ -53,6 +53,34 @@ namespace cerberus
 		GlobalTextureRegistry::Diagnostics GetTextureRegistryDiagnostics() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().CollectDiagnostics() : GlobalTextureRegistry::Diagnostics{}; }
 		uint32_t GetTextureRegistryCapacity() const override { return m_RenderScene ? m_RenderScene->GetTextureRegistry().GetCapacity() : 0u; }
 
+		enum class RasterPath : uint8_t
+		{
+			Invalid,
+			Instance,
+			MeshletIndexed,
+			MeshletMeshShader
+		};
+
+		enum class GeometryShadingPath : uint8_t
+		{
+			None,
+			Forward,
+			Deferred
+		};
+
+		struct EffectiveRenderConfiguration
+		{
+			RasterPath Rasterization = RasterPath::Invalid;
+			GeometryShadingPath Shading = GeometryShadingPath::None;
+
+			bool GPUCullingEnabled = false;
+			bool CompactModeEnabled = false;
+			bool ConeCullingEnabled = false;
+			bool HZBOcclusionEnabled = false;
+
+			bool operator==(const EffectiveRenderConfiguration&) const = default;
+		};
+
 		// Byte size of each visibility-buffer-pipeline render target, one mip, no array layers.
 		struct GBufferMemoryStats
 		{
@@ -80,6 +108,7 @@ namespace cerberus
 		bool UsesSubgroupCompaction() const { return m_UseSubgroupCompaction; }
 		void SetSubgroupCompaction(bool enabled) { m_UseSubgroupCompaction = enabled; }
 		bool UsesConeCulling() const { return m_UseConeCulling; }
+		bool UsesHZBOcclusion() const { return m_UseHZBOcclusion; }
 		void SetConeCulling(bool enabled) { m_UseConeCulling = enabled; }
 		bool UsesMeshShaderRasterization() const { return m_UseMeshShaderRasterization; }
 		void SetMeshShaderRasterization(bool enabled) { m_UseMeshShaderRasterization = enabled; }
@@ -103,6 +132,34 @@ namespace cerberus
 
 		// Main-view instances deferred to the occlusion retest, and how many stayed occluded after it.
 		void GetInstanceOcclusionRetestStats(uint32_t& outDeferred, uint32_t& outDroppedAfterRetest) const;
+
+		const EffectiveRenderConfiguration& GetCompletedRenderConfiguration() const;
+
+		struct VisibilityDemandSnapshot
+		{
+			struct BucketDemand
+			{
+				uint64_t FrustumCandidates = 0;
+				uint64_t InitialRequested = 0, InitialAccepted = 0;
+				uint64_t RetestRequested = 0, RetestAccepted = 0;
+				uint64_t Capacity = 0;
+
+				uint64_t Requested() const { return InitialRequested + RetestRequested; }
+				uint64_t Accepted() const { return InitialAccepted + RetestAccepted; }
+				uint64_t Dropped() const { return Requested() > Accepted() ? Requested() - Accepted() : 0; }
+				uint64_t Unused() const { return Capacity > Accepted() ? Capacity - Accepted() : 0; }
+			};
+
+			bool Valid = false;
+			uint32_t OverflowFlags = 0; // Both phases across all views.
+			std::array<BucketDemand, RasterBucketCount> MainViewBuckets{};
+			uint64_t FrustumCandidates = 0;
+			uint64_t TotalRequested = 0, TotalAccepted = 0, TotalDropped = 0, TotalUnused = 0;
+			uint64_t RetestWorkItemsRequested = 0, RetestWorkItemsQueued = 0;
+			uint64_t CulledByFrustum = 0, CulledByCone = 0, InitiallyOccludedByHZB = 0;
+		};
+
+		VisibilityDemandSnapshot GetVisibilityDemandSnapshot() const;
 
 	private:
 		void CreateRasterResources();
@@ -553,6 +610,10 @@ namespace cerberus
 		MeshletCapacityDiagnostics m_MeshletCapacityDiagnostics;
 		std::array<MeshletCapacityDiagnostics, SceneVisibility::FrameCount> m_FrameMeshletCapacityDiagnostics{};
 		MeshletCapacityDiagnostics m_CompletedMeshletCapacityDiagnostics;
+
+		std::array<EffectiveRenderConfiguration, SceneVisibility::FrameCount> m_FrameRenderConfigurations{};
+		EffectiveRenderConfiguration m_CompletedRenderConfiguration;
+
 		SceneVisibility::AllocationStats m_CompletedVisibilityAllocations;
 		std::array<uint64_t, RasterBucketCount> m_PeakVisibleRequests{};
 		uint64_t m_PeakTotalVisibleRequests = 0;

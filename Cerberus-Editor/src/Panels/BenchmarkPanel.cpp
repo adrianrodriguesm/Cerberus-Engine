@@ -33,6 +33,30 @@ namespace cerberus
 {
 	namespace
 	{
+		using RasterPath = HybridDeferredSceneRenderer::RasterPath;
+		using GeometryShadingPath = HybridDeferredSceneRenderer::GeometryShadingPath;
+
+		const char* RasterPathName(RasterPath path)
+		{
+			switch (path)
+			{
+			case RasterPath::Instance: return "Instance";
+			case RasterPath::MeshletIndexed: return "MeshletIndexed";
+			case RasterPath::MeshletMeshShader: return "MeshletMeshShader";
+			default: return "";
+			}
+		}
+
+		const char* ShadingPathName(GeometryShadingPath path)
+		{
+			switch (path)
+			{
+			case GeometryShadingPath::Forward: return "Forward";
+			case GeometryShadingPath::Deferred: return "Deferred";
+			default: return "None";
+			}
+		}
+
 		std::string CSVText(const std::string& value)
 		{
 			std::string escaped = "\"";
@@ -297,15 +321,21 @@ namespace cerberus
 		}
 		else if (m_ActiveHybridRenderer)
 		{
-			// T6 step 4: sweeps {Off, GPU-ZeroInstance, GPU-Compact} instead
-			// of Direct/Indirect (docs/tasks/T6-...) -- Indirect submission is
-			// forced on for the whole sweep (GPU culling requires it; Off
-			// stays Indirect too so culling is the only variable that changes
-			// between submodes).
 			m_PreRunIndirectSubmission = m_ActiveHybridRenderer->UsesIndirectSubmission();
 			m_PreRunGPUCulling = m_ActiveHybridRenderer->UsesGPUCulling();
 			m_PreRunCompactMode = m_ActiveHybridRenderer->UsesCompactMode();
 			m_PreRunFreezeCullingView = m_ActiveHybridRenderer->IsCullingViewFrozen();
+			m_RequestedDeferredShading = m_ActiveHybridRenderer->UsesDeferredShading();
+			m_RequestedConeCulling = m_ActiveHybridRenderer->UsesConeCulling();
+			m_RequestedHZBOcclusion = m_ActiveHybridRenderer->UsesHZBOcclusion();
+			m_RequestedCompactRasterPath = RasterPath::Instance;
+			if (m_ActiveHybridRenderer->UsesMeshletDraws())
+			{
+				m_RequestedCompactRasterPath = m_ActiveHybridRenderer->UsesMeshShaderRasterization()
+					? RasterPath::MeshletMeshShader
+					: RasterPath::MeshletIndexed;
+			}
+
 			m_ActiveHybridRenderer->SetIndirectSubmission(true);
 			m_ActiveHybridRenderer->SetGPUCulling(false);
 			m_ActiveHybridRenderer->SetCompactMode(false);
@@ -385,6 +415,10 @@ namespace cerberus
 		m_CpuFrameMs.clear();
 		m_FrameDrawCallSum = m_FrameMaskedDrawCallSum = 0.0;
 		m_FrameInstancesSubmittedSum = m_FrameTrianglesSubmittedSum = 0.0;
+
+		m_FirstSampleConfiguration = {};
+		m_ConfigurationChangedDuringSampling = false;
+		m_RequestedPathHonored = true;
 	}
 
 	const char* BenchmarkPanel::CurrentModeName() const
@@ -414,14 +448,6 @@ namespace cerberus
 		case HybridCullingSubmode::Compact: return "Compact";
 		default: return "";
 		}
-	}
-
-	// Read once per row, same as Culling/Compaction above -- the benchmark
-	// doesn't sweep this toggle itself; Adrian runs once per Shading state
-	// and this column tells the two resulting runs apart.
-	const char* BenchmarkPanel::CurrentShadingName() const
-	{
-		return m_ActiveHybridRenderer ? (m_ActiveHybridRenderer->UsesDeferredShading() ? "Deferred" : "Forward") : "";
 	}
 
 	const FlyingCamera* BenchmarkPanel::BeginFrame()
@@ -454,6 +480,33 @@ namespace cerberus
 		if (!m_FrameCountsForSampling)
 		{
 			return;
+		}
+
+		if (m_ActiveHybridRenderer)
+		{
+			const auto& configuration = m_ActiveHybridRenderer->GetCompletedRenderConfiguration();
+
+			if (configuration.Rasterization == HybridDeferredSceneRenderer::RasterPath::Invalid)
+			{
+				return;
+			}
+
+			if (m_FirstSampleConfiguration.Rasterization == HybridDeferredSceneRenderer::RasterPath::Invalid)
+			{
+				m_FirstSampleConfiguration = configuration;
+			}
+			else if (configuration != m_FirstSampleConfiguration)
+			{
+				m_ConfigurationChangedDuringSampling = true;
+			}
+
+			const auto requestedRasterPath = m_HybridCullingSubmode == HybridCullingSubmode::Compact
+				? m_RequestedCompactRasterPath
+				: HybridDeferredSceneRenderer::RasterPath::Instance;
+			if (configuration.Rasterization != requestedRasterPath)
+			{
+				m_RequestedPathHonored = false;
+			}
 		}
 
 		// FrameTotal is derived as the sum of this frame's named passes rather
@@ -584,28 +637,23 @@ namespace cerberus
 			CSVRow row;
 			row.Camera = cameraName;
 			row.Mode = CurrentModeName();
-			row.Culling = CurrentCullingName();
-			row.Compaction = CurrentCompactionName();
-			row.Shading = CurrentShadingName();
+			if (m_ActiveHybridRenderer)
+			{
+				row.FirstSampleConfiguration = m_FirstSampleConfiguration;
+				row.ConfigurationChangedDuringSampling = m_ConfigurationChangedDuringSampling;
+				row.RequestedPathHonored = m_RequestedPathHonored;
+			}
 			row.Pass = passName;
 			row.Type = typeName;
 			row.Samples = static_cast<uint32_t>(samples.size());
 			row.SceneInstances = m_ActiveSceneRenderer->GetMeshInstanceCount();
 			row.SceneTriangles = m_ActiveSceneRenderer->GetTotalTriangleCount();
-			// Granularity/ConeCulling/the two culled-by counts are only
-			// meaningful under Hybrid + Compact (meshlet draws are gated
-			// behind Compact mode regardless of this toggle) -- empty/0
-			// otherwise, same convention as Culling/Compaction above.
-			if (m_ActiveHybridRenderer && m_HybridCullingSubmode == HybridCullingSubmode::Compact)
+			if (m_ActiveHybridRenderer && !row.ConfigurationChangedDuringSampling &&
+				(row.FirstSampleConfiguration.Rasterization == RasterPath::MeshletIndexed ||
+				 row.FirstSampleConfiguration.Rasterization == RasterPath::MeshletMeshShader))
 			{
-				row.Granularity = m_ActiveHybridRenderer->UsesMeshletDraws() ? "Meshlet" : "Instance";
-				if (m_ActiveHybridRenderer->UsesMeshletDraws())
-				{
-					row.ConeCulling = m_ActiveHybridRenderer->UsesConeCulling() ? "On" : "Off";
-					// Occluded-by-HZB isn't a benchmark-row column yet (T8 step 5).
-					uint32_t occludedByHZB = 0;
-					m_ActiveHybridRenderer->GetMeshletCullStats(row.MeshletsCulledByFrustum, row.MeshletsCulledByCone, occludedByHZB);
-				}
+				uint32_t occludedByHZB = 0;
+				m_ActiveHybridRenderer->GetMeshletCullStats(row.MeshletsCulledByFrustum, row.MeshletsCulledByCone, occludedByHZB);
 			}
 			row.HasDrawCounts = hasDrawCounts;
 			if (hasDrawCounts && row.Samples > 0)
@@ -794,8 +842,14 @@ namespace cerberus
 		}
 		if (m_ActiveHybridRenderer)
 		{
-			// The visibility-buffer pipeline's own render targets, one mip each --
-			// not part of vma_used_bytes' breakdown above, so they'd otherwise be invisible cost.
+			const bool configurationChanged = std::any_of(m_PendingRows.begin(), m_PendingRows.end(),
+				[](const CSVRow& row) { return row.ConfigurationChangedDuringSampling; });
+			out << "# requested_compact_raster_path: " << RasterPathName(m_RequestedCompactRasterPath) << "\n";
+			out << "# requested_shading: " << (m_RequestedDeferredShading ? "Deferred" : "Forward") << "\n";
+			out << "# requested_cone_culling: " << (m_RequestedConeCulling ? "On" : "Off") << "\n";
+			out << "# requested_hzb_occlusion: " << (m_RequestedHZBOcclusion ? "On" : "Off") << "\n";
+			out << "# path_changed_during_sampling: " << configurationChanged << "\n";
+
 			const HybridDeferredSceneRenderer::GBufferMemoryStats gBufferStats = m_ActiveHybridRenderer->GetGBufferMemoryStats();
 			out << "# visibility_buffer_bytes: " << gBufferStats.VisibilityBufferBytes << "\n";
 			out << "# gbuffer_albedo_bytes: " << gBufferStats.GBufferAlbedoBytes << "\n";
@@ -803,21 +857,26 @@ namespace cerberus
 			out << "# gbuffer_roughness_metalness_bytes: " << gBufferStats.GBufferRoughnessMetalnessBytes << "\n";
 		}
 
-		out << "# schema_version: 7\n";
-		out << "# schema_7_additions: asset_* and texture_cpu_*/texture_staging_*/texture_gpu_* memory header lines\n";
+		out << "# schema_version: 8\n";
+		out << "# schema_8_changes: effective Hybrid configuration from the first valid sample per camera and submode, plus raster path, HZB and window flags\n";
+		out << "# requested_path_honored_semantics: 1 if every sample used the requested raster path (Instance for Off and ZeroInstance, requested_compact_raster_path for Compact)\n";
+		out << "# path_changed_during_sampling_semantics: 1 if any effective setting changed within the window. Exclude mixed windows from comparisons. Header covers all windows\n";
+		out << "# hzb_occlusion_semantics: initial meshlet path occlusion with valid history, empty for instance rendering\n";
 		out << "# draw_calls_semantics: mean CPU API submissions per sampled frame; indirect batches count once\n";
 		out << "# scene_counts_semantics: scene instances and triangles, not per-pass submitted totals\n";
 		out << "# submitted_semantics: mean actual geometry submitted per sampled frame for this pass; equals scene_instances/scene_triangles unless GPU culling (culling=GPU) is active, in which case it is the real visible count read back from InstanceCull\n";
 		out << "# cpu_frame_semantics: CPU time recording and submitting command buffers (Profiler's LayerUpdate+FrameSubmit scopes), excludes ImGui build and Present/vsync wait\n";
 		out << "# culling_semantics: Off (T4 CPU args) or GPU (InstanceCull frustum culling); empty for Forward/PathTracer rows\n";
-		out << "# compaction_semantics: only meaningful when culling=GPU -- ZeroInstance (deterministic, DrawIndexedIndirect) or Compact (DrawIndexedIndirectCount); see docs/tasks/done/T6-gpu-instance-culling.md\n";
-		out << "# granularity_semantics: only meaningful when compaction=Compact -- Instance (whole-instance draws) or Meshlet (per-meshlet draws, frustum-tested); empty otherwise\n";
+		out << "# compaction_semantics: ZeroInstance or Compact when GPU culling is active\n";
+		out << "# granularity_semantics: Instance or Meshlet for every Hybrid submode\n";
 		out << "# cone_culling_semantics: only meaningful when granularity=Meshlet -- On or Off; empty otherwise\n";
-		out << "# meshlets_culled_by_frustum/_cone_semantics: main-view meshlet counts this sampled frame, summed over all buckets; both 0 unless granularity=Meshlet\n";
-		out << "# shading_semantics: Forward or Deferred (Hybrid's lighting path); empty for Forward-renderer and PathTracer rows\n";
+		out << "# meshlets_culled_by_frustum/_cone_semantics: last main-view readback summed over buckets for stable meshlet windows, empty for mixed windows\n";
+		out << "# shading_semantics: Forward, Deferred or None for Hybrid geometry, empty for other renderers\n";
 		out.imbue(std::locale::classic());
 		out << std::setprecision(9);
-		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction,granularity,cone_culling,meshlets_culled_by_frustum,meshlets_culled_by_cone,shading\n";
+		out << "camera,pass,type,mean_ms,median_ms,min_ms,max_ms,p95_ms,samples,mode,draw_calls,default_draw_calls,masked_draw_calls,scene_instances,scene_triangles,submitted_instances,submitted_triangles,culling,compaction,granularity,cone_culling,meshlets_culled_by_frustum,meshlets_culled_by_cone,shading"
+			<< ",raster_path,hzb_occlusion,requested_path_honored,path_changed_during_sampling\n";
+
 		for (const CSVRow& row : m_PendingRows)
 		{
 			out << CSVText(row.Camera) << "," << CSVText(row.Pass) << "," << row.Type << ","
@@ -840,10 +899,49 @@ namespace cerberus
 			{
 				out << ",";
 			}
-			out << "," << row.Culling << "," << row.Compaction;
-			out << "," << row.Granularity << "," << row.ConeCulling
-				<< "," << row.MeshletsCulledByFrustum << "," << row.MeshletsCulledByCone;
-			out << "," << row.Shading;
+
+			const auto& configuration = row.FirstSampleConfiguration;
+			const bool hybrid = configuration.Rasterization != RasterPath::Invalid;
+			const bool meshlets = hybrid && configuration.Rasterization != RasterPath::Instance;
+			const char* culling = "";
+			const char* compaction = "";
+			const char* granularity = "";
+			if (hybrid)
+			{
+				culling = configuration.GPUCullingEnabled ? "GPU" : "Off";
+				granularity = meshlets ? "Meshlet" : "Instance";
+				if (configuration.GPUCullingEnabled)
+				{
+					compaction = configuration.CompactModeEnabled ? "Compact" : "ZeroInstance";
+				}
+			}
+			out << "," << culling << "," << compaction << "," << granularity << ",";
+			if (meshlets)
+			{
+				out << (configuration.ConeCullingEnabled ? "On" : "Off");
+			}
+			if (row.ConfigurationChangedDuringSampling)
+			{
+				out << ",,";
+			}
+			else
+			{
+				out << "," << row.MeshletsCulledByFrustum << "," << row.MeshletsCulledByCone;
+			}
+			out << "," << (hybrid ? ShadingPathName(configuration.Shading) : "")
+				<< "," << RasterPathName(configuration.Rasterization) << ",";
+			if (meshlets)
+			{
+				out << (configuration.HZBOcclusionEnabled ? "On" : "Off");
+			}
+			if (hybrid)
+			{
+				out << "," << row.RequestedPathHonored << "," << row.ConfigurationChangedDuringSampling;
+			}
+			else
+			{
+				out << ",,";
+			}
 			out << "\n";
 		}
 

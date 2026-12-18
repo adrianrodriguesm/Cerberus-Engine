@@ -359,6 +359,9 @@ Assets:
   - Handle: 429148146110449334
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_12 (12).cinstances
     Type: InstanceBatch
+  - Handle: 429945682891063274
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Wall_Bulb_Light.cmaterial
+    Type: Material
   - Handle: 433091200458767233
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X5_Y0_6_E_X5_Y0_6/JungleRuins_Karma_root_E_X5_Y0_6_E_X5_Y0_6_0.cmaterial
     Type: Material
@@ -577,6 +580,9 @@ Assets:
     Type: Mesh
   - Handle: 644584897841359093
     FilePath: Resources/Materials/Defaults/CerberusMaterials/CerberusMaterials_08 - Default.001.cmaterial
+    Type: Material
+  - Handle: 645933273242070098
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Table_cloth_01.cmaterial
     Type: Material
   - Handle: 649078981652484275
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_03_Translucent_Prototypes_Nettle_03_Translucent (06).cmesh
@@ -863,6 +869,9 @@ Assets:
   - Handle: 1006473125144430869
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y5_47_E_X6_Y5_47 (12).cmesh
     Type: Mesh
+  - Handle: 1016562649103975256
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Cutlery_chrome.cmaterial
+    Type: Material
   - Handle: 1016759047117242478
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_8 (16).cinstances
     Type: InstanceBatch
@@ -980,6 +989,9 @@ Assets:
   - Handle: 1142958467239271090
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62 (04).cmesh
     Type: Mesh
+  - Handle: 1143186539614205615
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Doormat.cmaterial
+    Type: Material
   - Handle: 1151603265976247103
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_05_Translucent_World_Anthurium_05_Translucent_Prototypes_Anthurium_05_Translucent (19).cinstances
     Type: InstanceBatch
@@ -1256,6 +1268,9 @@ Assets:
   - Handle: 1479941106636527842
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_01_World_Grass_B_01_Prototypes_Grass_B_01 (18).cinstances
     Type: InstanceBatch
+  - Handle: 1483123991942354519
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Ice.cmaterial
+    Type: Material
   - Handle: 1489945599833147421
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y4_37_E_X4_Y4_37 (10).cmesh
     Type: Mesh
@@ -1874,6 +1889,9 @@ Assets:
   - Handle: 2214663549966462252
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_01_Translucent_World_Anthurium_01_Translucent_Prototypes_Anthurium_01_Translucent (21).cinstances
     Type: InstanceBatch
+  - Handle: 2219048219907792196
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Table_03.cmaterial
+    Type: Material
   - Handle: 2221690043970399047
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_02_Translucent_World_Nettle_02_Translucent_Prototypes_Nettle_02_Translucent (13).cinstances
     Type: InstanceBatch
@@ -2165,6 +2183,9 @@ Assets:
   - Handle: 2572987610158074021
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_15 (03).cmesh
     Type: Mesh
+  - Handle: 2573817428833733326
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Radiator.cmaterial
+    Type: Material
   - Handle: 2577188106440502443
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (10).cmaterial
     Type: Material
@@ -2597,6 +2618,9 @@ Assets:
   - Handle: 3059170469456296836
     FilePath: Resources/Materials/Defaults/BistroInterior/BistroInterior_Plates_Ceramic.cmaterial
     Type: Material
+  - Handle: 3061296772983423189
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_BarStool.cmaterial
+    Type: Material
   - Handle: 3064880757256882507
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_01_Translucent_Prototypes_RiverSapling_01_Translucent (12).cmesh
     Type: Mesh
@@ -2690,6 +2714,9 @@ Assets:
   - Handle: 3165540532229860970
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_03_Translucent_World_Anthurium_03_Translucent_Prototypes__4d067966.cinstances
     Type: InstanceBatch
+  - Handle: 3173551712478397928
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_ToffeeJar_Toffee.cmaterial
+    Type: Material
   - Handle: 3174122182272730750
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_04_World_Grass_A_04_Prototypes_Grass_A_04 (15).cinstances
     Type: InstanceBatch
@@ -2848,6 +2875,9 @@ Assets:
     Type: Mesh
   - Handle: 3360899139254908627
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Anthurium_02_Translucent_Protot_980833eb/JungleRuins_Karma_World_Anthurium_02_Translucent_Prototypes_Anthurium_0_6daabba4.cmaterial
+    Type: Material
+  - Handle: 3362126340217356221
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Painting_Metal.cmaterial
     Type: Material
   - Handle: 3363369725163716264
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y2_24_E_X7_Y2_24 (12).cmesh
@@ -3062,6 +3092,9 @@ Assets:
   - Handle: 3610395160124981455
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y6_49_E_X0_Y6_49 (11).cmesh
     Type: Mesh
+  - Handle: 3619629198102173761
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Paris_Bartrim.cmaterial
+    Type: Material
   - Handle: 3620193135861489180
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_StringLights_01_Pink_Color_Normal.dds
     Type: Texture
@@ -3206,6 +3239,9 @@ Assets:
   - Handle: 3821714284412004600
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_04_World_Grass_B_04_Prototypes_Grass_B_04 (01).cinstances
     Type: InstanceBatch
+  - Handle: 3830120706483683236
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Trolley_Plastic.cmaterial
+    Type: Material
   - Handle: 3832249930803333630
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y1_14_E_X5_Y1_14 (11).cmesh
     Type: Mesh
@@ -3380,6 +3416,9 @@ Assets:
   - Handle: 4063416881900745989
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X1_Y5_42_E_X1_Y5_42.cmesh
     Type: Mesh
+  - Handle: 4063525575679784834
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_curtainA.cmaterial
+    Type: Material
   - Handle: 4063574727633971189
     FilePath: Resources/Meshes/Source/Sponza/8773302468495022225.jpg
     Type: Texture
@@ -3395,6 +3434,9 @@ Assets:
   - Handle: 4073221618925779711
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Concrete_Smooth_Specular.dds
     Type: Texture
+  - Handle: 4075992381416217327
+    FilePath: Resources/Meshes/Source/Bistro_v5_2/BistroInterior_Wine.cmesh
+    Type: Mesh
   - Handle: 4076681190656585481
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_4.cmesh
     Type: Mesh
@@ -3440,6 +3482,9 @@ Assets:
   - Handle: 4115443107112162855
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_02_Prototypes_Grass_B_02 (07).cmesh
     Type: Mesh
+  - Handle: 4120427378569046417
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Wood.cmaterial
+    Type: Material
   - Handle: 4121241628144934110
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y2_20_E_X3_Y2_20 (12).cmesh
     Type: Mesh
@@ -3473,6 +3518,9 @@ Assets:
   - Handle: 4154440992981666153
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_04_World_Grass_B_04_Prototypes_Grass_B_04 (04).cinstances
     Type: InstanceBatch
+  - Handle: 4154690917429494899
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Cutlery_details.cmaterial
+    Type: Material
   - Handle: 4159165114309748971
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Awnings_Fabric_BaseColor.dds
     Type: Texture
@@ -3743,6 +3791,9 @@ Assets:
   - Handle: 4482108909506373372
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent.usdmesh
     Type: MeshSource
+  - Handle: 4482666442412192077
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Wall_Light_Interior.cmaterial
+    Type: Material
   - Handle: 4482741690969420047
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_14.usdmesh
     Type: MeshSource
@@ -3824,6 +3875,9 @@ Assets:
   - Handle: 4601061526583212458
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y0_8_E_X7_Y0_8 (04).cmesh
     Type: Mesh
+  - Handle: 4602434929402667536
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Concrete_Yellow.cmaterial
+    Type: Material
   - Handle: 4602803729104532192
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_19 (02).cinstances
     Type: InstanceBatch
@@ -3974,6 +4028,9 @@ Assets:
   - Handle: 4809388474371858148
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_13/JungleRuins_Karma___Prototype_13_MI_Shrub_Sorrel_01_TwoSided.cmaterial
     Type: Material
+  - Handle: 4809802126919739495
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Red_Wine.cmaterial
+    Type: Material
   - Handle: 4811374579616973646
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_BaseColor_1_5.jpg
     Type: Texture
@@ -4037,6 +4094,9 @@ Assets:
   - Handle: 4880930692592010686
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_01_World_Grass_A_01_Prototypes_Grass_A_01 (16).cinstances
     Type: InstanceBatch
+  - Handle: 4881809247670279160
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_White_Wine.cmaterial
+    Type: Material
   - Handle: 4884422994913918371
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_02_Translucent_World_RiverSapling_02_Translucent_Prototypes_RiverSapling_02_Translucent (19).cinstances
     Type: InstanceBatch
@@ -4096,6 +4156,9 @@ Assets:
     Type: Texture
   - Handle: 4956481001292515087
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_25 (18).cmaterial
+    Type: Material
+  - Handle: 4957126969454583584
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Cloth.cmaterial
     Type: Material
   - Handle: 4960133134157871461
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Foliage_Bux_Hedges46_Normal.dds
@@ -4184,6 +4247,9 @@ Assets:
   - Handle: 5082397286801271147
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_12 (14).cinstances
     Type: InstanceBatch
+  - Handle: 5082454109428451296
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Water.cmaterial
+    Type: Material
   - Handle: 5086634865140221062
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X2_Y5_43_E_X2_Y5_43/JungleRuins_Karma_root_E_X2_Y5_43_E_X2_Y5_43_MI_Terrain_X2_Y5.cmaterial
     Type: Material
@@ -4379,6 +4445,9 @@ Assets:
   - Handle: 5329976579641194825
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_04_Prototypes_Shrub_04 (12).cmesh
     Type: Mesh
+  - Handle: 5330906609300865326
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_ToffeeJar_Metal.cmaterial
+    Type: Material
   - Handle: 5333403851879973277
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_01_M_3x4_01 (07).cmesh
     Type: Mesh
@@ -4784,6 +4853,9 @@ Assets:
   - Handle: 5769497794535892998
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Plants/Anthurium_Botany_01_Translucency.tif
     Type: Texture
+  - Handle: 5771935693184145449
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Grid.cmaterial
+    Type: Material
   - Handle: 5776000649387120795
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_13 (16).cinstances
     Type: InstanceBatch
@@ -5059,6 +5131,9 @@ Assets:
     Type: Texture
   - Handle: 6159747308149928946
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Concrete_Smooth.cmaterial
+    Type: Material
+  - Handle: 6159915441202027766
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Plastic_02.cmaterial
     Type: Material
   - Handle: 6163024355052023495
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Bistro_Main_Door_BaseColor.dds
@@ -5693,6 +5768,12 @@ Assets:
   - Handle: 6925738961885833878
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y0_7_E_X6_Y0_7 (06).cmesh
     Type: Mesh
+  - Handle: 6927078507755020284
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Plates_Ceramic.cmaterial
+    Type: Material
+  - Handle: 6934366161035349485
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Plastic_01.cmaterial
+    Type: Material
   - Handle: 6935499330236217842
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_04_World_Grass_A_04_Prototypes_Grass_A_04 (14).cinstances
     Type: InstanceBatch
@@ -6080,6 +6161,9 @@ Assets:
   - Handle: 7455167444960396305
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y3_29_E_X4_Y3_29 (02).cmesh
     Type: Mesh
+  - Handle: 7458695563487467227
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Glass_Exterior.cmaterial
+    Type: Material
   - Handle: 7459243040910541268
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y6_51_E_X2_Y6_51 (04).cmesh
     Type: Mesh
@@ -6260,6 +6344,9 @@ Assets:
   - Handle: 7643654211414245423
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_11 (12).cinstances
     Type: InstanceBatch
+  - Handle: 7645125973924218796
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Frozen_Glass.cmaterial
+    Type: Material
   - Handle: 7646926397984655029
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_BottomFlat_BaseColor.png
     Type: Texture
@@ -6287,6 +6374,9 @@ Assets:
   - Handle: 7670811912135174544
     FilePath: Resources/Meshes/Source/Sponza/2969916736137545357.jpg
     Type: Texture
+  - Handle: 7674384968688881766
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Metal_Bronze_01.cmaterial
+    Type: Material
   - Handle: 7675364013321635571
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_11 (16).cinstances
     Type: InstanceBatch
@@ -6365,6 +6455,9 @@ Assets:
   - Handle: 7770298658838912110
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X6_Y1_15_E_X6_Y1_15 (04).cmesh
     Type: Mesh
+  - Handle: 7773957891162201496
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Ceiling_Lamp.cmaterial
+    Type: Material
   - Handle: 7774405886467815300
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_15 (08).cmesh
     Type: Mesh
@@ -6611,6 +6704,9 @@ Assets:
   - Handle: 8044715070224043213
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_05_Translucent_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent (02).cinstances
     Type: InstanceBatch
+  - Handle: 8045318876986113832
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Rubber_Bar_Mat_01.cmaterial
+    Type: Material
   - Handle: 8053362828471371299
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_21 (06).cmesh
     Type: Mesh
@@ -6698,6 +6794,9 @@ Assets:
   - Handle: 8164396420780160754
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_05_World_Grass_A_05_Prototypes_Grass_A_05 (09).cinstances
     Type: InstanceBatch
+  - Handle: 8167314549008997628
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Plants_Metal_Base_01.cmaterial
+    Type: Material
   - Handle: 8167970085309016829
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_01_Translucent_World_Anthurium_01_Translucent_Prototypes_Anthurium_01_Translucent (03).cinstances
     Type: InstanceBatch
@@ -6755,6 +6854,9 @@ Assets:
   - Handle: 8252195912737229915
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsBottom_BaseColor.png
     Type: Texture
+  - Handle: 8266706797711071593
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Wood.cmaterial
+    Type: Material
   - Handle: 8268779471498552551
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Wood_Painted_Green_BLENDSHADER_BaseColor.dds
     Type: Texture
@@ -6896,6 +6998,9 @@ Assets:
   - Handle: 8449033501867188450
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_14 (11).cmesh
     Type: Mesh
+  - Handle: 8450828596633088021
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_curtainB1.cmaterial
+    Type: Material
   - Handle: 8454163367458855650
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_18 (05).cmesh
     Type: Mesh
@@ -6998,6 +7103,9 @@ Assets:
   - Handle: 8584050547211513463
     FilePath: Resources/Editor/Mesh-Icon.png
     Type: Texture
+  - Handle: 8585444106364366575
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_LiquorBottle_01_Caps.cmaterial
+    Type: Material
   - Handle: 8589830470113173546
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Trees/PX_Chamaecyparis_Pisifera_Bark_01_Normal_Processed.png
     Type: Texture
@@ -7886,6 +7994,9 @@ Assets:
   - Handle: 9660552946477130484
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62 (11).cmesh
     Type: Mesh
+  - Handle: 9664704433729596879
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Wood_Painted3.cmaterial
+    Type: Material
   - Handle: 9665788603284388446
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_20 (09).cinstances
     Type: InstanceBatch
@@ -7964,6 +8075,9 @@ Assets:
   - Handle: 9786365674318710060
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_CeilingFan_Normal.dds
     Type: Texture
+  - Handle: 9787978829767388470
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Paintings_Glass.cmaterial
+    Type: Material
   - Handle: 9792303032193155695
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_04_Translucent_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent (06).cinstances
     Type: InstanceBatch
@@ -8060,6 +8174,9 @@ Assets:
   - Handle: 9937251573482061917
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y2_22_E_X5_Y2_22 (04).cmesh
     Type: Mesh
+  - Handle: 9940610434142972866
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Trolley_Wheels.cmaterial
+    Type: Material
   - Handle: 9944961457816491620
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X4_Y6_53_E_X4_Y6_53 (09).cmesh
     Type: Mesh
@@ -8159,6 +8276,9 @@ Assets:
   - Handle: 10054915551259893591
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y6_52_E_X3_Y6_52.usdmesh
     Type: MeshSource
+  - Handle: 10054955906622301490
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_White_Plastic.cmaterial
+    Type: Material
   - Handle: 10058303411708030235
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y7_60_E_X3_Y7_60 (12).cmesh
     Type: Mesh
@@ -8216,6 +8336,9 @@ Assets:
   - Handle: 10095864241865443137
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_04_World_Grass_B_04_Prototypes_Grass_B_04 (14).cinstances
     Type: InstanceBatch
+  - Handle: 10101898338001567536
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Cashregister_Buttons.cmaterial
+    Type: Material
   - Handle: 10106650705682988866
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_05_Translucent_Prototypes_Anthurium_05_Translucent.usdmesh
     Type: MeshSource
@@ -8261,6 +8384,9 @@ Assets:
   - Handle: 10155146591726606875
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_03_World_Grass_A_03_Prototypes_Grass_A_03 (14).cinstances
     Type: InstanceBatch
+  - Handle: 10155711254848951501
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Metal_Worn_01.cmaterial
+    Type: Material
   - Handle: 10164179974567246728
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Shopsign_Pharmacy_Specular.dds
     Type: Texture
@@ -8393,6 +8519,9 @@ Assets:
   - Handle: 10280083985127026262
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_11 (09).cinstances
     Type: InstanceBatch
+  - Handle: 10283686581191557597
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Metal_Chrome1.cmaterial
+    Type: Material
   - Handle: 10287138937095361285
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_5 (05).cinstances
     Type: InstanceBatch
@@ -8678,6 +8807,9 @@ Assets:
   - Handle: 10581562114578323350
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y5_43_E_X2_Y5_43 (01).cmesh
     Type: Mesh
+  - Handle: 10583210885126075400
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_ToffeeJar_Label.cmaterial
+    Type: Material
   - Handle: 10584280452716996896
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Toffee_Normal.dds
     Type: Texture
@@ -8813,6 +8945,9 @@ Assets:
   - Handle: 10698742215017283616
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_LiquorBottle_01_Labels_Normal.dds
     Type: Texture
+  - Handle: 10699463099963768343
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Cashregister.cmaterial
+    Type: Material
   - Handle: 10703165003167878895
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Manhole_Cover.cmaterial
     Type: Material
@@ -8975,6 +9110,9 @@ Assets:
   - Handle: 10850349258645181372
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_Pavement_Cobblestone_01_BLENDSHADER.cmaterial
     Type: Material
+  - Handle: 10853499602500947318
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Beertap.cmaterial
+    Type: Material
   - Handle: 10854310981723778046
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_04_World_Shrub_04_Prototypes_Shrub_04 (16).cinstances
     Type: InstanceBatch
@@ -9110,6 +9248,9 @@ Assets:
   - Handle: 10988535372101973514
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_18 (10).cmesh
     Type: Mesh
+  - Handle: 10989749829041160599
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Material.cmaterial
+    Type: Material
   - Handle: 10993837641770804755
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Shrub_04_Prototypes_Shrub_04/JungleRuins_Karma_World_Shrub_04_Prototypes_Shrub_04_0.cmaterial
     Type: Material
@@ -9149,6 +9290,9 @@ Assets:
   - Handle: 11017088041473189406
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_01_M_4x3_01 (06).cmesh
     Type: Mesh
+  - Handle: 11019748022108317482
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Trolley_Wood_Painted.cmaterial
+    Type: Material
   - Handle: 11023944685986914784
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_02_World_Grass_A_02_Prototypes_Grass_A_02 (18).cinstances
     Type: InstanceBatch
@@ -9332,6 +9476,9 @@ Assets:
   - Handle: 11256997409948039428
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_05_World_Grass_A_05_Prototypes_Grass_A_05 (07).cinstances
     Type: InstanceBatch
+  - Handle: 11261414736724536533
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_NapkinHolder_01.cmaterial
+    Type: Material
   - Handle: 11263496923352392186
     FilePath: Resources/Materials/Defaults/DamagedHelmet/DamagedHelmet_1 (16).cmaterial
     Type: Material
@@ -9353,6 +9500,9 @@ Assets:
   - Handle: 11289894190450357297
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y4_33_E_X0_Y4_33.usdmesh
     Type: MeshSource
+  - Handle: 11292278346418152880
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Beer.cmaterial
+    Type: Material
   - Handle: 11292526753960264480
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X3_Y2_20_E_X3_Y2_20 (06).cmesh
     Type: Mesh
@@ -9719,6 +9869,9 @@ Assets:
   - Handle: 11747470703768678947
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12/JungleRuins_Karma_root_E_X3_Y1_12_E_X3_Y1_12_MI_Terrain_X3_Y1.cmaterial
     Type: Material
+  - Handle: 11749167670624603070
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Cashregister_Glass.cmaterial
+    Type: Material
   - Handle: 11756141800571229530
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_03_Translucent_World_RiverSapling_03_Translucent_Prototypes_RiverSapling_03_Translucent (12).cinstances
     Type: InstanceBatch
@@ -9782,6 +9935,9 @@ Assets:
   - Handle: 11828527821831353725
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_19.cmesh
     Type: Mesh
+  - Handle: 11831288178629503592
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Brushed_Metal.cmaterial
+    Type: Material
   - Handle: 11833370870235888360
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_Pyramid_v1a_DT_Pyramid_v1a (04).cmesh
     Type: Mesh
@@ -10001,6 +10157,12 @@ Assets:
   - Handle: 12121418528744300942
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_10 (17).cinstances
     Type: InstanceBatch
+  - Handle: 12122296273352328783
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_CeilingFan.cmaterial
+    Type: Material
+  - Handle: 12124317767435664638
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Paintings.cmaterial
+    Type: Material
   - Handle: 12124351654399200851
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_05_Translucent_Prototypes_Anthurium_05_Translucent (02).cmesh
     Type: Mesh
@@ -10094,6 +10256,9 @@ Assets:
   - Handle: 12263897562041229054
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_11 (06).cinstances
     Type: InstanceBatch
+  - Handle: 12267814649888901934
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Wall_Lamp.cmaterial
+    Type: Material
   - Handle: 12272515419229661472
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_RiverSapling_01_Translucent_World_RiverSapling_01_Translucent_Prototypes_RiverSapling_01_Translucent (19).cinstances
     Type: InstanceBatch
@@ -10544,6 +10709,9 @@ Assets:
   - Handle: 12776341935214889618
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_01_Translucent_Prototypes_Nettle_01_Translucent (05).cmesh
     Type: Mesh
+  - Handle: 12777022563679169164
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Paris_Coasters_01.cmaterial
+    Type: Material
   - Handle: 12778049400015189606
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_11 (17).cinstances
     Type: InstanceBatch
@@ -10688,6 +10856,9 @@ Assets:
   - Handle: 12933047443606025001
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent/JungleRuins_Karma_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent_0.cmaterial
     Type: Material
+  - Handle: 12937794014927821475
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Plates_Details.cmaterial
+    Type: Material
   - Handle: 12944441283846905627
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/CookieJar_Cookies_BaseColor.dds
     Type: Texture
@@ -10805,6 +10976,9 @@ Assets:
   - Handle: 13104275085470494270
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Brick_Large_White_Normal.dds
     Type: Texture
+  - Handle: 13111347814939248548
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Lightbulb.cmaterial
+    Type: Material
   - Handle: 13112833131158190882
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_02_Prototypes_Grass_B_02.usdmesh
     Type: MeshSource
@@ -10850,6 +11024,9 @@ Assets:
   - Handle: 13180940536169962004
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x4_03_M_3x4_03 (05).cmesh
     Type: Mesh
+  - Handle: 13183869136401516484
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Concrete.cmaterial
+    Type: Material
   - Handle: 13184294864454482470
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_06_Translucent_Prototypes_Anthurium_06_Translucent (04).cmesh
     Type: Mesh
@@ -10993,6 +11170,9 @@ Assets:
     Type: Mesh
   - Handle: 13380917647587998388
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma_World_Nettle_04_Translucent_Prototype_446d4563/JungleRuins_Karma_World_Nettle_04_Translucent_Prototypes_Nettle_04_Tran_9229c5d9.cmaterial
+    Type: Material
+  - Handle: 13395009946589765175
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Paris_Lantern1.cmaterial
     Type: Material
   - Handle: 13398814163590396133
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Terrain/Terrain_Cinematic_Normal_4_4.jpg
@@ -11300,6 +11480,9 @@ Assets:
   - Handle: 13768492819803305642
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Paintings_Normal.dds
     Type: Texture
+  - Handle: 13770579254065488985
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Concrete1.cmaterial
+    Type: Material
   - Handle: 13773856863480919257
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Plants_plants_BaseColor.dds
     Type: Texture
@@ -11308,6 +11491,9 @@ Assets:
     Type: Texture
   - Handle: 13778239963461093945
     FilePath: Resources/Materials/Defaults/Cerberus_0.cmaterial
+    Type: Material
+  - Handle: 13778712489104469548
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_WickerBasket.cmaterial
     Type: Material
   - Handle: 13779687699943265915
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Chimneys_Metal_Normal.dds
@@ -11446,6 +11632,9 @@ Assets:
     Type: InstanceBatch
   - Handle: 13945228266566115158
     FilePath: Resources/Materials/Defaults/BistroExterior/BistroExterior_MASTER_Plastic.cmaterial
+    Type: Material
+  - Handle: 13948463525705223522
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Grid1.cmaterial
     Type: Material
   - Handle: 13951821394616765120
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_21 (03).cinstances
@@ -12149,6 +12338,9 @@ Assets:
   - Handle: 14814623761911339453
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_1 (02).cmaterial
     Type: Material
+  - Handle: 14814851653887256906
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_TransparentGlass.cmaterial
+    Type: Material
   - Handle: 14815734448499419200
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_02_Prototypes_Grass_A_02 (12).cmesh
     Type: Mesh
@@ -12305,6 +12497,9 @@ Assets:
   - Handle: 14949182942579946423
     FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_7.png
     Type: Texture
+  - Handle: 14952444364346272529
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Plaster2.cmaterial
+    Type: Material
   - Handle: 14953960466972607223
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_02_M_3x3_02 (05).cmesh
     Type: Mesh
@@ -12620,6 +12815,9 @@ Assets:
   - Handle: 15395135429218495095
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_06_Translucent_Prototypes_Nettle_06_Translucent.usdmesh
     Type: MeshSource
+  - Handle: 15399091637711630972
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Plaster.cmaterial
+    Type: Material
   - Handle: 15399984622985213297
     FilePath: Resources/Meshes/Source/HappyBuddha/happy_recon/happy_vrip_res4.ply
     Type: MeshSource
@@ -13028,6 +13226,9 @@ Assets:
   - Handle: 15849595159981298251
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_19 (16).cinstances
     Type: InstanceBatch
+  - Handle: 15853943692871519690
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_CookieJar_Cookies.cmaterial
+    Type: Material
   - Handle: 15854164970650633103
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Balcony_Green_Wood_BaseColor.dds
     Type: Texture
@@ -13235,6 +13436,9 @@ Assets:
   - Handle: 16083331716352919040
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/MASTER_Interior_01_Paris_Bartrim_Normal.dds
     Type: Texture
+  - Handle: 16089040051273696444
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Concrete_Grooved.cmaterial
+    Type: Material
   - Handle: 16091410744734736875
     FilePath: Resources/Materials/Defaults/Sponza/Sponza_21 (02).cmaterial
     Type: Material
@@ -13271,6 +13475,9 @@ Assets:
   - Handle: 16124683944413665082
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/ToffeeJar_Metal_Specular.dds
     Type: Texture
+  - Handle: 16126154038457298824
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_TransparentGlassWine.cmaterial
+    Type: Material
   - Handle: 16128745723045967219
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Anthurium_04_Translucent_World_Anthurium_04_Translucent_Prototypes_Anthurium_04_Translucent (15).cinstances
     Type: InstanceBatch
@@ -13301,6 +13508,9 @@ Assets:
   - Handle: 16156115921667781172
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X0_Y2_17_E_X0_Y2_17 (10).cmesh
     Type: Mesh
+  - Handle: 16156628340126446984
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Bistro_Main_Door.cmaterial
+    Type: Material
   - Handle: 16157287666307088097
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_03_World_Shrub_03_Prototypes_Shrub_03 (10).cinstances
     Type: InstanceBatch
@@ -13904,6 +14114,9 @@ Assets:
   - Handle: 16940619320349127281
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_01_World_Grass_B_01_Prototypes_Grass_B_01 (11).cinstances
     Type: InstanceBatch
+  - Handle: 16943196132522044225
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Plaster_Red.cmaterial
+    Type: Material
   - Handle: 16945298348335354160
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Emissive_StreetLight_Normal.dds
     Type: Texture
@@ -14135,6 +14348,9 @@ Assets:
   - Handle: 17234218796072628475
     FilePath: Resources/Meshes/Source/JungleRuins/Render_Main_4.png
     Type: Texture
+  - Handle: 17236559397876041044
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Floor_Tile_Hexagonal_BLENDSHADER.cmaterial
+    Type: Material
   - Handle: 17243500360392090999
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma___Prototype_19 (05).cmesh
     Type: Mesh
@@ -14318,6 +14534,9 @@ Assets:
   - Handle: 17419767360459039723
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_01_Prototypes_Grass_B_01 (01).cmesh
     Type: Mesh
+  - Handle: 17421458306559821412
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_MASTER_Interior_01_Wooden_stuco.cmaterial
+    Type: Material
   - Handle: 17435894488951996720
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_03_Prototypes_Grass_B_03 (12).cmesh
     Type: Mesh
@@ -14486,6 +14705,9 @@ Assets:
   - Handle: 17648505921449171242
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Grass_B_05_Prototypes_Grass_B_05 (05).cmesh
     Type: Mesh
+  - Handle: 17657680080415882182
+    FilePath: Resources/Materials/Defaults/BistroInterior_Wine/BistroInterior_Wine_Plants_plants.DoubleSided.cmaterial
+    Type: Material
   - Handle: 17659285424416270667
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y4_40_E_X7_Y4_40 (01).cmesh
     Type: Mesh
