@@ -19,6 +19,7 @@
 #include <span>
 #include <limits>
 #include <map>
+#include <set>
 #include <sstream>
 #include <tuple>
 #include <stdexcept>
@@ -51,6 +52,41 @@ namespace cerberus
 	uint64_t RenderScene::GetTotalTriangleCount() const
 	{
 		return m_MeshRegister.TotalTriangleCount;
+	}
+
+	static bool GetDiagnosticGeometry(const MeshSource& source, const Submesh& submesh,
+									  std::span<const MeshVertex>& vertices, std::span<const MeshTriangleIndices>& triangles)
+	{
+		const size_t firstVertex = submesh.BaseVertex;
+		const size_t vertexCount = submesh.VertexCount;
+		// Submesh offsets count individual indices. The CPU array stores triangles with local indices.
+		const size_t firstTriangle = submesh.BaseIndex / 3u;
+		const size_t triangleCount = submesh.IndexCount / 3u;
+		if (vertexCount == 0 || triangleCount == 0 || submesh.BaseIndex % 3u != 0 || submesh.IndexCount % 3u != 0 ||
+			firstVertex + vertexCount > source.GetVertices().size() || firstTriangle + triangleCount > source.GetIndices().size())
+		{
+			return false;
+		}
+
+		vertices = std::span(source.GetVertices()).subspan(firstVertex, vertexCount);
+		triangles = std::span(source.GetIndices()).subspan(firstTriangle, triangleCount);
+		return true;
+	}
+
+	bool GeometryDiagnosticPrototype::CopyGeometry(std::vector<MeshVertex>& vertices, std::vector<MeshTriangleIndices>& triangles) const
+	{
+		const auto source = Source.lock();
+		std::span<const MeshVertex> submeshVertices;
+		std::span<const MeshTriangleIndices> submeshTriangles;
+		if (!source || SubmeshIndex >= source->GetSubmeshes().size() ||
+			!GetDiagnosticGeometry(*source, source->GetSubmeshes()[SubmeshIndex], submeshVertices, submeshTriangles))
+		{
+			return false;
+		}
+
+		vertices.assign(submeshVertices.begin(), submeshVertices.end());
+		triangles.assign(submeshTriangles.begin(), submeshTriangles.end());
+		return true;
 	}
 
 	// Inspect the resident CPU mesh only; comparison builds never replace its indices or meshlets.
@@ -121,27 +157,22 @@ namespace cerberus
 			return;
 		}
 
-		const auto& sourceVertices = source.GetVertices();
-		const auto& sourceIndices = source.GetIndices();
-		const size_t firstVertex = submesh.BaseVertex;
-		const size_t vertexCount = submesh.VertexCount;
-		const size_t firstTriangle = submesh.BaseIndex / 3u;
-		const size_t triangleCount = submesh.IndexCount / 3u;
-		if (vertexCount == 0 || triangleCount == 0 || submesh.BaseIndex % 3u != 0 || submesh.IndexCount % 3u != 0 ||
-			firstVertex + vertexCount > sourceVertices.size() || firstTriangle + triangleCount > sourceIndices.size())
+		std::span<const MeshVertex> submeshVertices;
+		std::span<const MeshTriangleIndices> submeshTriangles;
+		if (!GetDiagnosticGeometry(source, submesh, submeshVertices, submeshTriangles))
 		{
 			report << "\n  Comparison builds: invalid CPU geometry ranges";
 			return;
 		}
 
-		const MeshVertex* vertices = sourceVertices.data() + firstVertex;
+		const MeshVertex* vertices = submeshVertices.data();
+		const size_t vertexCount = submeshVertices.size();
 		std::vector<unsigned int> indices;
-		indices.reserve(triangleCount * 3u);
+		indices.reserve(submeshTriangles.size() * 3u);
 		std::vector<bool> referenced(vertexCount, false);
 		size_t referencedVertexCount = 0;
-		for (size_t triangleIndex = firstTriangle; triangleIndex < firstTriangle + triangleCount; ++triangleIndex)
+		for (const auto& triangle : submeshTriangles)
 		{
-			const auto& triangle = sourceIndices[triangleIndex];
 			for (uint32_t index : { triangle.Index0, triangle.Index1, triangle.Index2 })
 			{
 				if (index >= vertexCount)
@@ -204,7 +235,7 @@ namespace cerberus
 		compareMeshletBuild(128u, 0.25f);
 	}
 
-	std::string RenderScene::BuildGeometryDiagnosticReport(const CullView* mainView) const
+	GeometryDiagnosticReport RenderScene::BuildGeometryDiagnosticReport(const CullView* mainView) const
 	{
 		struct GeometryRow
 		{
@@ -348,6 +379,8 @@ namespace cerberus
 		{
 			return index != InvalidMaterialTextureIndex ? "bound" : "absent";
 		};
+		GeometryDiagnosticReport result;
+		std::set<std::pair<uint64_t, uint32_t>> listedPrototypes;
 		for (size_t rank = 0; rank < std::min<size_t>(25, rankedRows.size()); ++rank)
 		{
 			const auto& [key, row] = *rankedRows[rank];
@@ -374,6 +407,15 @@ namespace cerberus
 				const Ref<MeshSource> meshSource = AssetManager::GetAsset<MeshSource>(AssetHandle(sourceHandle));
 				if (meshSource)
 				{
+					// Material overrides share one hierarchy. Keep the highest ranked row for each prototype.
+					if (submeshIndex < meshSource->GetSubmeshes().size() && listedPrototypes.emplace(sourceHandle, submeshIndex).second)
+					{
+						const auto& submesh = meshSource->GetSubmeshes()[submeshIndex];
+						std::ostringstream label;
+						label << "#" << rank + 1 << " " << sourceMetadata.FilePath.filename().string()
+							  << " | " << submesh.MeshName << " | Submesh " << submeshIndex << " | " << row.TriangleCount << " tris";
+						result.Prototypes.push_back({ label.str(), submesh.NodeName, meshSource, submeshIndex });
+					}
 					AppendMeshletUtilizationReport(report, *meshSource, submeshIndex, row.MeshletCount, row.TriangleCount, rank < 5);
 				}
 				else
@@ -404,7 +446,8 @@ namespace cerberus
 			}
 			report << '\n';
 		}
-		return report.str();
+		result.Text = report.str();
+		return result;
 	}
 
 	void RenderScene::MarkInstanceDataDirty()

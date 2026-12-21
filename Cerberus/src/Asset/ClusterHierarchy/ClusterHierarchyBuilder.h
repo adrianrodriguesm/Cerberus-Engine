@@ -1,5 +1,35 @@
 #pragma once
 
+#include "Asset/Assets/MeshAsset.h"
+#include "Asset/ClusterHierarchy/ClusterHierarchy.h"
+
+#include <cstdint>
+#include <span>
+
 namespace cerberus
 {
+	struct ClusterHierarchyBuildSettings
+	{
+		uint32_t MaxVerticesPerCluster = 128;
+		uint32_t MaxTrianglesPerCluster = 124;
+		uint32_t TargetClustersPerGroup = 16;
+
+		float SimplificationRatio = 0.5f;      // Target fraction of input triangles to retain.
+		float SimplificationThreshold = 0.85f; // Above this fraction the group stays at its current detail.
+
+		bool PermissiveSimplification = true;
+		bool PermissiveFallback = false;
+		// Retry from the group's original triangles if edge collapses miss the target.
+		bool SloppyFallback = true;
+
+		bool SpatialClustering = false;
+		float ClusterFillWeight = 0.5f;
+
+		float SimplificationErrorEdgeLimit = 0.0f;
+	};
+
+	// Indices are local to the supplied submesh. An empty hierarchy signals a build or validation failure.
+	[[nodiscard]] ClusterHierarchy BuildClusterHierarchy(std::span<const MeshVertex> submeshVertices,
+														std::span<const MeshTriangleIndices> submeshTriangles,
+														const ClusterHierarchyBuildSettings& settings);
 }

@@ -117,7 +117,7 @@ Status: approved with decisions (2026-12-17, table below); Step 1 is complete (4
 | D4 | 35 % reduction per level and 2x total geometry memory are experimental targets, not hard constraints | Gate rows become reported targets; the simulation reports, the verdict is a joint review |
 | D5 | Report memory separately: vertices, indices, cluster vertex references, local triangles, cluster metadata, DAG, BVH | New memory table in 2.6; the memory gate is not revised until it is measured |
 | D6 | Border dilation off initially; preserve shared vertex data across LOD levels | Removed from the default sweep (2.5); only revisited if results show extra vertex data is necessary |
-| D7 | Compare 64v/124t and 128v/124t without assuming a winner | Variant B hypothesis and variant C removed; both variants are run everywhere |
+| D7 | Use 128v/124t as the primary CPU candidate and retain 64v/124t for comparison | Isolate simplification settings at 128v. GPU adoption remains open pending raster measurements. |
 | D8 | Benchmark counters wide enough not to overflow; diagnostics report the actual rendering path, not the requested one | Step 2 requirements in 1.2 and section 4 |
 | D9 | Foliage stays an experimental question; no alternative foliage representation before triangle simplification limits are measured | Risk 1 and section 3 |
 | D10 | Step 1 approved. Five Jungle cameras (J1-J5), vertical FOV 45, near 0.1, far 10000 provided it covers the relevant scene extent | Q12 resolved. Extent check added to 4.1: entity translations in the scene span about -3486..4012 on X and -2988..4012 on Y (local values, 1,556 entities, USD-instanced content not counted; **hypothesis** that this approximates world extent), so 10000 covers a camera near the centre but is not guaranteed from a corner |
@@ -247,10 +247,12 @@ over(bounds)    = errorPx(bounds) > thresholdPx
 
 | Variant | Cluster limits | Why |
 |---|---|---|
-| A | 64 vertices / 124 triangles (`min_triangles` 41) | Current engine format; no shader or pool change |
-| B | 128 vertices / 124 triangles (`min_triangles` 41) | Compared against A with no assumption about which wins (D7). Both are run for every output below; the verdict uses measured fill, level count, selected clusters, memory and the downstream cost in risk 3. The geometry report's 64v vs 128v meshlet-fill comparison (checklist item 9) gives the level-0 side of the comparison before the DAG exists |
+| Reference | 64 vertices / 124 triangles (`min_triangles` 41) | Current renderer limits. Available separately in the cluster size comparison. |
+| Primary candidate | 128 vertices / 124 triangles (`min_triangles` 41) | Use for the simplification experiment. Evaluate selected clusters, memory and downstream GPU cost before changing the renderer. |
 
-Variant C (128v/128t) is out (D7). Both variants stay at 124 triangles, so the 32-bit visibility ID is unchanged (25-bit slot, 7-bit triangle; `VisibilityMeshletSlotLimit = 1u << 25`). Adopting 128v later touches `MaxMeshletVertices`, `GeometryPool` sizing, the mesh-shader arrays (`MAX_MESHLET_VERTICES`) and `UsdStageInspector` estimates; T20.1 changes none of them.
+Both sizes stay at 124 triangles, so the 32-bit visibility ID is unchanged (25-bit slot, 7-bit triangle; `VisibilityMeshletSlotLimit = 1u << 25`). Adopting 128v later touches `MaxMeshletVertices`, `GeometryPool` sizing, the mesh-shader arrays (`MAX_MESHLET_VERTICES`) and `UsdStageInspector` estimates; T20.1 changes none of them.
+
+The prototype simplification experiment runs A (permissive with sloppy fallback), B (permissive without fallback) and C (regular without fallback) on the same input at 128v/124t. Permissive fallback and border dilation stay off. Compare effective triangles and retained area together, including early terminal groups. A vs B isolates enabling sloppy fallback, B vs C isolates permissive simplification. The callback does not report which groups used fallback.
 
 Simplification parameters that matter (each is a measured knob, not a guess):
 
@@ -481,5 +483,15 @@ Still open (Q20 and Q21 block sub-step 2.4 and 2.1 respectively):
 - **T20.1 step 2.3 (2026-12-18).** Added Hybrid pool usage, capacities, device mesh workgroup limit and completed visibility budgets to the CSV header. Release x64 built successfully. The editor responded and exited normally on the default scene. The log repeated the existing Assimp material errors. Adrian will validate the CSV together with 2.2.3. No benchmark was run.
 
 - **T20.1 step 2.4 (2026-12-18).** Implemented option A. The CSV compares the 64-bit scene triangle total against UINT32_MAX and explains whole-instance counts and repeated submissions across passes. Release x64 built and the editor responded and exited normally on the default scene. The same Assimp material errors remain. Combined CSV validation pending. No Jungle capture was available to decide on widening. If the flag is true, audit the 32-bit InstanceCull producer as well as CPU sums before relying on triangle counts.
+
+- **T20.1 step 5.5.1.** Added the on-demand CPU prototype report for 64v/124t and 128v/124t. Each variant builds and validates the hierarchy, checks repeatability, and reports per-level statistics, BVH8 nodes and estimated payload by category. Build time includes topology and geometry validation.
+
+- **T20.1 step 5.5.2.** Adrian confirmed Debug and Release builds for 5.5.1. The Hybrid geometry report now lists distinct loaded source/submesh pairs from the top 25 rows. The editor copies one selected submesh before launching the CPU comparison. A single worker owns its input, and the UI collects the result for display, logging and clipboard export. Closing the window keeps the job alive. Renderer teardown may wait for completion. Pending Debug and Release builds, manual inspection of a Bistro mesh and a Jungle tree, repeat hashes, copy/reopen and renderer switching checks.
+
+- **T20.1 prototype validation follow-up.** The Bistro building (submesh 805) passed at 64v. The 128v building and both variants of the opaque flowers (458) failed cluster sphere validation. The log identified the failing clusters but did not measure the discrepancy. Rounding during the float sphere fit is a hypothesis. The CPU builder now expands positive culling radii as needed using double-precision distances from the stored center, reports the largest adjustment and validates containment without a tolerance. Group LOD bounds are unchanged. Pending Debug and Release builds and reruns on 805, 458 and masked leaves (1564). Jungle Ruins remains unverified.
+
+- **T20.1 prototype simplification experiment.** Added a separate 128v/124t A/B/C comparison to the Hybrid diagnostics and kept the 64v vs 128v comparison available. The worker runs variants sequentially and reports each configuration and determinism check. Adrian's Bistro masked cypress report (submesh 1568) showed matching hashes for A, B and the earlier 128v reference. C did not improve early-level area retention. Jungle Ruins remains unverified.
+
+- **T20.1 step 5 review.** The CPU builder defaults to 128v/124t with permissive simplification and sloppy fallback (A). The size comparison overrides only the vertex limit for the 64v reference. Documented hierarchy and worker ownership invariants and removed local exception handlers from job launch and result collection. Pending Debug and Release builds and a repeat of both comparisons on the same Bistro cypress to verify unchanged hashes.
 
 ## Result

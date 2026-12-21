@@ -17,9 +17,12 @@
 #include "Renderer/SceneRenderer/Forward/Passes/ShadowPass.h"
 #include "Renderer/SceneRenderer/Forward/Passes/CompositePass.h"
 
+#include <future>
+
 namespace cerberus
 {
 	class ComputePipeline;
+	enum class ClusterLodExperiment;
 
 	// GPU-driven renderer sharing raster pass implementations with the CPU-driven Forward baseline.
 	class HybridDeferredSceneRenderer final : public SceneRenderer
@@ -617,6 +620,8 @@ namespace cerberus
 			std::array<uint32_t, RasterBucketCount> PlannedBucketSlots{};
 		};
 		void UI_VisibilityDemand();
+		void UI_GeometryDiagnostics();
+		void StartClusterLodDiagnostic(const GeometryDiagnosticPrototype& prototype, ClusterLodExperiment experiment);
 		MeshletCapacityDiagnostics m_MeshletCapacityDiagnostics;
 		std::array<MeshletCapacityDiagnostics, SceneVisibility::FrameCount> m_FrameMeshletCapacityDiagnostics{};
 		MeshletCapacityDiagnostics m_CompletedMeshletCapacityDiagnostics;
@@ -667,7 +672,10 @@ namespace cerberus
 		// SetCacheInstanceDataForDebug in Render()).
 		bool m_ShowSphereSanityStats = false;
 		bool m_ShowGeometryDiagnosticReport = false;
-		std::string m_GeometryDiagnosticReport;
+		GeometryDiagnosticReport m_GeometryDiagnosticReport;
+		size_t m_SelectedPrototype = 0;
+		std::string m_ClusterLodReport;
+		std::future<std::string> m_ClusterLodJob;
 
 		// Debug frusta and instance bounds colored by main-view frustum visibility.
 		Scope<DebugLineRenderer> m_DebugLineRenderer;

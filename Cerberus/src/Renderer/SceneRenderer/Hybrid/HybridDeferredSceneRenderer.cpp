@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "HybridDeferredSceneRenderer.h"
 
+#include "Asset/ClusterHierarchy/ClusterLodValidation.h"
 #include "Core/Profiler.h"
 #include "ImGui/ImGuiUI.h"
 #include "Renderer/RHI/Command/ComputeCommandList.h"
@@ -17,7 +18,9 @@
 #include <algorithm>
 #include <bit>
 #include <cfloat>
+#include <chrono>
 #include <limits>
+#include <utility>
 
 namespace cerberus
 {
@@ -3129,34 +3132,137 @@ namespace cerberus
 		CompileAndSubmitFrame(frameIndex, resources.UseMeshShaderPath);
 	}
 
+	void HybridDeferredSceneRenderer::StartClusterLodDiagnostic(const GeometryDiagnosticPrototype& prototype, ClusterLodExperiment experiment)
+	{
+		if (m_ClusterLodJob.valid())
+		{
+			return;
+		}
+
+		m_ClusterLodReport = "Prototype " + prototype.Label + "\n";
+		if (!prototype.NodeName.empty())
+		{
+			m_ClusterLodReport += "Node: " + prototype.NodeName + "\n";
+		}
+
+		std::vector<MeshVertex> vertices;
+		std::vector<MeshTriangleIndices> triangles;
+		if (!prototype.CopyGeometry(vertices, triangles))
+		{
+			m_ClusterLodReport += "CPU geometry unavailable or invalid. Inspect the scene again.\n";
+			NV_CORE_ERROR("{}", m_ClusterLodReport);
+			return;
+		}
+
+		// The worker owns the snapshot so the scene and its assets can be released independently.
+		m_ClusterLodJob = std::async(std::launch::async, [experiment, vertices = std::move(vertices), triangles = std::move(triangles)]()
+		{
+			return BuildClusterLodPrototypeReport(vertices, triangles, experiment);
+		});
+	}
+
+	void HybridDeferredSceneRenderer::UI_GeometryDiagnostics()
+	{
+		if (m_ClusterLodJob.valid() && m_ClusterLodJob.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+		{
+			m_ClusterLodReport += m_ClusterLodJob.get();
+			NV_CORE_INFO("{}", m_ClusterLodReport);
+		}
+
+		if (!m_ShowGeometryDiagnosticReport)
+		{
+			return;
+		}
+
+		ImGui::SetNextWindowSize(ImVec2(900.0f, 550.0f), ImGuiCond_FirstUseEver);
+		if (ImGui::Begin("Geometry and material diagnostics", &m_ShowGeometryDiagnosticReport, ImGuiWindowFlags_HorizontalScrollbar))
+		{
+			const auto& prototypes = m_GeometryDiagnosticReport.Prototypes;
+			if (!prototypes.empty())
+			{
+				ImGui::BeginDisabled(m_ClusterLodJob.valid() || m_SubmissionLockedForBenchmark);
+				ImGui::SetNextItemWidth(480.0f);
+				if (ImGui::BeginCombo("Prototype", prototypes[m_SelectedPrototype].Label.c_str()))
+				{
+					for (size_t i = 0; i < prototypes.size(); ++i)
+					{
+						if (ImGui::Selectable(prototypes[i].Label.c_str(), i == m_SelectedPrototype) && i != m_SelectedPrototype)
+						{
+							m_SelectedPrototype = i;
+							m_ClusterLodReport.clear();
+						}
+						if (ImGui::IsItemHovered() && !prototypes[i].NodeName.empty())
+						{
+							ImGui::SetTooltip("%s", prototypes[i].NodeName.c_str());
+						}
+					}
+					ImGui::EndCombo();
+				}
+				if (ImGui::Button("Compare simplification (128v/124t)"))
+				{
+					StartClusterLodDiagnostic(prototypes[m_SelectedPrototype], ClusterLodExperiment::Simplification);
+				}
+				ImGui::SameLine();
+				if (ImGui::Button("Compare cluster sizes (64v vs 128v)"))
+				{
+					StartClusterLodDiagnostic(prototypes[m_SelectedPrototype], ClusterLodExperiment::ClusterSize);
+				}
+				ImGui::EndDisabled();
+				ImGui::SameLine();
+			}
+			else
+			{
+				ImGui::TextDisabled("No loaded prototypes in the ranked geometry.");
+			}
+			ImGui::BeginDisabled(m_ClusterLodJob.valid());
+			if (ImGui::Button("Copy report"))
+			{
+				const std::string report = m_ClusterLodReport + m_GeometryDiagnosticReport.Text;
+				ImGui::SetClipboardText(report.c_str());
+			}
+			ImGui::EndDisabled();
+			if (m_ClusterLodJob.valid())
+			{
+				ImGui::SameLine();
+				ImGui::TextDisabled("Building and validating cluster hierarchies...");
+			}
+			ImGui::TextDisabled("Snapshot: click Inspect again after moving the camera or changing the scene.");
+			if (!m_ClusterLodReport.empty())
+			{
+				ImGui::TextUnformatted(m_ClusterLodReport.c_str());
+				ImGui::Separator();
+			}
+			ImGui::TextUnformatted(m_GeometryDiagnosticReport.Text.c_str());
+		}
+		ImGui::End();
+	}
+
 	void HybridDeferredSceneRenderer::OnImGuiRender()
 	{
 		if (ImGui::Begin("Renderer"))
 		{
+			ImGui::BeginDisabled(m_ClusterLodJob.valid() || m_SubmissionLockedForBenchmark);
 			if (ImGui::Button("Inspect geometry and materials") && m_RenderScene)
 			{
 				const CullView* mainView = m_LastFrameCullViews.empty() ? nullptr : &m_LastFrameCullViews.front();
 				m_GeometryDiagnosticReport = m_RenderScene->BuildGeometryDiagnosticReport(mainView);
+				m_SelectedPrototype = 0;
+				m_ClusterLodReport.clear();
 				m_ShowGeometryDiagnosticReport = true;
+			}
+			ImGui::EndDisabled();
+			if (!m_ShowGeometryDiagnosticReport && !m_GeometryDiagnosticReport.Text.empty())
+			{
+				ImGui::SameLine();
+				if (ImGui::Button("Show report"))
+				{
+					m_ShowGeometryDiagnosticReport = true;
+				}
 			}
 			UI_RendererSettings(false);
 		}
 		ImGui::End();
-
-		if (m_ShowGeometryDiagnosticReport)
-		{
-			ImGui::SetNextWindowSize(ImVec2(900.0f, 550.0f), ImGuiCond_FirstUseEver);
-			if (ImGui::Begin("Geometry and material diagnostics", &m_ShowGeometryDiagnosticReport, ImGuiWindowFlags_HorizontalScrollbar))
-			{
-				if (ImGui::Button("Copy report"))
-				{
-					ImGui::SetClipboardText(m_GeometryDiagnosticReport.c_str());
-				}
-				ImGui::TextDisabled("Snapshot: click Inspect again after moving the camera or changing the scene.");
-				ImGui::TextUnformatted(m_GeometryDiagnosticReport.c_str());
-			}
-			ImGui::End();
-		}
+		UI_GeometryDiagnostics();
 	}
 
 	HybridDeferredSceneRenderer::VisibilityMemoryStats HybridDeferredSceneRenderer::GetVisibilityMemoryStats() const

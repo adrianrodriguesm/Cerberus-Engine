@@ -13,12 +13,30 @@
 
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <span>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 namespace cerberus
 {
+	struct GeometryDiagnosticPrototype
+	{
+		std::string Label;
+		std::string NodeName;
+		std::weak_ptr<const MeshSource> Source;
+		uint32_t SubmeshIndex = 0;
+
+		bool CopyGeometry(std::vector<MeshVertex>& vertices, std::vector<MeshTriangleIndices>& triangles) const;
+	};
+
+	struct GeometryDiagnosticReport
+	{
+		std::string Text;
+		std::vector<GeometryDiagnosticPrototype> Prototypes;
+	};
+
 	// Opaque then Masked, each split by culling state. Stable within each range.
 	struct RasterDrawRange
 	{
@@ -173,7 +191,7 @@ namespace cerberus
 		}
 		// Total scene triangles counted once per registered submesh instance, independent of render passes.
 		uint64_t GetTotalTriangleCount() const;
-		std::string BuildGeometryDiagnosticReport(const CullView* mainView) const;
+		GeometryDiagnosticReport BuildGeometryDiagnosticReport(const CullView* mainView) const;
 		const MaterialProxy* GetMaterialProxy(uint32_t materialProxyIndex) const;
 		const GlobalTextureRegistry& GetTextureRegistry() const { return m_TextureRegistry; }
 
