@@ -38,10 +38,26 @@ namespace cerberus
 		ClusterLODBounds SimplifiedBounds{};
 	};
 
+	struct ClusterBVHNode
+	{
+		ClusterLODBounds Bounds{};
+
+		// Leaf nodes reference a group. Internal nodes use -1.
+		int32_t GroupIndex = -1;
+
+		// Children occupy a contiguous range in the hierarchy's node array.
+		uint32_t FirstChild = 0;
+		uint32_t ChildCount = 0;
+	};
+
 	struct ClusterHierarchy
 	{
 		std::vector<Cluster> Clusters;
 		std::vector<ClusterGroup> Groups;
+
+		// The first RootCount nodes are the roots of the per-level BVHs.
+		std::vector<ClusterBVHNode> Nodes;
+		uint32_t RootCount = 0;
 
 		// Local triangle indices address a cluster's slice of references into the shared submesh vertices.
 		std::vector<uint32_t> VertexReferences;

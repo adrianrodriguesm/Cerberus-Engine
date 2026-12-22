@@ -1,6 +1,6 @@
 # Cerberus — TODO
 
-Status as of 2026-12-17. This file is the single source of truth for **what is being done now and in what order**. The how is in `docs/`:
+This file is the single source of truth for **what is being done now and in what order**. The how is in `docs/`:
 
 | Folder | Contents |
 |---|---|
@@ -12,7 +12,7 @@ Status as of 2026-12-17. This file is the single source of truth for **what is b
 
 ## Next step
 
-**T20.1 — Baseline and cluster LOD validation.** Design the subtask first (plan → Adrian's approval), then capture the Bistro/Jungle Ruins baseline and run the CPU gate. See `docs/tasks/T20-hierarchical-geometry.md`.
+**T20.2.3.3 — BVH8 hash and statistics.** Verify repeat hashes, stored node counts and memory estimates on Bistro at 64v and 128v. See `docs/tasks/T20-hierarchical-geometry.md`.
 
 One step at a time: plan → diff → Adrian tests and approves → next step. Claude Code never commits and never runs benchmarks (CLAUDE.md §1).
 
@@ -20,7 +20,7 @@ One step at a time: plan → diff → Adrian tests and approves → next step. C
 
 | ID | Task | Status | Doc |
 |---|---|---|---|
-| T20 | Hierarchical geometry and continuous cluster LOD (subtasks T20.1–T20.7) | **Next** | `docs/tasks/T20-hierarchical-geometry.md` |
+| T20 | Hierarchical geometry and continuous cluster LOD (subtasks T20.1–T20.7) | **In progress · T20.2** | `docs/tasks/T20-hierarchical-geometry.md` |
 | T11 | RT shadows with ray query from the GBuffer + alpha test; BLAS from discrete DAG levels | Planned, after T20 | — |
 | T12 | TLAS culling by caster volume + per-frame rebuild + metrics | Planned, after T11 (may go inside it) | — |
 | T15 | ORCA: sparse paths + world-space radiance cache (indirect lighting) | Design reference only; depends on T9, T11 and a TLAS policy for indirect | `docs/architecture/orca.md` |

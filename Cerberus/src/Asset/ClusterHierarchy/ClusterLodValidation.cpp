@@ -1,16 +1,12 @@
 #include "pch.h"
 #include "Asset/ClusterHierarchy/ClusterLodValidation.h"
 
-#include <meshoptimizer/demo/clusterlod.h>
-
-#include <algorithm>
 #include <bit>
 #include <chrono>
 #include <cstdint>
 #include <iomanip>
 #include <limits>
 #include <sstream>
-#include <vector>
 
 namespace cerberus
 {
@@ -79,45 +75,17 @@ namespace cerberus
 			return surfaceArea;
 		}
 
-		uint64_t ComputeBvhNodeCount(const ClusterHierarchy& hierarchy, size_t levelCount)
+		uint64_t CountBVHSubtreeNodes(const ClusterHierarchy& hierarchy, uint32_t nodeIndex)
 		{
-			constexpr size_t NodeWidth = 8;
+			const ClusterBVHNode& node = hierarchy.Nodes[nodeIndex];
+			uint64_t count = 1;
 
-			std::vector<clodGroup> groups;
-			groups.reserve(hierarchy.Groups.size());
-
-			for (const ClusterGroup& group : hierarchy.Groups)
+			for (uint32_t i = 0; i < node.ChildCount; ++i)
 			{
-				if (group.Level >= levelCount)
-				{
-					continue;
-				}
-
-				const ClusterLODBounds& bounds = group.SimplifiedBounds;
-
-				clodGroup output{};
-				output.depth = static_cast<int>(group.Level);
-
-				output.simplified.center[0] = bounds.BoundingSphere.x;
-				output.simplified.center[1] = bounds.BoundingSphere.y;
-				output.simplified.center[2] = bounds.BoundingSphere.z;
-
-				output.simplified.radius = bounds.BoundingSphere.w;
-				output.simplified.error = bounds.GeometricError;
-
-				groups.push_back(output);
+				count += CountBVHSubtreeNodes(hierarchy, node.FirstChild + i);
 			}
 
-			if (groups.empty())
-			{
-				return 0;
-			}
-
-			// Only the number of nodes actually emitted contributes to the payload estimate.
-			const size_t nodeCapacity = clodBuildHierarchyBound(groups.size(), NodeWidth, levelCount);
-			std::vector<clodNode> nodes(nodeCapacity);
-
-			return clodBuildHierarchy(nodes.data(), groups.data(), groups.size(), NodeWidth, levelCount);
+			return count;
 		}
 
 		void AppendLevelStatistics(std::ostringstream& report, const ClusterHierarchyStatistics& statistics)
@@ -218,9 +186,9 @@ namespace cerberus
 			const ClusterHierarchyStatistics statistics = ComputeClusterHierarchyStatistics(hierarchy, vertices, triangles, settings);
 			const auto statisticsEnd = Clock::now();
 
-			report << "Build including topology and geometry validation: " << Milliseconds(buildEnd - buildStart).count() << " ms\n"
+			report << "Build including BVH construction and validation: " << Milliseconds(buildEnd - buildStart).count() << " ms\n"
 				   << "Determinism check including rebuild: " << Milliseconds(statisticsStart - determinismStart).count() << " ms\n"
-				   << "Statistics including BVH construction: " << Milliseconds(statisticsEnd - statisticsStart).count() << " ms\n"
+				   << "Hierarchy statistics: " << Milliseconds(statisticsEnd - statisticsStart).count() << " ms\n"
 				   << "Hierarchy hash: 0x" << std::hex << std::uppercase << hash << std::dec << std::nouppercase << '\n'
 				   << "Topology validation: PASS\nGeometry validation: PASS\n"
 				   << "Determinism validation: " << (deterministic ? "PASS" : "FAIL") << '\n'
@@ -284,6 +252,8 @@ namespace cerberus
 
 		HashUint64(hash, hierarchy.Clusters.size());
 		HashUint64(hash, hierarchy.Groups.size());
+		HashUint64(hash, hierarchy.Nodes.size());
+		HashUint32(hash, hierarchy.RootCount);
 		HashUint64(hash, hierarchy.VertexReferences.size());
 		HashUint64(hash, hierarchy.LocalTriangles.size());
 
@@ -313,6 +283,15 @@ namespace cerberus
 
 			HashSphere(hash, group.SimplifiedBounds.BoundingSphere);
 			HashFloat(hash, group.SimplifiedBounds.GeometricError);
+		}
+
+		for (const ClusterBVHNode& node : hierarchy.Nodes)
+		{
+			HashSphere(hash, node.Bounds.BoundingSphere);
+			HashFloat(hash, node.Bounds.GeometricError);
+			HashUint32(hash, static_cast<uint32_t>(node.GroupIndex));
+			HashUint32(hash, node.FirstChild);
+			HashUint32(hash, node.ChildCount);
 		}
 
 		for (uint32_t vertexReference : hierarchy.VertexReferences)
@@ -370,20 +349,15 @@ namespace cerberus
 	{
 		ClusterHierarchyStatistics statistics;
 
-		if (hierarchy.Groups.empty() || hierarchy.Clusters.empty())
+		if (hierarchy.Groups.empty() || hierarchy.Clusters.empty() ||
+			hierarchy.Nodes.empty() || hierarchy.RootCount == 0)
 		{
 			return statistics;
 		}
 
 		constexpr float TerminalError = std::numeric_limits<float>::max();
 
-		size_t levelCount = 0;
-
-		for (const ClusterGroup& group : hierarchy.Groups)
-		{
-			levelCount = std::max(levelCount, size_t(group.Level) + 1);
-		}
-
+		const size_t levelCount = hierarchy.RootCount;
 		statistics.Levels.resize(levelCount);
 
 		for (const ClusterGroup& group : hierarchy.Groups)
@@ -476,11 +450,10 @@ namespace cerberus
 		baseMemory.ClusterMetadataBytes = levelZero.ClusterCount * sizeof(Cluster);
 		baseMemory.GroupBytes = levelZero.GroupCount * sizeof(ClusterGroup);
 
-		const uint64_t levelZeroNodeCount = ComputeBvhNodeCount(hierarchy, 1);
+		const uint64_t levelZeroNodeCount = CountBVHSubtreeNodes(hierarchy, 0);
+		baseMemory.BVHBytes = levelZeroNodeCount * sizeof(ClusterBVHNode);
 
-		baseMemory.BVHBytes = levelZeroNodeCount * sizeof(clodNode);
-
-		statistics.BVHNodeCount = ComputeBvhNodeCount(hierarchy, levelCount);
+		statistics.BVHNodeCount = hierarchy.Nodes.size();
 
 		ClusterHierarchyMemory& totalMemory = statistics.TotalMemory;
 
@@ -490,7 +463,7 @@ namespace cerberus
 		totalMemory.LocalTriangleBytes = uint64_t(hierarchy.LocalTriangles.size()) * sizeof(uint8_t);
 		totalMemory.ClusterMetadataBytes = uint64_t(hierarchy.Clusters.size()) * sizeof(Cluster);
 		totalMemory.GroupBytes = uint64_t(hierarchy.Groups.size()) * sizeof(ClusterGroup);
-		totalMemory.BVHBytes = statistics.BVHNodeCount * sizeof(clodNode);
+		totalMemory.BVHBytes = statistics.BVHNodeCount * sizeof(ClusterBVHNode);
 
 		return statistics;
 	}

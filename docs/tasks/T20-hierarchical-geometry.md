@@ -1,6 +1,6 @@
 # T20 — Hierarchical geometry and continuous cluster LOD
 
-Status: planned (Adrian, 2026-12-17). High-level plan only; each subtask gets its own design section (data structures, algorithms, validation) and Adrian's approval before any code changes. Research and estimates: the Claude project docs "Cerberus: geometría virtualizada, jerarquía y cluster LOD" and "Cerberus: validación de cluster LOD y roadmap global".
+**In progress · T20.2.3.3.** BVH8 hashing and stored-node statistics await manual validation. Scene-wide LOD selection starts on the GPU in T20.5.
 
 ## Spec
 
@@ -10,7 +10,7 @@ Render Jungle Ruins correctly and with reasonable performance by replacing the f
 
 ### Constraints
 
-- The renderer does not change until T20.1 shows, on Jungle Ruins, that the algorithm meets its gate.
+- Validate the hierarchy on the CPU per prototype. Use GPU traversal and diagnostics to evaluate whole scenes. No CPU camera sweep or duplicate scene-wide selection implementation.
 - The raster BVH is independent of the ray-tracing BLAS/TLAS.
 - Geometry is fully GPU-resident. Streaming and software rasterization are future work; assemblies are out of scope.
 - Reuse the existing infrastructure: GeometryPool, compacted geometry, per-prototype instancing, the `VisibleMeshlet` contract, the 32-bit visibility buffer, mesh shaders and the HZB.
@@ -23,9 +23,9 @@ Render Jungle Ruins correctly and with reasonable performance by replacing the f
 |---|---|---|
 | GeometryPool + BDA vertex pulling | Extend with hierarchy buffers | T20.4 |
 | Compacted geometry (vertex references + local triangles) | Reuse as the cluster format | T20.2, T20.4 |
-| T19 data layouts (128 B `GPUInstanceData`, 40 B vertices, shared geometry table) | Reuse | T20.4 |
-| Per-prototype instancing | One hierarchy per prototype; instances point to its root | T20.4 |
-| Instance culling (frustum + HZB) | First level of the traversal | T20.5 |
+| T19 data layouts (128 B `GPUInstanceData`, 32 B packed vertices, shared geometry table) | Reuse | T20.4 |
+| Per-prototype instancing | One shared hierarchy per prototype with one root per DAG level | T20.4 |
+| Instance culling | Frustum first, two-phase HZB later | T20.5–T20.6 |
 | Meshlet generation in `MeshProcessing` | Replace with DAG level 0 | T20.2 |
 | `NativeMeshFile` (T18) | Extend with the hierarchy | T20.3 |
 | Flat expansion (work items → MeshletCull) | Replace with BVH traversal; kept as reference until T20.6 | T20.5–T20.6 |
@@ -38,29 +38,26 @@ Render Jungle Ruins correctly and with reasonable performance by replacing the f
 
 ## Subtasks
 
-### T20.1 — Baseline and cluster LOD validation (gate)
+### T20.1 — Baseline tooling and prototype validation (closed at revised scope)
 
-Goal: measure the current renderer and prove on the CPU that the DAG and LOD cut reduce the Jungle Ruins load enough.
+The CPU diagnostic builds a DAG for a selected submesh, validates topology, geometry and repeatability, and reports reduction, geometric area and memory estimates. Adrian confirmed Debug and Release builds and matching hashes on the Bistro comparison. Use 128v/124t A (permissive with sloppy fallback) as the primary builder configuration. Retain the 64v/124t comparison.
 
-- Runtime-validate the T19 items still marked pending; fix reference cameras (3 in Bistro, 4–5 in Jungle Ruins); capture the baseline: candidate and visible clusters, rasterized triangles, geometry and visibility memory, GPU time per pass, overflow per view.
-- Build the DAG with `clusterlod` for the heaviest tree prototypes, then the rest of the scene; compare 64v/124t and 128v/124t clusters; simulate the LOD cut with real instance positions from the reference cameras.
+The existing Jungle renderer could not provide a usable complete-scene baseline. Record outstanding baseline checks separately. Jungle coverage, capacity, foliage quality and frame time remain unverified. The former full-scene CPU simulation and prediction gate are retired.
 
-Acceptance (gate; thresholds to be confirmed):
+### T20.2 — Production builder and BVH8 (current)
 
-- Baseline benchmark in `docs/benchmarks/`.
-- Largest per-bucket selected cluster count fits one device command with at least 2× margin in every reference view.
-- Each DAG level removes ≥ 35 % of triangles, no stalled levels.
-- Projected foliage area loss ≤ 10 % at the level used for mid distance.
-- Total memory of all levels ≤ 2× the full-detail geometry.
-- Cluster size chosen and compatible with the 128-triangle visibility ID limit.
+Reuse `BuildClusterHierarchy` once per prototype. The DAG expresses replacement relationships. A spatial BVH8 for each DAG level accelerates the search for groups. Tree depth and simplification level are independent. Instances share this data.
 
-If the gate fails, the plan is revisited before T20.2.
+| Step | Change | Review and validation |
+|---|---|---|
+| 2.1 | In `ClusterHierarchy.h`, add a CPU node using `ClusterLODBounds`, signed group index and contiguous child range. Store nodes and root count in `ClusterHierarchy`. | Defaults represent an empty forest. Existing reports, hashes and rendering stay unchanged. |
+| 2.2 | Reuse the conversion in `ComputeBvhNodeCount` in the builder. Preserve group order, require dense levels from zero and set root count to max level + 1. Call `clodBuildHierarchyBound` and `clodBuildHierarchy` with width 8. Retain only emitted nodes. | Check counts and index conversions before narrowing. Roots occupy the first root-count entries in level order. Compare against the previous diagnostic counts. |
+| 2.3 | Validate the forest, extend the deterministic hash and report actual stored node bytes. Remove duplicate full-forest construction from statistics. Keep the level-0-only memory comparison. | Check one-group levels, multiple levels and partial final child blocks. Rebuild twice and compare new hashes. |
+| 2.4 | Integrate the validated builder into mesh processing as the single generator. Feed level 0 to the existing paths. | First reconcile the 128v candidate with the current 64v CPU and shader limits, pool sizing and cache compatibility. Review that change separately. Verify all prototype builds, shared borders and level-0 image parity on both raster paths where the baseline is complete. |
 
-### T20.2 — Builder: clusters, DAG and BVH
+**Node invariants.** A leaf references one group of its root's level and has no children. An internal node has group index −1 and 1–8 consecutive children at absolute indices in the prototype's node array. A root may itself be a leaf. Validate ranges, acyclicity, unique reachability, one leaf per group, conservative sphere containment and parent error ≥ child error. Preserve terminal group errors. Check geometric culling bounds separately from simplification bounds before using them to reject geometry.
 
-Goal: turn the T20.1 code into the production builder, run once per prototype.
-
-Acceptance: deterministic output; every Bistro and Jungle Ruins prototype builds; a validator checks parent error ≥ child error, locked group borders (no cracks) and conservative node bounds; rendering level 0 through the current path gives the same image as the baseline.
+**Ownership.** The builder converts temporary `clodNode` data to engine-owned CPU records. No meshoptimizer types in public headers. Serialization and GPU packing are separate steps. The raster forest is independent of BLAS/TLAS.
 
 ### T20.3 — Hierarchy serialization
 
@@ -72,13 +69,15 @@ Acceptance: Jungle Ruins loads from cache with no rebuild; bit-exact round trip;
 
 Goal: make all cluster levels and the hierarchy GPU-resident, shared per prototype, without changing how frames are rendered.
 
-Acceptance: GPU memory measured and within the T20.1 gate; memory diagnostics include the hierarchy; Bistro and Jungle Ruins render as in T20.2.
+Measure resident bytes for the seven categories against level 0 and review the experimental 2× target. Verify unchanged level-0 output relative to T20.2.
 
 ### T20.5 — Hierarchical culling and continuous LOD on the GPU
 
-Goal: level-by-level BVH traversal doing frustum, cone and LOD selection in one pass and producing the same `VisibleMeshlet` list. HZB off in this subtask to isolate the change.
+Traverse the per-level roots on the GPU with HZB disabled initially. Apply the projected-error rule in §2.4 and existing visibility tests. Emit the shared `VisibleMeshlet` list for indexed and mesh-shader rasterization. Keep the flat path for comparison.
 
-Acceptance: threshold 0 gives the T20.4 image in Bistro; Jungle Ruins selected clusters and triangles within ±20 % of the T20.1 prediction; no cracks; zero overflow in all reference views.
+- Provide forced level 0, LOD and cluster coloring, projected-error heatmap, BVH bounds and frozen selection for inspection. Keep diagnostic work opt-in.
+- Count visited nodes, selected clusters and triangles, queue overflows and requested, accepted and dropped work by bucket. Compare demand before clamping with actual device and buffer limits. Check readback coverage and counter width.
+- Validate forced level 0 against T20.4 on Bistro. Inspect transitions, cracks and foliage at 0.5, 1 and 2 px. Require zero overflow with LOD enabled in the reference views and report the 2× command headroom target. If selection is suspect, compare cluster IDs against an exhaustive GPU scan on a small prototype with identical culling settings.
 
 ### T20.6 — Visibility and HZB adaptation
 
@@ -90,31 +89,29 @@ Acceptance: identical image with HZB on and off; zero overflow with HZB and shad
 
 Goal: close T20 with numbers and visual comparisons.
 
-Acceptance: Bistro no slower than the baseline at any camera; Jungle Ruins meets a frame-time target set after the baseline; visual comparison (chosen threshold against threshold 0, foliage coverage, popping) approved by Adrian; benchmark and architecture docs updated.
+Compare Bistro against the baseline for each camera. Validate Jungle at its single saved view against an agreed frame-time target, complete geometry, zero overflow and visual approval. Record foliage coverage, transitions and per-bucket margins. Update benchmarks and architecture documentation.
 
 ## Dependencies
 
-Strictly sequential: T20.1 → T20.2 → … → T20.7. T20.1 is the only point where the plan can change direction. T11 (RT shadows) starts after T20; its BLAS use discrete levels of the same DAG in their own acceleration structures.
+T20.1 → T20.2 → T20.3 → T20.4 → T20.5 → T20.6 → T20.7. T11 follows T20 with separate RT acceleration structures.
 
 ## Open decisions
 
-1. Gate thresholds in T20.1.
-2. Where T20.1 lives: builder module + on-demand diagnostic in the existing geometry report (recommended).
-3. Indexed path after T20.6: fallback for GPUs without mesh shaders, or debug reference only.
-4. Jungle Ruins frame-time target, set from the baseline.
+1. Confirm production vertex limits before connecting level 0 to rasterization.
+2. Review measured capacity and memory, indexed fallback policy and Jungle frame-time target before final acceptance.
 
 ## T20.1 design
 
-Status: approved with decisions (2026-12-17, table below); Step 1 is complete (4.1, one camera); Step 2 is detailed in 4.2. Design only; nothing implemented. Claims were checked against the code; anything not checked is marked **(hypothesis)**. The figures from the Claude project (~89 M candidate meshlets, ~25,800 trees, ~3,440 meshlets and ~102k triangles per tree, 0.7–1.7 M selected clusters) are estimates that nothing in the repo confirms; they are replaced by the geometry report and the simulation below. Arithmetic check only: 102k / 3,440 ≈ 29.7 triangles per meshlet, and 89 M / 3,440 ≈ 25.9k trees, so the estimates agree with each other.
+Historical design and prototype evidence. The revised roadmap above supersedes the original scene-wide CPU gate. Earlier Jungle workload estimates remain unverified.
 
 #### Decisions (Adrian, 2026-12-17)
 
 | # | Decision | Effect on this design |
 |---|---|---|
-| D1 | `JungleRuins_Fixed.cscene` is the canonical Jungle scene, provided it is the latest corrected version | Sidecar is `JungleRuins_Fixed.benchmark.yaml`. Check: it is the newer file (modified 2026-12-16 18:47 vs 16:47 for `JungleRuins.cscene`) and differs from it in header camera and entity IDs; whether its content is otherwise corrected is not checkable from the files. Both are untracked; the canonical one must be committed before baselines are quoted |
+| D1 | `JungleRuins_Fixed.cscene` is the canonical Jungle scene, provided it is the latest corrected version | Sidecar is `JungleRuins_Fixed.benchmark.yaml`. Check: it is the newer file (modified 2026-12-16 18:47 vs 16:47 for `JungleRuins.cscene`) and differs from it in header camera and entity IDs; whether its content is otherwise corrected is not checkable from the files. |
 | D2 | Keep the 5 Bistro cameras | No reduction |
 | D3 | Keep meshoptimizer 1.3, add the include path for `clusterlod.h`; do not modify the vendored sources or upgrade | Option (a) of 2.1; no copy of the header |
-| D4 | 35 % reduction per level and 2x total geometry memory are experimental targets, not hard constraints | Gate rows become reported targets; the simulation reports, the verdict is a joint review |
+| D4 | 35 % reduction per level and 2x total geometry memory are experimental targets, not hard constraints | Review prototype estimates and resident GPU memory separately |
 | D5 | Report memory separately: vertices, indices, cluster vertex references, local triangles, cluster metadata, DAG, BVH | New memory table in 2.6; the memory gate is not revised until it is measured |
 | D6 | Border dilation off initially; preserve shared vertex data across LOD levels | Removed from the default sweep (2.5); only revisited if results show extra vertex data is necessary |
 | D7 | Use 128v/124t as the primary CPU candidate and retain 64v/124t for comparison | Isolate simplification settings at 128v. GPU adoption remains open pending raster measurements. |
@@ -122,10 +119,11 @@ Status: approved with decisions (2026-12-17, table below); Step 1 is complete (4
 | D9 | Foliage stays an experimental question; no alternative foliage representation before triangle simplification limits are measured | Risk 1 and section 3 |
 | D10 | Step 1 approved. Five Jungle cameras (J1-J5), vertical FOV 45, near 0.1, far 10000 provided it covers the relevant scene extent | Q12 resolved. Extent check added to 4.1: entity translations in the scene span about -3486..4012 on X and -2988..4012 on Y (local values, 1,556 entities, USD-instanced content not counted; **hypothesis** that this approximates world extent), so 10000 covers a camera near the centre but is not guaranteed from a corner |
 | D11 | Reference resolution 2560x1440 | Not stored in the sidecar; see D12 |
-| D12 | The CPU LOD simulation and the GPU benchmarks use exactly the same camera parameters | One source of truth: the sidecar (position, yaw, pitch, FOV, near, far) read by both, and one resolution constant (2560x1440) shared by both (the panel default `m_Resolution` today). The simulation must derive its projection from the same fields the way `FlyingCamera` does (vertical FOV, aspect = width / height) and must not carry its own camera values. Enforced in step 6 and printed in the report header so a mismatch is visible |
+| D12 | Reuse the benchmark camera and actual viewport for GPU selection | The active view supplies projection and position. No additional camera loader or editor-to-engine camera list. |
 | D13 | Keep `JungleRuins.cscene` until `JungleRuins_Fixed.cscene` is validated and committed; remove it afterwards | Q18 resolved |
 | D14 | Jungle baseline uses **one** reference camera for now; more cameras after the new architecture works | J2-J5 move to "future coverage" (1.1). Step 1 closed with one camera. Consequence: the Jungle side of every gate is a single view, so margins and counts are one data point, not a worst case over cameras (stated in each report) |
 | D15 | Jungle acceptance from that camera: the complete scene is rendered, no geometry lost to overflow, acceptable frame rate | Acceptance criteria in 2.7. "Acceptable frame rate" has no number yet (Q19) |
+| D16 | Close T20.1 after CPU prototype validation and proceed to BVH8 | Replace the scene-wide CPU cut and ±20% prediction comparison with GPU diagnostics and measured demand in T20.5–T20.7. |
 
 ### 1. Baseline
 
@@ -134,7 +132,7 @@ Status: approved with decisions (2026-12-17, table below); Step 1 is complete (4
 | Scene | State today | Proposal |
 |---|---|---|
 | Bistro | `Bistro.benchmark.yaml` already has 5 cameras (FOV 45, near 0.1, far 1000); the T9 benchmark uses them | Keep all 5 (D2). From the saved positions (verified): cameras 1-3 are at eye height (y 1.4-3.6, street level), cameras 4-5 are elevated (y 16-19) |
-| Jungle Ruins | `JungleRuins_Fixed.benchmark.yaml` exists with **one** camera (verified: `Camera 1`, position (68.86, 607.14, -739.78), yaw -32.35, pitch -33.12, FOV 45, near 0.1, far 10000). Untracked, like the scene | D14: this is the Jungle baseline camera. It is an elevated, downward-looking view (y = 607, pitch -33°); whether it sees most of the forest is not checked (**hypothesis**). Rename it in the YAML if you want a descriptive CSV `camera` value (optional) |
+| Jungle Ruins | `JungleRuins_Fixed.benchmark.yaml` exists with **one** camera (verified: `Camera 1`, position (68.86, 607.14, -739.78), yaw -32.35, pitch -33.12, FOV 45, near 0.1, far 10000). | D14: this is the Jungle baseline camera. It is an elevated, downward-looking view (y = 607, pitch -33°); whether it sees most of the forest is not checked (**hypothesis**). Rename it in the YAML if you want a descriptive CSV `camera` value (optional) |
 
 Future coverage (not authored, D14). The original five-camera plan, kept as the target once the new architecture works; framing is Adrian's call and the names say what each must stress:
 
@@ -149,8 +147,7 @@ Future coverage (not authored, D14). The original five-camera plan, kept as the 
 Storage and reuse (verified: `BenchmarkPanel::GetSidecarPath` replaces the scene extension with `.benchmark.yaml`; fields Name, Position, Yaw, Pitch, FOV, Near, Far):
 
 - Same sidecar format, one file per scene, committed next to the `.cscene` (all existing sidecars are tracked; verified with `git ls-files`). The name derives from the scene file, so the canonical scene (D1) fixes it: `JungleRuins_Fixed.benchmark.yaml`.
-- Both consumers read the same data: the `--benchmark` CSV capture (already does) and the cut simulation. The simulation lives in the engine library and cannot see the editor's `BenchmarkCamera`. Proposal: a small `ReferenceCamera` struct in the engine; `BenchmarkPanel` fills it when it loads or saves cameras and hands it to the renderer (`SetReferenceCameras`, same pattern as `SetActiveSceneRenderer`). No YAML parser moves. **This moves from step 1 to step 6**, where its first consumer appears (no infrastructure without a consumer); step 1 is data only.
-- Resolution fixed at 2560x1440 (the panel default, `m_Resolution`). The research estimate assumes a 60° vertical FOV; Bistro cameras use 45°. FOV is vertical because `EditorCamera` uses `glm::perspective(radians(fov), aspect, ...)` (verified); `FlyingCamera` is **hypothesis** (same). Jungle cameras use whatever FOV they are saved with; the simulation reads it from the file, never assumes one.
+- Use the existing benchmark sidecars and `FlyingCamera` at 2560×1440. Verify the actual viewport and projection during GPU capture. The editor's live pose alone does not establish projection parity.
 
 #### 1.2 Metrics and where each comes from
 
@@ -192,41 +189,36 @@ T19 closed with these unvalidated (its Result moves them here). Run in this orde
 | Question | Finding |
 |---|---|
 | Vendored version | Submodule `Cerberus/vendor/meshoptimizer` (fork `adrianrodriguesm/meshoptimizer`), `MESHOPTIMIZER_VERSION 1030` (1.3), HEAD `8f3c4ae` |
-| Is `clusterlod.h` available | Yes, as `demo/clusterlod.h`, **not** under `src/`. Premake builds only `src/**` and the include dir is `.../meshoptimizer/src`, so it is not on any include path today |
+| Header | `<meshoptimizer/demo/clusterlod.h>` via the existing vendor include path |
 | Does it need a newer meshoptimizer | No. Everything it calls exists in the vendored `meshoptimizer.h`: `buildMeshletsFlex/Spatial`, `partitionClusters`, `simplifyWithAttributes` with `ErrorClamped`, `PreserveFolds`, `Permissive`, `Vertex_Protect`, `computeClusterBounds`, `computeSphereBounds`, `generatePositionRemap`, `optimizeMeshletLevel` |
 | How to use it | Header-only: exactly one TU defines `CLUSTERLOD_IMPLEMENTATION` and includes it after `meshoptimizer.h`. Needs `<vector>`/`<algorithm>` (C++17 is fine; the engine is C++20) |
 | What upgrading would mean | **Not needed; do not bump during T20.1.** Current level-0 generation calls `meshopt_buildMeshlets` + `optimizeMeshlet` + `computeMeshletBounds` (`MeshletBuilder.cpp`). A bump may change meshlet output (**hypothesis**, heuristics are not guaranteed stable across versions), which would shift the baseline cluster counts, and any `.usdmesh` cache would still hold the old output. If a bump happens later: re-run the geometry report first, and T20.3 must include the meshoptimizer version in the cache hash |
-| Real change for T20.2 | clusterlod's level 0 uses `buildMeshletsFlex` (min/max triangles, `split_factor`), not the greedy `buildMeshlets` the engine uses. Replacing generation (T20.2) therefore changes cluster counts and fill even at level 0. T20.1 measures the current generator for the baseline and the Flex generator for the simulation, and reports both |
-
-Getting the header in (D3): add `Cerberus/vendor/meshoptimizer/demo` as an include directory, scoped to the single implementation TU (`ClusterLodImplementation.cpp`) in Premake, so no other TU can see `demo/`. The vendored files stay untouched and the submodule pin versions the header. Fallback if the fork reorganizes `demo/` (risk 8): copy the header with its MIT notice then, not now. The builder is ours: clusterlod is the cluster generator, the simulation and validator are ours.
+| Level 0 | The default Flex generator can change cluster fill and count relative to `meshopt_buildMeshlets`. Recheck level-0 geometry and capacity before switching. |
 
 #### 2.2 Where the code lives (first version of the T20.2 builder)
 
 ```text
 Cerberus/src/Asset/ClusterHierarchy/
-  ClusterHierarchyData.h       CPU result: clusters, groups, levels (T20.2 output shape)
+  ClusterHierarchy.h           CPU clusters, groups and compact geometry
   ClusterHierarchyBuilder.h/.cpp   BuildClusterHierarchy(vertices, triangles, settings) -> ClusterHierarchy
   ClusterLodImplementation.cpp the single CLUSTERLOD_IMPLEMENTATION TU
-  ClusterLodSelection.h/.cpp   projected-error function + SelectClusterCut (the CPU twin of the T20.5 shader test)
-  ClusterLodValidation.h/.cpp  on-demand cut simulation + gate report (diagnostic only)
+  ClusterLodValidation.h/.cpp  prototype statistics, hash and comparison report
 ```
 
 - `ClusterHierarchy` stores per cluster: group id, `refined` group id, triangle and vertex counts, bounds sphere, normal cone, and local data in the existing format (vertex references + 3 x uint8 local triangles + offsets, the same shape as `MeshletLocalRange`), so T20.2 and T20.4 reuse it as the cluster format. Cones are computed per cluster with `meshopt_computeMeshletBounds` because `clodBounds` has only a sphere and error.
-- The diagnostic hooks into the existing report: a second button and an "include cluster LOD" option next to "Inspect geometry and materials" that appends a section to the same window, so "Copy report" keeps working. `RenderScene` gains a thin entry point that reuses the report's instance iteration (factor the gather into a helper) and delegates to the free functions above. No per-frame work, no GPU work, no resident asset is modified.
-- Runtime cost: building DAGs for dozens of prototypes (Bistro: thousands of meshes) will block the UI if run inline. Run on one worker thread with progress and cancel from the first commit that builds more than one prototype (Q14). Build time per prototype is unknown (**hypothesis**: seconds for a 100k-triangle tree).
+- Hybrid copies the selected prototype into an on-demand worker. T20.1 builds temporary BVH8 nodes for statistics and discards them. T20.2 retains the nodes.
 
 #### 2.3 Inputs
 
 - **Geometry:** per `(MeshSource, submesh)` prototype from the already-loaded CPU `MeshSource` (vertices, local indices). The report already restricts itself to loaded assets (`IsDataLoaded`); prototypes that are not loaded are counted and skipped, never loaded. Clusters never cross submeshes, as with meshlets today.
 - **Attributes for simplification:** position from `MeshVertex`; a scratch array `{normal.xyz, uv}` (5 floats) with weights, and `attribute_protect_mask` on the two UV floats so UV seams are protected (as in meshoptimizer's own `nanite.cpp`). `MeshVertex` is 14 floats with tangent and binormal in between, so a scratch copy is needed for contiguous attributes.
-- **Instances:** `MeshInstanceProxy::WorldTransform` per registered submesh instance, grouped by `(source, submesh, material)` as the report does. The raster bucket comes from the material (`GetRasterBucketIndex(masked, twoSided)`, same rule as `BuildDrawStream`). The DAG depends only on `(source, submesh)`; material only decides bucket and cone eligibility.
-- **Processing order:** heaviest prototypes first (ranking already in the report: Jungle tree groups), then all remaining prototypes.
-- **Cameras:** the reference cameras (1.1). The frustum comes from the existing `BuildCullView(viewProjection, cameraPosition)` so the simulation and the GPU use the same planes.
+- Instance transforms, materials, buckets and camera data enter at GPU traversal time.
 
-#### 2.4 Algorithm
+#### 2.4 DAG construction and future GPU selection rule
+
 
 1. **DAG per prototype:** `clodBuild` with the variant's `clodConfig`; the callback appends groups and clusters, records `refined`, and assigns the group id returned to later clusters. Levels come from `clodGroup::depth`. Terminal groups have error `FLT_MAX`.
-2. **Cut per (camera, instance):** object-space bounds are mapped with the instance matrix `M`; `s` is the largest axis scale of its upper 3x3 (the same convention as `WorldBoundingSphere` in `RenderScene`, verified), which can only over-estimate error under non-uniform scale, i.e. pick finer LOD (safe).
+2. **T20.5 GPU cut per instance.** Use a conservative scale bound `s` for the transform. Maximum axis length works for orthogonal axes. Validate or bound shear separately. Treat terminal groups as always over threshold before scaling.
 
 ```text
 cotHalfFovY = 1 / tan(fovY / 2)            (= |P[1][1]|)
@@ -238,10 +230,8 @@ over(bounds)    = errorPx(bounds) > thresholdPx
 
    Cluster `c` in group `g` (`g` = the group `c` is an input to) is **selected** iff
    `over(groups[g].simplified)` AND (`c.refined == -1` OR NOT `over(groups[c.refined].simplified)`).
-   This is the rule documented in `clodGroup`, and every cluster of a group decides identically, which is what makes the cut crack-free with locked borders. Selected clusters then go through the cluster frustum test (bounds sphere vs the view planes) and the cone test (same formula as `IsMeshletBackfaceCulled`; skipped for two-sided buckets and for instances flagged `DisableConeCulling`, the existing 1.02² non-uniform rule). **No HZB**, matching the T20.5 acceptance (HZB is off there). Perspective only; the orthographic form for shadow cascades (texel error) belongs to T20.6, so the baseline gate is main view.
-3. **Thresholds:** report 0.5, 1 and 2 px. A sanity row at τ → 0⁺ must select ≈ all level-0 clusters (differences only from zero-error collapses).
-4. **Cost:** a flat scan over groups per in-frustum instance, e.g. 25.8k trees x groups per tree x 5 cameras, is tens of millions of evaluations (**hypothesis**: seconds, trivially parallel). No BVH is needed in T20.1; `clodBuildHierarchy` is only called to report node counts and bytes (hierarchy memory for the gate).
-5. **Cheap invariants** (the T20.2 validator starts here): parent error ≥ child error; cut coverage (no selected cluster whose refining group also contributes a selected cluster); cluster size limits; determinism (build twice, compare a hash of the cluster output).
+   All clusters in a group share the first test. The second test depends on each cluster's finer group. BVH internal nodes use conservative bounds to skip subtrees. Leaves still apply the DAG rule. Use cluster bounds for frustum and eligible cone tests. Shadow projection and HZB follow in T20.6.
+3. **GPU checks.** Compare 0.5, 1 and 2 px with explicit forced level 0. A zero threshold alone can still accept zero-error simplifications.
 
 #### 2.5 Variants
 
@@ -259,7 +249,7 @@ Simplification parameters that matter (each is a measured knob, not a guess):
 | Parameter | Effect | Sweep |
 |---|---|---|
 | `simplify_permissive` | Collapses across attribute discontinuities except protected ones; the main lever for foliage and UV seams | on (default), off + fallback |
-| `simplify_fallback_sloppy` (+ `error_factor_sloppy` 2) | Rescues stuck groups at a visible quality cost; counts as "stuck rescued" | on (default), off |
+| `simplify_fallback_sloppy` | Retry when simplification misses the target. Actual fallback usage is unobserved. | on (default), off |
 | `simplify_threshold` | Group counts as stuck above this ratio; default 0.85 is looser than the 35 % gate (0.65) | 0.85, 0.65 |
 | `simplify_ratio` | Per-level target; 0.5 default | 0.5, 0.6 |
 | `partition_size` | Clusters per group (default 16); drives level count and border length | 8, 16 |
@@ -267,38 +257,24 @@ Simplification parameters that matter (each is a measured knob, not a guess):
 | `simplify_dilate_borders` | Compensates area loss on open borders, intended for foliage. **It mutates positions in place**, so simplified clusters would carry their own positions | **off, not swept** (D6). Revisited only if measurements show shared vertex data is insufficient (risk 5) |
 | `simplify_error_edge_limit`, `simplify_error_clamped` | Cap error by edge length to drop sub-pixel triangles | default, edge limit on |
 
-#### 2.6 Outputs and mapping to the gate
+#### 2.6 Measurements by stage
 
-Reported in the existing text window, plus one CSV-style block at the end for `docs/benchmarks/cluster-lod-validation.md`.
-
-| Output | Form | Gate criterion |
+| Stage | Output | Review |
 |---|---|---|
-| Per prototype (top N, then totals): triangles and clusters at level 0, level count, triangles per level, reduction per level, stuck and rescued groups, build ms, area retention per level, node count and bytes | Table per variant | ≥ 35 % per level; no stalled level |
-| Per camera x bucket x threshold: in-frustum instances, current-generator candidates (existing meshlet counts), DAG level-0 candidates, **selected clusters**, selected triangles | Table | Single-command margin; compared with the T20.5 prediction (±20 %) later |
-| Margin | `capacity / max over cameras of selected clusters per bucket`, with `capacity = min(device mesh-task total group limit, bucket slice of the visible budget)`. Also the per-view total against the 4,194,304 default budget and the 2^25 slot limit | ≥ 2x in every reference view. The per-bucket device limit is the hard part; the budget part is informational because T20.6 resizes budgets |
-| Foliage area loss | `1 - area(selected triangles) / area(level 0)` for masked-bucket prototypes, per level and at the level the J2 camera mostly selects | ≤ 10 % at the mid-distance level. Geometric area is a proxy; alpha coverage is verified visually in T20.5/T20.7 (Q17) |
-| Memory | Reported as seven separate rows (D5), all levels vs level 0 only, per variant, per prototype (top N) and totals: **vertices** (shared buffer; 32 B each, unchanged because dilation is off), **indices** (the existing triangle index buffer, unchanged), **cluster vertex references** (`uint32` each), **local triangles** (3 B each), **cluster metadata** (bounds, cone, group and refined ids, ranges), **DAG** (groups: simplified bounds, error, cluster range), **BVH** (`clodBuildHierarchy` nodes). Plus a total and a ratio to level 0 for the cluster-local rows (references + local triangles + metadata) and one for everything added. Sizes use the stated per-element byte counts of the CPU structures; the GPU layout is decided in T20.4 | Target ≈ 2x, experimental (D4); not a pass/fail until the numbers are read |
-| Cluster size | Max triangles and vertices observed; assertion ≤ 128 triangles | Compatible with the visibility ID |
+| T20.1–2 | Prototype counts, reduction, early terminal groups, retained geometric area, node count, build time and repeatability | ≥35% triangle reduction per level is experimental. Check the hard 128-triangle ID limit. |
+| T20.1–4 | Vertices, indices, cluster vertex references, local triangles, cluster metadata, DAG and BVH | Compare all levels with level 0. Distinguish CPU payload estimates from GPU allocations. The 2× total memory target is experimental. |
+| T20.5–7 | GPU demand and triangles per view, threshold and bucket | Report command capacity divided by peak requested work in matching units. Check bucket budgets and the 25-bit slot limit separately. An overflowing queue invalidates downstream demand estimates. |
+| T20.5–7 | Foliage coverage versus forced level 0 | Review the ≤10% mid-distance area-loss target when a suitable view exists. Geometric area alone cannot establish alpha coverage. |
 
-**The memory gate and the reduction gate are in tension.** With a per-level ratio r, the total over all levels is 1/(1 − r) times level 0: exactly 2.0x at r = 0.5 in the limit, plus the terminal tail and stuck leftovers, and up to 2.86x at the gate's own r = 0.65. A strict ≤ 2x can only pass with r ≤ 0.5 and no leftovers. Per D4 both numbers stay experimental targets (≥ 35 % per level, about 2x memory) and the simulation reports both with the seven-way memory breakdown; the memory gate is revised only after that footprint is read, not before.
+At a fixed retained triangle fraction r, the geometric series approaches 1/(1 − r). For r = 0.65 this is about 2.86× the base triangle count. Shared vertices and metadata change the actual memory ratio.
 
-#### 2.7 Acceptance criteria (revised by D14 and D15)
+#### 2.7 Scene acceptance
 
-Two layers; neither lowers a gate, the Jungle side is just a single view for now.
-
-| Layer | Criterion | How it is measured |
-|---|---|---|
-| T20.1 gate | DAG builds for the heaviest prototypes; per-level reduction and stall check; cluster size ≤ 128 triangles; memory in the seven categories (D5); cut simulation margins | 2.6. Margins are computed for the 5 Bistro cameras plus the one Jungle camera. The Jungle number is **one view, not a worst case over cameras**; reports must say so. Targets stay experimental (D4); the verdict is a joint review |
-| New system, Jungle camera at 2560x1440 (D15) | The complete scene is rendered | Effective path is the cluster path, not the instance fallback (`raster_path` column, 4.2) |
-| | No geometry lost to overflow | `overflow_flags` = 0 and dropped = 0 in every sampled frame, requested = accepted per bucket (4.2) |
-| | Acceptable frame rate | `FrameTotal` mean and p95 under a target set from the step-3 baseline (Q19) |
-| | Image correct | Visual comparison against the current renderer's output; not numeric |
-
-The current renderer's Jungle frame time is measured under overflow (geometry dropped, per your description; **to be measured** in step 3). It therefore understates the cost of the full scene: the baseline must always be reported next to its dropped counts, and a frame time with non-zero overflow is never compared to a complete-frame time as if they were equal work.
+Use five Bistro cameras and one Jungle view at 2560×1440. The Jungle view is a single sample. Require verified cluster rendering, complete geometry, no cracks, valid counters and zero overflow or dropped work across all phases. Compare requested and accepted work per bucket. Review mean and p95 frame time against an agreed target. Never use an incomplete overflow frame as a complete-image reference.
 
 ### 3. Constraints respected
 
-- One cluster generator: the T20.1 builder is DAG level 0 for T20.2; the current `BuildMeshletsForSubmesh` and `MeshProcessing` keep running unchanged and nothing is replaced yet. The simulation never writes into `MeshSource`, `GeometryPool` or a cache file.
+- One cluster generator: the T20.1 builder is DAG level 0 for T20.2; the current `BuildMeshletsForSubmesh` and `MeshProcessing` keep running unchanged and nothing is replaced yet. The prototype diagnostic never writes into `MeshSource`, `GeometryPool` or a cache file.
 - The raster BVH stays independent of RT BLAS/TLAS: T20.1 only counts node bytes; no acceleration-structure code is touched.
 - No streaming, no software raster, no format or shader change, no `NativeMeshFile` change (T20.3).
 - Vendored meshoptimizer is read-only and stays at 1.3 (D3). Border dilation stays off, so all levels index the shared vertex data (D6).
@@ -309,23 +285,16 @@ The current renderer's Jungle frame time is measured under overflow (geometry dr
 
 | # | Commit | Validation (Adrian) |
 |---|---|---|
-| 1 | **Complete (reduced scope, D14).** Jungle reference camera: data only, `JungleRuins_Fixed.benchmark.yaml` with one camera (4.1). `ReferenceCamera` / `SetReferenceCameras` move to step 6 | Done: sidecar parses as intended, `Bistro.benchmark.yaml` untouched (verified from `git status`). Not reported: far-extent check, panel "Go to" check; commit of the scene and sidecar (both still untracked) |
+| 1 | Reference cameras saved in sidecars | Five Bistro and one Jungle. Far-extent check outstanding. |
 | 2 | CSV `schema_version` 8 in four small sub-steps (4.2): effective path, overflow and demand per bucket, memory and budget header lines, counter-semantics and width. Shader change only if you opt in | See 4.2 per sub-step |
-| 3 | **Adrian runs** checklist 1.3, then captures the baseline (Bistro 5 cameras, Jungle cameras), writing `docs/benchmarks/t20-baseline.md`. No code | Checklist all pass (or failures logged and fixed first); Jungle overflow state recorded, expected |
-| 4 | Wire clusterlod: scoped `demo/` include path (D3), `ClusterLodImplementation.cpp`, Premake regeneration | Debug and Release build; zero functional change |
-| 5 | `ClusterHierarchyData` + `BuildClusterHierarchy` for one prototype, invariants and determinism hash, per-level stats printed to the log for one Bistro mesh and one Jungle tree | Invariants pass; stats plausible; build time noted; Debug asserts quiet |
-| 6 | `ReferenceCamera` + `SetReferenceCameras` (first consumer), cut simulation + instance gather + button, worker thread, thresholds, margin and area/memory outputs, node counts | τ → 0⁺ sanity; cut coverage invariant; Bistro level-0 candidate triangles match the existing report's totals; UI stays responsive |
-| 7 | **Adrian runs** the variant sweep (A/B, parameter table) on Bistro, then Jungle heaviest prototypes, then the full scene; results into `docs/benchmarks/cluster-lod-validation.md`; gate verdict. No code | Gate table filled; if it fails, the plan is revisited before T20.2 |
-
-Steps 1–3 (baseline) and 4–6 (validation code) are independent and can interleave; step 7 needs both. Each step appends to the Progress section with what changed and what validation is pending.
+| 3 | Baseline checklist | Partial Bistro evidence. No usable complete Jungle baseline. |
+| 4 | Wire clusterlod through the existing include path | Debug and Release builds confirmed |
+| 5 | CPU builder and editor prototype diagnostics | Bistro comparison and repeat hashes confirmed. Jungle pending. |
+| 6–7 | Retired by D16 | Whole-scene selection and measurements move to T20.5–7. |
 
 #### 4.1 Step 1 in detail: Jungle reference cameras (complete; scope reduced to one camera by D14)
 
-Everything below was written for five cameras; with one camera, procedure steps 3-5 apply once and J2-J5 are skipped. Closing state: sidecar verified from the file; far-extent visual check and the commit of `JungleRuins_Fixed.cscene` + sidecar remain on Adrian's side and are listed again in step 3.
-
-**Problem.** The baseline and the cut simulation need repeatable Jungle views; only Bistro has them. The T20 Jungle numbers cannot be compared across steps without fixed cameras.
-
-**Why data only.** The existing panel already saves, loads and runs cameras from a sidecar, and the `--benchmark` CLI uses it. A `ReferenceCamera` type and `SetReferenceCameras` would have no consumer until the step-6 simulation, so they are built there, shaped by what that consumer needs.
+Historical camera authoring procedure. The sidecar was committed with the scene. Only J1 is required. J2–J5 remain future coverage.
 
 **Affected files.** No source files, shaders or Premake. One new tracked file: `Cerberus-Editor/Resources/Scenes/JungleRuins_Fixed.benchmark.yaml`. `Bistro.benchmark.yaml` must stay untouched. `docs/tasks/T20-hierarchical-geometry.md` Progress gets the step's entry in the same diff.
 
@@ -359,7 +328,7 @@ Everything below was written for five cameras; with one camera, procedure steps 
 3. Menu bar **Camera > Far Clip = 10000** (Near Clip stays 0.1), before flying anywhere: the geometry report, the editor view and every saved camera then use the same far. Fly to each pose, click "Save current camera as benchmark camera". Do not delete or re-save afterwards unless intended.
 4. Close the editor (or reload the scene without saving cameras) and edit the YAML: set `Name` to `J1 Near`, `J2 Mid`, and so on; check that `Far: 10000` and `FOV: 45` are in every entry.
 5. Reopen the scene: the panel must list the cameras by name; check "Go to" for each.
-6. Commit `JungleRuins_Fixed.cscene` (untracked today) together with the sidecar so the baseline is tied to a fixed scene. Which of the two Jungle scenes to keep is yours to decide.
+6. The scene and sidecar were committed together. Keep the older scene pending validation (D13).
 
 **Far clip (decision for you).** Bistro's 1000 stays. For Jungle the scene extent is not known (**hypothesis**: hundreds of units, since the scene's saved editor camera sits near (213, 474, -808)). Proposal: `Far: 10000` for all Jungle cameras, the `FlyingCamera` header default, so far-plane culling never hides geometry from the baseline. If you prefer something tighter, J3 must still exceed the distance to the farthest instance.
 
@@ -430,7 +399,7 @@ Everything below was written for five cameras; with one camera, procedure steps 
 | B | Widen the CPU chain to `uint64_t`: `RendererFrameStatistics`, `RGPassTiming`, `RenderGraph` pass fields and the panel; `RecordSubmittedGeometry` sums 64-bit | Touches RHI command list and RenderGraph structs, no shader | Total triangles >= 2^32 |
 | C | New 64-bit GPU counter of triangles of accepted meshlets: `MeshletCull.comp` accumulation, two more regions (14, 15), `CountRegionCount` in `SceneVisibility.cpp:183`, readback and shader layout | Shader and buffer-layout change; one extra atomic per accepted meshlet or per subgroup (cost unmeasured) | Only if you want true rasterized triangles |
 
-Recommendation: A now; B only if the evidence says so; C not in Step 2. The acceptance and the T20.5 prediction (±20 %) compare cluster counts, and accepted meshlet draws (region 2) are already counted, bounded by the visible budget, and cannot wrap, so C is not needed for them. Decision in Q20.
+Option A was implemented. Audit producer widths before relying on counts in large scenes. Accepted counts alone cannot establish demand under overflow.
 
 - **Validation (Adrian).** Header shows the flag and the corrected semantics line; no numeric change in any column versus the previous sub-step.
 
@@ -448,25 +417,17 @@ Recommendation: A now; B only if the evidence says so; C not in Step 2. The acce
 4. **Estimate uncertainty and counters.** The 0.7–1.7 M range depends on forest extent; 32-bit triangle counters may wrap in Jungle's baseline.
 5. **Dilation breaks the shared-vertex assumption.** It is off (D6). If results show area loss that only `simplify_dilate_borders` fixes, simplified clusters would need their own positions, so levels above 0 could no longer index the shared vertex buffer, conflicting with "reuse the compacted geometry format" (T20.2/T20.4). That would be decided at the gate with measured memory in hand.
 6. **Area proxy** (geometric area) is not alpha coverage; a pass here does not prove foliage looks right.
-7. **Build time and peak memory** for many prototypes are unknown; measure in step 5 before step 6 assumes it is cheap.
-8. **Submodule path:** if the fork reorganizes `demo/`, the scoped include (D3) breaks; the fallback is to copy the header with its licence then.
+7. **Build time and peak memory** across all prototypes remain to be measured during production integration.
 
 ### 6. Questions
 
-Resolved by the decisions table: former questions 1 (D1), 2 (D2), 3 (D4/D5), 4 (D3), 10 (D6), 11 (D7). Question 5 is answered by moving the camera plumbing to step 6 (confirm below).
+D16 retires camera plumbing and multi-prototype CPU sweeps. The prototype worker is implemented. Remaining measurement questions follow.
 
-Still open (Q20 and Q21 block sub-step 2.4 and 2.1 respectively):
-
-12. ~~Jungle `Far` clip~~ resolved by D10.
-13. Camera plumbing in step 6: engine-side `ReferenceCamera` + `SetReferenceCameras` filled by `BenchmarkPanel` (proposed), or an engine-side YAML loader? Decide before step 6.
-14. Worker thread from the first multi-prototype commit (proposed) or inline with a prototype cap first? Decide before step 5.
 15. "Visibility buffer memory" in T20.6 and the baseline: the 14.7 MB render target, the SceneVisibility payload buffers, or both (proposed: both, reported separately)?
 16. Gate capacity: use the `maxMeshWorkGroupTotalCount` printed at startup for the 3080 (hard per-bucket limit), with the default 4,194,304 visible budget as informational. Agreed?
 17. Foliage area: geometric proxy now and alpha coverage judged visually in T20.5/T20.7, or alpha-aware CPU sampling (needs CPU access to textures, not checked)?
 18. ~~Which Jungle scene file stays~~ resolved by D13.
-19. "Acceptable frame rate" for the Jungle camera: a number (for example a ms target at 2560x1440), or set it from the step-3 baseline? Needed before T20.5, not before step 3.
-20. Counter width (4.2 / 2.4): option A (flag and documentation), with B only if `total_triangle_count` >= 2^32, and C (true accepted-meshlet triangles) out of Step 2. Agreed? Please send the Jungle `total_triangle_count`.
-21. CSV consumers: which tools or scripts read the benchmark CSV (needed before 2.1)?
+19. Agree a Jungle frame-time target before final acceptance. The old renderer has no usable complete-scene measurement.
 
 ## Progress
 
@@ -493,5 +454,17 @@ Still open (Q20 and Q21 block sub-step 2.4 and 2.1 respectively):
 - **T20.1 prototype simplification experiment.** Added a separate 128v/124t A/B/C comparison to the Hybrid diagnostics and kept the 64v vs 128v comparison available. The worker runs variants sequentially and reports each configuration and determinism check. Adrian's Bistro masked cypress report (submesh 1568) showed matching hashes for A, B and the earlier 128v reference. C did not improve early-level area retention. Jungle Ruins remains unverified.
 
 - **T20.1 step 5 review.** The CPU builder defaults to 128v/124t with permissive simplification and sloppy fallback (A). The size comparison overrides only the vertex limit for the 64v reference. Documented hierarchy and worker ownership invariants and removed local exception handlers from job launch and result collection. Pending Debug and Release builds and a repeat of both comparisons on the same Bistro cypress to verify unchanged hashes.
+
+- **T20.1 closed at revised scope.** Adrian confirmed the final Debug and Release builds and matching hashes. Full-scene CPU selection and the prediction gate were dropped by agreement. Jungle validation remains outstanding.
+
+- **T20.2 started — design only.** Reviewed the existing temporary BVH8 construction and documented the per-level root layout, validation plan and GPU debugging strategy. Next is the CPU data model in `ClusterHierarchy.h`. No source changes yet.
+
+- **T20.2.3.2 — BVH8 geometry validation.** Adrian confirmed Debug and Release builds through topology validation. The same traversal now checks finite bounds, nonnegative radii and errors, exact leaf/group correspondence, parent error monotonicity and strict sphere containment in double precision. Failures report the required radius and deficit without changing the hierarchy. These checks cover LOD bounds only. Pending Debug and Release builds and Bistro 64v/128v comparisons on submeshes 805, 458 and 1568. Hash and statistics integration remains in T20.2.3.3.
+
+- **T20.2.3.2 — Conservative internal radii.** Adrian confirmed Debug and Release builds. Strict containment failed on Bistro cypress 1568 (parent 40, child 30) and flowers 458 (parent 0, child 22) across A/B/C. The builder now expands undersized internal spheres in child-first order, processing the reserved roots last. It measures from stored centers in double precision and rounds outward to float. Leaves, centers and LOD errors are unchanged. Strict validation still runs after construction. Pending Debug and Release rebuilds, repeat A/B/C on both prototypes and 64v/128v checks including building 805.
+
+- **T20.2.3.2 reviewed.** Adrian confirmed Debug and Release builds. Bistro A/B/C reports at 128v passed topology, geometry and repeatability checks for building 805, cypress 1568 and flowers 458 after radius expansion. The previous hash excluded BVH nodes.
+
+- **T20.2.3.3 — BVH8 hash and statistics.** The hierarchy hash now includes root and node counts and all node fields, including corrected radii. Statistics count the stored level-zero subtree and use the full node array for total CPU payload estimates. Only the determinism check rebuilds the hierarchy. Earlier hash values are obsolete. Pending Debug and Release builds and repeated 64v/128v comparisons on Bistro to check determinism, counts and memory.
 
 ## Result

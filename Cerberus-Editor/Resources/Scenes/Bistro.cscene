@@ -1,9 +1,9 @@
 Scene: Bistro
 Renderer: Hybrid
 EditorCamera:
-  Position: [-0.845852613, 10.3178129, 8.48857784]
-  Yaw: 1301.45166
-  Pitch: -19.4532356
+  Position: [-14.5898046, 8.29274559, 5.07823658]
+  Yaw: 1379.46753
+  Pitch: -28.5581188
 Entities:
   - Entity: 10677738939585724842
     RelationshipComponent:

@@ -16,6 +16,7 @@ namespace cerberus
 	{
 		// Normals contribute to the error metric. UVs occupy slots 3 and 4 for seam protection only.
 		constexpr size_t VertexAttributeCount = 5;
+		constexpr size_t BVHNodeWidth = 8;
 		constexpr std::array<float, 3> NormalAttributeWeights = { 0.5f, 0.5f, 0.5f };
 		constexpr uint32_t TexcoordProtectionMask = (1u << 3) | (1u << 4);
 
@@ -530,6 +531,310 @@ namespace cerberus
 			return true;
 		}
 
+		double RequiredParentRadius(const glm::vec4& parentSphere, const glm::vec4& childSphere)
+		{
+			const glm::dvec3 offset = glm::dvec3(childSphere) - glm::dvec3(parentSphere);
+			return std::sqrt(glm::dot(offset, offset)) + double(childSphere.w);
+		}
+
+		bool ExpandClusterBVHSpheres(ClusterHierarchy& hierarchy)
+		{
+			const size_t nodeCount = hierarchy.Nodes.size();
+			const size_t nonRootCount = nodeCount - hierarchy.RootCount;
+			size_t expandedCount = 0;
+			double largestExpansion = 0.0;
+
+			// Meshoptimizer emits children before parents except for the reserved roots.
+			// Process those last so every parent includes any expansion of its children.
+			for (size_t i = 0; i < nodeCount; ++i)
+			{
+				const size_t nodeIndex = i < nonRootCount ? hierarchy.RootCount + i : i - nonRootCount;
+				ClusterBVHNode& node = hierarchy.Nodes[nodeIndex];
+				if (node.GroupIndex >= 0)
+				{
+					continue;
+				}
+
+				const size_t childLimit = nodeIndex < hierarchy.RootCount ? nodeCount : nodeIndex;
+				if (node.FirstChild < hierarchy.RootCount || node.FirstChild >= childLimit ||
+					node.ChildCount == 0 || node.ChildCount > BVHNodeWidth ||
+					node.ChildCount > childLimit - node.FirstChild)
+				{
+					NV_CORE_ERROR("Invalid bottom-up BVH child range at node {}", nodeIndex);
+					return false;
+				}
+
+				glm::vec4& sphere = node.Bounds.BoundingSphere;
+				if (!std::isfinite(sphere.w) || sphere.w < 0.0f)
+				{
+					NV_CORE_ERROR("Invalid source BVH radius at node {}", nodeIndex);
+					return false;
+				}
+
+				double requiredRadius = sphere.w;
+				for (uint32_t child = 0; child < node.ChildCount; ++child)
+				{
+					const ClusterBVHNode& childNode = hierarchy.Nodes[node.FirstChild + child];
+					const double radius = RequiredParentRadius(sphere, childNode.Bounds.BoundingSphere);
+					if (!std::isfinite(radius) || radius > std::numeric_limits<float>::max())
+					{
+						NV_CORE_ERROR("BVH radius {} outside float range at node {}", radius, nodeIndex);
+						return false;
+					}
+					requiredRadius = std::max(requiredRadius, radius);
+				}
+
+				if (requiredRadius > sphere.w)
+				{
+					float expandedRadius = static_cast<float>(requiredRadius);
+					if (double(expandedRadius) < requiredRadius)
+					{
+						expandedRadius = std::nextafter(expandedRadius, std::numeric_limits<float>::infinity());
+					}
+
+					largestExpansion = std::max(largestExpansion, double(expandedRadius) - sphere.w);
+					sphere.w = expandedRadius;
+					++expandedCount;
+				}
+			}
+
+			if (expandedCount > 0)
+			{
+				NV_CORE_INFO("Cluster BVH: expanded {} internal spheres, largest radius increase {}",
+							 expandedCount, largestExpansion);
+			}
+
+			return true;
+		}
+
+		bool BuildClusterBVH(ClusterHierarchy& hierarchy)
+		{
+			size_t levelCount = 0;
+
+			std::vector<clodGroup> groups;
+			groups.reserve(hierarchy.Groups.size());
+
+			// Preserve group order because BVH leaves reference the original group indices.
+			for (const ClusterGroup& group : hierarchy.Groups)
+			{
+				levelCount = std::max(levelCount, size_t(group.Level) + 1);
+
+				const ClusterLODBounds& bounds = group.SimplifiedBounds;
+
+				clodGroup output{};
+				output.depth = static_cast<int>(group.Level);
+
+				output.simplified.center[0] = bounds.BoundingSphere.x;
+				output.simplified.center[1] = bounds.BoundingSphere.y;
+				output.simplified.center[2] = bounds.BoundingSphere.z;
+
+				output.simplified.radius = bounds.BoundingSphere.w;
+				output.simplified.error = bounds.GeometricError;
+
+				groups.push_back(output);
+			}
+
+			if (levelCount == 0 || levelCount > groups.size())
+			{
+				NV_CORE_ERROR("Invalid cluster BVH level count: {}", levelCount);
+				return false;
+			}
+
+			const size_t nodeCapacity = clodBuildHierarchyBound(groups.size(), BVHNodeWidth, levelCount);
+
+			if (nodeCapacity > std::numeric_limits<uint32_t>::max())
+			{
+				NV_CORE_ERROR("Cluster BVH capacity exceeds the 32-bit node index limit: {}", nodeCapacity);
+				return false;
+			}
+
+			std::vector<clodNode> nodes(nodeCapacity);
+
+			const size_t nodeCount = clodBuildHierarchy(
+				nodes.data(), groups.data(), groups.size(), BVHNodeWidth, levelCount);
+
+			if (nodeCount < levelCount || nodeCount > nodeCapacity)
+			{
+				NV_CORE_ERROR("Invalid cluster BVH node count: {}, capacity: {}", nodeCount, nodeCapacity);
+				return false;
+			}
+
+			// Meshoptimizer stores one root per DAG level at the beginning of the array.
+			hierarchy.RootCount = static_cast<uint32_t>(levelCount);
+			hierarchy.Nodes.resize(nodeCount);
+
+			for (size_t i = 0; i < nodeCount; ++i)
+			{
+				const clodNode& source = nodes[i];
+				ClusterBVHNode& destination = hierarchy.Nodes[i];
+
+				destination.Bounds = ConvertClusterLodBounds(source.bounds);
+				destination.GroupIndex = source.group;
+				destination.FirstChild = source.child_offset;
+				destination.ChildCount = source.child_count;
+			}
+
+			return ExpandClusterBVHSpheres(hierarchy);
+		}
+
+		bool ValidateClusterBVHBounds(const ClusterLODBounds& bounds)
+		{
+			const glm::vec4& sphere = bounds.BoundingSphere;
+
+			return std::isfinite(sphere.x) &&
+				std::isfinite(sphere.y) &&
+				std::isfinite(sphere.z) &&
+				std::isfinite(sphere.w) &&
+				sphere.w >= 0.0f &&
+				std::isfinite(bounds.GeometricError) &&
+				bounds.GeometricError >= 0.0f;
+		}
+
+		bool ValidateClusterBVHChild(const ClusterLODBounds& parentBounds,
+			const ClusterLODBounds& childBounds,
+			uint32_t parentIndex, uint32_t childIndex)
+		{
+			if (parentBounds.GeometricError < childBounds.GeometricError)
+			{
+				NV_CORE_ERROR("BVH error decreases towards parent: parent={} ({}), child={} ({})",
+					parentIndex, parentBounds.GeometricError,
+					childIndex, childBounds.GeometricError);
+
+				return false;
+			}
+
+			const double parentRadius = parentBounds.BoundingSphere.w;
+			const double requiredRadius = RequiredParentRadius(parentBounds.BoundingSphere, childBounds.BoundingSphere);
+
+			if (requiredRadius > parentRadius)
+			{
+				NV_CORE_ERROR("BVH sphere containment failed: parent={}, child={}, radius={}, required={}, difference={}",
+					parentIndex, childIndex, parentRadius,
+					requiredRadius, requiredRadius - parentRadius);
+
+				return false;
+			}
+
+			return true;
+		}
+
+		bool ValidateClusterBVH(const ClusterHierarchy& hierarchy)
+		{
+			const size_t nodeCount = hierarchy.Nodes.size();
+			const size_t groupCount = hierarchy.Groups.size();
+
+			if (hierarchy.RootCount == 0 || hierarchy.RootCount > nodeCount)
+			{
+				NV_CORE_ERROR("Invalid BVH root count: {}", hierarchy.RootCount);
+				return false;
+			}
+
+			std::vector<uint8_t> visitedNodes(nodeCount, 0);
+			std::vector<uint8_t> visitedGroups(groupCount, 0);
+			std::vector<uint32_t> pendingNodes;
+
+			for (uint32_t level = 0; level < hierarchy.RootCount; ++level)
+			{
+				pendingNodes.push_back(level);
+
+				while (!pendingNodes.empty())
+				{
+					const uint32_t nodeIndex = pendingNodes.back();
+					pendingNodes.pop_back();
+
+					if (visitedNodes[nodeIndex])
+					{
+						NV_CORE_ERROR("BVH node {} is referenced more than once", nodeIndex);
+						return false;
+					}
+
+					visitedNodes[nodeIndex] = 1;
+
+					const ClusterBVHNode& node = hierarchy.Nodes[nodeIndex];
+
+					if (!ValidateClusterBVHBounds(node.Bounds))
+					{
+						NV_CORE_ERROR("Invalid BVH bounds at node {}", nodeIndex);
+						return false;
+					}
+
+					if (node.GroupIndex >= 0)
+					{
+						const size_t groupIndex = static_cast<size_t>(node.GroupIndex);
+
+						if (groupIndex >= groupCount || node.ChildCount != 0)
+						{
+							NV_CORE_ERROR("Invalid BVH leaf at node {}", nodeIndex);
+							return false;
+						}
+
+						if (hierarchy.Groups[groupIndex].Level != level)
+						{
+							NV_CORE_ERROR("BVH leaf {} references a group from another level", nodeIndex);
+							return false;
+						}
+
+						if (visitedGroups[groupIndex])
+						{
+							NV_CORE_ERROR("BVH group {} is referenced more than once", groupIndex);
+							return false;
+						}
+
+						// Meshoptimizer copies the group's simplification bounds directly into the leaf.
+						const ClusterLODBounds& groupBounds = hierarchy.Groups[groupIndex].SimplifiedBounds;
+						if (node.Bounds.BoundingSphere != groupBounds.BoundingSphere ||
+							node.Bounds.GeometricError != groupBounds.GeometricError)
+						{
+							NV_CORE_ERROR("BVH leaf {} bounds differ from group {}", nodeIndex, groupIndex);
+							return false;
+						}
+
+						visitedGroups[groupIndex] = 1;
+						continue;
+					}
+
+					if (node.GroupIndex != -1 ||
+						node.ChildCount == 0 ||
+						node.ChildCount > BVHNodeWidth ||
+						node.FirstChild < hierarchy.RootCount ||
+						node.FirstChild >= nodeCount ||
+						node.ChildCount > nodeCount - node.FirstChild)
+					{
+						NV_CORE_ERROR("Invalid BVH child range at node {}", nodeIndex);
+						return false;
+					}
+
+					for (uint32_t i = 0; i < node.ChildCount; ++i)
+					{
+						const uint32_t childIndex = node.FirstChild + i;
+						const ClusterBVHNode& child = hierarchy.Nodes[childIndex];
+
+						if (!ValidateClusterBVHChild(node.Bounds, child.Bounds, nodeIndex, childIndex))
+						{
+							return false;
+						}
+
+						pendingNodes.push_back(childIndex);
+					}
+				}
+			}
+
+			if (std::find(visitedNodes.begin(), visitedNodes.end(), 0) != visitedNodes.end())
+			{
+				NV_CORE_ERROR("BVH contains unreachable nodes");
+				return false;
+			}
+
+			if (std::find(visitedGroups.begin(), visitedGroups.end(), 0) != visitedGroups.end())
+			{
+				NV_CORE_ERROR("BVH contains unreferenced groups");
+				return false;
+			}
+
+			return true;
+		}
+
+
 		using OrientedTriangle = std::array<uint32_t, 3>;
 
 		// Meshlet optimization can rotate a triangle's corners while preserving its winding.
@@ -777,6 +1082,16 @@ namespace cerberus
 		}
 
 		if (!ValidateClusterHierarchyGeometry(hierarchy, submeshVertices, submeshTriangles, settings))
+		{
+			return {};
+		}
+
+		if (!BuildClusterBVH(hierarchy))
+		{
+			return {};
+		}
+
+		if (!ValidateClusterBVH(hierarchy))
 		{
 			return {};
 		}
