@@ -150,6 +150,11 @@ namespace cerberus
 					metadata.FilePath.string(), errorMessage);
 				return false;
 			}
+			if (geometry.IsEmpty())
+			{
+				NV_CORE_ERROR("[MeshSource] Empty native geometry '{}'", metadata.FilePath.string());
+				return false;
+			}
 
 			uint32_t missingMaterialSlots = 0;
 			const Ref<MaterialAsset> defaultMaterial = RendererResources::GetDefaultPBRMaterial();
@@ -176,14 +181,20 @@ namespace cerberus
 			nativeMeshSource->m_Properties = meshSourceProperties;
 			nativeMeshSource->Handle = metadata.Handle;
 			asset = nativeMeshSource;
-			return !nativeMeshSource->GetIndices().empty();
+			return true;
 		}
 
-		asset = CreateRef<MeshSource>(meshSourceProperties);
-		asset->Handle = metadata.Handle;
+		Ref<MeshSource> meshSource = CreateRef<MeshSource>(meshSourceProperties);
+		if (meshSource->GetIndices().empty())
+		{
+			NV_CORE_ERROR("[MeshSource] Failed to process geometry '{}'", metadata.FilePath.string());
+			return false;
+		}
 
+		meshSource->Handle = metadata.Handle;
+		asset = meshSource;
 		AssetImporter::Serialize(asset);
-		return (std::dynamic_pointer_cast<MeshSource>(asset))->GetIndices().size() > 0;
+		return true;
 	}
 
 	void MeshSerializer::Serialize(const AssetMetadata& metadata, const Ref<Asset>& asset)

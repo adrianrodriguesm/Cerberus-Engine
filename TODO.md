@@ -12,7 +12,7 @@ This file is the single source of truth for **what is being done now and in what
 
 ## Next step
 
-**T20.2.3.3 — BVH8 hash and statistics.** Verify repeat hashes, stored node counts and memory estimates on Bistro at 64v and 128v. See `docs/tasks/T20-hierarchical-geometry.md`.
+**T20.2.4.4.3 — Production cluster hierarchy builder.** Validate fresh Bistro imports and level-zero rendering on both raster paths together with mesh processing failure propagation. See `docs/tasks/T20-hierarchical-geometry.md`.
 
 One step at a time: plan → diff → Adrian tests and approves → next step. Claude Code never commits and never runs benchmarks (CLAUDE.md §1).
 

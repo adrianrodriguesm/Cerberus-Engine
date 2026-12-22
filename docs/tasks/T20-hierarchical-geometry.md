@@ -1,6 +1,6 @@
 # T20 — Hierarchical geometry and continuous cluster LOD
 
-**In progress · T20.2.3.3.** BVH8 hashing and stored-node statistics await manual validation. Scene-wide LOD selection starts on the GPU in T20.5.
+**In progress · T20.2.4.4.3.** Fresh imports build cluster hierarchies and expose level 0 to the renderer. Builder integration and failure propagation await joint validation.
 
 ## Spec
 
@@ -466,5 +466,29 @@ D16 retires camera plumbing and multi-prototype CPU sweeps. The prototype worker
 - **T20.2.3.2 reviewed.** Adrian confirmed Debug and Release builds. Bistro A/B/C reports at 128v passed topology, geometry and repeatability checks for building 805, cypress 1568 and flowers 458 after radius expansion. The previous hash excluded BVH nodes.
 
 - **T20.2.3.3 — BVH8 hash and statistics.** The hierarchy hash now includes root and node counts and all node fields, including corrected radii. Statistics count the stored level-zero subtree and use the full node array for total CPU payload estimates. Only the determinism check rebuilds the hierarchy. Earlier hash values are obsolete. Pending Debug and Release builds and repeated 64v/128v comparisons on Bistro to check determinism, counts and memory.
+
+- **T20.2.3.3 reviewed.** Adrian confirmed Debug and Release builds. Bistro cypress and flowers passed the 64v/128v and A/B/C comparisons. The 128v A hashes matched across both reports for each prototype.
+
+- **T20.2.4.1 — Mesh shader output capacity.** Opaque and masked Hybrid PreDepth now declare up to 128 vertices, retaining 124 triangles and 32 invocations per workgroup. The production CPU generator still emits at most 64 vertices. The RTX 3080 reports support for 256 output vertices, 256 output primitives and 128 invocations. Pending shader compilation, Vulkan pipeline validation and Bistro comparison with indexed PreDepth. Actual clusters above 64 vertices require the later level-0 integration.
+
+- **T20.2.4.1 reviewed.** Adrian confirmed visual parity in Bistro with mesh shaders on and off. Both cached mesh shader binaries declare 128 vertices, 124 primitives and 32 invocations. The session log showed no Vulkan validation errors. Rendering clusters above 64 vertices remains pending level-0 integration.
+
+- **T20.2.4.2 — CPU hierarchy storage.** `ProcessedMeshGeometry` carries a vector of hierarchies. `MeshSource` takes ownership by move and exposes a const reference. When populated, entries correspond to submeshes by index. The current import and native cache paths leave the vector empty. No generator, cache format or GPU changes in this step. Pending Debug and Release builds and a Bistro load check.
+
+- **T20.2.4.2 reviewed.** Adrian confirmed Debug and Release builds and successful Bistro loading.
+
+- **T20.2.4.3 — Level-zero extraction.** Added a private helper in `MeshProcessing.cpp` for a hierarchy validated against the same submesh. It checks input ranges and destination capacity before writing, appends level-zero bounds and compact data in matching order and expands local triangles into the existing submesh index range. Meshlet offsets address the mesh source. First indices remain submesh-relative. This transition duplicates level-zero compact data on the CPU. Debug and Release builds pending. The helper is deliberately disconnected until T20.2.4.4. Then check nonzero offsets across multiple submeshes, triangle count and winding, indexed/mesh shader parity and CPU memory.
+
+- **T20.2.4.3 reviewed.** Adrian confirmed Debug and Release builds. Runtime validation of level-zero extraction awaits integration.
+
+- **T20.2.4.4.1 — CPU cluster limits.** Meshlet generation, hierarchy defaults and level-zero extraction share the 128v/124t CPU constants. The offline comparison retains both 64v trials and the production limit at cone weight 0.25. Existing native caches are unchanged. Pending Debug and Release builds, a fresh Bistro import, verification of meshlets above 64 vertices and comparison of indexed and mesh shader PreDepth. Hierarchy generation is still disconnected from production imports.
+
+- **T20.2.4.4.1 reviewed.** Bistro's geometry report confirmed meshlets above 64 vertices and the 64v/128v comparison. Adrian confirmed visual output.
+
+- **T20.2.4.4.2 — Mesh processing failures.** Invalid ranges, out-of-range indices or failed meshlet generation on a nonempty submesh discard the entire processing result. Loading rejects empty geometry before publication. USD stops at the failed standalone mesh or prototype before replacing its mesh files. The editor removes the partial entity tree. Already published assets and resolved materials are not rolled back. Prototypes without geometry keep the existing warning and skip behavior. Pending Debug and Release builds, successful Bistro and USD imports and controlled failures on a later submesh, standalone USD mesh and instanced prototypes. Check that the failed mesh files remain unchanged.
+
+- **T20.2.4.4.3 — Production builder integration.** `BuildProcessedGeometry` now builds and validates one 128v/124t hierarchy per nonempty submesh with configuration A. Empty entries preserve submesh indexing. Extraction populates both raster paths from level 0. Failure discards the entire mesh source without a legacy fallback. The build summary separates all-level counts from level-zero meshlets and triangles. The full hierarchy and a compact level-zero copy remain in CPU memory. Existing native files still bypass processing.
+
+  Pending Debug and Release builds and combined validation with T20.2.4.4.2. Check Bistro's build summaries, triangle totals, nonzero submesh offsets, meshlet allocations and opaque/masked parity across both raster paths. On disposable inputs, force a later submesh to fail and check that the source is rejected and USD import stops before replacing the affected mesh files. Record load time and CPU memory separately from rendering cost.
 
 ## Result

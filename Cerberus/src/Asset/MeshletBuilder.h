@@ -15,7 +15,7 @@ namespace cerberus
 	};
 
 	// Reorders submeshIndices in place into meshlet-contiguous order
-	// (meshopt_buildMeshlets, 64 verts/124 tris max, cone_weight 0.25, then
+	// (meshopt_buildMeshlets with the limits in MeshletData.h, cone_weight 0.25, then
 	// meshopt_optimizeMeshlet per meshlet), and appends each meshlet's bounds
 	// (meshopt_computeMeshletBounds) and index range to outMeshlets/outRanges
 	// (same order, so outMeshlets[i]/outRanges[i] describe the same meshlet).

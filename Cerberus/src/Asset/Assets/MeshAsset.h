@@ -1,5 +1,6 @@
 #pragma once
 #include "Asset/Assets/MaterialAsset.h"
+#include "Asset/ClusterHierarchy/ClusterHierarchy.h"
 #include "Asset/Asset.h"
 #include "Asset/MeshletData.h"
 #include <glm/glm.hpp>
@@ -115,6 +116,8 @@ namespace cerberus
 		const std::vector<uint8_t>& GetMeshletLocalTriangles() const { return m_MeshletLocalTriangles; }
 		const std::vector<MeshletLocalRange>& GetMeshletLocalRanges() const { return m_MeshletLocalRanges; }
 
+		const std::vector<ClusterHierarchy>& GetClusterHierarchies() const { return m_ClusterHierarchies; }
+
 		std::vector<Ref<MaterialAsset>>& GetMaterialsAsset() { return m_MaterialsAsset; }
 		const std::vector<Ref<MaterialAsset>>& GetMaterialsAsset() const { return m_MaterialsAsset; }
 		uint32_t GetMaterialSlotCount() const { return (uint32_t)m_MaterialsAsset.size(); }
@@ -135,6 +138,9 @@ namespace cerberus
 		std::vector<uint32_t> m_MeshletVertexReferences;
 		std::vector<uint8_t> m_MeshletLocalTriangles;
 		std::vector<MeshletLocalRange> m_MeshletLocalRanges;
+
+		// When populated, hierarchy indices match submesh indices.
+		std::vector<ClusterHierarchy> m_ClusterHierarchies;
 
 		// Imported material slots. Submesh::MaterialIndex indexes this array.
 		std::vector<Ref<MaterialAsset>> m_MaterialsAsset;

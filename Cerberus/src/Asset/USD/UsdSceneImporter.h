@@ -15,7 +15,7 @@ namespace cerberus
 		bool Succeeded = false;
 		std::string FailureReason; // only meaningful when Succeeded is false
 
-		// Root entity carries the stage correction and is invalid on failure.
+		// On a late failure the caller can destroy this root to remove the partial scene.
 		Entity RootEntity;
 
 		uint32_t EntityCount = 0;       // every Entity created by this call (hierarchy nodes, batch entities, light entities).

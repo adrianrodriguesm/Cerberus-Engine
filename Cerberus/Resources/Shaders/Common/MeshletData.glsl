@@ -95,8 +95,8 @@ uint ReadMeshletLocalTriangleByte(MeshletLocalTriangleBuffer localTriangles, uin
     return (word >> (byteInWord * 8u)) & 0xFFu;
 }
 
-// Matches cerberus::MaxMeshletVertices (Asset/MeshletData.h).
-#define MAX_MESHLET_VERTICES 64u
+// Mesh shader output capacity must cover the vertex count of every submitted cluster.
+#define MAX_MESHLET_VERTICES 128u
 
 // One work item covers up to 64 meshlets of a single instance.
 struct MeshletWorkItem

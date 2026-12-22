@@ -5,14 +5,10 @@
 
 namespace cerberus
 {
-	// Meshlet triangle budget from meshopt_buildMeshlets (MeshletBuilder.cpp).
-	// Shared with Common/MeshletData.glsl's MAX_MESHLET_TRIANGLES: the
-	// visibility-buffer encoding packs a triangle-in-meshlet index into
-	// ceil(log2(MaxMeshletTriangles)) bits, so both sides must agree.
+	// Keep these limits in sync with Common/MeshletData.glsl. The visibility ID
+	// reserves seven bits for the triangle index within a meshlet.
+	constexpr uint32_t MaxMeshletVertices = 128;
 	constexpr uint32_t MaxMeshletTriangles = 124;
-
-	// Meshlet vertex budget from meshopt_buildMeshlets; public because GeometryPool uses it too.
-	constexpr uint32_t MaxMeshletVertices = 64;
 
 	// docs/tasks/T7-meshlets.md Step 2: one meshlet's bounds, in the owning
 	// submesh's local space (not world space -- transformed per-instance by

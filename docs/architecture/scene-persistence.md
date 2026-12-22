@@ -11,6 +11,8 @@ A saved `.cscene` references assets only by handle. Everything it needs must be 
 
 `NativeMeshFile` is a flat binary: header (magic `CMSH`, version, array counts), vertices, triangle indices, submeshes (field by field), meshlet bounds/ranges/vertex references/local triangles/local ranges, FNV-1a checksum. It is written to `<file>.tmp` and renamed, and a read rejects a wrong magic/version, a size mismatch or a checksum mismatch. Materials stay in the `.meta`; a missing slot falls back to the default material with one warning per mesh source.
 
+Fresh geometry imports build one CPU cluster hierarchy per nonempty submesh. Each `MeshSource` owns the hierarchies in submesh order and exposes level 0 through the existing meshlet tables. The current native format persists only those flat tables and the reordered geometry. Loading an existing `.usdmesh` bypasses the builder and leaves the hierarchy vector empty.
+
 ## Re-import keeps handles
 
 `AssetManager::CreateOrReplaceAsset` re-uses the handle of an asset already registered at the same path. The USD scene importer uses it for meshes, mesh sources and instance batches, so re-importing a stage no longer creates `(NN)` copies and scenes saved earlier keep resolving.

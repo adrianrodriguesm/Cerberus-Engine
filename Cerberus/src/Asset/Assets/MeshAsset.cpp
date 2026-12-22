@@ -147,6 +147,7 @@ namespace cerberus
 		, m_MeshletVertexReferences(std::move(geometry.MeshletVertexReferences))
 		, m_MeshletLocalTriangles(std::move(geometry.MeshletLocalTriangles))
 		, m_MeshletLocalRanges(std::move(geometry.MeshletLocalRanges))
+		, m_ClusterHierarchies(std::move(geometry.ClusterHierarchies))
 		, m_MaterialsAsset(std::move(geometry.Materials))
 	{
 	}

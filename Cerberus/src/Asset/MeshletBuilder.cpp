@@ -113,7 +113,11 @@ namespace cerberus
 			totalVertices += meshlet.vertex_count;
 		}
 
-		CORE_ASSERT(reorderedIndices.size() == indexCount, "Meshlet reorder dropped or duplicated triangles");
+		if (reorderedIndices.size() != indexCount)
+		{
+			NV_CORE_ERROR("Meshlet reorder produced {} indices, expected {}", reorderedIndices.size(), indexCount);
+			return {};
+		}
 		std::memcpy(submeshIndices.data(), reorderedIndices.data(), indexCount * sizeof(unsigned int));
 
 		stats.MeshletCount = static_cast<uint32_t>(meshlets.size());

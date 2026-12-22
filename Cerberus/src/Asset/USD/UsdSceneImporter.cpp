@@ -141,6 +141,11 @@ namespace cerberus
 
 			std::vector<Ref<MaterialAsset>> resolvedMaterials = ResolveImportedMeshMaterials(meshSourceName, sourceFileDirectory, imported);
 			ProcessedMeshGeometry processed = BuildProcessedGeometry(std::move(imported), std::move(resolvedMaterials));
+			if (processed.IsEmpty())
+			{
+				NV_CORE_ERROR("UsdSceneImporter: failed to process mesh '{}'", meshSourceName);
+				return nullptr;
+			}
 
 			Ref<MeshSource> meshSource = AssetManager::CreateOrReplaceAsset<MeshSource>(meshSourceName + ".usdmesh", directory, std::move(processed));
 			Ref<Mesh> mesh = AssetManager::CreateOrReplaceAsset<Mesh>(meshSourceName + ".cmesh", directory, meshSource);
@@ -291,6 +296,12 @@ namespace cerberus
 			}
 
 			Ref<Mesh> mesh = CreateMeshAsset(sceneStem, SanitizePrimPathName(prototypePrim.GetPath()), sourceFileDirectory, std::move(imported));
+			if (!mesh)
+			{
+				result.FailureReason = "Failed to process USD prototype '" + prototypePath + "'";
+				return nullptr;
+			}
+
 			result.UniqueMeshCount++;
 			meshByPrototypePath[prototypePath] = mesh;
 			return mesh;
@@ -348,7 +359,7 @@ namespace cerberus
 		// combined batch is materialized separately below, parented at the
 		// stage root). PointInstancer prototype targets are skipped here too
 		// (imported once per prototype when the instancer itself is visited).
-		std::function<void(const pxr::UsdPrim&, Entity)> walkPrim = [&](const pxr::UsdPrim& prim, Entity parent)
+		std::function<bool(const pxr::UsdPrim&, Entity)> walkPrim = [&](const pxr::UsdPrim& prim, Entity parent)
 		{
 			for (const pxr::UsdPrim& child : prim.GetChildren())
 			{
@@ -446,6 +457,10 @@ namespace cerberus
 							continue;
 						}
 						Ref<Mesh> prototypeMesh = getOrImportPrototypeMesh(prototypePrim);
+						if (!result.FailureReason.empty())
+						{
+							return false;
+						}
 						if (!prototypeMesh)
 						{
 							continue;
@@ -477,6 +492,12 @@ namespace cerberus
 					if (ImportMeshSubtree(child, xformCache, bindingsCache, collectionCache, imported, /*includeSubtreeRootTransform*/ false))
 					{
 						Ref<Mesh> mesh = CreateMeshAsset(sceneStem, SanitizePrimPathName(child.GetPath()), sourceFileDirectory, std::move(imported));
+						if (!mesh)
+						{
+							result.FailureReason = "Failed to process USD mesh '" + child.GetPath().GetString() + "'";
+							return false;
+						}
+
 						result.UniqueMeshCount++;
 						childEntity.AddComponent<MeshComponent>(mesh->Handle);
 						result.StandaloneMeshCount++;
@@ -499,10 +520,17 @@ namespace cerberus
 					lightCounts.UnsupportedLights++;
 				}
 
-				walkPrim(child, childEntity);
+				if (!walkPrim(child, childEntity))
+				{
+					return false;
+				}
 			}
+			return true;
 		};
-		walkPrim(stage->GetPseudoRoot(), stageRootEntity);
+		if (!walkPrim(stage->GetPseudoRoot(), stageRootEntity))
+		{
+			return result;
+		}
 
 		// Native-instance batches, combined per prototype across the whole
 		// stage (see the pre-pass comment above), parented directly at the
@@ -513,6 +541,10 @@ namespace cerberus
 		{
 			const pxr::UsdPrim prototypePrim = instancePrims.front().GetPrototype();
 			Ref<Mesh> prototypeMesh = getOrImportPrototypeMesh(prototypePrim);
+			if (!result.FailureReason.empty())
+			{
+				return result;
+			}
 			if (!prototypeMesh)
 			{
 				continue;

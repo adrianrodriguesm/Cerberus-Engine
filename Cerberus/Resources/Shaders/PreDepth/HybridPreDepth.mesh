@@ -30,9 +30,8 @@ layout(push_constant) uniform u_Renderer
     uint RegionBase;
 } Draw;
 
-// NVIDIA's preferred mesh workgroup invocation count (Design doc Section 4);
-// one workgroup rasterizes exactly one meshlet, so each thread loops over a
-// share of its <=64 vertices and <=124 triangles.
+// One workgroup handles one meshlet. Each invocation processes up to four
+// vertices and four triangles within the 128-vertex, 124-triangle limits.
 layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 layout(triangles, max_vertices = MAX_MESHLET_VERTICES, max_primitives = MAX_MESHLET_TRIANGLES) out;
 

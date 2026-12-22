@@ -229,10 +229,10 @@ namespace cerberus
 				<< " | avg triangles " << (count ? double(triangleSum) / count : 0.0)
 				<< " | Triangle total: " << triangleSum;
 		};
-		report << "\n  Offline comparison (same geometry, no renderer changes; 128v requires separate device/shader validation):";
+		report << "\n  Offline meshlet comparison (same geometry):";
+		compareMeshletBuild(64u, 0.25f);
+		compareMeshletBuild(64u, 0.0f);
 		compareMeshletBuild(MaxMeshletVertices, 0.25f);
-		compareMeshletBuild(MaxMeshletVertices, 0.0f);
-		compareMeshletBuild(128u, 0.25f);
 	}
 
 	GeometryDiagnosticReport RenderScene::BuildGeometryDiagnosticReport(const CullView* mainView) const

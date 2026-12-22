@@ -2,6 +2,7 @@
 
 #include "Asset/Assets/MeshAsset.h"
 #include "Asset/ClusterHierarchy/ClusterHierarchy.h"
+#include "Asset/MeshletData.h"
 
 #include <cstdint>
 #include <span>
@@ -10,8 +11,8 @@ namespace cerberus
 {
 	struct ClusterHierarchyBuildSettings
 	{
-		uint32_t MaxVerticesPerCluster = 128;
-		uint32_t MaxTrianglesPerCluster = 124;
+		uint32_t MaxVerticesPerCluster = MaxMeshletVertices;
+		uint32_t MaxTrianglesPerCluster = MaxMeshletTriangles;
 		uint32_t TargetClustersPerGroup = 16;
 
 		float SimplificationRatio = 0.5f;      // Target fraction of input triangles to retain.
