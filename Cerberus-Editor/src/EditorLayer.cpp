@@ -558,7 +558,13 @@ namespace cerberus
 	void EditorLayer::UI_GeometryPoolReview()
 	{
 		if (!ImGui::IsPopupOpen("Scene geometry pool review"))
+		{
 			ImGui::OpenPopup("Scene geometry pool review");
+		}
+
+		const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
+		ImGui::SetNextWindowViewport(mainViewport->ID);
+		ImGui::SetNextWindowPos(mainViewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 		ImGui::SetNextWindowSize(ImVec2(780.0f, 600.0f), ImGuiCond_Appearing);
 		if (ImGui::BeginPopupModal("Scene geometry pool review", nullptr))
 		{

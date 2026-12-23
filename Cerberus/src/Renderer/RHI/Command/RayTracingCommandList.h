@@ -41,6 +41,7 @@ namespace cerberus
 			const VkAccelerationStructureBuildRangeInfoKHR& rangeInfo) const;
 		void CopyAccelerationStructure(
 			const VkCopyAccelerationStructureInfoKHR& copyInfo) const;
+		void ResetAccelerationStructureQueries(VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount) const;
 		void WriteAccelerationStructureProperties(
 			VkAccelerationStructureKHR accelerationStructure,
 			VkQueryType queryType,

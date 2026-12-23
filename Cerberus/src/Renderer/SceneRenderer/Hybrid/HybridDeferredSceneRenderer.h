@@ -185,6 +185,7 @@ namespace cerberus
 		void UpdateCameraBuffer();
 		void UpdateLightingBuffer();
 		void UpdateShadowBuffer();
+		void UpdateShadowMapBindings(bool hasShadowCastingLight);
 		void UpdateMaterialBuffer();
 		void UpdateTextureTable();
 		void UpdateEnvironmentBindings();
@@ -516,6 +517,7 @@ namespace cerberus
 		Handle<ImageView> m_GBufferNormalStorageView;
 		Handle<ImageView> m_GBufferRoughnessMetalnessStorageView;
 		std::array<Handle<RenderTargetTexture>, ShadowCascadeCount> m_ShadowMaps;
+		bool m_ShadowMapsBound = false;
 		std::array<ShadowCascadeData, ShadowCascadeCount> m_ShadowCascades;
 		Handle<GraphicsPipeline> m_PreDepthPipeline;
 		Handle<GraphicsPipeline> m_ShadowPipeline;

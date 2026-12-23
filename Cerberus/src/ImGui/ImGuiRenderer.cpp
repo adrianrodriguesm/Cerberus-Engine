@@ -92,6 +92,7 @@ namespace cerberus
 		init_info.ImageCount = swapchain->GetImageCount();
 		init_info.CheckVkResultFn = cerberus::VulkanCheckResult;
 		ImGui_ImplVulkan_Init(&init_info, swapchain->GetRenderPass());
+		InstallPlatformWindowCallbacks();
 
 		// Upload Fonts
 		{

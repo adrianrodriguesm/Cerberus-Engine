@@ -1,6 +1,6 @@
 # T20 — Hierarchical geometry and continuous cluster LOD
 
-**In progress · T20.2.4.4.3.** Fresh imports build cluster hierarchies and expose level 0 to the renderer. Builder integration and failure propagation await joint validation.
+**T20.2 complete · T20.3 design.** Fresh imports retain CPU cluster hierarchies and render level zero. Existing native files still bypass the builder.
 
 ## Spec
 
@@ -44,7 +44,7 @@ The CPU diagnostic builds a DAG for a selected submesh, validates topology, geom
 
 The existing Jungle renderer could not provide a usable complete-scene baseline. Record outstanding baseline checks separately. Jungle coverage, capacity, foliage quality and frame time remain unverified. The former full-scene CPU simulation and prediction gate are retired.
 
-### T20.2 — Production builder and BVH8 (current)
+### T20.2 — Production builder and BVH8 (complete)
 
 Reuse `BuildClusterHierarchy` once per prototype. The DAG expresses replacement relationships. A spatial BVH8 for each DAG level accelerates the search for groups. Tree depth and simplification level are independent. Instances share this data.
 
@@ -59,11 +59,34 @@ Reuse `BuildClusterHierarchy` once per prototype. The DAG expresses replacement 
 
 **Ownership.** The builder converts temporary `clodNode` data to engine-owned CPU records. No meshoptimizer types in public headers. Serialization and GPU packing are separate steps. The raster forest is independent of BLAS/TLAS.
 
-### T20.3 — Hierarchy serialization
+### T20.3 — Hierarchy serialization (current, design only)
 
 Goal: extend `NativeMeshFile` so the processed geometry and its hierarchy load without rebuilding. Format version, source and build-parameter hashes, atomic writes, page-grouped data so future streaming does not need a format change.
 
 Acceptance: Jungle Ruins loads from cache with no rebuild; bit-exact round trip; source, parameter or version changes invalidate the cache; corrupt or truncated files are rejected and rebuilt; load time measured against a rebuild.
+
+#### Proposed design for review
+
+The native file may be the only copy of a prototype available at runtime. Keep independently verifiable base geometry and derived hierarchy sections in the same `.usdmesh`. Preserve asset paths, handles, material slots in `.meta` and instance transforms in `.cinstances`. This step targets native files. An automatic cache for raw FBX imports would require a separate policy.
+
+| CMSH v2 section | Proposed contents |
+|---|---|
+| Header and directory | Magic, format version, file length, fixed-width counts, 64-bit byte offsets and sizes, integrity checks covering the header and directory. Specify byte order and field encodings explicitly. |
+| Base geometry | Shared vertices, full-detail triangle indices, submesh ranges, names, transforms, material indices and slot count. Protect the base independently of the hierarchy. |
+| Build identity | Hash the geometry consumed by the builder before level-zero reordering. Track builder revision, meshoptimizer version and all effective build settings separately from data checksums. Compare input identity on import or reimport. Offline loading cannot detect edits to an unavailable USD stage. |
+| Hierarchy pages | One directory entry per submesh, including empty entries. Store clusters, groups, nodes, root count, vertex references and local triangle bytes. Page ranges describe contiguous array spans with prototype-relative indices. Preserve the first `RootCount` nodes in level order. Load all pages eagerly. |
+
+Store the hierarchy once per prototype. Preserve signed sentinels, float bits and array order. Never serialize vector internals, compiler padding or GPU handles. Derive the flat level-zero meshlet tables from the hierarchy through the existing extraction logic. Validate stored indices against level zero before extraction can overwrite them. Retaining full-detail indices costs disk space but permits a rebuild if the derived section is unusable.
+
+| Step | Reviewable change | Validation |
+|---|---|---|
+| 3.1 | Define v1/v2 dispatch and the v2 disk contract in `NativeMeshFile`. Keep writing v1 until the reader is ready. | Load an existing v1 asset. Reject unknown versions, overflowing ranges and truncated directories before allocating arrays. |
+| 3.2 | Share checked level-zero extraction and hierarchy validation between fresh builds and native loads. | Compare all five flat meshlet arrays, index order and submesh offsets on empty, single and multi-submesh cases. |
+| 3.3 | Add the v2 reader and writer, build identity and independent checksums. Validate into temporary CPU data before publication. | Compare every persisted field and `ComputeClusterHierarchyHash` per submesh across a round trip. A valid hit must call neither the simplifier nor the BVH builder. |
+| 3.4 | Integrate v1 migration, stale-data repair and safe replacement with the asset serializer. Enable v2 writes after compatibility checks. | Change one setting, damage a page, truncate the file and simulate a failed replacement. Preserve the previous file and handles on failure. |
+| 3.5 | Verify cold migration and warm reload with the editor. | Check a small USD scene first, then Jungle Ruins. Log hits, migrations, rebuilds and failures separately. Verify zero warm rebuilds, level-zero parity and load time against rebuilding. |
+
+**Migration proposal.** Read and validate v1 geometry, discard its derived meshlet tables and build once using its stored triangle order. This order may differ from the original import. Use the migrated result as the round-trip reference. Publish v2 only after successful validation and an atomic replacement. The current remove-then-retry rename fallback can lose the previous file and must be replaced. If a valid base survives a stale or damaged hierarchy, rebuild from it. If the base itself cannot be trusted, require a verified source or report a reimport requirement. Never overwrite the only recoverable asset on failure.
 
 ### T20.4 — GeometryPool integration
 
@@ -101,6 +124,8 @@ T20.1 → T20.2 → T20.3 → T20.4 → T20.5 → T20.6 → T20.7. T11 follows T
 2. Review measured capacity and memory, indexed fallback policy and Jungle frame-time target before final acceptance.
 
 ## T20.1 design
+
+This section records the diagnostic phase and its original baseline. T20.2 subsequently replaced the standalone meshlet builder with level-zero extraction from the production hierarchy.
 
 Historical design and prototype evidence. The revised roadmap above supersedes the original scene-wide CPU gate. Earlier Jungle workload estimates remain unverified.
 
@@ -490,5 +515,31 @@ D16 retires camera plumbing and multi-prototype CPU sweeps. The prototype worker
 - **T20.2.4.4.3 — Production builder integration.** `BuildProcessedGeometry` now builds and validates one 128v/124t hierarchy per nonempty submesh with configuration A. Empty entries preserve submesh indexing. Extraction populates both raster paths from level 0. Failure discards the entire mesh source without a legacy fallback. The build summary separates all-level counts from level-zero meshlets and triangles. The full hierarchy and a compact level-zero copy remain in CPU memory. Existing native files still bypass processing.
 
   Pending Debug and Release builds and combined validation with T20.2.4.4.2. Check Bistro's build summaries, triangle totals, nonzero submesh offsets, meshlet allocations and opaque/masked parity across both raster paths. On disposable inputs, force a later submesh to fail and check that the source is rejected and USD import stops before replacing the affected mesh files. Record load time and CPU memory separately from rendering cost.
+
+- **T20.2.4.4.3 reviewed.** Adrian confirmed Debug and Release builds and Bistro rendering with and without mesh shaders. All four sources produced hierarchies and retained their imported triangle counts at level zero.
+
+- **T20.2.4.4.4 — Legacy builder removal.** Removed the unused standalone meshlet builder. Fresh imports use the hierarchy builder exclusively. The geometry report retains its independent meshoptimizer comparison. Pending solution regeneration, Debug and Release builds and controlled failure checks on disposable inputs. Reject a later failing submesh without publishing partial geometry. For standalone USD meshes and instanced prototypes, verify the failed asset files remain unchanged and the editor removes the partial import tree. Retry without fault injection. Earlier successful assets and resolved materials are outside the rollback scope.
+
+- **Failure propagation validation.** The forced failure on Sponza submesh 1 reached the scene loader. Adrian confirmed Sponza rendered again after removing the fault and rebuilding. A temporary Debug-only USD probe now exercises standalone mesh rejection, PointInstancer prototype rejection and recovery in one editor session. Pending manual checks of partial entity cleanup and failed asset preservation, then removal of the probe and fixture.
+
+- **Geometry pool review popup.** The first successful USD probe import was followed by Vulkan render pass compatibility errors before fault injection. Pin the review modal to the main ImGui viewport and center it on opening. Secondary viewport compatibility remains unresolved. Pending Debug rebuild and four consecutive probe imports to verify modal placement, rejection of both failures and recovery.
+
+- **Automated USD failure probe (temporary).** The previous log recorded only one complete import. In Debug, dropping `PropagationProbe.usda` once runs initial import, standalone rejection, prototype rejection and recovery. Each rejection checks the expected reason, scene entity map and failed asset bytes before proceeding. Review the final probe summary separately from Vulkan validation. Pending Debug build and manual drop, then removal of the temporary probe.
+
+- **USD failure propagation validated.** The Debug USD probe passed all four checks. Initial import and recovery each created six entities with one standalone mesh and two batched instances. Injecting invalid indices into the standalone mesh and the prototype produced the expected distinct failures. Each rejection preserved the entity map and the affected `.usdmesh` and `.cmesh` bytes. Adrian's capture showed both successful groups. Removed the probe, fixture and generated test assets. Kept the main-viewport modal placement. Post-cleanup build pending.
+- **Separate renderer follow-up.** After the probe passed, Vulkan reported ten image layout violations (`VUID-vkCmdDraw-None-09600`) involving undefined depth and color images expected in read-only layouts. Root cause remains unverified. The earlier secondary viewport render pass error did not recur in this run.
+
+- **Hybrid shadow descriptors.** Without a directional light the graph skips cascade writes and reads. Both hybrid lighting paths now bind the existing white texture in all four slots until cascades are active. The preview skips inactive maps. The first eight reports involved four repeated depth images. Their identity and the relationship to the later color and depth errors remain unconfirmed. Pending Debug validation with no light, light addition/removal and viewport resizing.
+
+- **Path Tracer validation follow-up.** The BLAS builder used a host query reset without enabling `hostQueryReset`. Record the reset for each batch's compacted-size queries on the existing graphics command buffer before the BLAS builds and property writes. Device features, submissions and CPU readback waits are unchanged. Pending Debug validation by switching to Path Tracer on a populated scene, then switching back and repeating. The validation failure is confirmed, but the crash cause is unverified.
+
+- **Path Tracer validation on Bistro.** BLAS compaction completed and the TLAS received 3,655 instances without query reset or image layout errors. Vulkan warned that the persistent descriptor pool lacked acceleration structure descriptors. Added capacity for ten per persistent pool at the current 1,000-set limit. Transient pools are unchanged. Pending Debug validation by switching from Hybrid to Path Tracer twice on Bistro and checking for allocation warnings and errors.
+
+- **ImGui platform window compatibility.** The next Debug run stopped in Hybrid before the descriptor pool check. Detached windows reused the main pipeline with a different render pass dependency count (`VUID-vkCmdDrawIndexed-renderPass-02684`). Aligned the main swapchain dependency and surface format preference with the vendored backend. No backend or semaphore changes. Pending Debug validation with detached panels, resize, redocking and renderer changes. Check acquisition, submission and presentation errors separately.
+
+- **ImGui secondary window synchronization.** The next Debug run no longer reported render pass incompatibility. Acquisition reused a pending semaphore and presentation reused one across different images. Cerberus now waits on the frame slot before acquisition and selects the render-complete semaphore by acquired image. Secondary windows skip presentation after a failed acquisition or submission. Pending Debug validation with multiple detached panels, resize, minimize/restore, redocking and renderer switches. The vendor backend and main swapchain were unchanged in this step.
+
+- **T20.2 closed by Adrian.** Fresh imports use the production DAG and per-level BVH8 builder. Bistro passed level-zero rendering on both raster paths. Sponza and the USD probe covered rejection and recovery. The detached-window Debug run ended normally without Vulkan validation errors. The subsequent Sponza run compacted BLAS and submitted 30 TLAS instances without the descriptor pool warning or Vulkan validation errors. The log confirmed Hybrid to Path Tracer only. Full-scene GPU LOD selection remains future work.
+- **T20.3 started in design only.** All 138 local `JungleRuins_Karma` native file headers inspected were CMSH v1. Header inspection does not validate their payloads. No native files have been migrated.
 
 ## Result

@@ -780,26 +780,7 @@ namespace cerberus
 		deferredLightingBindGroup->SetUniformBuffer(m_LightingBufferSet, HybridLightingBinding);
 		deferredLightingBindGroup->SetUniformBuffer(m_ShadowBufferSet, HybridShadowDataBinding);
 
-		// Shadow map handles are fixed for the renderer's lifetime (unlike
-		// material textures), so the binding is set once here rather than
-		// refreshed every frame.
-		std::vector<Handle<ImageView>> shadowMapViews;
-		shadowMapViews.reserve(ShadowCascadeCount);
-		for (Handle<RenderTargetTexture> shadowMap : m_ShadowMaps)
-		{
-			RenderTargetTexture* shadowMapTexture = ResourceManager::GetRenderTarget(shadowMap);
-			CORE_ASSERT(shadowMapTexture, "Invalid shadow map render target");
-			shadowMapViews.push_back(shadowMapTexture->GetImageView());
-		}
-		geometryBindGroup->SetImageViewArray(
-			shadowMapViews,
-			shadowMapViews.front(),
-			HybridShadowMapBinding);
-		deferredLightingBindGroup->SetImageViewArray(
-			shadowMapViews,
-			shadowMapViews.front(),
-			HybridShadowMapBinding);
-
+		UpdateShadowMapBindings(false);
 		UpdateTextureTable();
 		UpdateEnvironmentBindings();
 
@@ -1556,10 +1537,39 @@ namespace cerberus
 		UpdateDeferredLightingBindings();
 	}
 
+	void HybridDeferredSceneRenderer::UpdateShadowMapBindings(bool hasShadowCastingLight)
+	{
+		// Both lighting paths statically reference the sampler array even when the graph skips shadow passes.
+		std::array<Handle<ImageView>, ShadowCascadeCount> views;
+		if (hasShadowCastingLight)
+		{
+			for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
+			{
+				RenderTargetTexture* shadowMap = ResourceManager::GetRenderTarget(m_ShadowMaps[cascadeIndex]);
+				CORE_ASSERT(shadowMap, "Invalid shadow map render target");
+				views[cascadeIndex] = shadowMap->GetImageView();
+			}
+		}
+		else
+		{
+			Texture2D* whiteTexture = ResourceManager::GetTexture2D(RendererResources::GetWhiteTexture());
+			CORE_ASSERT(whiteTexture, "Missing fallback texture for inactive shadow maps");
+			views.fill(whiteTexture->GetImageView());
+		}
+
+		ResourceManager::GetBindGroup(m_GeometryBindGroup)->SetImageViewArray(views, views.front(), HybridShadowMapBinding);
+		ResourceManager::GetBindGroup(m_DeferredLightingBindGroup)->SetImageViewArray(views, views.front(), HybridShadowMapBinding);
+		m_ShadowMapsBound = hasShadowCastingLight;
+	}
+
 	bool HybridDeferredSceneRenderer::UpdateShadowCascadesIfNeeded(const SceneRendererCamera& camera)
 	{
 		CORE_PROFILE_SCOPE("UpdateShadowCascades");
 		const bool hasShadowCastingLight = m_RenderScene->GetDirectionalLightCount() > 0;
+		if (hasShadowCastingLight != m_ShadowMapsBound)
+		{
+			UpdateShadowMapBindings(hasShadowCastingLight);
+		}
 		if (hasShadowCastingLight)
 		{
 			const glm::mat4 viewProjection = camera.Camera.GetProjection() * camera.ViewMatrix;
@@ -3523,7 +3533,7 @@ namespace cerberus
 				ImGui::EndDisabled();
 				ImGui::Checkbox("Debug: force main view to occlusion retest###Debug: force all to phase 2", &m_DebugForceMainViewToRetest);
 				ImGui::Text("HZB mip reduction: %s", m_HZBBuilder->UsesMinmaxSampler() ? "VK_SAMPLER_REDUCTION_MODE_MAX" : "4 texel fetches (fallback)");
-				if (ImGui::TreeNode("Shadow maps"))
+				if (m_ShadowMapsBound && ImGui::TreeNode("Shadow maps"))
 				{
 					for (uint32_t cascadeIndex = 0; cascadeIndex < ShadowCascadeCount; ++cascadeIndex)
 					{

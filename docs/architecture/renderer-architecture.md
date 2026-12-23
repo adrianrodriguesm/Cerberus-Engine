@@ -146,6 +146,21 @@ unbounded descriptor leak and eventually `VK_ERROR_OUT_OF_POOL_MEMORY`.
 
 ### Editor viewport integration
 
+The Vulkan ImGui backend reuses the pipeline created with the main swapchain
+render pass for detached platform windows. Keep the main swapchain's surface
+format preference and single external-to-color-output dependency in sync with
+the backend. The main submission waits for acquisition at color attachment
+output. The final layout transition uses the implicit outgoing dependency,
+and presentation waits for the image's render-complete semaphore.
+
+Cerberus installs secondary viewport render and present callbacks in
+`ImGuiBuilder.cpp`, where the Vulkan backend's private window data is visible.
+The backend owns creation, resize and teardown. Each window waits for the frame
+slot's fence before reusing its acquire semaphore and command pool. The acquired
+image selects the framebuffer and render-complete semaphore. Only a successful
+submission schedules presentation. Recheck the backend's draw-buffer cursor and
+window data layout when updating ImGui.
+
 Editor layout and viewport presentation state remain owned by `EditorLayer`, not
 the renderer. The F11 maximize mode renders the existing scene output through a
 temporary borderless ImGui viewport window and temporarily skips the dockspace

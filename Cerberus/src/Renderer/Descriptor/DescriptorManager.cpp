@@ -33,6 +33,8 @@ namespace cerberus
 			VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT |
 			VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
 		descriptorAllocatorSpec.PoolSizes[VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER] = 16.0f;
+		// All per-frame TLAS sets are allocated from the active pool when the Path Tracer is created.
+		descriptorAllocatorSpec.PoolSizes[VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR] = 0.01f;
 		s_DescriptorManagerData->PersistentAllocator = new DescriptorAllocator(descriptorAllocatorSpec);
 
 		s_DescriptorManagerData->LayoutCache = new DescriptorLayoutCache();

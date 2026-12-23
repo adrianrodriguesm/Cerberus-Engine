@@ -409,11 +409,10 @@ namespace cerberus
 
 	void AccelerationStructureBuilder::CreateBlas(const RayTracingCommandList& commandList, std::span<const uint32_t> indices, std::span<BuildAccelerationStructure> buildAs, VkDeviceAddress scratchAddress, VkQueryPool queryPool)
 	{
-		VkDevice device = RendererContext::GetCurrentVulkanDevice();
-		// For querying the compaction size
-		if (queryPool)  
+		// Each batch reuses the first slots after the previous batch's sizes have been read.
+		if (queryPool != VK_NULL_HANDLE)
 		{
-			vkResetQueryPool(device, queryPool, 0, static_cast<uint32_t>(indices.size()));
+			commandList.ResetAccelerationStructureQueries(queryPool, 0, static_cast<uint32_t>(indices.size()));
 		}
 		uint32_t queryCnt{ 0 };
 

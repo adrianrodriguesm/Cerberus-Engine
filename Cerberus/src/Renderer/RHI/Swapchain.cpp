@@ -234,23 +234,29 @@ namespace cerberus
 	// Prefer RGBA8 or BGRA8 UNORM with the sRGB nonlinear color space.
 	VkSurfaceFormatKHR Swapchain::ChooseBestSurfaceFormat(std::span<const VkSurfaceFormatKHR> formats)
 	{
-		// If only 1 format availble and is undefined then this meas ALL formatas are available (no restrictions)
-		if (formats.size() == 1 && formats[0].format == VK_FORMAT_UNDEFINED)
+		// ImGui shares one pipeline across platform windows. Match its surface format preference.
+		constexpr std::array<VkFormat, 4> preferredFormats = {
+			VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8_UNORM, VK_FORMAT_R8G8B8_UNORM
+		};
+		constexpr VkColorSpaceKHR colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+		if (formats.size() == 1 && formats.front().format == VK_FORMAT_UNDEFINED)
 		{
-			return { VK_FORMAT_R8G8B8A8_UNORM,  VK_COLOR_SPACE_SRGB_NONLINEAR_KHR };
+			return { preferredFormats.front(), colorSpace };
 		}
-		// If restricted search for the optimal format
-		for (const auto& formats : formats)
+
+		for (VkFormat preferredFormat : preferredFormats)
 		{
-			if ((formats.format == VK_FORMAT_R8G8B8A8_UNORM || formats.format == VK_FORMAT_B8G8R8A8_UNORM) &&
-				formats.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+			for (const VkSurfaceFormatKHR& available : formats)
 			{
-				return formats;
+				if (available.format == preferredFormat && available.colorSpace == colorSpace)
+				{
+					return available;
+				}
 			}
 		}
-		NV_CORE_WARN("Optimal formats defined not supported");
-		// If can not find optimal format, then just return first format
-		return formats[0];
+
+		NV_CORE_WARN("No preferred swapchain format available, using the first advertised format");
+		return formats.front();
 	}
 
 	// We choose formats that do not risk tearing
@@ -502,41 +508,26 @@ namespace cerberus
 		subpass.colorAttachmentCount = 1;
 		subpass.pColorAttachments = &colorAttachmentReference;
 		subpass.pDepthStencilAttachment = nullptr;
-		// Need to determine when layout transitions occur using subpass dependencies
-		std::array<VkSubpassDependency, 2> subpassDependencies;
-		// Conversion from VK_IMAGE_LAYOUT_UNDEFINED to VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
-		// Transition must happen after...
-		subpassDependencies[0].srcSubpass = VK_SUBPASS_EXTERNAL;							// Subpass index (VK_SUBPASS_EXTERNAL = Special value meaning outside of renderpass)
-		subpassDependencies[0].srcStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;			// Pipeline stage (which pipeline stage need to happen before the transition takes places)
-		subpassDependencies[0].srcAccessMask = VK_ACCESS_MEMORY_READ_BIT;					// Stage access mask (memory access)
-		// But must happen before...
-		subpassDependencies[0].dstSubpass = 0;	// 0 is this the index of the fisrt sub pass (bassically the transition need to occur between the external and the 0 sub-pass)
-		subpassDependencies[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT; // The transition need to happen before this pipeline stage
-		subpassDependencies[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-		subpassDependencies[0].dependencyFlags = 0;
 
-		// Conversion from VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL to VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
-		// Transition must happen after...
-		subpassDependencies[1].srcSubpass = 0;
-		subpassDependencies[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-		subpassDependencies[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;;
-		// But must happen before...
-		subpassDependencies[1].dstSubpass = VK_SUBPASS_EXTERNAL;
-		subpassDependencies[1].dstStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
-		subpassDependencies[1].dstAccessMask = VK_ACCESS_MEMORY_READ_BIT;
-		subpassDependencies[1].dependencyFlags = 0;
-
-		std::array< VkAttachmentDescription, 1> renderPassAttachments = { colorAttachment };
+		// Secondary ImGui viewports reuse the pipeline created against this render pass.
+		// Match their acquire dependency and let the implicit exit dependency handle presentation.
+		VkSubpassDependency acquireDependency{};
+		acquireDependency.srcSubpass = VK_SUBPASS_EXTERNAL;
+		acquireDependency.dstSubpass = 0;
+		acquireDependency.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+		acquireDependency.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+		acquireDependency.srcAccessMask = 0;
+		acquireDependency.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
 
 		// Create info for Render Pass
 		VkRenderPassCreateInfo renderPassCreateInfo = {};
 		renderPassCreateInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-		renderPassCreateInfo.attachmentCount = (uint32_t)renderPassAttachments.size();
-		renderPassCreateInfo.pAttachments = renderPassAttachments.data();
+		renderPassCreateInfo.attachmentCount = 1;
+		renderPassCreateInfo.pAttachments = &colorAttachment;
 		renderPassCreateInfo.subpassCount = 1;
 		renderPassCreateInfo.pSubpasses = &subpass;
-		renderPassCreateInfo.dependencyCount = static_cast<uint32_t>(subpassDependencies.size());
-		renderPassCreateInfo.pDependencies = subpassDependencies.data();
+		renderPassCreateInfo.dependencyCount = 1;
+		renderPassCreateInfo.pDependencies = &acquireDependency;
 
 		VK_CHECK_RESULT(vkCreateRenderPass(m_Device->GetVulkanDevice(), &renderPassCreateInfo, nullptr, &m_MainRenderPass));
 

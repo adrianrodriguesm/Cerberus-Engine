@@ -10,17 +10,8 @@ namespace cerberus
 	constexpr uint32_t MaxMeshletVertices = 128;
 	constexpr uint32_t MaxMeshletTriangles = 124;
 
-	// docs/tasks/T7-meshlets.md Step 2: one meshlet's bounds, in the owning
-	// submesh's local space (not world space -- transformed per-instance by
-	// whatever reads this later, same as SubmeshSourceProxy::LocalBoundingSphere).
-	// Mirrors Common/MeshletData.glsl's GPUMeshletBounds exactly. No ConeApex: Step 3's
-	// cone test is meshopt's apex-free formulation (dot(normalize(center-cam),
-	// axis) >= cutoff), which doesn't need it -- see the task doc's own note.
-	//
-	// Split into its own header (not MeshletBuilder.h, which needs
-	// MeshSource::Vertex/Index) so both MeshAsset.h (Submesh::MeshletOffset/
-	// MeshletCount, MeshSource::GetMeshlets()) and MeshletBuilder.h can include
-	// it without a cycle.
+	// Submesh-local bounds mirror Common/MeshletData.glsl. Cone culling uses
+	// the bounding sphere center and requires no separate cone apex.
 	struct GPUMeshletBounds
 	{
 		glm::vec4 BoundingSphere = glm::vec4(0.0f); // xyz center, w radius

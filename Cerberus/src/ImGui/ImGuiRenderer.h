@@ -18,5 +18,8 @@ namespace cerberus
 		static void BeginFrame();
 		static void EndFrame();
 		static void SetColorTheme();
+
+	private:
+		static void InstallPlatformWindowCallbacks();
 	};
 }

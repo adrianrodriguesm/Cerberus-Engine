@@ -17,12 +17,7 @@ namespace cerberus
 	using MeshSourceHandle = AssetHandle;
 	using MeshHandle = AssetHandle;
 
-	// Lifted out of MeshSource to free scope so an importer backend
-	// (Asset/Geometry/GeometryImporterBackend.h) can fill these directly
-	// without depending on MeshSource's own definition. MeshSource::Vertex/
-	// Index below are kept as aliases, so every existing call site
-	// (BuildMeshletsForSubmesh, RenderScene's static_asserts, ...) is
-	// unaffected.
+	// Importers populate these records without constructing a MeshSource.
 	struct MeshVertex
 	{
 		glm::vec3 Position;
@@ -78,21 +73,11 @@ namespace cerberus
 	class MeshSource : public Asset
 	{
 	public:
-		// Kept as aliases (not a redefinition) so every existing call site --
-		// BuildMeshletsForSubmesh, RenderScene's static_asserts, GeometryPool
-		// upload code -- keeps compiling against MeshSource::Vertex/Index
-		// unchanged, while an importer backend fills the free-scope
-		// MeshVertex/MeshTriangleIndices above without depending on MeshSource.
 		using Vertex = MeshVertex;
 		using Index = MeshTriangleIndices;
 
 	public:
-		// The only way geometry data reaches a MeshSource going forward. Never
-		// calls BuildMeshletsForSubmesh or any importer backend -- a
-		// ProcessedMeshGeometry (Asset/Geometry/ProcessedMeshGeometry.h) is
-		// fully processed by construction, so there is nothing left to do
-		// besides take ownership of its fields. No file, no Assimp, no
-		// OpenUSD knowledge required or possible here.
+		// Fresh imports and native files transfer ownership of ready-to-use geometry here.
 		explicit MeshSource(ProcessedMeshGeometry&& geometry);
 
 		// Existing signature, now a thin wrapper: resolves the right

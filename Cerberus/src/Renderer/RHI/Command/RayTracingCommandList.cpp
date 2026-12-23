@@ -109,6 +109,13 @@ namespace cerberus
 		ext::vkCmdCopyAccelerationStructureKHR(GetNative(), &copyInfo);
 	}
 
+	void RayTracingCommandList::ResetAccelerationStructureQueries(VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount) const
+	{
+		CORE_ASSERT(queryPool != VK_NULL_HANDLE, "ResetAccelerationStructureQueries requires a valid query pool");
+		CORE_ASSERT(queryCount > 0, "ResetAccelerationStructureQueries requires a nonempty range");
+		vkCmdResetQueryPool(GetNative(), queryPool, firstQuery, queryCount);
+	}
+
 	void RayTracingCommandList::WriteAccelerationStructureProperties(
 		VkAccelerationStructureKHR accelerationStructure,
 		VkQueryType queryType,
