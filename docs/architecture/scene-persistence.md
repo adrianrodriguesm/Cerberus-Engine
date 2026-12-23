@@ -9,15 +9,19 @@ A saved `.cscene` references assets only by handle. Everything it needs must be 
 | `InstancedMeshComponent.InstanceBatchHandle` | `.cinstances` (header holds the prototype `Mesh` handle, then transforms) | registry row + `.cinstances` |
 | Material slots | `.cmaterial` | registry row |
 
-`NativeMeshFile` currently writes CMSH v1. The header stores magic, version and array counts. The payload contains vertices, triangle indices, submeshes (field by field), meshlet bounds, ranges, vertex references, local triangles and local ranges. The trailing FNV-1a checksum covers the payload only. The reader rejects an unsupported magic or version, invalid payload size or checksum mismatch. Materials stay in the `.meta`. A missing slot falls back to the default material with one warning per mesh source.
+## Native mesh cache
 
-The writer first uses `<file>.tmp`. If renaming fails, v1 removes the destination before retrying, so a failed replacement can lose the previous file. A native file may be the only available copy of the geometry. The [T20.3 proposal](../tasks/T20-hierarchical-geometry.md#proposed-design-for-review) covers safe replacement and migration.
+USD scene import persists one CMSH v2 file per mesh source. It stores original triangles, vertices, submesh records and typed hierarchy pages. The asset serializer writes material references to the separate `.meta` file. Missing slots fall back to the default material.
 
-Fresh geometry imports build one CPU cluster hierarchy per nonempty submesh. Each `MeshSource` owns the hierarchies in submesh order and exposes level 0 through the existing meshlet tables. The current native format persists only those flat tables and the reordered geometry. Loading an existing `.usdmesh` bypasses the builder and leaves the hierarchy vector empty.
+Fresh imports build one CPU cluster hierarchy per nonempty submesh. The original index order is retained temporarily for writing. Warm reads verify independent header, base and hierarchy checksums, builder and meshoptimizer versions, settings and geometry hashes. `PrepareGeometryFromHierarchies` validates decoded DAGs and BVHs against the base triangles. Both paths fill the five flat meshlet tables and reorder disjoint index ranges only after validation.
+
+Loading v1 verifies its payload and discards its flat tables. Its stored triangle order becomes the input to a one-time rebuild. An obsolete or damaged v2 hierarchy can be rebuilt from a verified base without the USD stage. Invalid base geometry blocks offline recovery. Unknown formats and newer hierarchy schemas are protected from automatic replacement.
+
+Every native write closes and strictly reloads a sibling temporary file. The base fields, hierarchy hashes, reordered indices, offsets and meshlet arrays must match before a single filesystem rename replaces the destination. A failed write aborts publication and leaves the previous geometry file in place. This guarantee applies to each geometry file independently. Sidecars, materials and the scene registry are separate writes.
 
 ## Re-import keeps handles
 
-`AssetManager::CreateOrReplaceAsset` re-uses the handle of an asset already registered at the same path. The USD scene importer uses it for meshes, mesh sources and instance batches, so re-importing a stage no longer creates `(NN)` copies and scenes saved earlier keep resolving.
+Reimport checks incoming base fields, including names, transforms, shading attributes and material indices. Matching inputs reuse the stored hierarchy with freshly resolved material references. After the binary exists, `ImportAsset` finds or registers its exact path and `OverrideAsset` publishes the mesh source under that handle. Meshes and instance batches continue to use `CreateOrReplaceAsset`.
 
 ## Why scenes saved before this change cannot reload
 

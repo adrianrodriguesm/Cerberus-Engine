@@ -1,0 +1,36 @@
+Scene: CacheProbe_8d386c6e
+Renderer: PathTracer
+Entities:
+  - Entity: 5096694298054706096
+    RelationshipComponent:
+      Parent: 4679057524859611102
+      Children:
+        []
+    TagComponent:
+      Tag: Scatter
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 4679057524859611102
+    RelationshipComponent:
+      Parent: 10412344695264744186
+      Children:
+        - 5096694298054706096
+    TagComponent:
+      Tag: World
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 10412344695264744186
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        - 4679057524859611102
+    TagComponent:
+      Tag: CacheProbe_8d386c6e
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [0.00999999978, 0.00999999978, 0.00999999978]

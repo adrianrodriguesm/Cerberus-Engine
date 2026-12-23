@@ -1,7 +1,7 @@
 #include "pch.h"
 #include "Asset/ClusterHierarchy/ClusterLodValidation.h"
+#include "Asset/Geometry/GeometryHash.h"
 
-#include <bit>
 #include <chrono>
 #include <cstdint>
 #include <iomanip>
@@ -12,32 +12,7 @@ namespace cerberus
 {
 	namespace
 	{
-		constexpr uint64_t HashSeed = 14695981039346656037ull;
-		constexpr uint64_t HashPrime = 1099511628211ull;
-
-		void HashByte(uint64_t& hash, uint8_t value)
-		{
-			hash = (hash ^ value) * HashPrime;
-		}
-
-		void HashUint32(uint64_t& hash, uint32_t value)
-		{
-			for (uint32_t shift = 0; shift < 32; shift += 8)
-			{
-				HashByte(hash, static_cast<uint8_t>(value >> shift));
-			}
-		}
-
-		void HashUint64(uint64_t& hash, uint64_t value)
-		{
-			HashUint32(hash, static_cast<uint32_t>(value));
-			HashUint32(hash, static_cast<uint32_t>(value >> 32));
-		}
-
-		void HashFloat(uint64_t& hash, float value)
-		{
-			HashUint32(hash, std::bit_cast<uint32_t>(value));
-		}
+		using GeometryHash::HashFloat;
 
 		void HashSphere(uint64_t& hash, const glm::vec4& sphere)
 		{
@@ -247,6 +222,8 @@ namespace cerberus
 
 	uint64_t ComputeClusterHierarchyHash(const ClusterHierarchy& hierarchy)
 	{
+		using namespace GeometryHash;
+
 		// Hash each field explicitly to exclude padding and allocation addresses.
 		uint64_t hash = HashSeed;
 

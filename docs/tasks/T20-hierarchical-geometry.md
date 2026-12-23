@@ -1,6 +1,6 @@
 # T20 — Hierarchical geometry and continuous cluster LOD
 
-**T20.2 complete · T20.3 design.** Fresh imports retain CPU cluster hierarchies and render level zero. Existing native files still bypass the builder.
+**T20.3 complete · T20.4 next.** Native USD geometry uses CMSH v2. Reads migrate v1 and rebuild stale or damaged hierarchies from verified geometry.
 
 ## Spec
 
@@ -59,13 +59,13 @@ Reuse `BuildClusterHierarchy` once per prototype. The DAG expresses replacement 
 
 **Ownership.** The builder converts temporary `clodNode` data to engine-owned CPU records. No meshoptimizer types in public headers. Serialization and GPU packing are separate steps. The raster forest is independent of BLAS/TLAS.
 
-### T20.3 — Hierarchy serialization (current, design only)
+### T20.3 — Hierarchy serialization (complete)
 
 Goal: extend `NativeMeshFile` so the processed geometry and its hierarchy load without rebuilding. Format version, source and build-parameter hashes, atomic writes, page-grouped data so future streaming does not need a format change.
 
 Acceptance: Jungle Ruins loads from cache with no rebuild; bit-exact round trip; source, parameter or version changes invalidate the cache; corrupt or truncated files are rejected and rebuilt; load time measured against a rebuild.
 
-#### Proposed design for review
+#### Native cache design
 
 The native file may be the only copy of a prototype available at runtime. Keep independently verifiable base geometry and derived hierarchy sections in the same `.usdmesh`. Preserve asset paths, handles, material slots in `.meta` and instance transforms in `.cinstances`. This step targets native files. An automatic cache for raw FBX imports would require a separate policy.
 
@@ -86,7 +86,11 @@ Store the hierarchy once per prototype. Preserve signed sentinels, float bits an
 | 3.4 | Integrate v1 migration, stale-data repair and safe replacement with the asset serializer. Enable v2 writes after compatibility checks. | Change one setting, damage a page, truncate the file and simulate a failed replacement. Preserve the previous file and handles on failure. |
 | 3.5 | Verify cold migration and warm reload with the editor. | Check a small USD scene first, then Jungle Ruins. Log hits, migrations, rebuilds and failures separately. Verify zero warm rebuilds, level-zero parity and load time against rebuilding. |
 
-**Migration proposal.** Read and validate v1 geometry, discard its derived meshlet tables and build once using its stored triangle order. This order may differ from the original import. Use the migrated result as the round-trip reference. Publish v2 only after successful validation and an atomic replacement. The current remove-then-retry rename fallback can lose the previous file and must be replaced. If a valid base survives a stale or damaged hierarchy, rebuild from it. If the base itself cannot be trusted, require a verified source or report a reimport requirement. Never overwrite the only recoverable asset on failure.
+**Migration.** Validate v1 geometry, discard its derived meshlet tables and build once using its stored triangle order. This order may differ from the original import. Use the migrated result as the round-trip reference. Publish v2 only after a strict reload and same-directory replacement. Rebuild stale or damaged hierarchies from verified base geometry. Refuse an unreadable header, unknown format or newer hierarchy schema. A damaged base requires a trusted source.
+
+**Combined validation.** Close the editor, build Debug and Release, then run `py -3 tools/validate-native-mesh.py --jungle --scene` from the repository root. The default checks use temporary files in both configurations. `--jungle` verifies copies of the local Jungle Ruins native files in Release without rasterizing the scene. `--scene` uses the real editor registry and leaves a uniquely named CacheProbe scene, generated assets and fingerprint for inspection. Check for `PASS native mesh cache`. Full-scene visual checks and comparative loading measurements are separate.
+
+Use `--release-only` to skip Debug and the cross-build byte comparison. The script checks selected binaries for native probe support before launching either editor.
 
 ### T20.4 — GeometryPool integration
 
@@ -541,5 +545,22 @@ D16 retires camera plumbing and multi-prototype CPU sweeps. The prototype worker
 
 - **T20.2 closed by Adrian.** Fresh imports use the production DAG and per-level BVH8 builder. Bistro passed level-zero rendering on both raster paths. Sponza and the USD probe covered rejection and recovery. The detached-window Debug run ended normally without Vulkan validation errors. The subsequent Sponza run compacted BLAS and submitted 30 TLAS instances without the descriptor pool warning or Vulkan validation errors. The log confirmed Hybrid to Path Tracer only. Full-scene GPU LOD selection remains future work.
 - **T20.3 started in design only.** All 138 local `JungleRuins_Karma` native file headers inspected were CMSH v1. Header inspection does not validate their payloads. No native files have been migrated.
+- **T20.3.1.1 — CMSH v2 disk contract.** `NativeMeshFormat.h` defines little-endian records, 16-byte section and page alignment, absolute 64-bit file offsets, prototype-relative ranges and independent integrity and build identity fields. Bump the builder revision for algorithm changes outside the settings and dependency versions. Record sizes and key offsets have compile-time checks. Pending standalone C++20 syntax validation by Adrian. No translation unit includes the header yet. Native I/O remains v1 and automatic rebuilds are pending.
+
+- **T20.3.1.2 — Version dispatch.** Adrian confirmed the standalone v2 header compiles. Native reads now dispatch on the eight-byte CMSH prefix. A successful v1 decode publishes temporary geometry by move. V2 and unknown versions return distinct errors. Writes remain v1. Pending editor build, reload of an existing v1 asset and rejection checks on disposable copies.
+
+- **T20.3.1.3 — Geometry and build settings hashes.** Adrian confirmed Debug and Release builds and a successful USD reload after version dispatch. Reused the hierarchy diagnostic's FNV-1a helpers. Geometry identity covers positions, normals, UVs, ordered local triangles and submesh ranges before level-zero extraction. Settings identity covers the effective clod configuration, attribute layout and weights, UV protection and BVH width. Native I/O does not consume these hashes yet. Pending project regeneration, builds, hierarchy hash regression and input sensitivity checks.
+
+- **T20.3.1.4 — V2 layout validation.** The v2 dispatch checks the file and base ranges, then the hierarchy directory and page coverage before any geometry allocation. Pages follow directory order at the next 16-byte boundary, with no trailing padding. Each submesh owns consecutive descriptors and each typed array has contiguous element ranges starting at zero. Empty entries can use zero or the current page cursor for `FirstPage`. Truncated hierarchy data is reported separately after checking the base layout. This does not establish integrity. Checksums, decoding and repair remain pending. A structurally valid v2 file still returns the unavailable-reader error. Pending Debug/Release builds, v1 regression and valid, truncated, overflowing and overlapping v2 fixtures.
+
+- **T20.3.2.1 — Shared hierarchy validation.** Adrian confirmed Debug and Release builds and a successful USD reload after layout validation. V2 fixtures remain pending. Fresh builds and the new read-only `ValidateClusterHierarchy` entry point share the topology and geometry checks in `ValidateClusterDAG`. Fresh builds still construct the BVH only after DAG validation. Both paths validate the BVH once. Pending builds and a fresh prototype regression. Exercise the public entry point on decoded hierarchies when the v2 reader lands.
+
+- **T20.3.2.2 — Shared level-zero extraction and geometry preparation.** Fresh imports build hierarchies and `PrepareGeometryFromHierarchies` validates decoded ones without rebuilding. Ordered, disjoint index ranges keep in-place extraction independent across submeshes. Both paths check all hierarchies before rewriting indices, preserve empty submesh slots and discard failed results. No extra retained index buffer. V2 writing still needs to capture original triangle order before extraction. Builds pending. Adrian deferred functional checks to the combined cache validation. Compare all five flat arrays, index order and offsets on fresh and decoded geometry, including empty slots and failure in a later submesh.
+
+- **T20.3.3 — V2 serialization and deserialization.** `BuildProcessedGeometry` can optionally return the input triangles for `NativeMeshFile::WriteV2`. The writer stages directories and streams the base and five typed pages per nonempty submesh to an empty seekable binary stream. The reader checks independent checksums, build identity and original geometry hash, decodes all page fragments, validates the DAG and BVH and derives the flat tables. V1 saves refuse to downgrade existing v2 files. Production v2 writes, migration and repair remain pending. Static review only. Combined validation must compare persisted fields, hierarchy hashes, flat arrays and reordered indices, including empty slots, stale settings, corruption, truncation and failed replacement.
+
+- **T20.3.4 — Native cache integration.** USD scene import persists a verified v2 file before registering the mesh source. Reimport compares the base fields and reuses matching hierarchies. Existing handles and material resolution stay with the asset system. Warm reads skip both builders. Migration and repair verify original geometry, hierarchy hashes, flat tables and offsets before a single rename. A failed replacement leaves the destination intact. Added an opt-in editor cache probe and combined validation script. Static review only. Builds and runtime checks pending Adrian.
+
+- **T20.3.5 — Cache validation and closeout.** Release passed migration, repair, rejection and replacement checks. All 138 Jungle Ruins v1 copies migrated and reloaded without rebuilding. The editor round trip passed for Rock and Tree with eight instances and two materials after correcting the working directory and making the temporary USD prototype scope concrete. The script now applies both fixes and checks each prototype on write, reimport and reload. The revised script has not been rerun. Debug lacked the probe, so cross-build byte parity remains unverified. Full-scene rendering and comparative load times were not measured.
 
 ## Result

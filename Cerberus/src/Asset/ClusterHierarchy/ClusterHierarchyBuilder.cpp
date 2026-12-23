@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Asset/ClusterHierarchy/ClusterHierarchyBuilder.h"
+#include "Asset/Geometry/GeometryHash.h"
 
 #include <meshoptimizer.h>
 #include <meshoptimizer/demo/clusterlod.h>
@@ -1034,6 +1035,76 @@ namespace cerberus
 
 			return true;
 		}
+
+		bool ValidateClusterDAG(const ClusterHierarchy& hierarchy, std::span<const MeshVertex> submeshVertices,
+								std::span<const MeshTriangleIndices> submeshTriangles, const ClusterHierarchyBuildSettings& settings)
+		{
+			// Geometry validation indexes groups through the cluster references checked by topology validation.
+			return ValidateClusterHierarchyTopology(hierarchy) &&
+				ValidateClusterHierarchyGeometry(hierarchy, submeshVertices, submeshTriangles, settings);
+		}
+	}
+
+	uint64_t ComputeClusterBuildSettingsHash(const ClusterHierarchyBuildSettings& settings)
+	{
+		using namespace GeometryHash;
+
+		if (!ValidateBuildSettings(settings))
+		{
+			return 0;
+		}
+
+		// Include meshoptimizer defaults as well as the engine overrides used by clodBuild.
+		const clodConfig config = CreateClusterLodConfig(settings);
+		uint64_t hash = HashSeed;
+		HashUint64(hash, config.max_vertices);
+		HashUint64(hash, config.min_triangles);
+		HashUint64(hash, config.max_triangles);
+		HashByte(hash, config.partition_spatial);
+		HashByte(hash, config.partition_sort);
+		HashUint64(hash, config.partition_size);
+		HashByte(hash, config.cluster_spatial);
+		HashFloat(hash, config.cluster_fill_weight);
+		HashFloat(hash, config.cluster_split_factor);
+
+		HashFloat(hash, config.simplify_ratio);
+		HashFloat(hash, config.simplify_threshold);
+		HashFloat(hash, config.simplify_error_merge_previous);
+		HashFloat(hash, config.simplify_error_merge_additive);
+		HashFloat(hash, config.simplify_error_factor_sloppy);
+		HashFloat(hash, config.simplify_error_edge_limit);
+		HashByte(hash, config.simplify_error_clamped);
+		HashByte(hash, config.simplify_permissive);
+		HashByte(hash, config.simplify_fallback_permissive);
+		HashByte(hash, config.simplify_fallback_sloppy);
+		HashByte(hash, config.simplify_regularize);
+		HashByte(hash, config.simplify_preserve_folds);
+		HashByte(hash, config.simplify_dilate_borders);
+		HashByte(hash, config.optimize_bounds);
+		HashByte(hash, config.optimize_clusters);
+		HashUint32(hash, static_cast<uint32_t>(config.optimize_clusters_level));
+
+		HashUint64(hash, VertexAttributeCount);
+		HashUint64(hash, NormalAttributeWeights.size());
+		for (float weight : NormalAttributeWeights)
+		{
+			HashFloat(hash, weight);
+		}
+		HashUint32(hash, TexcoordProtectionMask);
+		HashUint64(hash, BVHNodeWidth);
+		return hash;
+	}
+
+	bool ValidateClusterHierarchy(const ClusterHierarchy& hierarchy, std::span<const MeshVertex> submeshVertices,
+								  std::span<const MeshTriangleIndices> submeshTriangles, const ClusterHierarchyBuildSettings& settings)
+	{
+		if (!ValidateBuildSettings(settings) || submeshVertices.empty() || submeshTriangles.empty())
+		{
+			return false;
+		}
+
+		return ValidateClusterDAG(hierarchy, submeshVertices, submeshTriangles, settings) &&
+			ValidateClusterBVH(hierarchy);
 	}
 
 	ClusterHierarchy BuildClusterHierarchy(std::span<const MeshVertex> submeshVertices,
@@ -1076,12 +1147,7 @@ namespace cerberus
 						 hierarchy.Clusters[context.LargestExpansionCluster].CullingBounds.BoundingSphere.w);
 		}
 
-		if (!ValidateClusterHierarchyTopology(hierarchy))
-		{
-			return {};
-		}
-
-		if (!ValidateClusterHierarchyGeometry(hierarchy, submeshVertices, submeshTriangles, settings))
+		if (!ValidateClusterDAG(hierarchy, submeshVertices, submeshTriangles, settings))
 		{
 			return {};
 		}

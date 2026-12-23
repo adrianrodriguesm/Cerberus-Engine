@@ -4,6 +4,7 @@
 #include "Asset/USD/UsdStageInspector.h"
 #include "Asset/Geometry/GeometryImporterBackend.h"
 #include "Asset/Geometry/ImportedMeshGeometry.h"
+#include "Asset/Geometry/NativeMeshFile.h"
 
 #include <iostream>
 
@@ -82,8 +83,48 @@ namespace cerberus
 		std::exit(succeeded ? EXIT_SUCCESS : EXIT_FAILURE);
 	}
 
+	// Run the production cache path on disposable fixtures without opening the project or initializing Vulkan.
+	static bool RunNativeMeshTest(const std::filesystem::path& path, const std::filesystem::path& source)
+	{
+		Log::Init();
+		if (!NativeMeshFile::IsNativeMeshPath(path))
+		{
+			return false;
+		}
+
+		ProcessedMeshGeometry geometry;
+		std::string error;
+		bool success = false;
+		if (source.empty())
+		{
+			success = NativeMeshFile::Read(path, geometry, error);
+		}
+		else
+		{
+			const auto backend = CreateGeometryImporterBackend(source);
+			ImportedMeshGeometry imported;
+			if (!backend || !backend->Import(source, true, imported))
+			{
+				return false;
+			}
+			std::vector<Ref<MaterialAsset>> slots(imported.Materials.size());
+			success = NativeMeshFile::Import(path, std::move(imported), std::move(slots), geometry, error);
+		}
+		if (!success)
+		{
+			std::cerr << "[NativeMesh] FAILED " << error << std::endl;
+			return false;
+		}
+		return !geometry.IsEmpty() && !geometry.MeshletBounds.empty() &&
+			geometry.ClusterHierarchies.size() == geometry.Submeshes.size();
+	}
+
 	Application* CreateApplication(int argc, char** argv)
 	{
+		if ((argc == 3 || argc == 4) && std::string(argv[1]) == "--native-mesh-test")
+		{
+			std::exit(RunNativeMeshTest(argv[2], argc == 4 ? argv[3] : "") ? EXIT_SUCCESS : EXIT_FAILURE);
+		}
 		for (int i = 1; i + 1 < argc; ++i)
 		{
 			if (std::string(argv[i]) == "--usd-inspect")

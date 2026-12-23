@@ -1,0 +1,75 @@
+Scene: CacheProbe_3635e335
+Renderer: PathTracer
+Entities:
+  - Entity: 10173821097741771434
+    RelationshipComponent:
+      Parent: 7854847211655148792
+      Children:
+        []
+    TagComponent:
+      Tag: CacheProbe_3635e335_World_Scatter_World__Prototypes_Tree
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    InstancedMeshComponent:
+      InstanceBatchHandle: 1232930704350686920
+  - Entity: 10511269363198996760
+    RelationshipComponent:
+      Parent: 7854847211655148792
+      Children:
+        []
+    TagComponent:
+      Tag: CacheProbe_3635e335_World_Scatter_World__Prototypes_Rock
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    InstancedMeshComponent:
+      InstanceBatchHandle: 8814424907005221550
+  - Entity: 7854847211655148792
+    RelationshipComponent:
+      Parent: 2027582050722150062
+      Children:
+        - 10511269363198996760
+        - 10173821097741771434
+    TagComponent:
+      Tag: Scatter
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 6157847270125320091
+    RelationshipComponent:
+      Parent: 2027582050722150062
+      Children:
+        []
+    TagComponent:
+      Tag: _Prototypes
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 2027582050722150062
+    RelationshipComponent:
+      Parent: 13404287144828466341
+      Children:
+        - 6157847270125320091
+        - 7854847211655148792
+    TagComponent:
+      Tag: World
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+  - Entity: 13404287144828466341
+    RelationshipComponent:
+      Parent: 0
+      Children:
+        - 2027582050722150062
+    TagComponent:
+      Tag: CacheProbe_3635e335
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [0.00999999978, 0.00999999978, 0.00999999978]

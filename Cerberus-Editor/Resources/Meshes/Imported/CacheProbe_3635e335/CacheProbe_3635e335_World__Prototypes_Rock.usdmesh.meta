@@ -1,0 +1,6 @@
+MeshSourceImporter:
+  Version: 2
+  OptimizeMeshes: true
+  Materials:
+    - MaterialSlot: 0
+      MaterialHandle: 662518663973069363

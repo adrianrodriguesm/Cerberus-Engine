@@ -5,7 +5,8 @@
 #include "Asset/Geometry/Importers/UsdGeometryReader.h"
 #include "Asset/AssetNaming.h"
 #include "Asset/Geometry/MeshImportCommon.h"
-#include "Asset/Geometry/MeshProcessing.h"
+#include "Asset/Geometry/NativeMeshFile.h"
+#include "Utils/FileSystem.h"
 #include "Asset/Assets/MeshAsset.h"
 #include "Asset/Assets/InstanceBatchAsset.h"
 #include "Asset/AssetManager.h"
@@ -140,14 +141,30 @@ namespace cerberus
 			const std::string directory = (AssetManager::GetAssetPath() / "Meshes/Imported" / sceneStem).string();
 
 			std::vector<Ref<MaterialAsset>> resolvedMaterials = ResolveImportedMeshMaterials(meshSourceName, sourceFileDirectory, imported);
-			ProcessedMeshGeometry processed = BuildProcessedGeometry(std::move(imported), std::move(resolvedMaterials));
-			if (processed.IsEmpty())
+			const auto path = std::filesystem::path(directory) / (meshSourceName + ".usdmesh");
+			const AssetMetadata& existing = AssetManager::GetMetadata(path);
+			if (existing.IsValid() && existing.Type != AssetType::MeshSource)
 			{
-				NV_CORE_ERROR("UsdSceneImporter: failed to process mesh '{}'", meshSourceName);
+				NV_CORE_ERROR("UsdSceneImporter: incompatible asset at '{}'", path.string());
 				return nullptr;
 			}
 
-			Ref<MeshSource> meshSource = AssetManager::CreateOrReplaceAsset<MeshSource>(meshSourceName + ".usdmesh", directory, std::move(processed));
+			ProcessedMeshGeometry processed;
+			std::string errorMessage;
+			if (!NativeMeshFile::Import(FileSystem::ResolveAssetPath(path), std::move(imported), std::move(resolvedMaterials),
+										processed, errorMessage))
+			{
+				AssetImporter::RecordSerializeFailure(path.string() + ": " + errorMessage);
+				return nullptr;
+			}
+
+			// The binary now exists. Register that exact path rather than allocating a numbered filename.
+			const AssetHandle handle = AssetManager::ImportAsset(path);
+			Ref<MeshSource> meshSource = AssetManager::OverrideAsset<MeshSource>(handle, std::move(processed));
+			if (!meshSource)
+			{
+				return nullptr;
+			}
 			Ref<Mesh> mesh = AssetManager::CreateOrReplaceAsset<Mesh>(meshSourceName + ".cmesh", directory, meshSource);
 			return mesh;
 		}

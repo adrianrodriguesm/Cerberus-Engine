@@ -29,6 +29,14 @@ namespace cerberus
 		float SimplificationErrorEdgeLimit = 0.0f;
 	};
 
+	// Invalid settings return zero and must never be used for cache lookup.
+	[[nodiscard]] uint64_t ComputeClusterBuildSettingsHash(const ClusterHierarchyBuildSettings& settings);
+
+	// Validate an existing DAG and BVH against the nonempty submesh before level-zero extraction.
+	[[nodiscard]] bool ValidateClusterHierarchy(const ClusterHierarchy& hierarchy, std::span<const MeshVertex> submeshVertices,
+												std::span<const MeshTriangleIndices> submeshTriangles,
+												const ClusterHierarchyBuildSettings& settings);
+
 	// Indices are local to the supplied submesh. An empty hierarchy signals a build or validation failure.
 	[[nodiscard]] ClusterHierarchy BuildClusterHierarchy(std::span<const MeshVertex> submeshVertices,
 														std::span<const MeshTriangleIndices> submeshTriangles,

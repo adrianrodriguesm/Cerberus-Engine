@@ -596,6 +596,9 @@ Assets:
   - Handle: 655696580972345293
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Nettle_05_Translucent_World_Nettle_05_Translucent_Prototypes_Nettle_05_Translucent (12).cinstances
     Type: InstanceBatch
+  - Handle: 662518663973069363
+    FilePath: Resources/Materials/Defaults/CacheProbe_3635e335_World__Prototypes_Rock/CacheProbe_3635e335_World__Prototypes_Rock_0.cmaterial
+    Type: Material
   - Handle: 667632242651293457
     FilePath: Resources/Textures/Ronaldo.jpg
     Type: Texture
@@ -1067,6 +1070,9 @@ Assets:
   - Handle: 1230399237712745853
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X2_Y1_11_E_X2_Y1_11 (02).cmesh
     Type: Mesh
+  - Handle: 1232930704350686920
+    FilePath: Resources/InstanceBatches/CacheProbe_3635e335/CacheProbe_3635e335_World_Scatter_World__Prototypes_Tree.cinstances
+    Type: InstanceBatch
   - Handle: 1237687385813893850
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y7_64_E_X7_Y7_64 (08).cmesh
     Type: Mesh
@@ -1097,6 +1103,9 @@ Assets:
   - Handle: 1280670246051997393
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X7_Y5_48_E_X7_Y5_48.cmesh
     Type: Mesh
+  - Handle: 1289562450786963697
+    FilePath: Resources/Scenes/CacheProbe_3635e335.cscene
+    Type: Scene
   - Handle: 1291688078761493620
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_11 (14).cinstances
     Type: InstanceBatch
@@ -1358,6 +1367,9 @@ Assets:
   - Handle: 1581404321718902489
     FilePath: Resources/Materials/Defaults/JungleRuins_Karma___Prototype_17/JungleRuins_Karma___Prototype_17_0.cmaterial
     Type: Material
+  - Handle: 1582709362857147224
+    FilePath: Resources/Meshes/Imported/CacheProbe_3635e335/CacheProbe_3635e335_World__Prototypes_Rock.usdmesh
+    Type: MeshSource
   - Handle: 1584772432492967131
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_NativeInstances___Prototype_21 (01).cinstances
     Type: InstanceBatch
@@ -2009,6 +2021,9 @@ Assets:
   - Handle: 2349188664605696366
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x4_02_M_4x4_02 (08).cmesh
     Type: Mesh
+  - Handle: 2361317137297229735
+    FilePath: Resources/Meshes/Imported/CacheProbe_3635e335/CacheProbe_3635e335_World__Prototypes_Tree.usdmesh
+    Type: MeshSource
   - Handle: 2361683469723539102
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Paris_Wall_Light_Interior_Normal.dds
     Type: Texture
@@ -2720,6 +2735,9 @@ Assets:
   - Handle: 3174122182272730750
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_04_World_Grass_A_04_Prototypes_Grass_A_04 (15).cinstances
     Type: InstanceBatch
+  - Handle: 3176079162865984493
+    FilePath: Resources/Scenes/CacheProbe_8d386c6e.cscene
+    Type: Scene
   - Handle: 3180827841075269060
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Pyramid_Grass_B_01_World_Grass_B_01_Prototypes_Grass_B_01 (08).cinstances
     Type: InstanceBatch
@@ -3352,6 +3370,9 @@ Assets:
     Type: InstanceBatch
   - Handle: 3989367782174171460
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_3x3_03_M_3x3_03 (08).cmesh
+    Type: Mesh
+  - Handle: 3994310065244856668
+    FilePath: Resources/Meshes/Imported/CacheProbe_3635e335/CacheProbe_3635e335_World__Prototypes_Rock.cmesh
     Type: Mesh
   - Handle: 3996358314021987627
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Grass_A_05_World_Grass_A_05_Prototypes_Grass_A_05 (19).cinstances
@@ -5891,6 +5912,9 @@ Assets:
   - Handle: 7072677693936163315
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_E_X5_Y7_62_E_X5_Y7_62.cmesh
     Type: Mesh
+  - Handle: 7075098949858391123
+    FilePath: Resources/Meshes/Imported/CacheProbe_3635e335/CacheProbe_3635e335_World__Prototypes_Tree.cmesh
+    Type: Mesh
   - Handle: 7075552698790351239
     FilePath: Resources/InstanceBatches/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_04_World_Shrub_04_Prototypes_Shrub_04 (04).cinstances
     Type: InstanceBatch
@@ -6926,6 +6950,9 @@ Assets:
   - Handle: 8352505275200786535
     FilePath: Resources/Meshes/Source/Bistro_v5_2/Textures/Bollards_Normal.dds
     Type: Texture
+  - Handle: 8354469597739063644
+    FilePath: Resources/Materials/Defaults/CacheProbe_3635e335_World__Prototypes_Tree/CacheProbe_3635e335_World__Prototypes_Tree_0.cmaterial
+    Type: Material
   - Handle: 8356157846783586650
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_root_M_4x3_01_M_4x3_01 (07).cmesh
     Type: Mesh
@@ -7265,6 +7292,9 @@ Assets:
   - Handle: 8797168544955475752
     FilePath: Resources/Meshes/Imported/JungleRuins_Karma/JungleRuins_Karma_World_Shrub_02_Prototypes_Shrub_02 (11).cmesh
     Type: Mesh
+  - Handle: 8814424907005221550
+    FilePath: Resources/InstanceBatches/CacheProbe_3635e335/CacheProbe_3635e335_World_Scatter_World__Prototypes_Rock.cinstances
+    Type: InstanceBatch
   - Handle: 8817221294548603165
     FilePath: Resources/Meshes/Source/JungleRuins/textures/Pyramid/Pyramid_StairsCorner_Roughness.png
     Type: Texture

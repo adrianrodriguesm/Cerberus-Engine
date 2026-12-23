@@ -9,6 +9,7 @@
 #include <chrono>
 #include <limits>
 #include <span>
+#include <utility>
 
 namespace cerberus
 {
@@ -160,9 +161,127 @@ namespace cerberus
 			submesh.MeshletCount = static_cast<uint32_t>(geometry.MeshletBounds.size() - firstMeshlet);
 			return true;
 		}
+
+		enum class HierarchySource
+		{
+			Build,
+			Decoded
+		};
+
+		bool PrepareClusterHierarchies(ProcessedMeshGeometry& geometry, const ClusterHierarchyBuildSettings& settings,
+									   HierarchySource source)
+		{
+			if (geometry.IsEmpty())
+			{
+				NV_CORE_ERROR("Cannot process empty mesh geometry");
+				return false;
+			}
+
+			if (source == HierarchySource::Build)
+			{
+				geometry.ClusterHierarchies.resize(geometry.Submeshes.size());
+			}
+			else if (geometry.ClusterHierarchies.size() != geometry.Submeshes.size())
+			{
+				NV_CORE_ERROR("Expected one hierarchy per submesh, got {} for {} submeshes",
+							  geometry.ClusterHierarchies.size(), geometry.Submeshes.size());
+				return false;
+			}
+
+			// Extraction rewrites each index range in place. Two submeshes cannot share that storage.
+			uint64_t previousIndexEnd = 0;
+			for (size_t i = 0; i < geometry.Submeshes.size(); ++i)
+			{
+				const Submesh& submesh = geometry.Submeshes[i];
+				ClusterHierarchy& hierarchy = geometry.ClusterHierarchies[i];
+				if (submesh.IndexCount == 0)
+				{
+					if (!hierarchy.Clusters.empty() || !hierarchy.Groups.empty() || !hierarchy.Nodes.empty() ||
+						hierarchy.RootCount != 0 || !hierarchy.VertexReferences.empty() || !hierarchy.LocalTriangles.empty())
+					{
+						NV_CORE_ERROR("Unexpected hierarchy for empty submesh {} '{}'", i, submesh.MeshName);
+						return false;
+					}
+					continue;
+				}
+
+				if (!HasValidSubmeshRange(submesh, geometry) || submesh.BaseIndex < previousIndexEnd)
+				{
+					NV_CORE_ERROR("Invalid or out-of-order geometry range for submesh {} '{}' ({} vertices, {} indices)",
+								  i, submesh.MeshName, submesh.VertexCount, submesh.IndexCount);
+					return false;
+				}
+				previousIndexEnd = uint64_t(submesh.BaseIndex) + submesh.IndexCount;
+
+				const auto vertices = std::span<const MeshVertex>(geometry.Vertices).subspan(submesh.BaseVertex, submesh.VertexCount);
+				const auto triangles = std::span<const MeshTriangleIndices>(geometry.Indices).subspan(submesh.BaseIndex / 3, submesh.IndexCount / 3);
+				if (source == HierarchySource::Build)
+				{
+					hierarchy = BuildClusterHierarchy(vertices, triangles, settings);
+					if (hierarchy.Clusters.empty())
+					{
+						NV_CORE_ERROR("Cluster hierarchy build failed for submesh {} '{}' ({} vertices, {} triangles)",
+									  i, submesh.MeshName, vertices.size(), triangles.size());
+						return false;
+					}
+				}
+				else if (!ValidateClusterHierarchy(hierarchy, vertices, triangles, settings))
+				{
+					NV_CORE_ERROR("Decoded cluster hierarchy validation failed for submesh {} '{}'", i, submesh.MeshName);
+					return false;
+				}
+			}
+			return true;
+		}
+
+		bool ExtractLevelZeroGeometry(ProcessedMeshGeometry& geometry)
+		{
+			if (!geometry.MeshletBounds.empty() || !geometry.MeshletRanges.empty() || !geometry.MeshletLocalRanges.empty() ||
+				!geometry.MeshletVertexReferences.empty() || !geometry.MeshletLocalTriangles.empty())
+			{
+				NV_CORE_ERROR("Level-zero extraction requires empty meshlet tables");
+				return false;
+			}
+
+			for (size_t i = 0; i < geometry.Submeshes.size(); ++i)
+			{
+				Submesh& submesh = geometry.Submeshes[i];
+				if (submesh.IndexCount == 0)
+				{
+					submesh.MeshletOffset = static_cast<uint32_t>(geometry.MeshletBounds.size());
+					submesh.MeshletCount = 0;
+					continue;
+				}
+
+				if (!ExtractLevelZeroMeshlets(geometry.ClusterHierarchies[i], submesh, geometry))
+				{
+					NV_CORE_ERROR("Level-zero extraction failed for submesh {} '{}' ({} vertices, {} triangles)",
+								  i, submesh.MeshName, submesh.VertexCount, submesh.IndexCount / 3);
+					return false;
+				}
+			}
+
+			if (geometry.MeshletBounds.empty())
+			{
+				NV_CORE_ERROR("Mesh processing produced no meshlets");
+				return false;
+			}
+			return true;
+		}
 	}
 
-	ProcessedMeshGeometry BuildProcessedGeometry(ImportedMeshGeometry&& imported, std::vector<Ref<MaterialAsset>>&& resolvedMaterials)
+	ProcessedMeshGeometry PrepareGeometryFromHierarchies(ProcessedMeshGeometry&& decoded, const ClusterHierarchyBuildSettings& settings)
+	{
+		ProcessedMeshGeometry processed = std::move(decoded);
+		if (!PrepareClusterHierarchies(processed, settings, HierarchySource::Decoded) || !ExtractLevelZeroGeometry(processed))
+		{
+			return {};
+		}
+		return processed;
+	}
+
+	ProcessedMeshGeometry BuildProcessedGeometry(ImportedMeshGeometry&& imported, std::vector<Ref<MaterialAsset>>&& resolvedMaterials,
+												std::vector<MeshTriangleIndices>* sourceTriangles)
 	{
 		ProcessedMeshGeometry processed;
 		processed.Vertices = std::move(imported.Vertices);
@@ -170,71 +289,43 @@ namespace cerberus
 		processed.Submeshes = std::move(imported.Submeshes);
 		processed.Materials = std::move(resolvedMaterials);
 
-		if (processed.IsEmpty())
+		const auto start = std::chrono::steady_clock::now();
+		const ClusterHierarchyBuildSettings settings{};
+		if (!PrepareClusterHierarchies(processed, settings, HierarchySource::Build))
 		{
-			NV_CORE_ERROR("Cannot process empty mesh geometry");
 			return {};
 		}
 
-		const auto start = std::chrono::steady_clock::now();
-
-		const ClusterHierarchyBuildSettings settings{};
-		// Keep submesh indices stable even when an empty submesh has no hierarchy.
-		processed.ClusterHierarchies.resize(processed.Submeshes.size());
+		std::vector<MeshTriangleIndices> originalTriangles;
+		if (sourceTriangles)
+		{
+			originalTriangles = processed.Indices;
+		}
+		if (!ExtractLevelZeroGeometry(processed))
+		{
+			return {};
+		}
+		if (sourceTriangles)
+		{
+			*sourceTriangles = std::move(originalTriangles);
+		}
 
 		size_t hierarchyCount = 0;
 		uint64_t totalClusters = 0;
 		uint64_t totalGroups = 0;
 		uint64_t totalNodes = 0;
 		uint64_t totalTriangles = 0;
-		for (size_t submeshIndex = 0; submeshIndex < processed.Submeshes.size(); ++submeshIndex)
+		for (size_t i = 0; i < processed.Submeshes.size(); ++i)
 		{
-			Submesh& submesh = processed.Submeshes[submeshIndex];
-			if (submesh.IndexCount == 0)
+			const ClusterHierarchy& hierarchy = processed.ClusterHierarchies[i];
+			if (!hierarchy.Clusters.empty())
 			{
-				submesh.MeshletOffset = static_cast<uint32_t>(processed.MeshletBounds.size());
-				submesh.MeshletCount = 0;
-				continue;
+				++hierarchyCount;
+				totalClusters += hierarchy.Clusters.size();
+				totalGroups += hierarchy.Groups.size();
+				totalNodes += hierarchy.Nodes.size();
+				totalTriangles += processed.Submeshes[i].IndexCount / 3;
 			}
-
-			if (!HasValidSubmeshRange(submesh, processed))
-			{
-				NV_CORE_ERROR("Invalid geometry range for submesh {} '{}' ({} vertices, {} indices)",
-							  submeshIndex, submesh.MeshName, submesh.VertexCount, submesh.IndexCount);
-				return {};
-			}
-
-			const auto vertices = std::span<const MeshVertex>(processed.Vertices)
-				.subspan(submesh.BaseVertex, submesh.VertexCount);
-			const auto triangles = std::span<const MeshTriangleIndices>(processed.Indices)
-				.subspan(submesh.BaseIndex / 3, submesh.IndexCount / 3);
-			ClusterHierarchy& hierarchy = processed.ClusterHierarchies[submeshIndex];
-			hierarchy = BuildClusterHierarchy(vertices, triangles, settings);
-			if (hierarchy.Clusters.empty())
-			{
-				NV_CORE_ERROR("Cluster hierarchy build failed for submesh {} '{}' ({} vertices, {} triangles)",
-							  submeshIndex, submesh.MeshName, vertices.size(), triangles.size());
-				return {};
-			}
-
-			if (!ExtractLevelZeroMeshlets(hierarchy, submesh, processed))
-			{
-				NV_CORE_ERROR("Level-zero extraction failed for submesh {} '{}' ({} vertices, {} triangles)",
-							  submeshIndex, submesh.MeshName, vertices.size(), triangles.size());
-				return {};
-			}
-
-			++hierarchyCount;
-			totalClusters += hierarchy.Clusters.size();
-			totalGroups += hierarchy.Groups.size();
-			totalNodes += hierarchy.Nodes.size();
-			totalTriangles += triangles.size();
-		}
-
-		if (processed.MeshletBounds.empty())
-		{
-			NV_CORE_ERROR("Mesh processing produced no meshlets");
-			return {};
 		}
 
 		const float buildTimeMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();

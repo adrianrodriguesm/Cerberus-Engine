@@ -46,15 +46,10 @@ namespace cerberus
 		fout << out.c_str();
 		fout.close();
 
-		// Geometry that has no original source file is persisted next to its .meta so a saved scene
-		// can rebuild it without repeating the import.
-		if (NativeMeshFile::IsNativeMeshPath(metadata.FilePath) && !meshSource->GetIndices().empty())
+		// Native geometry is persisted during import, while the original triangle order is available.
+		if (!fout)
 		{
-			const std::filesystem::path geometryPath = FileSystem::ResolveAssetPath(metadata.FilePath);
-			if (!NativeMeshFile::Write(geometryPath, *meshSource))
-			{
-				NV_CORE_ERROR("[MeshSource] Failed to write native geometry file '{0}'", geometryPath.string());
-			}
+			AssetImporter::RecordSerializeFailure("Cannot write mesh metadata '" + filepath.string() + "'");
 		}
 	}
 
@@ -146,7 +141,7 @@ namespace cerberus
 			std::string errorMessage;
 			if (!NativeMeshFile::Read(meshSourceProperties.Filepath, geometry, errorMessage))
 			{
-				NV_CORE_ERROR("[MeshSource] Cannot load native geometry '{0}': {1}. Re-import the scene that produced it.",
+				NV_CORE_ERROR("[MeshSource] Cannot load native geometry '{0}': {1}",
 					metadata.FilePath.string(), errorMessage);
 				return false;
 			}
