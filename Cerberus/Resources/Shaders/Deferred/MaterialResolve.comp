@@ -27,7 +27,7 @@ layout(push_constant) uniform u_MaterialResolve
 {
     VisibleMeshletBuffer VisibleMeshlets;
     InstanceDataBuffer Instances;
-    MeshletRangeBuffer MeshletRanges;
+    ClusterIndexRangeBuffer ClusterIndexRanges;
     PackedVertexBuffer VertexBuffer;
     IndexUIntBuffer IndexBuffer;
     uint Width;
@@ -77,10 +77,10 @@ void main()
     VisibleMeshlet visibleMeshlet = Draw.VisibleMeshlets.Values[meshletSlot];
     GPUInstanceData instance = Draw.Instances.Values[visibleMeshlet.InstanceIndex];
     GPUSubmeshGeometry geometry = Draw.Instances.Geometry.Values[instance.GeometryIndex];
-    MeshletRange range = Draw.MeshletRanges.Values[geometry.MeshletOffset + visibleMeshlet.MeshletIndex];
+    ClusterIndexRange indexRange = Draw.ClusterIndexRanges.Values[geometry.MeshletOffset + visibleMeshlet.MeshletIndex];
 
     uvec3 vertexIndices = LoadTriangleIndices(
-        Draw.IndexBuffer, geometry.FirstIndex + range.FirstIndex, geometry.VertexOffset, triangleInMeshlet);
+        Draw.IndexBuffer, geometry.FirstIndex + indexRange.FirstIndex, geometry.VertexOffset, triangleInMeshlet);
 
     SurfaceVertex localVertex[3] = SurfaceVertex[3](
         LoadSurfaceVertex(Draw.VertexBuffer, vertexIndices.x),

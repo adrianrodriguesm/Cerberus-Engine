@@ -70,7 +70,7 @@ namespace cerberus
 	static_assert(sizeof(CullView) == 192, "CullView must match Common/CullView.glsl's std430 layout");
 
 	// One visible meshlet: which instance it belongs to and which of that
-	// instance's meshlets (indexes into GeometryPool's MeshletRange table via
+	// instance's meshlets (indexes into GeometryPool's ClusterIndexRange table via
 	// GPUSubmeshGeometry::MeshletOffset). Mirrors Common/MeshletData.glsl's
 	// VisibleMeshlet exactly.
 	struct VisibleMeshlet
@@ -294,7 +294,7 @@ namespace cerberus
 			CullPhase phase,
 			uint32_t frameIndex,
 			uint64_t instanceBufferAddress,
-			uint64_t meshletRangeBufferAddress,
+			uint64_t clusterIndexRangeBufferAddress,
 			uint64_t meshletBoundsBufferAddress,
 			uint32_t viewCount,
 			uint32_t drawCommandCapacityPerView,

@@ -35,8 +35,8 @@ namespace cerberus
 			uint64_t VertexBufferAddress = 0;
 			uint64_t InstanceBufferAddress = 0;
 			uint64_t VisibleMeshletBufferAddress = 0;
-			uint64_t MeshletRangeBufferAddress = 0;
-			uint64_t MeshletLocalRangeBufferAddress = 0;
+			uint64_t ClusterIndexRangeBufferAddress = 0;
+			uint64_t ClusterLocalGeometryRangeBufferAddress = 0;
 			uint64_t MeshletVertexReferenceBufferAddress = 0;
 			uint64_t MeshletLocalTriangleBufferAddress = 0;
 			uint64_t MeshTaskArgsBufferAddress = 0;
@@ -755,8 +755,8 @@ namespace cerberus
 		pushConstants.VertexBufferAddress = drawArea.VertexBufferAddress;
 		pushConstants.InstanceBufferAddress = drawArea.InstanceBufferAddress;
 		pushConstants.VisibleMeshletBufferAddress = drawArea.VisibleMeshletBufferAddress;
-		pushConstants.MeshletRangeBufferAddress = drawArea.MeshletRangeBufferAddress;
-		pushConstants.MeshletLocalRangeBufferAddress = drawArea.MeshletLocalRangeBufferAddress;
+		pushConstants.ClusterIndexRangeBufferAddress = drawArea.ClusterIndexRangeBufferAddress;
+		pushConstants.ClusterLocalGeometryRangeBufferAddress = drawArea.ClusterLocalGeometryRangeBufferAddress;
 		pushConstants.MeshletVertexReferenceBufferAddress = drawArea.MeshletVertexReferenceBufferAddress;
 		pushConstants.MeshletLocalTriangleBufferAddress = drawArea.MeshletLocalTriangleBufferAddress;
 		pushConstants.MeshTaskArgsBufferAddress = drawArea.MeshTaskArgsBufferAddress;

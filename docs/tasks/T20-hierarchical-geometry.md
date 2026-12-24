@@ -1,6 +1,6 @@
 # T20 — Hierarchical geometry and continuous cluster LOD
 
-**T20.3 complete · T20.4 next.** Native USD geometry uses CMSH v2. Reads migrate v1 and rebuild stale or damaged hierarchies from verified geometry.
+**T20.4 complete · T20.5 in design.** All hierarchy levels are resident. Raster culling still uses the level-zero prefix.
 
 ## Spec
 
@@ -95,6 +95,10 @@ Use `--release-only` to skip Debug and the cross-build byte comparison. The scri
 ### T20.4 — GeometryPool integration
 
 Goal: make all cluster levels and the hierarchy GPU-resident, shared per prototype, without changing how frames are rendered.
+
+Each submesh descriptor (`GPUClusterHierarchy`, 32 bytes) gives pool-wide element offsets and counts for its clusters, groups and nodes. The first `RootCount` nodes are per-level roots. Within a prototype, `GPUClusterLink` (8 bytes), `GPUClusterGroup` (32 bytes) and `GPUClusterBVHNode` (32 bytes) use relative indices. Preserve signed -1 sentinels. The descriptor has 16-byte C++ alignment and a 32-byte array stride in both C++ and std430.
+
+During preparation, descriptor offsets are relative to the temporary mesh source arrays. Add allocation bases once during GPU upload. Each submesh's level-zero clusters form a prefix of its own cluster range. The flat proxy must use the descriptor's cluster offset and level-zero count because earlier submeshes now include simplified clusters. Preserve original index ranges for raster and BLAS, append simplified indices and keep each `FirstIndex` relative to the original submesh base. Compact geometry offsets are relative to the source allocation.
 
 Measure resident bytes for the seven categories against level 0 and review the experimental 2× target. Verify unchanged level-0 output relative to T20.2.
 
@@ -234,7 +238,7 @@ Cerberus/src/Asset/ClusterHierarchy/
   ClusterLodValidation.h/.cpp  prototype statistics, hash and comparison report
 ```
 
-- `ClusterHierarchy` stores per cluster: group id, `refined` group id, triangle and vertex counts, bounds sphere, normal cone, and local data in the existing format (vertex references + 3 x uint8 local triangles + offsets, the same shape as `MeshletLocalRange`), so T20.2 and T20.4 reuse it as the cluster format. Cones are computed per cluster with `meshopt_computeMeshletBounds` because `clodBounds` has only a sphere and error.
+- Each cluster stores its group and refined group IDs, triangle and vertex counts, bounding sphere, normal cone and a `ClusterLocalGeometryRange` into vertex references and local triangle bytes. Cones are computed per cluster with `meshopt_computeMeshletBounds` because `clodBounds` has only a sphere and error.
 - Hybrid copies the selected prototype into an on-demand worker. T20.1 builds temporary BVH8 nodes for statistics and discards them. T20.2 retains the nodes.
 
 #### 2.3 Inputs
@@ -562,5 +566,20 @@ D16 retires camera plumbing and multi-prototype CPU sweeps. The prototype worker
 - **T20.3.4 — Native cache integration.** USD scene import persists a verified v2 file before registering the mesh source. Reimport compares the base fields and reuses matching hierarchies. Existing handles and material resolution stay with the asset system. Warm reads skip both builders. Migration and repair verify original geometry, hierarchy hashes, flat tables and offsets before a single rename. A failed replacement leaves the destination intact. Added an opt-in editor cache probe and combined validation script. Static review only. Builds and runtime checks pending Adrian.
 
 - **T20.3.5 — Cache validation and closeout.** Release passed migration, repair, rejection and replacement checks. All 138 Jungle Ruins v1 copies migrated and reloaded without rebuilding. The editor round trip passed for Rock and Tree with eight instances and two materials after correcting the working directory and making the temporary USD prototype scope concrete. The script now applies both fixes and checks each prototype on write, reimport and reload. The revised script has not been rerun. Debug lacked the probe, so cross-build byte parity remains unverified. Full-scene rendering and comparative load times were not measured.
+
+- **T20.4 preparation — Cluster range naming.** C++ and GLSL now use `ClusterIndexRange` for conventional indices and `ClusterLocalGeometryRange` for vertex references and local triangle bytes. `LocalTriangleByteOffset` makes the unit explicit. GPU layouts and CMSH field order are unchanged. Adrian confirmed Debug and Release builds and both Bistro raster paths. The latest editor log covers First Scene and does not establish a warm CMSH v2 hit.
+
+- **T20.4.1 — GPU data layout.** Added the four GPU records in `ClusterHierarchyGPU.h` and their GLSL counterparts in `ClusterHierarchy.glsl`. GeometryPool compilation checks sizes, alignments, member offsets and copyability. Adrian confirmed Debug and Release builds and shader compilation. GPU readback validation requires a later consumer.
+
+- **T20.4.2 — CPU upload preparation.** `PrepareClusterGeometryUpload` sizes temporary arrays, packs validated hierarchies in submesh order, preserves empty slots and checks level-zero tables and indices before publishing the result. Vertices remain in the source. Adrian confirmed Debug and Release builds. No renderer caller yet. At integration, check multiple submeshes with simplified levels, an empty slot, a native cache hit, unchanged output on rejected input and level-zero parity on both Bistro raster paths.
+
+- **T20.4.3 — GPU buffers and allocation.** Added GPU-only link, group, BVH node and descriptor buffers. Links share cluster slots. The default metadata budget rises from 64 to 74 MiB to preserve slot capacity. Each new independent budget starts at 1 MiB. All eight free lists share rollback and deferred release logic. Scene measurement and editor auto fit use all-level counts per unique source, independent of flat visibility demand. Adrian confirmed Debug and Release builds and Bistro rendering. The First Scene log showed valid all-level measurements and no rejected registrations. Auto fit, manual edits, recreation and rollback remain unverified.
+
+- **T20.4.4 — GPU data upload.** One checked staging layout covers up to eleven transfers. Validate contiguous descriptor ranges including empty slots, rebase descriptor copies only, flush mapped memory and roll back failed reservations before submission. The existing transient executor owns submission and fence errors. Adrian confirmed Debug and Release builds and Bistro rendering. The First Scene log showed no rejected registrations or transfer errors with flat uploads.
+
+- **T20.4.5 — RenderScene integration.** Registration prepares all levels once per source and submits the complete tables. Submesh proxies use descriptor offsets and level-zero counts. Failed preparation or upload prevents proxy publication and BLAS registration. Adrian verified Debug and Release builds and both Bistro raster paths. Release registration totals matched the CPU counts with no rejected sources. Renderer switching, warm native loads, empty slots and failure recovery remain separate checks.
+- **T20.4.6 — Resident hierarchy diagnostics.** Hybrid's geometry report compares seven payload categories against flat level zero and checks all registered descriptors with an on-demand compute shader. GPU checks cover descriptor values, group ranges, local DAG and BVH8 links, bounds and agreement between compact and indexed triangles across levels. They do not exercise LOD selection or prove full graph reachability.
+- **T20.4 complete.** Adrian reported Debug and Release builds. Bistro passed GPU validation on 2026-12-24 with 0 of 3,655 descriptors failing and no rejected registrations. All 99,808 clusters (47,168 at level zero), 14,208 groups and 15,265 nodes matched pool counts. Registered geometry occupied 327,736,995 bytes versus 235,405,562 bytes at flat level zero (1.392×, within the experimental 2× target). This excludes unused capacity, staging and RT.
+- **T20.5.1 proposed — Raster geometry to hierarchy mapping.** Store the pool descriptor index per shared submesh. Preserve the existing flat path and instance layout. GPU traversal and LOD selection remain pending.
 
 ## Result

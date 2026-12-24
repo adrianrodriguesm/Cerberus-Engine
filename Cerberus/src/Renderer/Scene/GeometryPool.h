@@ -1,5 +1,6 @@
 #pragma once
 #include "Asset/Assets/MeshAsset.h"
+#include "Renderer/Scene/ClusterHierarchyGPU.h"
 #include "Renderer/RHI/Buffers/GPUBuffer.h"
 #include "Core/Handle.h"
 
@@ -34,14 +35,18 @@ namespace cerberus
 		std::span<const MeshVertex> Vertices;
 		std::span<const uint32_t> Indices;
 		std::span<const GPUMeshletBounds> MeshletBounds;
-		std::span<const MeshletRange> MeshletRanges;
-		std::span<const MeshletLocalRange> MeshletLocalRanges;
+		std::span<const ClusterIndexRange> ClusterIndexRanges;
+		std::span<const ClusterLocalGeometryRange> ClusterLocalGeometryRanges;
 		// Mesh-shader data: MeshletVertexReferences' values are submesh-local
-		// vertex indices, same convention as the indices MeshletRange points
+		// vertex indices, same convention as the indices ClusterIndexRange points
 		// into -- a consumer resolves them the same way MeshSourceProxy::
 		// GlobalVertexOffset() does (allocation base + submesh BaseVertex).
 		std::span<const uint32_t> MeshletVertexReferences;
 		std::span<const uint8_t> MeshletLocalTriangles;
+		std::span<const GPUClusterLink> ClusterLinks;
+		std::span<const GPUClusterGroup> ClusterGroups;
+		std::span<const GPUClusterBVHNode> ClusterNodes;
+		std::span<const GPUClusterHierarchy> Hierarchies;
 	};
 
 	// Allocation offsets/counts are element indices, except where named ByteOffset/ByteCount.
@@ -59,9 +64,14 @@ namespace cerberus
 		uint32_t MeshletVertexReferenceCount = 0;
 		uint32_t MeshletLocalTriangleByteOffset = 0;
 		uint32_t MeshletLocalTriangleByteCount = 0;
+		uint32_t ClusterGroupOffset = 0, ClusterGroupCount = 0;
+		uint32_t ClusterNodeOffset = 0, ClusterNodeCount = 0;
+		uint32_t ClusterHierarchyOffset = 0, ClusterHierarchyCount = 0;
 
 		bool IsValid() const { return VertexCount > 0; }
 	};
+
+	struct GeometryPoolSpecification;
 
 	// Fixed-capacity scene-wide geometry (vertex and index) buffers with first-fit suballocation and coalescing.
 	class GeometryPool
@@ -71,32 +81,24 @@ namespace cerberus
 
 		static constexpr uint32_t DefaultVertexCapacityBytes = 2048u * 1024u * 1024u;
 		static constexpr uint32_t DefaultIndexCapacityBytes = 256u * 1024u * 1024u;
-		// meshletCapacityBytes budgets the combined size of the bounds, range and
-		// local-range buffers, which always hold the same meshlet count.
-		static constexpr uint32_t MeshletBytesPerElement = sizeof(GPUMeshletBounds) + sizeof(MeshletRange) + sizeof(MeshletLocalRange);
-		static constexpr uint32_t DefaultMeshletCapacityBytes = 64u * 1024u * 1024u;
+		// One slot reserves bounds, both geometry ranges and a DAG link at the same index.
+		static constexpr uint32_t MeshletBytesPerElement = sizeof(GPUMeshletBounds) + sizeof(ClusterIndexRange) +
+			sizeof(ClusterLocalGeometryRange) + sizeof(GPUClusterLink);
+		// Round up to whole MiB to preserve the original 64 MiB pool capacity at 52 bytes per slot.
+		static constexpr uint32_t DefaultMeshletCapacityBytes = 74u * 1024u * 1024u;
 		// Budgeted independently of DefaultMeshletCapacityBytes: sizing these off its
 		// worst case (every meshlet at MaxMeshletVertices/MaxMeshletTriangles) would overallocate VRAM.
 		static constexpr uint32_t DefaultMeshletVertexReferenceCapacityBytes = 256u * 1024u * 1024u;
 		static constexpr uint32_t DefaultMeshletLocalTriangleCapacityBytes = 128u * 1024u * 1024u;
 
-		explicit GeometryPool(
-			uint32_t vertexCapacityBytes = DefaultVertexCapacityBytes,
-			uint32_t indexCapacityBytes = DefaultIndexCapacityBytes,
-			uint32_t meshletCapacityBytes = DefaultMeshletCapacityBytes,
-			uint32_t meshletVertexReferenceCapacityBytes = DefaultMeshletVertexReferenceCapacityBytes,
-			uint32_t meshletLocalTriangleCapacityBytes = DefaultMeshletLocalTriangleCapacityBytes);
+		explicit GeometryPool(const GeometryPoolSpecification& spec);
 		~GeometryPool();
 
 		GeometryPool(const GeometryPool&) = delete;
 		GeometryPool& operator=(const GeometryPool&) = delete;
 
-		// Returns an empty allocation on capacity exhaustion; meshlet/mesh-shader tables are optional.
-		GeometryAllocation Allocate(const GeometryUploadData& data);
-
-		// data's spans must match allocation's counts. SubmitAndWait completes
-		// the staging copy before subsequent GPU work.
-		void Upload(const GeometryAllocation& allocation, const GeometryUploadData& data);
+		// Publish only after the staging copy completes. Pre-submit failures return an empty allocation.
+		[[nodiscard]] GeometryAllocation AllocateAndUpload(const GeometryUploadData& data);
 
 		// Defer reuse until all in-flight draws and BLAS builds referencing the allocation retire.
 		void Free(const GeometryAllocation& allocation);
@@ -104,17 +106,21 @@ namespace cerberus
 		Handle<GPUBuffer> GetVertexBuffer() const { return m_VertexBuffer; }
 		Handle<GPUBuffer> GetIndexBuffer() const { return m_IndexBuffer; }
 		Handle<GPUBuffer> GetMeshletBoundsBuffer() const { return m_MeshletBoundsBuffer; }
-		Handle<GPUBuffer> GetMeshletRangeBuffer() const { return m_MeshletRangeBuffer; }
+		Handle<GPUBuffer> GetClusterIndexRangeBuffer() const { return m_ClusterIndexRangeBuffer; }
 		Handle<GPUBuffer> GetMeshletVertexReferencesBuffer() const { return m_MeshletVertexReferencesBuffer; }
 		Handle<GPUBuffer> GetMeshletLocalTrianglesBuffer() const { return m_MeshletLocalTrianglesBuffer; }
-		Handle<GPUBuffer> GetMeshletLocalRangeBuffer() const { return m_MeshletLocalRangeBuffer; }
+		Handle<GPUBuffer> GetClusterLocalGeometryRangeBuffer() const { return m_ClusterLocalGeometryRangeBuffer; }
+		Handle<GPUBuffer> GetClusterLinkBuffer() const { return m_ClusterLinkBuffer; }
+		Handle<GPUBuffer> GetClusterGroupBuffer() const { return m_ClusterGroupBuffer; }
+		Handle<GPUBuffer> GetClusterNodeBuffer() const { return m_ClusterNodeBuffer; }
+		Handle<GPUBuffer> GetClusterHierarchyBuffer() const { return m_ClusterHierarchyBuffer; }
 		uint64_t GetVertexBufferAddress() const;
 		uint64_t GetIndexBufferAddress() const;
 		uint64_t GetMeshletBoundsBufferAddress() const;
-		uint64_t GetMeshletRangeBufferAddress() const;
+		uint64_t GetClusterIndexRangeBufferAddress() const;
 		uint64_t GetMeshletVertexReferencesBufferAddress() const;
 		uint64_t GetMeshletLocalTrianglesBufferAddress() const;
-		uint64_t GetMeshletLocalRangeBufferAddress() const;
+		uint64_t GetClusterLocalGeometryRangeBufferAddress() const;
 
 		struct Stats
 		{
@@ -124,6 +130,9 @@ namespace cerberus
 			// Independent budgets: either can run out ahead of the other.
 			uint64_t UsedMeshletVertexReferenceBytes = 0, CapacityMeshletVertexReferenceBytes = 0;
 			uint64_t UsedMeshletLocalTriangleBytes = 0, CapacityMeshletLocalTriangleBytes = 0;
+			uint64_t UsedClusterGroupBytes = 0, CapacityClusterGroupBytes = 0;
+			uint64_t UsedClusterNodeBytes = 0, CapacityClusterNodeBytes = 0;
+			uint64_t UsedClusterHierarchyBytes = 0, CapacityClusterHierarchyBytes = 0;
 		};
 		Stats GetStats() const;
 
@@ -146,20 +155,31 @@ namespace cerberus
 			void Free(uint32_t offset, uint32_t count);
 		};
 
+		GeometryAllocation Allocate(const GeometryUploadData& data);
+		bool Upload(const GeometryAllocation& allocation, const GeometryUploadData& data);
+		void ReleaseRegions(const GeometryAllocation& allocation);
+
 		FreeList m_VertexFreeList;
 		FreeList m_IndexFreeList;
-		// Bounds, ranges and local-data ranges share meshlet indices and one free list.
+		// Bounds, index ranges, local geometry ranges and links share meshlet indices and one free list.
 		FreeList m_MeshletFreeList;
 		// Variable-sized per meshlet, so these can't share m_MeshletFreeList's one-slot-per-meshlet indexing.
 		FreeList m_MeshletVertexReferenceFreeList;
 		FreeList m_MeshletLocalTriangleFreeList;
+		FreeList m_ClusterGroupFreeList;
+		FreeList m_ClusterNodeFreeList;
+		FreeList m_ClusterHierarchyFreeList;
 		Handle<GPUBuffer> m_VertexBuffer;
 		Handle<GPUBuffer> m_IndexBuffer;
 		Handle<GPUBuffer> m_MeshletBoundsBuffer;
-		Handle<GPUBuffer> m_MeshletRangeBuffer;
+		Handle<GPUBuffer> m_ClusterIndexRangeBuffer;
 		Handle<GPUBuffer> m_MeshletVertexReferencesBuffer;
 		Handle<GPUBuffer> m_MeshletLocalTrianglesBuffer;
-		Handle<GPUBuffer> m_MeshletLocalRangeBuffer;
+		Handle<GPUBuffer> m_ClusterLocalGeometryRangeBuffer;
+		Handle<GPUBuffer> m_ClusterLinkBuffer;
+		Handle<GPUBuffer> m_ClusterGroupBuffer;
+		Handle<GPUBuffer> m_ClusterNodeBuffer;
+		Handle<GPUBuffer> m_ClusterHierarchyBuffer;
 	};
 
 	struct GeometryPoolSpecification
@@ -169,6 +189,16 @@ namespace cerberus
 		uint32_t MeshletCapacityBytes = GeometryPool::DefaultMeshletCapacityBytes;
 		uint32_t MeshletVertexReferenceCapacityBytes = GeometryPool::DefaultMeshletVertexReferenceCapacityBytes;
 		uint32_t MeshletLocalTriangleCapacityBytes = GeometryPool::DefaultMeshletLocalTriangleCapacityBytes;
+		uint32_t ClusterGroupCapacityBytes = 1024u * 1024u;
+		uint32_t ClusterNodeCapacityBytes = 1024u * 1024u;
+		uint32_t ClusterHierarchyCapacityBytes = 1024u * 1024u;
+
+		bool operator==(const GeometryPoolSpecification&) const = default;
+		uint64_t TotalBytes() const
+		{
+			return uint64_t(VertexCapacityBytes) + IndexCapacityBytes + MeshletCapacityBytes + MeshletVertexReferenceCapacityBytes +
+				MeshletLocalTriangleCapacityBytes + ClusterGroupCapacityBytes + ClusterNodeCapacityBytes + ClusterHierarchyCapacityBytes;
+		}
 	};
 
 	// Required payload for a fresh pool, deduplicated by MeshSource handle.
@@ -179,6 +209,17 @@ namespace cerberus
 		uint64_t MeshletBytes = 0;
 		uint64_t MeshletVertexReferenceBytes = 0;
 		uint64_t MeshletLocalTriangleBytes = 0;
+		uint64_t ClusterGroupBytes = 0;
+		uint64_t ClusterNodeBytes = 0;
+		uint64_t ClusterHierarchyBytes = 0;
+		uint64_t InvalidSources = 0;
+
+		uint64_t TotalBytes() const
+		{
+			return VertexBytes + IndexBytes + MeshletBytes + MeshletVertexReferenceBytes + MeshletLocalTriangleBytes +
+				ClusterGroupBytes + ClusterNodeBytes + ClusterHierarchyBytes;
+		}
+
 		uint64_t MeshSourceCount = 0;
 		uint64_t UnresolvedReferences = 0;
 		// Unlike the geometry payload, these totals count every scene occurrence.

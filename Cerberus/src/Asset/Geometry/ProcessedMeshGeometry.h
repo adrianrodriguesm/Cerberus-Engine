@@ -17,10 +17,10 @@ namespace cerberus
 		std::vector<Ref<MaterialAsset>> Materials; // Resolved engine assets, indexed by Submesh::MaterialIndex.
 
 		std::vector<GPUMeshletBounds> MeshletBounds;
-		std::vector<MeshletRange> MeshletRanges;
+		std::vector<ClusterIndexRange> ClusterIndexRanges;
 		std::vector<uint32_t> MeshletVertexReferences;
 		std::vector<uint8_t> MeshletLocalTriangles;
-		std::vector<MeshletLocalRange> MeshletLocalRanges;
+		std::vector<ClusterLocalGeometryRange> ClusterLocalGeometryRanges;
 
 		// When populated, hierarchy indices match submesh indices.
 		std::vector<ClusterHierarchy> ClusterHierarchies;

@@ -51,29 +51,33 @@ namespace cerberus
 		MeshSourceProxy(GeometryPool& pool, const GeometryUploadData& geometryData, std::span<const Submesh> submeshes)
 			: Pool(&pool)
 		{
-			CORE_ASSERT(geometryData.MeshletBounds.size() == geometryData.MeshletRanges.size(), "One GPUMeshletBounds per MeshletRange, same order");
-			CORE_ASSERT(geometryData.MeshletBounds.size() == geometryData.MeshletLocalRanges.size(), "One GPUMeshletBounds per MeshletLocalRange, same order");
+			if (geometryData.Hierarchies.size() != submeshes.size())
+			{
+				NV_CORE_ERROR("Expected one cluster hierarchy per submesh, got {} for {} submeshes",
+					geometryData.Hierarchies.size(), submeshes.size());
+				return;
+			}
 
-			Allocation = Pool->Allocate(geometryData);
+			Allocation = Pool->AllocateAndUpload(geometryData);
 			if (!Allocation.IsValid())
 			{
 				return;
 			}
 
-			Pool->Upload(Allocation, geometryData);
-
-			// Add the submesh info
 			const uint32_t* indices = geometryData.Indices.data();
 
 			Submeshes.reserve(submeshes.size());
-			for (const auto& submesh : submeshes)
+			for (size_t i = 0; i < submeshes.size(); ++i)
 			{
+				const Submesh& submesh = submeshes[i];
+				const GPUClusterHierarchy& hierarchy = geometryData.Hierarchies[i];
 				SubmeshSourceProxy& submeshProxy = Submeshes.emplace_back();
 				submeshProxy.IndexCount = submesh.IndexCount;
 				submeshProxy.BaseIndex = submesh.BaseIndex;
 				submeshProxy.BaseVertex = submesh.BaseVertex;
-				submeshProxy.MeshletOffset = submesh.MeshletOffset;
-				submeshProxy.MeshletCount = submesh.MeshletCount;
+				// Earlier submeshes include coarse levels. The flat culler sees only this submesh's level-zero prefix.
+				submeshProxy.MeshletOffset = hierarchy.ClusterOffset;
+				submeshProxy.MeshletCount = hierarchy.LevelZeroClusterCount;
 				submeshProxy.MaterialIndex = submesh.MaterialIndex;
 				submeshProxy.Transform = submesh.Transform;
 
@@ -82,9 +86,9 @@ namespace cerberus
 				// padded) -- see LocalBoundingSphere's comment.
 				glm::vec3 boundsMin(std::numeric_limits<float>::max());
 				glm::vec3 boundsMax(std::numeric_limits<float>::lowest());
-				for (uint32_t i = 0; i < submesh.IndexCount; ++i)
+				for (uint32_t index = 0; index < submesh.IndexCount; ++index)
 				{
-					const uint32_t vertexIndex = submeshProxy.BaseVertex + indices[submeshProxy.BaseIndex + i];
+					const uint32_t vertexIndex = submeshProxy.BaseVertex + indices[submeshProxy.BaseIndex + index];
 					const glm::vec3& position = geometryData.Vertices[vertexIndex].Position;
 					boundsMin = glm::min(boundsMin, position);
 					boundsMax = glm::max(boundsMax, position);
@@ -106,7 +110,7 @@ namespace cerberus
 		uint32_t GlobalVertexOffset(const SubmeshSourceProxy& submesh) const { return Allocation.VertexOffset + submesh.BaseVertex; }
 		uint32_t GlobalFirstIndex(const SubmeshSourceProxy& submesh) const { return Allocation.IndexOffset + submesh.BaseIndex; }
 		uint32_t GlobalFirstMeshlet(const SubmeshSourceProxy& submesh) const { return Allocation.MeshletOffset + submesh.MeshletOffset; }
-		// Shared by every submesh of this asset: MeshletLocalRange's own offsets
+		// Shared by every submesh of this asset: ClusterLocalGeometryRange's own offsets
 		// (set while meshlets are built, across all submeshes of one asset) are
 		// already relative to this base, unlike BaseVertex/BaseIndex/MeshletOffset.
 		uint32_t GlobalMeshletVertexReferenceOffset() const { return Allocation.MeshletVertexReferenceOffset; }

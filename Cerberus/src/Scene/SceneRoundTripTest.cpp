@@ -82,14 +82,14 @@ namespace cerberus
 			fingerprint.Vertices += meshSource->GetVertices().size();
 			fingerprint.Triangles += meshSource->GetIndices().size();
 			fingerprint.Submeshes += meshSource->GetSubmeshes().size();
-			fingerprint.Meshlets += meshSource->GetMeshletRanges().size();
+			fingerprint.Meshlets += meshSource->GetClusterIndexRanges().size();
 
 			uint64_t geometryHash = HashValue(HashSeed, static_cast<uint64_t>(meshHandle));
 			geometryHash = HashValue(geometryHash, static_cast<uint64_t>(meshSource->Handle));
 			geometryHash = HashValue(geometryHash, meshSource->GetVertices().size());
 			geometryHash = HashValue(geometryHash, meshSource->GetIndices().size());
 			geometryHash = HashValue(geometryHash, meshSource->GetSubmeshes().size());
-			geometryHash = HashValue(geometryHash, meshSource->GetMeshletRanges().size());
+			geometryHash = HashValue(geometryHash, meshSource->GetClusterIndexRanges().size());
 			geometryHash = HashValue(geometryHash, meshSource->GetMeshletLocalTriangles().size());
 			fingerprint.GeometryHash += geometryHash;
 

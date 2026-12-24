@@ -16,6 +16,20 @@ Only one renderer is alive at a time. What is shared (GeometryPool, GPUInstanceD
 
 The CPU MeshVertex remains the full-precision import and mesh-processing format. GeometryPool packs vertices directly into staging on upload: FP32 position at byte 0, three uint32 words containing independent octahedral SNORM16 normal/tangent/binormal directions at bytes 12/16/20, and FP32 UV at byte 24. The 32-byte std430 stride is shared by raster vertex pulling, mesh shaders, material resolve and ray tracing. BLAS builds continue to read R32G32B32_SFLOAT positions using GeometryPool::VertexStrideBytes. No 16-bit storage or arithmetic feature is required: shaders unpack the uint32 words to FP32 and use the shared OctDecode. Zero or non-finite directions use a reserved code and decode to zero. The format retains basis directions rather than vector lengths; quantization is lossy. All three directions are stored independently to preserve imported basis orientation and avoid requiring orthogonality. Positions, UVs and index topology are unchanged.
 
+### Geometry pool capacity
+
+Hybrid's **Validate GPU hierarchies** diagnostic compares live registered payload bytes with a flat level-zero layout once per source. Cluster metadata includes bounds, both geometry ranges and resident descriptors. DAG bytes cover links and groups. BVH bytes cover nodes. Both columns include shared packed vertices, indices, vertex references and local triangle bytes. Unused capacity, retired regions, temporary storage and RT allocations are excluded.
+
+On request Hybrid creates the validation pipeline lazily. RenderScene supplies independent CPU allocation ranges for each submesh. A transient graphics submission checks the resident buffers by device address with one compute workgroup per descriptor. Each group writes a failure mask into its 80-byte mapped job. The diagnostic waits for completion and invalidates host memory before reading results. Normal frames do not dispatch this check. Raster culling still uses level zero.
+
+Each RenderScene owns one fixed-capacity GeometryPool. A cluster slot reserves 60 bytes across four buffers sharing an element index (32 bytes of bounds, 8 of index range, 12 of local geometry range and 8 of DAG link). Vertices, indices, vertex references, local triangle bytes, groups, BVH nodes and hierarchy descriptors have independent capacities. A failed reservation immediately returns only the regions acquired in that attempt. Previously published regions retire through the deferred deletion queue.
+
+The editor measures all levels per unique mesh source using the same counts as CPU upload preparation. It preserves original indices and budgets one extra 32-bit index per simplified triangle corner. Empty submeshes still need descriptor slots. Auto fit rounds each budget up to whole MiB with a one MiB minimum. It does not check physical memory availability.
+
+RenderScene prepares all cluster levels once per registered mesh source. Instances share its proxy and allocation. Each submesh starts at its descriptor's allocation-relative cluster offset. The proxy exposes only the level-zero prefix to flat culling, so visibility demand remains based on level-zero occurrences. BLAS builds retain the original submesh index ranges. Failed sources are skipped until RenderScene recreation. The scene log reports pool reservations, including any regions awaiting deferred release. The geometry report counts clusters in currently registered sources.
+
+`GeometryPool::AllocateAndUpload` reserves regions and stages one mesh source per graphics submission. The same byte ranges drive host writes and buffer copies. Only vertices and hierarchy descriptors need conversion. The staging copy adds allocation bases to descriptor offsets, leaving prototype-local links and nodes unchanged. Mapped writes are flushed before unmapping. Pre-submit failures roll back the unpublished allocation. The transient executor waits for completion before the proxy receives the allocation.
+
 ## Target frame
 
 ```text

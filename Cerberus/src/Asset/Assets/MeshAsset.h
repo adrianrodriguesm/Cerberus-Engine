@@ -40,7 +40,7 @@ namespace cerberus
 		uint32_t IndexCount;
 		uint32_t VertexCount;
 		// docs/tasks/T7-meshlets.md Step 2: this submesh's own meshlets, local
-		// to MeshSource::GetMeshlets()/GetMeshletRanges() (same convention as
+		// to MeshSource::GetMeshlets()/GetClusterIndexRanges() (same convention as
 		// BaseVertex/BaseIndex -- GlobalFirstMeshlet adds the pool allocation's
 		// own base on top, same as GlobalVertexOffset/GlobalFirstIndex do).
 		uint32_t MeshletOffset = 0;
@@ -95,11 +95,11 @@ namespace cerberus
 		const std::vector<Index>& GetIndices() const { return m_Indices; }
 		const std::vector<Vertex>& GetVertices() const { return m_Vertices; }
 		const std::vector<GPUMeshletBounds>& GetMeshlets() const { return m_MeshletsBounds; }
-		const std::vector<MeshletRange>& GetMeshletRanges() const { return m_MeshletRanges; }
-		// Mesh-shader path: see MeshletLocalRange.
+		const std::vector<ClusterIndexRange>& GetClusterIndexRanges() const { return m_ClusterIndexRanges; }
+		// Mesh-shader path: see ClusterLocalGeometryRange.
 		const std::vector<uint32_t>& GetMeshletVertexReferences() const { return m_MeshletVertexReferences; }
 		const std::vector<uint8_t>& GetMeshletLocalTriangles() const { return m_MeshletLocalTriangles; }
-		const std::vector<MeshletLocalRange>& GetMeshletLocalRanges() const { return m_MeshletLocalRanges; }
+		const std::vector<ClusterLocalGeometryRange>& GetClusterLocalGeometryRanges() const { return m_ClusterLocalGeometryRanges; }
 
 		const std::vector<ClusterHierarchy>& GetClusterHierarchies() const { return m_ClusterHierarchies; }
 
@@ -119,10 +119,10 @@ namespace cerberus
 		std::vector<Vertex> m_Vertices;
 		std::vector<Submesh> m_Submeshes;
 		std::vector<GPUMeshletBounds> m_MeshletsBounds;
-		std::vector<MeshletRange> m_MeshletRanges;
+		std::vector<ClusterIndexRange> m_ClusterIndexRanges;
 		std::vector<uint32_t> m_MeshletVertexReferences;
 		std::vector<uint8_t> m_MeshletLocalTriangles;
-		std::vector<MeshletLocalRange> m_MeshletLocalRanges;
+		std::vector<ClusterLocalGeometryRange> m_ClusterLocalGeometryRanges;
 
 		// When populated, hierarchy indices match submesh indices.
 		std::vector<ClusterHierarchy> m_ClusterHierarchies;

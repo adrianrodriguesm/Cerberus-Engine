@@ -8,6 +8,7 @@
 #include "Renderer/Core/RendererResources.h"
 #include "Renderer/RHI/Texture.h"
 #include "Renderer/Draw/DrawStreamBuilder.h"
+#include "Renderer/Scene/ClusterGeometryUpload.h"
 #include "Asset/Assets/TextureAsset.h"
 #include "Asset/AssetManager.h"
 #include "Renderer/Visibility/SceneVisibility.h"
@@ -27,9 +28,7 @@
 namespace cerberus
 {
 	RenderScene::RenderScene(const GeometryPoolSpecification& specification)
-		: m_GeometryPool(specification.VertexCapacityBytes, specification.IndexCapacityBytes,
-			specification.MeshletCapacityBytes, specification.MeshletVertexReferenceCapacityBytes,
-			specification.MeshletLocalTriangleCapacityBytes)
+		: m_GeometryPool(specification)
 	{
 		m_TextureRegistry.Initialize(RendererResources::GetWhiteTexture());
 	}
@@ -101,13 +100,13 @@ namespace cerberus
 		}
 
 		const Submesh& submesh = submeshes[submeshIndex];
-		const auto& ranges = source.GetMeshletRanges();
-		const auto& localRanges = source.GetMeshletLocalRanges();
+		const auto& indexRanges = source.GetClusterIndexRanges();
+		const auto& localGeometryRanges = source.GetClusterLocalGeometryRanges();
 		const size_t firstMeshlet = submesh.MeshletOffset;
 		const size_t meshletCount = submesh.MeshletCount;
 		const size_t endMeshlet = firstMeshlet + meshletCount;
 		if (meshletCount == 0 || meshletCount != expectedMeshletCount || submesh.IndexCount / 3u != expectedTriangleCount ||
-			endMeshlet > ranges.size() || endMeshlet > localRanges.size())
+			endMeshlet > indexRanges.size() || endMeshlet > localGeometryRanges.size())
 		{
 			report << "\n  Meshlet utilization: missing or mismatched CPU meshlet data";
 			return;
@@ -123,8 +122,8 @@ namespace cerberus
 		uint32_t atTriangleLimit = 0;
 		for (size_t meshletIndex = firstMeshlet; meshletIndex < endMeshlet; ++meshletIndex)
 		{
-			const uint32_t vertexCount = localRanges[meshletIndex].VertexCount;
-			const uint32_t triangleCount = ranges[meshletIndex].TriangleCount;
+			const uint32_t vertexCount = localGeometryRanges[meshletIndex].VertexCount;
+			const uint32_t triangleCount = indexRanges[meshletIndex].TriangleCount;
 			totalVertexReferences += vertexCount;
 			totalTriangles += triangleCount;
 			minVertices = std::min(minVertices, vertexCount);
@@ -356,9 +355,26 @@ namespace cerberus
 			return mainView ? candidateSlots(a->second) > candidateSlots(b->second) : potentialSlots(a->second) > potentialSlots(b->second);
 		});
 
+		uint64_t residentClusters = 0;
+		uint64_t levelZeroClusters = 0;
+		for (const auto& entry : m_MeshRegister.MeshSourceRegistered)
+		{
+			const MeshSourceProxy* source = ResourceManager::GetMeshSourceProxy(entry.second);
+			if (!source)
+			{
+				continue;
+			}
+			residentClusters += source->Allocation.MeshletCount;
+			for (const SubmeshSourceProxy& submesh : source->Submeshes)
+			{
+				levelZeroClusters += submesh.MeshletCount;
+			}
+		}
+
 		std::ostringstream report;
 		report << "Registered submesh instances: " << GetMeshInstanceCount()
-			<< "\nFailed mesh source allocations: " << GetFailedMeshSourceAllocationCount()
+			<< "\nFailed mesh source registrations: " << GetFailedMeshSourceRegistrationCount()
+			<< "\nResident clusters across unique sources: " << residentClusters << " | Level 0: " << levelZeroClusters
 			<< "\nPotential draw slots: " << totalPotential
 			<< "\nInvalid world bounds: " << invalidBounds
 			<< " | Unresolved registered instances: " << unresolvedInstances
@@ -991,37 +1007,51 @@ namespace cerberus
 			return existing->second;
 		}
 
-		if (m_MeshRegister.MeshSourceAllocationFailed.find(meshSourceAssetHandle) != m_MeshRegister.MeshSourceAllocationFailed.end())
+		if (m_MeshRegister.FailedMeshSources.contains(meshSourceAssetHandle))
 		{
-			// Suppress repeated allocation failures until the RenderScene is recreated.
-			return Handle<MeshSourceProxy>{};
+			return {};
 		}
 
-		const auto& indices = meshSource->GetIndices();
-		const auto& vertices = meshSource->GetVertices();
-		const auto& submeshes = meshSource->GetSubmeshes();
+		// Keep the temporary tables alive through synchronous proxy creation. Vertices stay in MeshSource.
+		ClusterGeometryUpload upload;
+		if (!PrepareClusterGeometryUpload(*meshSource, upload))
+		{
+			NV_CORE_ERROR("[RenderScene] Failed to prepare cluster geometry for mesh source {}", static_cast<uint64_t>(meshSourceAssetHandle));
+			m_MeshRegister.FailedMeshSources.insert(meshSourceAssetHandle);
+			return {};
+		}
 
 		GeometryUploadData geometryData;
-		geometryData.Vertices = vertices;
-		geometryData.Indices = std::span(reinterpret_cast<const uint32_t*>(indices.data()), indices.size() * 3);
-		geometryData.MeshletBounds = meshSource->GetMeshlets();
-		geometryData.MeshletRanges = meshSource->GetMeshletRanges();
-		geometryData.MeshletLocalRanges = meshSource->GetMeshletLocalRanges();
-		geometryData.MeshletVertexReferences = meshSource->GetMeshletVertexReferences();
-		geometryData.MeshletLocalTriangles = meshSource->GetMeshletLocalTriangles();
+		geometryData.Vertices = meshSource->GetVertices();
+		geometryData.Indices = upload.Indices;
+		geometryData.MeshletBounds = upload.ClusterBounds;
+		geometryData.ClusterIndexRanges = upload.ClusterIndexRanges;
+		geometryData.ClusterLocalGeometryRanges = upload.ClusterLocalGeometryRanges;
+		geometryData.MeshletVertexReferences = upload.VertexReferences;
+		geometryData.MeshletLocalTriangles = upload.LocalTriangles;
+		geometryData.ClusterLinks = upload.ClusterLinks;
+		geometryData.ClusterGroups = upload.ClusterGroups;
+		geometryData.ClusterNodes = upload.ClusterNodes;
+		geometryData.Hierarchies = upload.Hierarchies;
 
 		// Count geometry before allocation so failed uploads are included.
 		AttemptedGeometryTotals& attempted = m_MeshRegister.GeometryAttempted;
-		attempted.VertexCount += static_cast<uint64_t>(vertices.size());
-		attempted.IndexCount += static_cast<uint64_t>(geometryData.Indices.size());
-		attempted.MeshletCount += static_cast<uint64_t>(geometryData.MeshletBounds.size());
-		attempted.MeshletVertexReferenceCount += static_cast<uint64_t>(geometryData.MeshletVertexReferences.size());
-		attempted.MeshletLocalTriangleByteCount += static_cast<uint64_t>(geometryData.MeshletLocalTriangles.size());
+		attempted.VertexCount += geometryData.Vertices.size();
+		attempted.IndexCount += geometryData.Indices.size();
+		attempted.ClusterCount += geometryData.MeshletBounds.size();
+		attempted.LevelZeroClusterCount += meshSource->GetMeshlets().size();
+		attempted.ClusterGroupCount += geometryData.ClusterGroups.size();
+		attempted.ClusterNodeCount += geometryData.ClusterNodes.size();
+		attempted.ClusterHierarchyCount += geometryData.Hierarchies.size();
+		attempted.MeshletVertexReferenceCount += geometryData.MeshletVertexReferences.size();
+		attempted.MeshletLocalTriangleByteCount += geometryData.MeshletLocalTriangles.size();
 
-		const Handle<MeshSourceProxy> meshProxyHandle = ResourceManager::CreateMeshSourceProxy(m_GeometryPool, geometryData, submeshes);
+		const Handle<MeshSourceProxy> meshProxyHandle = ResourceManager::CreateMeshSourceProxy(
+			m_GeometryPool, geometryData, meshSource->GetSubmeshes());
 		if (!meshProxyHandle.IsValid())
 		{
-			m_MeshRegister.MeshSourceAllocationFailed.insert(meshSourceAssetHandle);
+			NV_CORE_ERROR("[RenderScene] Failed to register cluster geometry for mesh source {}", static_cast<uint64_t>(meshSourceAssetHandle));
+			m_MeshRegister.FailedMeshSources.insert(meshSourceAssetHandle);
 			return meshProxyHandle;
 		}
 

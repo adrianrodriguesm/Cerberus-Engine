@@ -20,26 +20,20 @@ namespace cerberus
 	};
 	static_assert(sizeof(GPUMeshletBounds) == 32, "GPUMeshlet must match Common/MeshletData.glsl's std430 layout");
 
-	// A meshlet's triangle range within the submesh's own (already-reordered)
-	// index range -- FirstIndex is local to the submesh, same convention as
-	// Submesh::BaseIndex. Kept as a separate parallel table instead of packed
-	// into GPUMeshlet: that struct is a deliberate, documented 32B (no free
-	// slots to pack these two uint32s into without growing it).
-	struct MeshletRange
+	// FirstIndex is relative to the submesh's first index in the reordered index buffer.
+	struct ClusterIndexRange
 	{
 		uint32_t FirstIndex = 0;
 		uint32_t TriangleCount = 0;
 	};
-	static_assert(sizeof(MeshletRange) == 8, "MeshletRange must match Common/MeshletData.glsl's std430 layout");
+	static_assert(sizeof(ClusterIndexRange) == 8, "ClusterIndexRange must match Common/MeshletData.glsl's std430 layout");
 
-	// Parallel table to GPUMeshletBounds/MeshletRange (same index): a mesh
-	// shader's unique vertices and local triangle indices. TriangleCount isn't
-	// repeated -- MeshletRange already has it.
-	struct MeshletLocalRange
+	// Mesh shaders read TriangleCount from the parallel ClusterIndexRange entry.
+	struct ClusterLocalGeometryRange
 	{
 		uint32_t VertexReferenceOffset = 0;
 		uint32_t VertexCount = 0;
-		uint32_t LocalTriangleOffset = 0;
+		uint32_t LocalTriangleByteOffset = 0;
 	};
-	static_assert(sizeof(MeshletLocalRange) == 12, "MeshletLocalRange's layout is fixed ahead of its future GLSL mirror");
+	static_assert(sizeof(ClusterLocalGeometryRange) == 12, "ClusterLocalGeometryRange must match Common/MeshletData.glsl's std430 layout");
 }

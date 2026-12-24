@@ -2,6 +2,7 @@
 #include "Scene.h"
 #include "Core/Profiler.h"
 #include "Renderer/SceneRenderer/SceneRenderer.h"
+#include "Renderer/Scene/ClusterGeometryUpload.h"
 #include "Scene/Entity.h"
 #include "Renderer/Core/RendererResources.h"
 #include "Renderer/Core/RenderQueueManager.h"
@@ -191,6 +192,10 @@ namespace cerberus
 				NV_CORE_INFO("[Scene] Render registration: {0} meshes, {1} instance batches ({2} instances) registered; {3} mesh and {4} batch registrations rejected",
 					registrationReport.MeshesRegistered, registrationReport.BatchesRegistered, registrationReport.BatchInstancesRegistered,
 					registrationReport.MeshesRejected, registrationReport.BatchesRejected);
+				const GeometryPool::Stats pool = sceneRenderer.GetGeometryPoolStats();
+				NV_CORE_INFO("[Scene] Geometry pool (all LODs): {} clusters, {} groups, {} BVH nodes, {} hierarchy descriptors",
+					pool.UsedMeshletBytes / GeometryPool::MeshletBytesPerElement, pool.UsedClusterGroupBytes / sizeof(GPUClusterGroup),
+					pool.UsedClusterNodeBytes / sizeof(GPUClusterBVHNode), pool.UsedClusterHierarchyBytes / sizeof(GPUClusterHierarchy));
 			}
 			if (unresolved > 0)
 			{
@@ -266,11 +271,20 @@ namespace cerberus
 				return;
 			}
 			++requirements.MeshSourceCount;
+			ClusterGeometryCounts counts;
+			if (!MeasureClusterGeometry(*source, counts))
+			{
+				++requirements.InvalidSources;
+				return;
+			}
 			requirements.VertexBytes += uint64_t(source->GetVertices().size()) * GeometryPool::VertexStrideBytes;
-			requirements.IndexBytes += uint64_t(source->GetIndices().size()) * sizeof(MeshSource::Index);
-			requirements.MeshletBytes += uint64_t(source->GetMeshlets().size()) * GeometryPool::MeshletBytesPerElement;
-			requirements.MeshletVertexReferenceBytes += uint64_t(source->GetMeshletVertexReferences().size()) * sizeof(uint32_t);
-			requirements.MeshletLocalTriangleBytes += source->GetMeshletLocalTriangles().size();
+			requirements.IndexBytes += counts.Indices * sizeof(uint32_t);
+			requirements.MeshletBytes += counts.Clusters * GeometryPool::MeshletBytesPerElement;
+			requirements.MeshletVertexReferenceBytes += counts.VertexReferences * sizeof(uint32_t);
+			requirements.MeshletLocalTriangleBytes += counts.LocalTriangleBytes;
+			requirements.ClusterGroupBytes += counts.Groups * sizeof(GPUClusterGroup);
+			requirements.ClusterNodeBytes += counts.Nodes * sizeof(GPUClusterBVHNode);
+			requirements.ClusterHierarchyBytes += uint64_t(submeshes.size()) * sizeof(GPUClusterHierarchy);
 		};
 
 		auto meshes = m_Registry.view<TransformComponent, MeshComponent>();

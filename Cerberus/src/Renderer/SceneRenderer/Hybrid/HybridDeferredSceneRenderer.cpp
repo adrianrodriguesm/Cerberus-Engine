@@ -8,6 +8,7 @@
 #include "Renderer/RHI/Command/GraphicsCommandList.h"
 #include "Renderer/Core/RenderQueueManager.h"
 #include "Renderer/Core/Renderer.h"
+#include "Renderer/RHI/Pipeline/ComputePipeline.h"
 #include "Renderer/Core/RendererContext.h"
 #include "Renderer/Core/RendererResources.h"
 #include "Renderer/Memory/ResourceAllocator.h"
@@ -948,6 +949,13 @@ namespace cerberus
 		{
 			ResourceManager::DestroyGraphicsPipeline(m_HZBRejectDebugPipeline);
 		}
+		if (m_ClusterValidationPipeline.IsValid())
+		{
+			ResourceManager::DestroyComputePipeline(m_ClusterValidationPipeline);
+			m_ClusterValidationPipeline = {};
+		}
+		m_ClusterValidationRequested = false;
+		m_ClusterValidationReport.clear();
 		if (m_MaterialResolvePipeline.IsValid())
 		{
 			ResourceManager::DestroyComputePipeline(m_MaterialResolvePipeline);
@@ -1075,6 +1083,7 @@ namespace cerberus
 		shaderLibrary.Unload("HZBRejectDebug");
 		shaderLibrary.Unload("VisibilityDebug");
 		shaderLibrary.Unload("MaterialResolve");
+		shaderLibrary.Unload("ValidateClusterHierarchy");
 		shaderLibrary.Unload("GBufferDebug");
 		shaderLibrary.Unload("DeferredLighting");
 		shaderLibrary.Unload("Shadow");
@@ -1617,7 +1626,7 @@ namespace cerberus
 		const uint32_t cullViewCount = hasShadowCastingLight ? 1u + ShadowCascadeCount : 1u;
 		plan.ArgumentRanges = drawRanges;
 		plan.DrawCommandCapacityPerView = instanceCount;
-		uint64_t meshletRangeBufferAddress = 0;
+		uint64_t clusterIndexRangeBufferAddress = 0;
 		uint64_t meshletBoundsBufferAddress = 0;
 		uint32_t maxInitialChunksPerView = 0;
 		uint32_t maxRetestChunksPerView = 0;
@@ -1773,7 +1782,7 @@ namespace cerberus
 			}
 			if (m_MeshletDrawCapacitySupported)
 			{
-				meshletRangeBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletRangeBufferAddress();
+				clusterIndexRangeBufferAddress = m_RenderScene->GetGeometryPool().GetClusterIndexRangeBufferAddress();
 				meshletBoundsBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletBoundsBufferAddress();
 				plan.DrawCommandCapacityPerView = 0;
 				for (uint32_t bucket = 0; bucket < RasterBucketCount; ++bucket)
@@ -1786,18 +1795,18 @@ namespace cerberus
 				maxInitialChunksPerView = static_cast<uint32_t>(meshletChunkCapacity);
 			}
 		}
-		plan.MeshletCountViewOffset = meshletRangeBufferAddress != 0 ? cullViewCount : 0u;
-		const bool useMeshletGranularity = meshletRangeBufferAddress != 0;
+		plan.MeshletCountViewOffset = clusterIndexRangeBufferAddress != 0 ? cullViewCount : 0u;
+		const bool useMeshletGranularity = clusterIndexRangeBufferAddress != 0;
 		// Mesh-task args need actual VK_EXT_mesh_shader support -- otherwise
 		// maxMeshWorkGroupCount[0] is 0 and BuildMeshTaskArgs.comp would divide
 		// by it. The indexed path still finalizes counts but emits no mesh args.
 		plan.UseMeshShaderArgs = useMeshletGranularity && m_UseMeshShaderRasterization && RendererContext::GetCurrentDevice()->SupportsMeshShaders();
-		plan.MeshletRangeBufferAddress = meshletRangeBufferAddress;
+		plan.ClusterIndexRangeBufferAddress = clusterIndexRangeBufferAddress;
 		plan.MeshletBoundsBufferAddress = meshletBoundsBufferAddress;
 		if (plan.UseMeshShaderArgs)
 		{
 			GeometryPool& geometryPool = m_RenderScene->GetGeometryPool();
-			plan.MeshletLocalRangeBufferAddress = geometryPool.GetMeshletLocalRangeBufferAddress();
+			plan.ClusterLocalGeometryRangeBufferAddress = geometryPool.GetClusterLocalGeometryRangeBufferAddress();
 			plan.MeshletVertexReferenceBufferAddress = geometryPool.GetMeshletVertexReferencesBufferAddress();
 			plan.MeshletLocalTriangleBufferAddress = geometryPool.GetMeshletLocalTrianglesBufferAddress();
 		}
@@ -2004,15 +2013,15 @@ namespace cerberus
 					}
 				});
 
-			RGBufferHandle meshletRangeRG{};
+			RGBufferHandle clusterIndexRangeRG{};
 			RGBufferHandle meshletBoundsRG{};
-			if (meshletRangeBufferAddress != 0)
+			if (clusterIndexRangeBufferAddress != 0)
 			{
-				meshletRangeRG = m_RenderGraph.ImportBuffer(m_RenderScene->GetGeometryPool().GetMeshletRangeBuffer(),
-					"MeshletRanges", RGAccessState{ VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT });
+				clusterIndexRangeRG = m_RenderGraph.ImportBuffer(m_RenderScene->GetGeometryPool().GetClusterIndexRangeBuffer(),
+					"ClusterIndexRanges", RGAccessState{ VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT });
 				meshletBoundsRG = m_RenderGraph.ImportBuffer(m_RenderScene->GetGeometryPool().GetMeshletBoundsBuffer(),
 					"MeshletBounds", RGAccessState{ VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT });
-				plan.MeshletRangeRG = meshletRangeRG;
+				plan.ClusterIndexRangeRG = clusterIndexRangeRG;
 				plan.MeshletBoundsRG = meshletBoundsRG;
 			}
 			const uint32_t drawCommandCapacityPerView = plan.DrawCommandCapacityPerView;
@@ -2055,11 +2064,11 @@ namespace cerberus
 			{
 				m_RenderGraph.AddComputePass(
 					"MeshletCull",
-					[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, visibleMeshletRG, meshletRangeRG, meshletBoundsRG, retestWorkItemRG, retestIndirectDispatchArgsRG, hzbRG](RenderGraphBuilder& builder)
+					[cullArgsRG, cullCountRG, workItemRG, dispatchArgsRG, visibleMeshletRG, clusterIndexRangeRG, meshletBoundsRG, retestWorkItemRG, retestIndirectDispatchArgsRG, hzbRG](RenderGraphBuilder& builder)
 					{
 						builder.ReadIndirectArgs(dispatchArgsRG, ShaderStage::Compute);
 						builder.ReadBuffer(workItemRG, ShaderStage::Compute);
-						builder.ReadBuffer(meshletRangeRG, ShaderStage::Compute);
+						builder.ReadBuffer(clusterIndexRangeRG, ShaderStage::Compute);
 						builder.ReadBuffer(meshletBoundsRG, ShaderStage::Compute);
 						builder.WriteBuffer(cullArgsRG, ShaderStage::Compute);
 						builder.WriteBuffer(visibleMeshletRG, ShaderStage::Compute);
@@ -2068,7 +2077,7 @@ namespace cerberus
 						builder.ReadWriteBuffer(retestIndirectDispatchArgsRG, ShaderStage::Compute);
 						builder.ReadTexture(hzbRG, ShaderStage::Compute);
 					},
-					[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, maxRetestChunksPerView, argumentRanges, initialHZBHistoryValid](ComputeCommandList& compute)
+					[this, frameIndex, instanceBufferAddress, clusterIndexRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, maxRetestChunksPerView, argumentRanges, initialHZBHistoryValid](ComputeCommandList& compute)
 					{
 						MeshletCullHZBParams hzbParams;
 						hzbParams.Enabled = m_UseHZBOcclusion && initialHZBHistoryValid;
@@ -2078,7 +2087,7 @@ namespace cerberus
 						hzbParams.MipCount = m_HZBBuilder->GetMipCount();
 						hzbParams.QueueOccludedMeshletsForRetest = true;
 						hzbParams.MaxRetestChunksPerView = maxRetestChunksPerView;
-						m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::Initial, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
+						m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::Initial, frameIndex, instanceBufferAddress, clusterIndexRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxInitialChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
 					});
 			}
 
@@ -2189,9 +2198,9 @@ namespace cerberus
 		const RGBufferHandle retestCountRG = plan.RetestCountRG;
 		const RGBufferHandle retestWorkItemRG = plan.RetestWorkItemRG;
 		const RGBufferHandle retestIndirectDispatchArgsRG = plan.RetestIndirectDispatchArgsRG;
-		const RGBufferHandle meshletRangeRG = plan.MeshletRangeRG;
+		const RGBufferHandle clusterIndexRangeRG = plan.ClusterIndexRangeRG;
 		const RGBufferHandle meshletBoundsRG = plan.MeshletBoundsRG;
-		const uint64_t meshletRangeBufferAddress = plan.MeshletRangeBufferAddress;
+		const uint64_t clusterIndexRangeBufferAddress = plan.ClusterIndexRangeBufferAddress;
 		const uint64_t meshletBoundsBufferAddress = plan.MeshletBoundsBufferAddress;
 		const uint32_t drawCommandCapacityPerView = plan.DrawCommandCapacityPerView;
 		const uint32_t maxRetestChunksPerView = plan.MaxRetestChunksPerView;
@@ -2209,13 +2218,13 @@ namespace cerberus
 		// Retest initial HZB rejects against depth built in this frame.
 		m_RenderGraph.AddComputePass(
 			"MeshletCullRetest",
-			[retestIndirectDrawArgsRG, retestCountRG, retestWorkItemRG, retestIndirectDispatchArgsRG, meshletRangeRG, meshletBoundsRG, hzbRG,
+			[retestIndirectDrawArgsRG, retestCountRG, retestWorkItemRG, retestIndirectDispatchArgsRG, clusterIndexRangeRG, meshletBoundsRG, hzbRG,
 				debugHZBRejectArgsRG, debugHZBRejectCountRG, debugHZBRejectVisibleMeshletRG,
 				accumulatedDrawArgsRG, accumulatedVisibleMeshletRG, accumulatedCountRG](RenderGraphBuilder& builder)
 			{
 				builder.ReadIndirectArgs(retestIndirectDispatchArgsRG, ShaderStage::Compute);
 				builder.ReadBuffer(retestWorkItemRG, ShaderStage::Compute);
-				builder.ReadBuffer(meshletRangeRG, ShaderStage::Compute);
+				builder.ReadBuffer(clusterIndexRangeRG, ShaderStage::Compute);
 				builder.ReadBuffer(meshletBoundsRG, ShaderStage::Compute);
 				builder.WriteBuffer(retestIndirectDrawArgsRG, ShaderStage::Compute);
 				builder.ReadWriteBuffer(retestCountRG, ShaderStage::Compute);
@@ -2230,7 +2239,7 @@ namespace cerberus
 					builder.ReadWriteBuffer(debugHZBRejectCountRG, ShaderStage::Compute);
 				}
 			},
-			[this, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxRetestChunksPerView, argumentRanges](ComputeCommandList& compute)
+			[this, frameIndex, instanceBufferAddress, clusterIndexRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxRetestChunksPerView, argumentRanges](ComputeCommandList& compute)
 			{
 				MeshletCullHZBParams hzbParams;
 				hzbParams.Enabled = m_UseHZBOcclusion;
@@ -2241,7 +2250,7 @@ namespace cerberus
 				hzbParams.QueueOccludedMeshletsForRetest = false;
 				hzbParams.DebugCaptureRejects = (m_DebugView == DebugView::HZBRejects) && m_UseHZBOcclusion;
 				// Use the same independent queue capacity as the retest producers.
-				m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::OcclusionRetest, frameIndex, instanceBufferAddress, meshletRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxRetestChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
+				m_SceneVisibility->DispatchMeshletCulling(compute, CullPhase::OcclusionRetest, frameIndex, instanceBufferAddress, clusterIndexRangeBufferAddress, meshletBoundsBufferAddress, cullViewCount, drawCommandCapacityPerView, maxRetestChunksPerView, argumentRanges, m_UseSubgroupCompaction, m_UseConeCulling, hzbParams);
 			});
 
 		// Finalize P2's accumulated count (and the optional debug count) even
@@ -2295,8 +2304,8 @@ namespace cerberus
 		drawArea.VertexBufferAddress = resources.VertexBufferAddress;
 		drawArea.InstanceBufferAddress = resources.InstanceBufferAddress;
 		drawArea.VisibleMeshletBufferAddress = resources.VisibleMeshletBufferAddress;
-		drawArea.MeshletRangeBufferAddress = resources.MeshletRangeBufferAddress;
-		drawArea.MeshletLocalRangeBufferAddress = resources.MeshletLocalRangeBufferAddress;
+		drawArea.ClusterIndexRangeBufferAddress = resources.ClusterIndexRangeBufferAddress;
+		drawArea.ClusterLocalGeometryRangeBufferAddress = resources.ClusterLocalGeometryRangeBufferAddress;
 		drawArea.MeshletVertexReferenceBufferAddress = resources.MeshletVertexReferenceBufferAddress;
 		drawArea.MeshletLocalTriangleBufferAddress = resources.MeshletLocalTriangleBufferAddress;
 		drawArea.MeshTaskArgsBufferAddress = meshTaskArgsBufferAddress;
@@ -2520,7 +2529,7 @@ namespace cerberus
 		const uint64_t visibleMeshletBufferAddress = resources.VisibleMeshletBufferAddress;
 		const uint64_t instanceBufferAddress = resources.InstanceBufferAddress;
 		const uint64_t vertexBufferAddress = resources.VertexBufferAddress;
-		const uint64_t meshletRangeBufferAddress = m_RenderScene->GetGeometryPool().GetMeshletRangeBufferAddress();
+		const uint64_t clusterIndexRangeBufferAddress = m_RenderScene->GetGeometryPool().GetClusterIndexRangeBufferAddress();
 		const uint64_t indexBufferAddress = ResourceManager::GetBuffer(resources.IndexBuffer)->GetDeviceAddress();
 		const uint32_t width = m_ViewportResolution.x;
 		const uint32_t height = m_ViewportResolution.y;
@@ -2541,20 +2550,20 @@ namespace cerberus
 				builder.ReadWriteStorageImage(gBufferRoughnessMetalnessRG, ShaderStage::Compute);
 				builder.ReadWriteStorageImage(sceneColorRG, ShaderStage::Compute);
 			},
-			[this, visibleMeshletBufferAddress, instanceBufferAddress, meshletRangeBufferAddress, vertexBufferAddress, indexBufferAddress, width, height](
+			[this, visibleMeshletBufferAddress, instanceBufferAddress, clusterIndexRangeBufferAddress, vertexBufferAddress, indexBufferAddress, width, height](
 				ComputeCommandList& compute)
 			{
 				struct MaterialResolvePushConstants
 				{
 					uint64_t VisibleMeshlets = 0;
 					uint64_t Instances = 0;
-					uint64_t MeshletRanges = 0;
+					uint64_t ClusterIndexRanges = 0;
 					uint64_t VertexBuffer = 0;
 					uint64_t IndexBuffer = 0;
 					uint32_t Width = 0;
 					uint32_t Height = 0;
 				} pushConstants{
-					visibleMeshletBufferAddress, instanceBufferAddress, meshletRangeBufferAddress, vertexBufferAddress, indexBufferAddress, width, height };
+					visibleMeshletBufferAddress, instanceBufferAddress, clusterIndexRangeBufferAddress, vertexBufferAddress, indexBufferAddress, width, height };
 
 				compute.BindPipeline(m_MaterialResolvePipeline);
 				compute.BindDescriptorSets(m_MaterialResolveBindGroup, 0);
@@ -3051,8 +3060,8 @@ namespace cerberus
 		resources.RetestMeshTaskArgsBuffer = plan.RetestMeshTaskArgsBuffer;
 		resources.MeshTaskArgsBufferAddress = plan.MeshTaskArgsBufferAddress;
 		resources.RetestMeshTaskArgsBufferAddress = plan.RetestMeshTaskArgsBufferAddress;
-		resources.MeshletRangeBufferAddress = plan.MeshletRangeBufferAddress;
-		resources.MeshletLocalRangeBufferAddress = plan.MeshletLocalRangeBufferAddress;
+		resources.ClusterIndexRangeBufferAddress = plan.ClusterIndexRangeBufferAddress;
+		resources.ClusterLocalGeometryRangeBufferAddress = plan.ClusterLocalGeometryRangeBufferAddress;
 		resources.MeshletVertexReferenceBufferAddress = plan.MeshletVertexReferenceBufferAddress;
 		resources.MeshletLocalTriangleBufferAddress = plan.MeshletLocalTriangleBufferAddress;
 		resources.DebugHZBRejectArgsRG = plan.DebugHZBRejectArgsRG;
@@ -3179,6 +3188,22 @@ namespace cerberus
 			NV_CORE_INFO("{}", m_ClusterLodReport);
 		}
 
+		// Shader and pipeline creation run on the render queue after the requesting UI frame.
+		if (m_ClusterValidationRequested)
+		{
+			m_ClusterValidationRequested = false;
+			const ComputePipeline* pipeline = ResourceManager::GetComputePipeline(m_ClusterValidationPipeline);
+			if (m_SubmissionLockedForBenchmark || !m_RenderScene || !pipeline || !pipeline->GetHandle())
+			{
+				m_ClusterValidationReport = "GPU validation INCOMPLETE: benchmark active or scene/pipeline unavailable.\n";
+			}
+			else
+			{
+				m_ClusterValidationReport = m_RenderScene->ValidateResidentClusters(m_ClusterValidationPipeline);
+			}
+			NV_CORE_INFO("{}", m_ClusterValidationReport);
+		}
+
 		if (!m_ShowGeometryDiagnosticReport)
 		{
 			return;
@@ -3187,6 +3212,24 @@ namespace cerberus
 		ImGui::SetNextWindowSize(ImVec2(900.0f, 550.0f), ImGuiCond_FirstUseEver);
 		if (ImGui::Begin("Geometry and material diagnostics", &m_ShowGeometryDiagnosticReport, ImGuiWindowFlags_HorizontalScrollbar))
 		{
+			ImGui::BeginDisabled(m_ClusterLodJob.valid() || m_SubmissionLockedForBenchmark || !m_RenderScene);
+			if (ImGui::Button("Validate GPU hierarchies"))
+			{
+				if (!m_ClusterValidationPipeline.IsValid())
+				{
+					auto& shaders = RendererResources::GetShaderLibrary();
+					ShaderSpecification spec{};
+					spec.Name = "ValidateClusterHierarchy";
+					spec.Stages = { { VK_SHADER_STAGE_COMPUTE_BIT, "engine://Shaders/Culling/ValidateClusterHierarchy.comp" } };
+					shaders.Load(spec, true);
+					m_ClusterValidationPipeline = ResourceManager::CreateComputePipeline(shaders.Get(spec.Name));
+				}
+				m_ClusterValidationRequested = true;
+				m_ClusterValidationReport = "Validating all registered hierarchies...\n";
+			}
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::TextDisabled("All registered sources. Waits for the GPU.");
 			const auto& prototypes = m_GeometryDiagnosticReport.Prototypes;
 			if (!prototypes.empty())
 			{
@@ -3227,7 +3270,7 @@ namespace cerberus
 			ImGui::BeginDisabled(m_ClusterLodJob.valid());
 			if (ImGui::Button("Copy report"))
 			{
-				const std::string report = m_ClusterLodReport + m_GeometryDiagnosticReport.Text;
+				const std::string report = m_ClusterValidationReport + m_ClusterLodReport + m_GeometryDiagnosticReport.Text;
 				ImGui::SetClipboardText(report.c_str());
 			}
 			ImGui::EndDisabled();
@@ -3237,6 +3280,11 @@ namespace cerberus
 				ImGui::TextDisabled("Building and validating cluster hierarchies...");
 			}
 			ImGui::TextDisabled("Snapshot: click Inspect again after moving the camera or changing the scene.");
+			if (!m_ClusterValidationReport.empty())
+			{
+				ImGui::TextUnformatted(m_ClusterValidationReport.c_str());
+				ImGui::Separator();
+			}
 			if (!m_ClusterLodReport.empty())
 			{
 				ImGui::TextUnformatted(m_ClusterLodReport.c_str());
@@ -3257,6 +3305,7 @@ namespace cerberus
 				const CullView* mainView = m_LastFrameCullViews.empty() ? nullptr : &m_LastFrameCullViews.front();
 				m_GeometryDiagnosticReport = m_RenderScene->BuildGeometryDiagnosticReport(mainView);
 				m_SelectedPrototype = 0;
+				m_ClusterValidationReport.clear();
 				m_ClusterLodReport.clear();
 				m_ShowGeometryDiagnosticReport = true;
 			}
@@ -3856,7 +3905,7 @@ namespace cerberus
 				ImGui::Text("Geometry pool indices: %s / %s",
 					utils::BytesToString(poolStats.UsedIndexBytes).c_str(),
 					utils::BytesToString(poolStats.CapacityIndexBytes).c_str());
-				ImGui::Text("Geometry pool meshlets: %s / %s",
+				ImGui::Text("Geometry pool cluster metadata (all LODs): %s / %s",
 					utils::BytesToString(poolStats.UsedMeshletBytes).c_str(),
 					utils::BytesToString(poolStats.CapacityMeshletBytes).c_str());
 				ImGui::Text("Geometry pool mesh-shader vertex references: %s / %s",
@@ -3865,6 +3914,15 @@ namespace cerberus
 				ImGui::Text("Geometry pool mesh-shader local triangles: %s / %s",
 					utils::BytesToString(poolStats.UsedMeshletLocalTriangleBytes).c_str(),
 					utils::BytesToString(poolStats.CapacityMeshletLocalTriangleBytes).c_str());
+				ImGui::Text("Geometry pool cluster groups: %s / %s",
+					utils::BytesToString(poolStats.UsedClusterGroupBytes).c_str(),
+					utils::BytesToString(poolStats.CapacityClusterGroupBytes).c_str());
+				ImGui::Text("Geometry pool BVH nodes: %s / %s",
+					utils::BytesToString(poolStats.UsedClusterNodeBytes).c_str(),
+					utils::BytesToString(poolStats.CapacityClusterNodeBytes).c_str());
+				ImGui::Text("Geometry pool hierarchy descriptors: %s / %s",
+					utils::BytesToString(poolStats.UsedClusterHierarchyBytes).c_str(),
+					utils::BytesToString(poolStats.CapacityClusterHierarchyBytes).c_str());
 
 				if (ImGui::TreeNode("Geometry registration attempts (cumulative)"))
 				{
@@ -3875,9 +3933,14 @@ namespace cerberus
 					ImGui::Text("Attempted indices: %s (%llu)",
 						utils::BytesToString(attempted.IndexCount * sizeof(uint32_t)).c_str(),
 						static_cast<unsigned long long>(attempted.IndexCount));
-					ImGui::Text("Attempted meshlets: %s (%llu)",
-						utils::BytesToString(attempted.MeshletCount * GeometryPool::MeshletBytesPerElement).c_str(),
-						static_cast<unsigned long long>(attempted.MeshletCount));
+					ImGui::Text("Attempted cluster metadata: %s (%llu clusters, %llu at level zero)",
+						utils::BytesToString(attempted.ClusterCount * GeometryPool::MeshletBytesPerElement).c_str(),
+						static_cast<unsigned long long>(attempted.ClusterCount),
+						static_cast<unsigned long long>(attempted.LevelZeroClusterCount));
+					ImGui::Text("Attempted groups: %llu | BVH nodes: %llu | Descriptors: %llu",
+						static_cast<unsigned long long>(attempted.ClusterGroupCount),
+						static_cast<unsigned long long>(attempted.ClusterNodeCount),
+						static_cast<unsigned long long>(attempted.ClusterHierarchyCount));
 					ImGui::Text("Attempted meshlet vertex references: %s (%llu)",
 						utils::BytesToString(attempted.MeshletVertexReferenceCount * sizeof(uint32_t)).c_str(),
 						static_cast<unsigned long long>(attempted.MeshletVertexReferenceCount));
@@ -3886,11 +3949,11 @@ namespace cerberus
 					ImGui::TreePop();
 				}
 
-				const uint32_t failedAllocationCount = m_RenderScene->GetFailedMeshSourceAllocationCount();
-				if (failedAllocationCount > 0)
+				const uint32_t failedSourceCount = m_RenderScene->GetFailedMeshSourceRegistrationCount();
+				if (failedSourceCount > 0)
 				{
 					ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f),
-						"Mesh sources that failed to fit the geometry pool: %u", failedAllocationCount);
+						"Failed mesh source registrations: %u (see log)", failedSourceCount);
 				}
 			}
 			ImGui::Text("Application average %.3f ms/frame (%.1f FPS)",

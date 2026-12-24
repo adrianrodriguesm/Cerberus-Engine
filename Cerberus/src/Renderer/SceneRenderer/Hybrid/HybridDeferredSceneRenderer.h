@@ -253,16 +253,16 @@ namespace cerberus
 			RGBufferHandle InstanceRetestRG{};
 			RGBufferHandle InstanceRetestDispatchArgsRG{};
 
-			uint64_t MeshletRangeBufferAddress = 0;
+			uint64_t ClusterIndexRangeBufferAddress = 0;
 			uint64_t MeshletBoundsBufferAddress = 0;
 			// Mesh-shader path only (UseMeshShaderArgs); see GeometryAllocation's identical fields.
-			uint64_t MeshletLocalRangeBufferAddress = 0;
+			uint64_t ClusterLocalGeometryRangeBufferAddress = 0;
 			uint64_t MeshletVertexReferenceBufferAddress = 0;
 			uint64_t MeshletLocalTriangleBufferAddress = 0;
 			uint32_t MaxInitialChunksPerView = 0;
 			uint32_t MaxRetestChunksPerView = 0;
 			// Reuse the imported buffers to preserve graph dependency tracking.
-			RGBufferHandle MeshletRangeRG{};
+			RGBufferHandle ClusterIndexRangeRG{};
 			RGBufferHandle MeshletBoundsRG{};
 
 			// "Debug: visualize dropped-by-HZB meshlets" -- only valid when
@@ -331,8 +331,8 @@ namespace cerberus
 			Handle<GPUBuffer> RetestMeshTaskArgsBuffer{};
 			uint64_t MeshTaskArgsBufferAddress = 0;
 			uint64_t RetestMeshTaskArgsBufferAddress = 0;
-			uint64_t MeshletRangeBufferAddress = 0;
-			uint64_t MeshletLocalRangeBufferAddress = 0;
+			uint64_t ClusterIndexRangeBufferAddress = 0;
+			uint64_t ClusterLocalGeometryRangeBufferAddress = 0;
 			uint64_t MeshletVertexReferenceBufferAddress = 0;
 			uint64_t MeshletLocalTriangleBufferAddress = 0;
 
@@ -677,6 +677,9 @@ namespace cerberus
 		GeometryDiagnosticReport m_GeometryDiagnosticReport;
 		size_t m_SelectedPrototype = 0;
 		std::string m_ClusterLodReport;
+		Handle<ComputePipeline> m_ClusterValidationPipeline;
+		bool m_ClusterValidationRequested = false;
+		std::string m_ClusterValidationReport;
 		std::future<std::string> m_ClusterLodJob;
 
 		// Debug frusta and instance bounds colored by main-view frustum visibility.

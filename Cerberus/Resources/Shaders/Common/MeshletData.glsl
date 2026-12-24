@@ -28,16 +28,16 @@ vec4 TransformMeshletSphereToWorld(vec4 localSphere, mat4 worldTransform)
     return vec4(worldCenter, localSphere.w * maxAxisScale);
 }
 
-// Matches the CPU MeshletRange layout and shares indexing with MeshletBounds.
-struct MeshletRange
+// Matches the CPU ClusterIndexRange layout and shares indexing with MeshletBounds.
+struct ClusterIndexRange
 {
     uint FirstIndex;    // local to the owning submesh, same convention as Submesh::BaseIndex
     uint TriangleCount;
 };
 
-layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer MeshletRangeBuffer
+layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer ClusterIndexRangeBuffer
 {
-    MeshletRange Values[];
+    ClusterIndexRange Values[];
 };
 
 // Matches the CPU VisibleMeshlet layout.
@@ -52,27 +52,27 @@ layout(buffer_reference, std430, buffer_reference_align = 4) buffer VisibleMeshl
     VisibleMeshlet Values[];
 };
 
-// Matches the CPU MeshletLocalRange layout; parallel table to GPUMeshletBounds/
-// MeshletRange (same index). VertexReferenceOffset/LocalTriangleOffset are
+// Matches the CPU ClusterLocalGeometryRange layout; parallel table to GPUMeshletBounds/
+// ClusterIndexRange (same index). VertexReferenceOffset/LocalTriangleByteOffset are
 // relative to the owning instance's MeshletVertexReferenceOffset/
 // MeshletLocalTriangleByteOffset (GPUSubmeshGeometry), not to the submesh --
 // mesh-shader path only.
-struct MeshletLocalRange
+struct ClusterLocalGeometryRange
 {
     uint VertexReferenceOffset;
     uint VertexCount;
-    uint LocalTriangleOffset;
+    uint LocalTriangleByteOffset;
 };
 
-layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer MeshletLocalRangeBuffer
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer ClusterLocalGeometryRangeBuffer
 {
-    MeshletLocalRange Values[];
+    ClusterLocalGeometryRange Values[];
 };
 
-// Submesh-local vertex indices, same convention as the indices MeshletRange
+// Submesh-local vertex indices, same convention as the indices ClusterIndexRange
 // points into -- add GPUSubmeshGeometry::VertexOffset to resolve to the global
 // vertex buffer, exactly as LoadSurfaceVertex's caller already does for
-// MeshletRange-indexed vertices.
+// ClusterIndexRange-indexed vertices.
 layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer MeshletVertexReferenceBuffer
 {
     uint Values[];

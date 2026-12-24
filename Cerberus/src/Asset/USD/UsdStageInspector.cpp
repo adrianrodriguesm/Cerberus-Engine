@@ -606,7 +606,7 @@ namespace cerberus
 		// MeshletCountTriangleCapacityLowerBound itself was already accumulated
 		// per unique mesh above, in WalkRange's dedup branch.
 		report.MeshletStorageBytesTriangleCapacityLowerBound =
-			report.MeshletCountTriangleCapacityLowerBound * (sizeof(GPUMeshletBounds) + sizeof(MeshletRange) + sizeof(MeshletLocalRange))
+			report.MeshletCountTriangleCapacityLowerBound * (sizeof(GPUMeshletBounds) + sizeof(ClusterIndexRange) + sizeof(ClusterLocalGeometryRange))
 			+ report.MeshletCountTriangleCapacityLowerBound * MaxMeshletVertices * sizeof(uint32_t)
 			+ report.MeshletCountTriangleCapacityLowerBound * MaxMeshletTriangles * 3ull;
 

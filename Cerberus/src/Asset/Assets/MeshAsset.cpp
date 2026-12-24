@@ -143,10 +143,10 @@ namespace cerberus
 		, m_Vertices(std::move(geometry.Vertices))
 		, m_Submeshes(std::move(geometry.Submeshes))
 		, m_MeshletsBounds(std::move(geometry.MeshletBounds))
-		, m_MeshletRanges(std::move(geometry.MeshletRanges))
+		, m_ClusterIndexRanges(std::move(geometry.ClusterIndexRanges))
 		, m_MeshletVertexReferences(std::move(geometry.MeshletVertexReferences))
 		, m_MeshletLocalTriangles(std::move(geometry.MeshletLocalTriangles))
-		, m_MeshletLocalRanges(std::move(geometry.MeshletLocalRanges))
+		, m_ClusterLocalGeometryRanges(std::move(geometry.ClusterLocalGeometryRanges))
 		, m_ClusterHierarchies(std::move(geometry.ClusterHierarchies))
 		, m_MaterialsAsset(std::move(geometry.Materials))
 	{

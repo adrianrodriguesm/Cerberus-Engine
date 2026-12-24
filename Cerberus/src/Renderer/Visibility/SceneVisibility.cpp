@@ -70,7 +70,7 @@ namespace cerberus
 		{
 			uint64_t InstanceBufferAddress = 0;
 			uint64_t WorkItemBufferAddress = 0;
-			uint64_t MeshletRangeBufferAddress = 0;
+			uint64_t ClusterIndexRangeBufferAddress = 0;
 			uint64_t MeshletBoundsBufferAddress = 0;
 			uint64_t OutputDrawCommandBufferAddress = 0;
 			uint64_t VisibleMeshletBufferAddress = 0;
@@ -840,7 +840,7 @@ namespace cerberus
 		CullPhase phase,
 		uint32_t frameIndex,
 		uint64_t instanceBufferAddress,
-		uint64_t meshletRangeBufferAddress,
+		uint64_t clusterIndexRangeBufferAddress,
 		uint64_t meshletBoundsBufferAddress,
 		uint32_t viewCount,
 		uint32_t drawCommandCapacityPerView,
@@ -870,7 +870,7 @@ namespace cerberus
 		pushConstants.InputDispatchArgsBufferAddress = dispatchArgsBuffer->GetDeviceAddress();
 		pushConstants.InstanceBufferAddress = instanceBufferAddress;
 		pushConstants.WorkItemBufferAddress = workItemBuffer->GetDeviceAddress();
-		pushConstants.MeshletRangeBufferAddress = meshletRangeBufferAddress;
+		pushConstants.ClusterIndexRangeBufferAddress = clusterIndexRangeBufferAddress;
 		pushConstants.MeshletBoundsBufferAddress = meshletBoundsBufferAddress;
 		pushConstants.OutputDrawCommandBufferAddress = argsBuffer->GetDeviceAddress();
 		pushConstants.VisibleMeshletBufferAddress = visibleMeshletBuffer->GetDeviceAddress();

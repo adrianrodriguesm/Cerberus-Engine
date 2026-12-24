@@ -36,6 +36,84 @@ namespace cerberus
 			}
 			return glm::packSnorm2x16(oct);
 		}
+
+		struct UploadRegion
+		{
+			const GPUBuffer* Destination;
+			uint64_t DestinationByteOffset;
+			uint64_t ByteCount;
+			const void* Source;
+			uint64_t StagingByteOffset = 0;
+		};
+
+		template<typename T>
+		UploadRegion MakeUploadRegion(Handle<GPUBuffer> target, uint32_t firstElement, std::span<const T> source)
+		{
+			return { ResourceManager::GetBuffer(target), uint64_t(firstElement) * sizeof(T), source.size_bytes(), source.data() };
+		}
+
+		bool ValidateHierarchyRanges(const GeometryAllocation& allocation, std::span<const GPUClusterHierarchy> hierarchies)
+		{
+			uint64_t clusters = 0;
+			uint64_t groups = 0;
+			uint64_t nodes = 0;
+			for (const GPUClusterHierarchy& descriptor : hierarchies)
+			{
+				if (descriptor.ClusterOffset != clusters || descriptor.GroupOffset != groups || descriptor.NodeOffset != nodes ||
+					descriptor.LevelZeroClusterCount > descriptor.ClusterCount || descriptor.RootCount > descriptor.NodeCount)
+				{
+					return false;
+				}
+
+				if (descriptor.ClusterCount == 0)
+				{
+					if (descriptor.GroupCount != 0 || descriptor.NodeCount != 0)
+					{
+						return false;
+					}
+					continue;
+				}
+				if (descriptor.GroupCount == 0 || descriptor.RootCount == 0 || descriptor.LevelZeroClusterCount == 0)
+				{
+					return false;
+				}
+
+				clusters += descriptor.ClusterCount;
+				groups += descriptor.GroupCount;
+				nodes += descriptor.NodeCount;
+			}
+			return clusters == allocation.MeshletCount && groups == allocation.ClusterGroupCount && nodes == allocation.ClusterNodeCount;
+		}
+
+		void WritePackedVertices(uint8_t* destination, std::span<const MeshVertex> vertices)
+		{
+			for (const MeshVertex& source : vertices)
+			{
+				const GPUMeshVertex vertex{
+					{ source.Position.x, source.Position.y, source.Position.z },
+					PackOctahedralDirection(source.Normal),
+					PackOctahedralDirection(source.Tangent),
+					PackOctahedralDirection(source.Binormal),
+					{ source.Texcoord.x, source.Texcoord.y }
+				};
+				std::memcpy(destination, &vertex, sizeof(vertex));
+				destination += sizeof(vertex);
+			}
+		}
+
+		void WriteHierarchyDescriptors(uint8_t* destination, std::span<const GPUClusterHierarchy> hierarchies,
+									   const GeometryAllocation& allocation)
+		{
+			// Validated ranges fit the pool allocation. Only the descriptor bases become pool-relative.
+			for (GPUClusterHierarchy descriptor : hierarchies)
+			{
+				descriptor.ClusterOffset += allocation.MeshletOffset;
+				descriptor.GroupOffset += allocation.ClusterGroupOffset;
+				descriptor.NodeOffset += allocation.ClusterNodeOffset;
+				std::memcpy(destination, &descriptor, sizeof(descriptor));
+				destination += sizeof(descriptor);
+			}
+		}
 	}
 
 	void GeometryPool::FreeList::Init(uint32_t capacity)
@@ -114,69 +192,42 @@ namespace cerberus
 		}
 	}
 
-	GeometryPool::GeometryPool(uint32_t vertexCapacityBytes, uint32_t indexCapacityBytes, uint32_t meshletCapacityBytes,
-		uint32_t meshletVertexReferenceCapacityBytes, uint32_t meshletLocalTriangleCapacityBytes)
+	GeometryPool::GeometryPool(const GeometryPoolSpecification& spec)
 	{
-		const uint32_t vertexCapacityCount = vertexCapacityBytes / VertexStrideBytes;
-		const uint32_t indexCapacityCount = indexCapacityBytes / sizeof(uint32_t);
-		// Bounds, range and local-range buffers share this one count/FreeList.
-		const uint32_t meshletCapacityCount = meshletCapacityBytes / MeshletBytesPerElement;
-		m_VertexFreeList.Init(vertexCapacityCount);
-		m_IndexFreeList.Init(indexCapacityCount);
-		m_MeshletFreeList.Init(meshletCapacityCount);
+		m_VertexFreeList.Init(spec.VertexCapacityBytes / VertexStrideBytes);
+		m_IndexFreeList.Init(spec.IndexCapacityBytes / sizeof(uint32_t));
+		m_MeshletFreeList.Init(spec.MeshletCapacityBytes / MeshletBytesPerElement);
+		m_MeshletVertexReferenceFreeList.Init(spec.MeshletVertexReferenceCapacityBytes / sizeof(uint32_t));
+		m_MeshletLocalTriangleFreeList.Init(spec.MeshletLocalTriangleCapacityBytes);
+		m_ClusterGroupFreeList.Init(spec.ClusterGroupCapacityBytes / sizeof(GPUClusterGroup));
+		m_ClusterNodeFreeList.Init(spec.ClusterNodeCapacityBytes / sizeof(GPUClusterBVHNode));
+		m_ClusterHierarchyFreeList.Init(spec.ClusterHierarchyCapacityBytes / sizeof(GPUClusterHierarchy));
 
-		const uint32_t meshletVertexReferenceCapacityCount = meshletVertexReferenceCapacityBytes / static_cast<uint32_t>(sizeof(uint32_t));
-		m_MeshletVertexReferenceFreeList.Init(meshletVertexReferenceCapacityCount);
-		m_MeshletLocalTriangleFreeList.Init(meshletLocalTriangleCapacityBytes);
+		const auto createBuffer = [](const char* name, const FreeList& regions, uint32_t stride,
+									 GPUBufferUsage usage = GPUBufferUsage::StorageBufferUsage)
+		{
+			GPUBufferSpecification buffer;
+			buffer.DebugName = name;
+			buffer.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
+			buffer.Size = regions.Capacity * stride;
+			buffer.Usage = usage;
+			return ResourceManager::CreateBuffer(buffer);
+		};
 
-		GPUBufferSpecification vertexSpec;
-		vertexSpec.DebugName = "GeometryPool Vertices";
-		vertexSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		vertexSpec.Size = vertexCapacityCount * VertexStrideBytes;
-		vertexSpec.Usage = GPUBufferUsage::VertexBufferUsage;
-		m_VertexBuffer = ResourceManager::CreateBuffer(vertexSpec);
-
-		GPUBufferSpecification indexSpec;
-		indexSpec.DebugName = "GeometryPool Indices";
-		indexSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		indexSpec.Size = indexCapacityCount * static_cast<uint32_t>(sizeof(uint32_t));
-		indexSpec.Usage = GPUBufferUsage::IndexBufferUsage;
-		m_IndexBuffer = ResourceManager::CreateBuffer(indexSpec);
-
-		GPUBufferSpecification meshletBoundsSpec;
-		meshletBoundsSpec.DebugName = "GeometryPool Meshlet Bounds";
-		meshletBoundsSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		meshletBoundsSpec.Size = meshletCapacityCount * static_cast<uint32_t>(sizeof(GPUMeshletBounds));
-		meshletBoundsSpec.Usage = GPUBufferUsage::StorageBufferUsage;
-		m_MeshletBoundsBuffer = ResourceManager::CreateBuffer(meshletBoundsSpec);
-
-		GPUBufferSpecification meshletRangeSpec;
-		meshletRangeSpec.DebugName = "GeometryPool Meshlet Ranges";
-		meshletRangeSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		meshletRangeSpec.Size = meshletCapacityCount * static_cast<uint32_t>(sizeof(MeshletRange));
-		meshletRangeSpec.Usage = GPUBufferUsage::StorageBufferUsage;
-		m_MeshletRangeBuffer = ResourceManager::CreateBuffer(meshletRangeSpec);
-
-		GPUBufferSpecification meshletLocalRangeSpec;
-		meshletLocalRangeSpec.DebugName = "GeometryPool Meshlet Local Ranges";
-		meshletLocalRangeSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		meshletLocalRangeSpec.Size = meshletCapacityCount * static_cast<uint32_t>(sizeof(MeshletLocalRange));
-		meshletLocalRangeSpec.Usage = GPUBufferUsage::StorageBufferUsage;
-		m_MeshletLocalRangeBuffer = ResourceManager::CreateBuffer(meshletLocalRangeSpec);
-
-		GPUBufferSpecification meshletVertexReferencesSpec;
-		meshletVertexReferencesSpec.DebugName = "GeometryPool Meshlet Vertex References";
-		meshletVertexReferencesSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		meshletVertexReferencesSpec.Size = meshletVertexReferenceCapacityCount * static_cast<uint32_t>(sizeof(uint32_t));
-		meshletVertexReferencesSpec.Usage = GPUBufferUsage::StorageBufferUsage;
-		m_MeshletVertexReferencesBuffer = ResourceManager::CreateBuffer(meshletVertexReferencesSpec);
-
-		GPUBufferSpecification meshletLocalTrianglesSpec;
-		meshletLocalTrianglesSpec.DebugName = "GeometryPool Meshlet Local Triangles";
-		meshletLocalTrianglesSpec.MemoryUsage = VMA_MEMORY_USAGE_GPU_ONLY;
-		meshletLocalTrianglesSpec.Size = meshletLocalTriangleCapacityBytes;
-		meshletLocalTrianglesSpec.Usage = GPUBufferUsage::StorageBufferUsage;
-		m_MeshletLocalTrianglesBuffer = ResourceManager::CreateBuffer(meshletLocalTrianglesSpec);
+		m_VertexBuffer = createBuffer("GeometryPool Vertices", m_VertexFreeList, VertexStrideBytes, GPUBufferUsage::VertexBufferUsage);
+		m_IndexBuffer = createBuffer("GeometryPool Indices", m_IndexFreeList, sizeof(uint32_t), GPUBufferUsage::IndexBufferUsage);
+		m_MeshletBoundsBuffer = createBuffer("GeometryPool Meshlet Bounds", m_MeshletFreeList, sizeof(GPUMeshletBounds));
+		m_ClusterIndexRangeBuffer = createBuffer("GeometryPool Cluster Index Ranges", m_MeshletFreeList, sizeof(ClusterIndexRange));
+		m_ClusterLocalGeometryRangeBuffer = createBuffer("GeometryPool Cluster Local Geometry Ranges",
+			m_MeshletFreeList, sizeof(ClusterLocalGeometryRange));
+		m_ClusterLinkBuffer = createBuffer("GeometryPool Cluster Links", m_MeshletFreeList, sizeof(GPUClusterLink));
+		m_MeshletVertexReferencesBuffer = createBuffer("GeometryPool Meshlet Vertex References",
+			m_MeshletVertexReferenceFreeList, sizeof(uint32_t));
+		m_MeshletLocalTrianglesBuffer = createBuffer("GeometryPool Meshlet Local Triangles",
+			m_MeshletLocalTriangleFreeList, sizeof(uint8_t));
+		m_ClusterGroupBuffer = createBuffer("GeometryPool Cluster Groups", m_ClusterGroupFreeList, sizeof(GPUClusterGroup));
+		m_ClusterNodeBuffer = createBuffer("GeometryPool Cluster BVH Nodes", m_ClusterNodeFreeList, sizeof(GPUClusterBVHNode));
+		m_ClusterHierarchyBuffer = createBuffer("GeometryPool Cluster Hierarchies", m_ClusterHierarchyFreeList, sizeof(GPUClusterHierarchy));
 	}
 
 	GeometryPool::~GeometryPool()
@@ -184,207 +235,194 @@ namespace cerberus
 		ResourceManager::DestroyBuffer(m_VertexBuffer);
 		ResourceManager::DestroyBuffer(m_IndexBuffer);
 		ResourceManager::DestroyBuffer(m_MeshletBoundsBuffer);
-		ResourceManager::DestroyBuffer(m_MeshletRangeBuffer);
-		ResourceManager::DestroyBuffer(m_MeshletLocalRangeBuffer);
+		ResourceManager::DestroyBuffer(m_ClusterIndexRangeBuffer);
+		ResourceManager::DestroyBuffer(m_ClusterLocalGeometryRangeBuffer);
 		ResourceManager::DestroyBuffer(m_MeshletVertexReferencesBuffer);
 		ResourceManager::DestroyBuffer(m_MeshletLocalTrianglesBuffer);
+		ResourceManager::DestroyBuffer(m_ClusterLinkBuffer);
+		ResourceManager::DestroyBuffer(m_ClusterGroupBuffer);
+		ResourceManager::DestroyBuffer(m_ClusterNodeBuffer);
+		ResourceManager::DestroyBuffer(m_ClusterHierarchyBuffer);
 	}
 
 	GeometryAllocation GeometryPool::Allocate(const GeometryUploadData& data)
 	{
-		if (data.Vertices.size() > std::numeric_limits<uint32_t>::max())
+		const size_t clusters = data.MeshletBounds.size();
+		const bool flatOnly = data.Hierarchies.empty() && data.ClusterLinks.empty() && data.ClusterGroups.empty() && data.ClusterNodes.empty();
+		const bool completeHierarchy = !data.Hierarchies.empty() && !data.ClusterGroups.empty() && !data.ClusterNodes.empty() &&
+			clusters > 0 && data.ClusterLinks.size() == clusters;
+		if (data.Vertices.empty() || data.ClusterIndexRanges.size() != clusters || data.ClusterLocalGeometryRanges.size() != clusters ||
+			(!flatOnly && !completeHierarchy))
 		{
-			NV_CORE_ERROR("[GeometryPool] Vertex count exceeds the 32-bit allocation range");
-			return {};
-		}
-		const uint32_t vertexCount = static_cast<uint32_t>(data.Vertices.size());
-		const uint32_t indexCount = static_cast<uint32_t>(data.Indices.size());
-		const uint32_t meshletCount = static_cast<uint32_t>(data.MeshletBounds.size());
-		const uint32_t meshletVertexReferenceCount = static_cast<uint32_t>(data.MeshletVertexReferences.size());
-		const uint32_t meshletLocalTriangleByteCount = static_cast<uint32_t>(data.MeshletLocalTriangles.size());
-
-		GeometryAllocation allocation;
-		allocation.VertexCount = vertexCount;
-		allocation.IndexCount = indexCount;
-		allocation.MeshletCount = meshletCount;
-		allocation.MeshletVertexReferenceCount = meshletVertexReferenceCount;
-		allocation.MeshletLocalTriangleByteCount = meshletLocalTriangleByteCount;
-
-		// Capacity exhaustion is a runtime/content limit; roll back partial allocations and return empty.
-		const bool vertexOk = m_VertexFreeList.Allocate(vertexCount, allocation.VertexOffset);
-		if (!vertexOk)
-		{
-			NV_CORE_ERROR("[GeometryPool] Out of vertex space: requested {0} vertices, {1}/{2} used",
-				vertexCount, m_VertexFreeList.UsedElements, m_VertexFreeList.Capacity);
+			NV_CORE_ERROR("[GeometryPool] Inconsistent geometry or cluster upload tables");
 			return {};
 		}
 
-		const bool indexOk = m_IndexFreeList.Allocate(indexCount, allocation.IndexOffset);
-		if (!indexOk)
+		// Record a count only after successful allocation so rollback never frees an unowned range.
+		const auto reserve = [](FreeList& regions, size_t requested, uint32_t& offset, uint32_t& count, const char* name)
 		{
-			NV_CORE_ERROR("[GeometryPool] Out of index space: requested {0} indices, {1}/{2} used",
-				indexCount, m_IndexFreeList.UsedElements, m_IndexFreeList.Capacity);
-			m_VertexFreeList.Free(allocation.VertexOffset, vertexCount);
+			if (requested > regions.Capacity || !regions.Allocate(static_cast<uint32_t>(requested), offset))
+			{
+				NV_CORE_ERROR("[GeometryPool] Out of {} space: requested {}, {}/{} used",
+					name, requested, regions.UsedElements, regions.Capacity);
+				return false;
+			}
+			count = static_cast<uint32_t>(requested);
+			return true;
+		};
+
+		GeometryAllocation allocation{};
+		if (!reserve(m_VertexFreeList, data.Vertices.size(), allocation.VertexOffset, allocation.VertexCount, "vertices") ||
+			!reserve(m_IndexFreeList, data.Indices.size(), allocation.IndexOffset, allocation.IndexCount, "indices") ||
+			!reserve(m_MeshletFreeList, clusters, allocation.MeshletOffset, allocation.MeshletCount, "cluster slots") ||
+			!reserve(m_MeshletVertexReferenceFreeList, data.MeshletVertexReferences.size(),
+				allocation.MeshletVertexReferenceOffset, allocation.MeshletVertexReferenceCount, "vertex references") ||
+			!reserve(m_MeshletLocalTriangleFreeList, data.MeshletLocalTriangles.size(),
+				allocation.MeshletLocalTriangleByteOffset, allocation.MeshletLocalTriangleByteCount, "local triangle bytes") ||
+			!reserve(m_ClusterGroupFreeList, data.ClusterGroups.size(),
+				allocation.ClusterGroupOffset, allocation.ClusterGroupCount, "cluster groups") ||
+			!reserve(m_ClusterNodeFreeList, data.ClusterNodes.size(),
+				allocation.ClusterNodeOffset, allocation.ClusterNodeCount, "cluster BVH nodes") ||
+			!reserve(m_ClusterHierarchyFreeList, data.Hierarchies.size(),
+				allocation.ClusterHierarchyOffset, allocation.ClusterHierarchyCount, "cluster hierarchies"))
+		{
+			ReleaseRegions(allocation);
 			return {};
 		}
-
-		const bool meshletOk = m_MeshletFreeList.Allocate(meshletCount, allocation.MeshletOffset);
-		if (!meshletOk)
-		{
-			NV_CORE_ERROR("[GeometryPool] Out of meshlet space: requested {0} meshlets, {1}/{2} used",
-				meshletCount, m_MeshletFreeList.UsedElements, m_MeshletFreeList.Capacity);
-			m_VertexFreeList.Free(allocation.VertexOffset, vertexCount);
-			m_IndexFreeList.Free(allocation.IndexOffset, indexCount);
-			return {};
-		}
-
-		const bool vertexReferenceOk = m_MeshletVertexReferenceFreeList.Allocate(meshletVertexReferenceCount, allocation.MeshletVertexReferenceOffset);
-		if (!vertexReferenceOk)
-		{
-			NV_CORE_ERROR("[GeometryPool] Out of meshlet vertex-reference space: requested {0}, {1}/{2} used",
-				meshletVertexReferenceCount, m_MeshletVertexReferenceFreeList.UsedElements, m_MeshletVertexReferenceFreeList.Capacity);
-			m_VertexFreeList.Free(allocation.VertexOffset, vertexCount);
-			m_IndexFreeList.Free(allocation.IndexOffset, indexCount);
-			m_MeshletFreeList.Free(allocation.MeshletOffset, meshletCount);
-			return {};
-		}
-
-		const bool localTriangleOk = m_MeshletLocalTriangleFreeList.Allocate(meshletLocalTriangleByteCount, allocation.MeshletLocalTriangleByteOffset);
-		if (!localTriangleOk)
-		{
-			NV_CORE_ERROR("[GeometryPool] Out of meshlet local-triangle space: requested {0} bytes, {1}/{2} used",
-				meshletLocalTriangleByteCount, m_MeshletLocalTriangleFreeList.UsedElements, m_MeshletLocalTriangleFreeList.Capacity);
-			m_VertexFreeList.Free(allocation.VertexOffset, vertexCount);
-			m_IndexFreeList.Free(allocation.IndexOffset, indexCount);
-			m_MeshletFreeList.Free(allocation.MeshletOffset, meshletCount);
-			m_MeshletVertexReferenceFreeList.Free(allocation.MeshletVertexReferenceOffset, meshletVertexReferenceCount);
-			return {};
-		}
-
 		return allocation;
 	}
 
-	void GeometryPool::Upload(const GeometryAllocation& allocation, const GeometryUploadData& data)
+	GeometryAllocation GeometryPool::AllocateAndUpload(const GeometryUploadData& data)
 	{
-		// Kept in uint64_t until stagingSize64 is validated below: narrowing any
-		// one of these before summing would let it wrap silently on its own.
-		const uint64_t vertexDataSize64 = uint64_t(data.Vertices.size()) * VertexStrideBytes;
-		const uint64_t indexDataSize64 = data.Indices.size_bytes();
-		const uint64_t meshletBoundsDataSize64 = data.MeshletBounds.size_bytes();
-		const uint64_t meshletRangeDataSize64 = data.MeshletRanges.size_bytes();
-		const uint64_t meshletLocalRangeDataSize64 = data.MeshletLocalRanges.size_bytes();
-		const uint64_t meshletVertexReferenceDataSize64 = data.MeshletVertexReferences.size_bytes();
-		const uint64_t meshletLocalTriangleDataSize64 = data.MeshletLocalTriangles.size();
+		const GeometryAllocation allocation = Allocate(data);
+		if (!allocation.IsValid())
+		{
+			return {};
+		}
+		if (!Upload(allocation, data))
+		{
+			// Upload can reject a source only before submitting its copies.
+			ReleaseRegions(allocation);
+			return {};
+		}
+		return allocation;
+	}
 
-		const uint64_t stagingSize64 = vertexDataSize64 + indexDataSize64 + meshletBoundsDataSize64 + meshletRangeDataSize64
-			+ meshletVertexReferenceDataSize64 + meshletLocalTriangleDataSize64 + meshletLocalRangeDataSize64;
-		CORE_ASSERT(stagingSize64 <= std::numeric_limits<uint32_t>::max(), "GeometryPool::Upload staging size exceeds GPUBufferSpecification::Size's 32-bit range");
+	bool GeometryPool::Upload(const GeometryAllocation& allocation, const GeometryUploadData& data)
+	{
+		if (!data.Hierarchies.empty() && !ValidateHierarchyRanges(allocation, data.Hierarchies))
+		{
+			NV_CORE_ERROR("[GeometryPool] Hierarchy descriptors do not cover the allocated cluster, group and node ranges");
+			return false;
+		}
 
-		// Each term is <= the validated sum, so narrowing here is lossless.
-		const uint32_t vertexDataSize = static_cast<uint32_t>(vertexDataSize64);
-		const uint32_t indexDataSize = static_cast<uint32_t>(indexDataSize64);
-		const uint32_t meshletBoundsDataSize = static_cast<uint32_t>(meshletBoundsDataSize64);
-		const uint32_t meshletRangeDataSize = static_cast<uint32_t>(meshletRangeDataSize64);
-		const uint32_t meshletLocalRangeDataSize = static_cast<uint32_t>(meshletLocalRangeDataSize64);
-		const uint32_t meshletVertexReferenceDataSize = static_cast<uint32_t>(meshletVertexReferenceDataSize64);
-		const uint32_t meshletLocalTriangleDataSize = static_cast<uint32_t>(meshletLocalTriangleDataSize64);
-		const uint32_t stagingSize = static_cast<uint32_t>(stagingSize64);
+		const GPUBuffer* vertexBuffer = ResourceManager::GetBuffer(m_VertexBuffer);
+		const GPUBuffer* hierarchyBuffer = ResourceManager::GetBuffer(m_ClusterHierarchyBuffer);
+		// Keep the variable-length byte stream last. Other streams start on four-byte boundaries.
+		UploadRegion regions[] = {
+			{ vertexBuffer, uint64_t(allocation.VertexOffset) * VertexStrideBytes,
+				uint64_t(allocation.VertexCount) * VertexStrideBytes, nullptr },
+			MakeUploadRegion(m_IndexBuffer, allocation.IndexOffset, data.Indices),
+			MakeUploadRegion(m_MeshletBoundsBuffer, allocation.MeshletOffset, data.MeshletBounds),
+			MakeUploadRegion(m_ClusterIndexRangeBuffer, allocation.MeshletOffset, data.ClusterIndexRanges),
+			MakeUploadRegion(m_ClusterLocalGeometryRangeBuffer, allocation.MeshletOffset, data.ClusterLocalGeometryRanges),
+			MakeUploadRegion(m_MeshletVertexReferencesBuffer, allocation.MeshletVertexReferenceOffset, data.MeshletVertexReferences),
+			MakeUploadRegion(m_ClusterLinkBuffer, allocation.MeshletOffset, data.ClusterLinks),
+			MakeUploadRegion(m_ClusterGroupBuffer, allocation.ClusterGroupOffset, data.ClusterGroups),
+			MakeUploadRegion(m_ClusterNodeBuffer, allocation.ClusterNodeOffset, data.ClusterNodes),
+			MakeUploadRegion(m_ClusterHierarchyBuffer, allocation.ClusterHierarchyOffset, data.Hierarchies),
+			MakeUploadRegion(m_MeshletLocalTrianglesBuffer, allocation.MeshletLocalTriangleByteOffset, data.MeshletLocalTriangles)
+		};
 
-		CORE_ASSERT(vertexDataSize == allocation.VertexCount * VertexStrideBytes, "GeometryPool::Upload vertex size mismatch");
-		CORE_ASSERT(indexDataSize == allocation.IndexCount * static_cast<uint32_t>(sizeof(uint32_t)), "GeometryPool::Upload index size mismatch");
-		CORE_ASSERT(meshletBoundsDataSize == allocation.MeshletCount * sizeof(GPUMeshletBounds), "GeometryPool::Upload meshlet bounds size mismatch");
-		CORE_ASSERT(meshletRangeDataSize == allocation.MeshletCount * sizeof(MeshletRange), "GeometryPool::Upload meshlet range size mismatch");
-		CORE_ASSERT(meshletLocalRangeDataSize == allocation.MeshletCount * sizeof(MeshletLocalRange), "GeometryPool::Upload meshlet local range size mismatch");
-		CORE_ASSERT(meshletVertexReferenceDataSize == allocation.MeshletVertexReferenceCount * sizeof(uint32_t), "GeometryPool::Upload meshlet vertex reference size mismatch");
-		CORE_ASSERT(meshletLocalTriangleDataSize == allocation.MeshletLocalTriangleByteCount, "GeometryPool::Upload meshlet local triangle size mismatch");
-
-		GPUBuffer* vertexBuffer = ResourceManager::GetBuffer(m_VertexBuffer);
-		GPUBuffer* indexBuffer = ResourceManager::GetBuffer(m_IndexBuffer);
-		CORE_ASSERT(vertexBuffer && indexBuffer, "GeometryPool buffers are invalid");
+		uint64_t stagingBytes = 0;
+		for (UploadRegion& region : regions)
+		{
+			if (region.ByteCount == 0)
+			{
+				continue;
+			}
+			const GPUBuffer* target = region.Destination;
+			if (!target || !target->Buffer || region.DestinationByteOffset + region.ByteCount > target->Size)
+			{
+				NV_CORE_ERROR("[GeometryPool] Invalid upload destination at byte {} for {} bytes",
+					region.DestinationByteOffset, region.ByteCount);
+				return false;
+			}
+			region.StagingByteOffset = stagingBytes;
+			stagingBytes += region.ByteCount;
+		}
+		if (stagingBytes > std::numeric_limits<uint32_t>::max())
+		{
+			NV_CORE_ERROR("[GeometryPool] Staging size exceeds the 32-bit buffer limit: {} bytes", stagingBytes);
+			return false;
+		}
 
 		GPUBufferSpecification stagingSpec;
 		stagingSpec.DebugName = "GeometryPool Staging";
 		stagingSpec.MemoryUsage = VMA_MEMORY_USAGE_CPU_TO_GPU;
-		stagingSpec.Size = stagingSize;
+		stagingSpec.Size = static_cast<uint32_t>(stagingBytes);
 		stagingSpec.Usage = GPUBufferUsage::StagingUsage;
-		Handle<GPUBuffer> stagingHandle = ResourceManager::CreateBuffer(stagingSpec);
-		GPUBuffer* staging = ResourceManager::GetBuffer(stagingHandle);
+		const Handle<GPUBuffer> stagingHandle = ResourceManager::CreateBuffer(stagingSpec);
+		const GPUBuffer* staging = ResourceManager::GetBuffer(stagingHandle);
+		if (!staging || !staging->Buffer || !staging->Allocation)
+		{
+			NV_CORE_ERROR("[GeometryPool] Cannot allocate {} staging bytes", stagingBytes);
+			ResourceManager::DestroyBuffer(stagingHandle);
+			return false;
+		}
 
 		ResourceAllocator allocator("GeometryPool Staging");
-		uint8_t* dest = allocator.MapMemory<uint8_t>(staging->Allocation);
-		// Pack directly into staging memory, without a second mesh-sized CPU array.
-		for (size_t i = 0; i < data.Vertices.size(); ++i)
+		uint8_t* mapped = allocator.MapMemory<uint8_t>(staging->Allocation);
+		if (!mapped)
 		{
-			const MeshVertex& source = data.Vertices[i];
-			const GPUMeshVertex vertex{
-				{ source.Position.x, source.Position.y, source.Position.z },
-				PackOctahedralDirection(source.Normal),
-				PackOctahedralDirection(source.Tangent),
-				PackOctahedralDirection(source.Binormal),
-				{ source.Texcoord.x, source.Texcoord.y }
-			};
-			std::memcpy(dest + i * VertexStrideBytes, &vertex, sizeof(vertex));
+			NV_CORE_ERROR("[GeometryPool] Cannot map {} staging bytes", stagingBytes);
+			ResourceManager::DestroyBuffer(stagingHandle);
+			return false;
 		}
-		std::memcpy(dest + vertexDataSize, data.Indices.data(), indexDataSize);
-		uint32_t stagingWriteOffset = vertexDataSize + indexDataSize;
-		if (meshletBoundsDataSize > 0)
+
+		for (const UploadRegion& region : regions)
 		{
-			std::memcpy(dest + stagingWriteOffset, data.MeshletBounds.data(), meshletBoundsDataSize);
-			std::memcpy(dest + stagingWriteOffset + meshletBoundsDataSize, data.MeshletRanges.data(), meshletRangeDataSize);
-			std::memcpy(dest + stagingWriteOffset + meshletBoundsDataSize + meshletRangeDataSize, data.MeshletLocalRanges.data(), meshletLocalRangeDataSize);
+			if (region.ByteCount == 0)
+			{
+				continue;
+			}
+			uint8_t* destination = mapped + region.StagingByteOffset;
+			if (region.Destination == vertexBuffer)
+			{
+				WritePackedVertices(destination, data.Vertices);
+			}
+			else if (region.Destination == hierarchyBuffer)
+			{
+				WriteHierarchyDescriptors(destination, data.Hierarchies, allocation);
+			}
+			else
+			{
+				std::memcpy(destination, region.Source, region.ByteCount);
+			}
 		}
-		stagingWriteOffset += meshletBoundsDataSize + meshletRangeDataSize + meshletLocalRangeDataSize;
-		if (meshletVertexReferenceDataSize > 0)
-		{
-			std::memcpy(dest + stagingWriteOffset, data.MeshletVertexReferences.data(), meshletVertexReferenceDataSize);
-		}
-		stagingWriteOffset += meshletVertexReferenceDataSize;
-		if (meshletLocalTriangleDataSize > 0)
-		{
-			std::memcpy(dest + stagingWriteOffset, data.MeshletLocalTriangles.data(), meshletLocalTriangleDataSize);
-		}
+
+		const bool flushed = allocator.FlushMemory(staging->Allocation);
 		allocator.UnmapMemory(staging->Allocation);
+		if (!flushed)
+		{
+			NV_CORE_ERROR("[GeometryPool] Failed to flush {} staging bytes", stagingBytes);
+			ResourceManager::DestroyBuffer(stagingHandle);
+			return false;
+		}
 
 		TransientCommandBuffer copyCmd = Renderer::GetTransientCommandExecutor().BeginGraphics();
 		TransferCommandList transfer(copyCmd.GetRecordingView());
-		transfer.CopyBuffer(staging->Buffer, vertexBuffer->Buffer, vertexDataSize, 0,
-			static_cast<VkDeviceSize>(allocation.VertexOffset) * VertexStrideBytes);
-		transfer.CopyBuffer(staging->Buffer, indexBuffer->Buffer, indexDataSize, vertexDataSize,
-			static_cast<VkDeviceSize>(allocation.IndexOffset) * sizeof(uint32_t));
-		uint32_t stagingReadOffset = vertexDataSize + indexDataSize;
-		if (meshletBoundsDataSize > 0)
+		for (const UploadRegion& region : regions)
 		{
-			GPUBuffer* meshletBoundsBuffer = ResourceManager::GetBuffer(m_MeshletBoundsBuffer);
-			GPUBuffer* meshletRangeBuffer = ResourceManager::GetBuffer(m_MeshletRangeBuffer);
-			GPUBuffer* meshletLocalRangeBuffer = ResourceManager::GetBuffer(m_MeshletLocalRangeBuffer);
-			CORE_ASSERT(meshletBoundsBuffer && meshletRangeBuffer && meshletLocalRangeBuffer, "GeometryPool meshlet buffers are invalid");
-			transfer.CopyBuffer(staging->Buffer, meshletBoundsBuffer->Buffer, meshletBoundsDataSize, stagingReadOffset,
-				static_cast<VkDeviceSize>(allocation.MeshletOffset) * sizeof(GPUMeshletBounds));
-			transfer.CopyBuffer(staging->Buffer, meshletRangeBuffer->Buffer, meshletRangeDataSize, stagingReadOffset + meshletBoundsDataSize,
-				static_cast<VkDeviceSize>(allocation.MeshletOffset) * sizeof(MeshletRange));
-			transfer.CopyBuffer(staging->Buffer, meshletLocalRangeBuffer->Buffer, meshletLocalRangeDataSize, stagingReadOffset + meshletBoundsDataSize + meshletRangeDataSize,
-				static_cast<VkDeviceSize>(allocation.MeshletOffset) * sizeof(MeshletLocalRange));
+			if (region.ByteCount > 0)
+			{
+				transfer.CopyBuffer(staging->Buffer, region.Destination->Buffer, region.ByteCount,
+					region.StagingByteOffset, region.DestinationByteOffset);
+			}
 		}
-		stagingReadOffset += meshletBoundsDataSize + meshletRangeDataSize + meshletLocalRangeDataSize;
-		if (meshletVertexReferenceDataSize > 0)
-		{
-			GPUBuffer* meshletVertexReferencesBuffer = ResourceManager::GetBuffer(m_MeshletVertexReferencesBuffer);
-			CORE_ASSERT(meshletVertexReferencesBuffer, "GeometryPool meshlet vertex-reference buffer is invalid");
-			transfer.CopyBuffer(staging->Buffer, meshletVertexReferencesBuffer->Buffer, meshletVertexReferenceDataSize, stagingReadOffset,
-				static_cast<VkDeviceSize>(allocation.MeshletVertexReferenceOffset) * sizeof(uint32_t));
-		}
-		stagingReadOffset += meshletVertexReferenceDataSize;
-		if (meshletLocalTriangleDataSize > 0)
-		{
-			GPUBuffer* meshletLocalTrianglesBuffer = ResourceManager::GetBuffer(m_MeshletLocalTrianglesBuffer);
-			CORE_ASSERT(meshletLocalTrianglesBuffer, "GeometryPool meshlet local-triangle buffer is invalid");
-			transfer.CopyBuffer(staging->Buffer, meshletLocalTrianglesBuffer->Buffer, meshletLocalTriangleDataSize, stagingReadOffset,
-				static_cast<VkDeviceSize>(allocation.MeshletLocalTriangleByteOffset));
-		}
-		// SubmitAndWait completes the upload before subsequent GPU work.
 		copyCmd.SubmitAndWait();
-
 		ResourceManager::DestroyBuffer(stagingHandle);
+		return true;
 	}
 
 	void GeometryPool::Free(const GeometryAllocation& allocation)
@@ -396,12 +434,20 @@ namespace cerberus
 
 		DeferredResourceDeletionQueue::SubmitCurrentFrame([this, allocation]()
 		{
-			m_VertexFreeList.Free(allocation.VertexOffset, allocation.VertexCount);
-			m_IndexFreeList.Free(allocation.IndexOffset, allocation.IndexCount);
-			m_MeshletFreeList.Free(allocation.MeshletOffset, allocation.MeshletCount);
-			m_MeshletVertexReferenceFreeList.Free(allocation.MeshletVertexReferenceOffset, allocation.MeshletVertexReferenceCount);
-			m_MeshletLocalTriangleFreeList.Free(allocation.MeshletLocalTriangleByteOffset, allocation.MeshletLocalTriangleByteCount);
+			ReleaseRegions(allocation);
 		});
+	}
+
+	void GeometryPool::ReleaseRegions(const GeometryAllocation& allocation)
+	{
+		m_VertexFreeList.Free(allocation.VertexOffset, allocation.VertexCount);
+		m_IndexFreeList.Free(allocation.IndexOffset, allocation.IndexCount);
+		m_MeshletFreeList.Free(allocation.MeshletOffset, allocation.MeshletCount);
+		m_MeshletVertexReferenceFreeList.Free(allocation.MeshletVertexReferenceOffset, allocation.MeshletVertexReferenceCount);
+		m_MeshletLocalTriangleFreeList.Free(allocation.MeshletLocalTriangleByteOffset, allocation.MeshletLocalTriangleByteCount);
+		m_ClusterGroupFreeList.Free(allocation.ClusterGroupOffset, allocation.ClusterGroupCount);
+		m_ClusterNodeFreeList.Free(allocation.ClusterNodeOffset, allocation.ClusterNodeCount);
+		m_ClusterHierarchyFreeList.Free(allocation.ClusterHierarchyOffset, allocation.ClusterHierarchyCount);
 	}
 
 	uint64_t GeometryPool::GetVertexBufferAddress() const
@@ -425,10 +471,10 @@ namespace cerberus
 		return buffer ? static_cast<uint64_t>(buffer->GetDeviceAddress()) : 0;
 	}
 
-	uint64_t GeometryPool::GetMeshletRangeBufferAddress() const
+	uint64_t GeometryPool::GetClusterIndexRangeBufferAddress() const
 	{
-		GPUBuffer* buffer = ResourceManager::GetBuffer(m_MeshletRangeBuffer);
-		CORE_ASSERT(buffer, "GeometryPool meshlet range buffer is invalid");
+		GPUBuffer* buffer = ResourceManager::GetBuffer(m_ClusterIndexRangeBuffer);
+		CORE_ASSERT(buffer, "GeometryPool cluster index range buffer is invalid");
 		return buffer ? static_cast<uint64_t>(buffer->GetDeviceAddress()) : 0;
 	}
 
@@ -446,10 +492,10 @@ namespace cerberus
 		return buffer ? static_cast<uint64_t>(buffer->GetDeviceAddress()) : 0;
 	}
 
-	uint64_t GeometryPool::GetMeshletLocalRangeBufferAddress() const
+	uint64_t GeometryPool::GetClusterLocalGeometryRangeBufferAddress() const
 	{
-		GPUBuffer* buffer = ResourceManager::GetBuffer(m_MeshletLocalRangeBuffer);
-		CORE_ASSERT(buffer, "GeometryPool meshlet local range buffer is invalid");
+		GPUBuffer* buffer = ResourceManager::GetBuffer(m_ClusterLocalGeometryRangeBuffer);
+		CORE_ASSERT(buffer, "GeometryPool cluster local geometry range buffer is invalid");
 		return buffer ? static_cast<uint64_t>(buffer->GetDeviceAddress()) : 0;
 	}
 
@@ -466,6 +512,12 @@ namespace cerberus
 		stats.CapacityMeshletVertexReferenceBytes = static_cast<uint64_t>(m_MeshletVertexReferenceFreeList.Capacity) * sizeof(uint32_t);
 		stats.UsedMeshletLocalTriangleBytes = static_cast<uint64_t>(m_MeshletLocalTriangleFreeList.UsedElements);
 		stats.CapacityMeshletLocalTriangleBytes = static_cast<uint64_t>(m_MeshletLocalTriangleFreeList.Capacity);
+		stats.UsedClusterGroupBytes = uint64_t(m_ClusterGroupFreeList.UsedElements) * sizeof(GPUClusterGroup);
+		stats.CapacityClusterGroupBytes = uint64_t(m_ClusterGroupFreeList.Capacity) * sizeof(GPUClusterGroup);
+		stats.UsedClusterNodeBytes = uint64_t(m_ClusterNodeFreeList.UsedElements) * sizeof(GPUClusterBVHNode);
+		stats.CapacityClusterNodeBytes = uint64_t(m_ClusterNodeFreeList.Capacity) * sizeof(GPUClusterBVHNode);
+		stats.UsedClusterHierarchyBytes = uint64_t(m_ClusterHierarchyFreeList.UsedElements) * sizeof(GPUClusterHierarchy);
+		stats.CapacityClusterHierarchyBytes = uint64_t(m_ClusterHierarchyFreeList.Capacity) * sizeof(GPUClusterHierarchy);
 		return stats;
 	}
 }

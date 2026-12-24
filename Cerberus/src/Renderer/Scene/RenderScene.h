@@ -21,6 +21,8 @@
 
 namespace cerberus
 {
+	class ComputePipeline;
+
 	struct GeometryDiagnosticPrototype
 	{
 		std::string Label;
@@ -145,12 +147,16 @@ namespace cerberus
 	// It owns render proxies, GPU-facing mesh registrations, and RT acceleration
 	// structure state. SceneRenderer implementations consume this data instead of
 	// carrying scene registry state themselves.
-	// Cumulative geometry registration attempts, including failed allocations.
+	// Prepared payloads, including allocations and uploads that later failed.
 	struct AttemptedGeometryTotals
 	{
 		uint64_t VertexCount = 0;
 		uint64_t IndexCount = 0;
-		uint64_t MeshletCount = 0;
+		uint64_t ClusterCount = 0;
+		uint64_t LevelZeroClusterCount = 0;
+		uint64_t ClusterGroupCount = 0;
+		uint64_t ClusterNodeCount = 0;
+		uint64_t ClusterHierarchyCount = 0;
 		uint64_t MeshletVertexReferenceCount = 0;
 		uint64_t MeshletLocalTriangleByteCount = 0;
 	};
@@ -178,7 +184,7 @@ namespace cerberus
 
 		bool HasRenderableMeshes() const { return GetInstanceCount() > 0; }
 		uint32_t GetMeshInstanceCount() const { return GetInstanceCount(); }
-		uint32_t GetFailedMeshSourceAllocationCount() const { return static_cast<uint32_t>(m_MeshRegister.MeshSourceAllocationFailed.size()); }
+		uint32_t GetFailedMeshSourceRegistrationCount() const { return static_cast<uint32_t>(m_MeshRegister.FailedMeshSources.size()); }
 		const AttemptedGeometryTotals& GetAttemptedGeometryTotals() const { return m_MeshRegister.GeometryAttempted; }
 		bool HasValidTLAS() const { return m_MeshRegister.ASRegisterInfo.TLAS.IsValid(); }
 		Handle<AccelerationStructure> GetTLAS() const { return m_MeshRegister.ASRegisterInfo.TLAS; }
@@ -192,6 +198,7 @@ namespace cerberus
 		// Total scene triangles counted once per registered submesh instance, independent of render passes.
 		uint64_t GetTotalTriangleCount() const;
 		GeometryDiagnosticReport BuildGeometryDiagnosticReport(const CullView* mainView) const;
+		std::string ValidateResidentClusters(Handle<ComputePipeline> pipeline) const;
 		const MaterialProxy* GetMaterialProxy(uint32_t materialProxyIndex) const;
 		const GlobalTextureRegistry& GetTextureRegistry() const { return m_TextureRegistry; }
 
@@ -308,8 +315,8 @@ namespace cerberus
 			std::unordered_map<RenderObjectID, RegisteredMeshInstance> RegisteredMeshInstances;
 			std::unordered_map<MeshSourceHandle, Handle<MeshSourceProxy>> MeshSourceRegistered;
 			std::unordered_map<MeshSourceHandle, uint32_t> MeshSourceReferenceCounts;
-			// Failed allocations are not retried during this RenderScene's lifetime.
-			std::unordered_set<MeshSourceHandle> MeshSourceAllocationFailed;
+			// Suppress repeated preparation or upload failures across instances until the scene is recreated.
+			std::unordered_set<MeshSourceHandle> FailedMeshSources;
 			AttemptedGeometryTotals GeometryAttempted;
 
 			// MaterialAsset handle -> RenderScene-local MaterialProxy table index.

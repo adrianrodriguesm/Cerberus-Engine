@@ -321,9 +321,9 @@ namespace cerberus
 			cluster.RefinedGroupIndex = sourceCluster.refined;
 			cluster.TriangleCount = static_cast<uint32_t>(triangleCount);
 
-			cluster.LocalRange.VertexReferenceOffset = static_cast<uint32_t>(vertexOffset);
-			cluster.LocalRange.VertexCount = static_cast<uint32_t>(vertexCount);
-			cluster.LocalRange.LocalTriangleOffset = static_cast<uint32_t>(triangleOffset);
+			cluster.LocalGeometryRange.VertexReferenceOffset = static_cast<uint32_t>(vertexOffset);
+			cluster.LocalGeometryRange.VertexCount = static_cast<uint32_t>(vertexCount);
+			cluster.LocalGeometryRange.LocalTriangleByteOffset = static_cast<uint32_t>(triangleOffset);
 
 			cluster.CullingBounds.BoundingSphere = glm::vec4(
 				bounds.center[0],
@@ -917,7 +917,7 @@ namespace cerberus
 			for (size_t clusterIndex = 0; clusterIndex < hierarchy.Clusters.size(); ++clusterIndex)
 			{
 				const Cluster& cluster = hierarchy.Clusters[clusterIndex];
-				const MeshletLocalRange& range = cluster.LocalRange;
+				const ClusterLocalGeometryRange& range = cluster.LocalGeometryRange;
 
 				if (range.VertexCount == 0 ||
 					range.VertexCount > settings.MaxVerticesPerCluster ||
@@ -934,7 +934,7 @@ namespace cerberus
 				const size_t localIndexCount = size_t(cluster.TriangleCount) * 3;
 
 				if (range.VertexReferenceOffset != expectedVertexOffset ||
-					range.LocalTriangleOffset != expectedTriangleOffset ||
+					range.LocalTriangleByteOffset != expectedTriangleOffset ||
 					range.VertexCount > hierarchy.VertexReferences.size() - expectedVertexOffset ||
 					localIndexCount > hierarchy.LocalTriangles.size() - expectedTriangleOffset)
 				{

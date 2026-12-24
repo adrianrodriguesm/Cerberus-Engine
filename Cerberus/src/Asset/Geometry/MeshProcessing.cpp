@@ -39,8 +39,8 @@ namespace cerberus
 				return false;
 			}
 
-			if (geometry.MeshletBounds.size() != geometry.MeshletRanges.size() ||
-				geometry.MeshletBounds.size() != geometry.MeshletLocalRanges.size())
+			if (geometry.MeshletBounds.size() != geometry.ClusterIndexRanges.size() ||
+				geometry.MeshletBounds.size() != geometry.ClusterLocalGeometryRanges.size())
 			{
 				NV_CORE_ERROR("Inconsistent meshlet tables before level-zero extraction: {}", submesh.MeshName);
 				return false;
@@ -68,19 +68,19 @@ namespace cerberus
 				meshletCount += group.ClusterCount;
 				for (const Cluster& cluster : std::span(hierarchy.Clusters).subspan(group.FirstCluster, group.ClusterCount))
 				{
-					const MeshletLocalRange& range = cluster.LocalRange;
+					const ClusterLocalGeometryRange& range = cluster.LocalGeometryRange;
 					const size_t localIndexCount = size_t(cluster.TriangleCount) * 3;
 					if (cluster.GroupIndex != groupIndex || range.VertexCount == 0 || range.VertexCount > MaxMeshletVertices ||
 						cluster.TriangleCount == 0 || cluster.TriangleCount > MaxMeshletTriangles ||
 						uint64_t(range.VertexReferenceOffset) + range.VertexCount > hierarchy.VertexReferences.size() ||
-						uint64_t(range.LocalTriangleOffset) + localIndexCount > hierarchy.LocalTriangles.size())
+						uint64_t(range.LocalTriangleByteOffset) + localIndexCount > hierarchy.LocalTriangles.size())
 					{
 						NV_CORE_ERROR("Invalid level-zero cluster in group {}", groupIndex);
 						return false;
 					}
 
 					const auto references = std::span(hierarchy.VertexReferences).subspan(range.VertexReferenceOffset, range.VertexCount);
-					const auto localIndices = std::span(hierarchy.LocalTriangles).subspan(range.LocalTriangleOffset, localIndexCount);
+					const auto localIndices = std::span(hierarchy.LocalTriangles).subspan(range.LocalTriangleByteOffset, localIndexCount);
 					if (std::any_of(references.begin(), references.end(), [&](uint32_t vertex) { return vertex >= submesh.VertexCount; }) ||
 						std::any_of(localIndices.begin(), localIndices.end(), [&](uint8_t index) { return index >= range.VertexCount; }))
 					{
@@ -125,15 +125,15 @@ namespace cerberus
 
 				for (const Cluster& cluster : std::span(hierarchy.Clusters).subspan(group.FirstCluster, group.ClusterCount))
 				{
-					const MeshletLocalRange& range = cluster.LocalRange;
+					const ClusterLocalGeometryRange& range = cluster.LocalGeometryRange;
 					const auto references = std::span(hierarchy.VertexReferences).subspan(range.VertexReferenceOffset, range.VertexCount);
 					const size_t localIndexCount = size_t(cluster.TriangleCount) * 3;
-					const auto localIndices = std::span(hierarchy.LocalTriangles).subspan(range.LocalTriangleOffset, localIndexCount);
+					const auto localIndices = std::span(hierarchy.LocalTriangles).subspan(range.LocalTriangleByteOffset, localIndexCount);
 
 					// FirstIndex is submesh-relative. Compact offsets address the entire mesh source.
 					geometry.MeshletBounds.push_back(cluster.CullingBounds);
-					geometry.MeshletRanges.push_back({ static_cast<uint32_t>(writtenTriangles * 3), cluster.TriangleCount });
-					geometry.MeshletLocalRanges.push_back({
+					geometry.ClusterIndexRanges.push_back({ static_cast<uint32_t>(writtenTriangles * 3), cluster.TriangleCount });
+					geometry.ClusterLocalGeometryRanges.push_back({
 						static_cast<uint32_t>(geometry.MeshletVertexReferences.size()),
 						range.VertexCount,
 						static_cast<uint32_t>(geometry.MeshletLocalTriangles.size())
@@ -236,7 +236,7 @@ namespace cerberus
 
 		bool ExtractLevelZeroGeometry(ProcessedMeshGeometry& geometry)
 		{
-			if (!geometry.MeshletBounds.empty() || !geometry.MeshletRanges.empty() || !geometry.MeshletLocalRanges.empty() ||
+			if (!geometry.MeshletBounds.empty() || !geometry.ClusterIndexRanges.empty() || !geometry.ClusterLocalGeometryRanges.empty() ||
 				!geometry.MeshletVertexReferences.empty() || !geometry.MeshletLocalTriangles.empty())
 			{
 				NV_CORE_ERROR("Level-zero extraction requires empty meshlet tables");

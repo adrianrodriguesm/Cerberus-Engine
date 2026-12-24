@@ -164,14 +164,14 @@ namespace cerberus::NativeMeshFile::V2
 		float ConeCutoff = 0.0f;
 		uint32_t VertexReferenceOffset = 0;
 		uint32_t VertexCount = 0;
-		uint32_t LocalTriangleOffset = 0; // Byte offset, three bytes per triangle.
+		uint32_t LocalTriangleByteOffset = 0; // Byte offset, three bytes per triangle.
 		uint32_t TriangleCount = 0;
 	};
 	static_assert(sizeof(NativeCluster) == 56);
 	static_assert(offsetof(NativeCluster, BoundingSphere) == 8);
 	static_assert(offsetof(NativeCluster, ConeCutoff) == 36);
 	static_assert(offsetof(NativeCluster, VertexReferenceOffset) == 40);
-	static_assert(offsetof(NativeCluster, LocalTriangleOffset) == 48);
+	static_assert(offsetof(NativeCluster, LocalTriangleByteOffset) == 48);
 
 	struct NativeClusterGroup
 	{

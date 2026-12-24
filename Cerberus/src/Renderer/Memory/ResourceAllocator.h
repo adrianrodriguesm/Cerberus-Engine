@@ -30,16 +30,22 @@ namespace cerberus
 		template<typename T>
 		T* MapMemory(VmaAllocation allocation)
 		{
-			T* mappedMemory;
-			vmaMapMemory(ResourceAllocator::GetVMAAllocator(), allocation, (void**)&mappedMemory);
-			return mappedMemory;
+			void* mappedMemory = nullptr;
+			if (vmaMapMemory(GetVMAAllocator(), allocation, &mappedMemory) != VK_SUCCESS)
+			{
+				return nullptr;
+			}
+			return static_cast<T*>(mappedMemory);
 		}
 
 		void UnmapMemory(VmaAllocation allocation);
 
+		// Flush before unmapping host writes. VMA skips coherent memory.
+		[[nodiscard]] bool FlushMemory(VmaAllocation allocation, VkDeviceSize offset = 0, VkDeviceSize size = VK_WHOLE_SIZE);
+
 		// After GPU completion, invalidate mapped non-coherent memory before CPU readback.
 		// Coherent allocations need no invalidation; the default range covers the entire allocation.
-		void InvalidateMemory(VmaAllocation allocation, VkDeviceSize offset = 0, VkDeviceSize size = VK_WHOLE_SIZE);
+		bool InvalidateMemory(VmaAllocation allocation, VkDeviceSize offset = 0, VkDeviceSize size = VK_WHOLE_SIZE);
 
 		
 		static GPUMemoryStats GetStats();

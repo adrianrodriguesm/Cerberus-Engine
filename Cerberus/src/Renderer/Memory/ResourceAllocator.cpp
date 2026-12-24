@@ -33,9 +33,14 @@ namespace cerberus
 		vmaUnmapMemory(s_Data->Allocator, allocation);
 	}
 
-	void ResourceAllocator::InvalidateMemory(VmaAllocation allocation, VkDeviceSize offset, VkDeviceSize size)
+	bool ResourceAllocator::FlushMemory(VmaAllocation allocation, VkDeviceSize offset, VkDeviceSize size)
 	{
-		vmaInvalidateAllocation(s_Data->Allocator, allocation, offset, size);
+		return vmaFlushAllocation(s_Data->Allocator, allocation, offset, size) == VK_SUCCESS;
+	}
+
+	bool ResourceAllocator::InvalidateMemory(VmaAllocation allocation, VkDeviceSize offset, VkDeviceSize size)
+	{
+		return vmaInvalidateAllocation(s_Data->Allocator, allocation, offset, size) == VK_SUCCESS;
 	}
 
 	GPUMemoryStats ResourceAllocator::GetStats()
@@ -91,8 +96,14 @@ namespace cerberus
 		VmaAllocationCreateInfo allocCreateInfo = {};
 		allocCreateInfo.usage = usage;
 
-		VmaAllocation allocation;
-		vmaCreateBuffer(s_Data->Allocator, &bufferCreateInfo, &allocCreateInfo, &outBuffer, &allocation, nullptr);
+		VmaAllocation allocation = nullptr;
+		const VkResult result = vmaCreateBuffer(s_Data->Allocator, &bufferCreateInfo, &allocCreateInfo, &outBuffer, &allocation, nullptr);
+		if (result != VK_SUCCESS)
+		{
+			NV_CORE_ERROR("Failed to allocate buffer '{}' ({} bytes), VkResult {}", m_Tag, bufferCreateInfo.size, static_cast<int>(result));
+			outBuffer = VK_NULL_HANDLE;
+			return nullptr;
+		}
 		
 		VmaAllocationInfo allocInfo{};
 		vmaGetAllocationInfo(s_Data->Allocator, allocation, &allocInfo);

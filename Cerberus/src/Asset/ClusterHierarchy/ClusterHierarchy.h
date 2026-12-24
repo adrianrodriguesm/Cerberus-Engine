@@ -22,7 +22,7 @@ namespace cerberus
 		int32_t RefinedGroupIndex = -1;
 
 		GPUMeshletBounds CullingBounds{};
-		MeshletLocalRange LocalRange{};
+		ClusterLocalGeometryRange LocalGeometryRange{};
 
 		uint32_t TriangleCount = 0;
 	};

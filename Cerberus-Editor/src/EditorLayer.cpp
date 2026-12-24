@@ -520,28 +520,33 @@ namespace cerberus
 		const auto& active = m_GeometryPoolSpecification;
 		m_GeometryPoolMeasurementStatus = "Measured " + std::to_string(required.MeshSourceCount) + " unique mesh sources.";
 		if (required.UnresolvedReferences != 0)
-			m_GeometryPoolMeasurementStatus += " Incomplete: unresolved mesh or batch references.";
+		{
+			m_GeometryPoolMeasurementStatus += " Incomplete measurement due to unresolved mesh or batch references.";
+		}
+		if (required.InvalidSources != 0)
+		{
+			m_GeometryPoolMeasurementStatus += " Some sources have invalid geometry or exceed staging limits.";
+		}
 
 		constexpr double MiB = 1024.0 * 1024.0;
 		const auto logCapacity = [MiB](const char* name, uint64_t bytes, uint32_t capacity)
 		{
-			NV_CORE_INFO("Geometry pool {}: required={:.2f} MiB, configured={:.2f} MiB",
-				name, double(bytes) / MiB, double(capacity) / MiB);
+			NV_CORE_INFO("Geometry pool {}: required={:.2f} MiB ({} bytes), configured={:.2f} MiB",
+				name, double(bytes) / MiB, bytes, double(capacity) / MiB);
 		};
-		NV_CORE_INFO("Geometry pool scene requirements: unique mesh sources={}, unresolved references={}",
-			required.MeshSourceCount, required.UnresolvedReferences);
+		NV_CORE_INFO("Geometry pool scene requirements (all LODs): unique mesh sources={}, unresolved references={}, invalid sources={}",
+			required.MeshSourceCount, required.UnresolvedReferences, required.InvalidSources);
 		logCapacity("vertices", required.VertexBytes, active.VertexCapacityBytes);
 		logCapacity("indices", required.IndexBytes, active.IndexCapacityBytes);
-		logCapacity("meshlet metadata", required.MeshletBytes, active.MeshletCapacityBytes);
+		logCapacity("cluster metadata including links", required.MeshletBytes, active.MeshletCapacityBytes);
 		logCapacity("vertex references", required.MeshletVertexReferenceBytes, active.MeshletVertexReferenceCapacityBytes);
 		logCapacity("local triangles", required.MeshletLocalTriangleBytes, active.MeshletLocalTriangleCapacityBytes);
-		const uint64_t requiredBytes = required.VertexBytes + required.IndexBytes + required.MeshletBytes +
-			required.MeshletVertexReferenceBytes + required.MeshletLocalTriangleBytes;
-		const uint64_t configuredBytes = uint64_t(active.VertexCapacityBytes) + active.IndexCapacityBytes + active.MeshletCapacityBytes +
-			active.MeshletVertexReferenceCapacityBytes + active.MeshletLocalTriangleCapacityBytes;
+		logCapacity("cluster groups", required.ClusterGroupBytes, active.ClusterGroupCapacityBytes);
+		logCapacity("BVH nodes", required.ClusterNodeBytes, active.ClusterNodeCapacityBytes);
+		logCapacity("hierarchy descriptors", required.ClusterHierarchyBytes, active.ClusterHierarchyCapacityBytes);
 		const GPUMemoryStats memoryStats = ResourceAllocator::GetStats();
 		NV_CORE_INFO("Geometry pool totals: required={:.2f} MiB, configured={:.2f} MiB; allocator block used={:.2f} MiB, unused={:.2f} MiB (all heaps, not a VRAM budget)",
-			double(requiredBytes) / MiB, double(configuredBytes) / MiB, double(memoryStats.Used) / MiB, double(memoryStats.Free) / MiB);
+			double(required.TotalBytes()) / MiB, double(active.TotalBytes()) / MiB, double(memoryStats.Used) / MiB, double(memoryStats.Free) / MiB);
 	}
 
 	void EditorLayer::BeginGeometryPoolReview()
@@ -588,41 +593,63 @@ namespace cerberus
 		if (ImGui::CollapsingHeader("Geometry Pool", ImGuiTreeNodeFlags_DefaultOpen))
 		{
 			if (ImGui::Button("Measure scene") && canRebuild)
+			{
 				MeasureGeometryPool();
+			}
 
 			const bool hasMeasurement = !m_GeometryPoolMeasurementStatus.empty();
 			const auto& required = m_LastGeometryPoolRequirements;
-			const auto fits = [](uint64_t bytes) { return bytes <= uint64_t(maxMiB) * MiB; };
-			const auto roundMiB = [](uint64_t bytes)
+			struct CapacityRow
 			{
-				return static_cast<uint32_t>(std::max(uint64_t(1), (bytes + MiB - 1) / MiB) * MiB);
+				const char* Label;
+				uint64_t Used;
+				uint64_t Active;
+				uint64_t Required;
+				uint32_t& Draft;
 			};
-			const bool canFit = hasMeasurement && required.UnresolvedReferences == 0 &&
-				fits(required.VertexBytes) && fits(required.IndexBytes) && fits(required.MeshletBytes) &&
-				fits(required.MeshletVertexReferenceBytes) && fits(required.MeshletLocalTriangleBytes);
-			ImGui::SameLine();
-			if (ImGui::Button("Auto fit draft") && canRebuild && canFit)
+			const CapacityRow rows[] = {
+				{ "Vertices", stats.UsedVertexBytes, stats.CapacityVertexBytes, required.VertexBytes, draft.VertexCapacityBytes },
+				{ "Indices", stats.UsedIndexBytes, stats.CapacityIndexBytes, required.IndexBytes, draft.IndexCapacityBytes },
+				{ "Cluster metadata", stats.UsedMeshletBytes, stats.CapacityMeshletBytes, required.MeshletBytes, draft.MeshletCapacityBytes },
+				{ "Vertex references", stats.UsedMeshletVertexReferenceBytes, stats.CapacityMeshletVertexReferenceBytes,
+					required.MeshletVertexReferenceBytes, draft.MeshletVertexReferenceCapacityBytes },
+				{ "Local triangles", stats.UsedMeshletLocalTriangleBytes, stats.CapacityMeshletLocalTriangleBytes,
+					required.MeshletLocalTriangleBytes, draft.MeshletLocalTriangleCapacityBytes },
+				{ "Cluster groups", stats.UsedClusterGroupBytes, stats.CapacityClusterGroupBytes,
+					required.ClusterGroupBytes, draft.ClusterGroupCapacityBytes },
+				{ "BVH nodes", stats.UsedClusterNodeBytes, stats.CapacityClusterNodeBytes,
+					required.ClusterNodeBytes, draft.ClusterNodeCapacityBytes },
+				{ "Hierarchies", stats.UsedClusterHierarchyBytes, stats.CapacityClusterHierarchyBytes,
+					required.ClusterHierarchyBytes, draft.ClusterHierarchyCapacityBytes }
+			};
+			uint64_t usedBytes = 0;
+			uint64_t activeBytes = 0;
+			bool canFit = hasMeasurement && required.UnresolvedReferences == 0 && required.InvalidSources == 0;
+			for (const CapacityRow& row : rows)
 			{
-				draft.VertexCapacityBytes = roundMiB(required.VertexBytes);
-				draft.IndexCapacityBytes = roundMiB(required.IndexBytes);
-				draft.MeshletCapacityBytes = roundMiB(required.MeshletBytes);
-				draft.MeshletVertexReferenceCapacityBytes = roundMiB(required.MeshletVertexReferenceBytes);
-				draft.MeshletLocalTriangleCapacityBytes = roundMiB(required.MeshletLocalTriangleBytes);
+				usedBytes += row.Used;
+				activeBytes += row.Active;
+				canFit = canFit && row.Required <= uint64_t(maxMiB) * MiB;
 			}
+			ImGui::SameLine();
+			ImGui::BeginDisabled(!canRebuild || !canFit);
+			if (ImGui::Button("Auto fit draft"))
+			{
+				for (const CapacityRow& row : rows)
+				{
+					row.Draft = static_cast<uint32_t>(std::max(uint64_t(1), (row.Required + MiB - 1) / MiB) * MiB);
+				}
+			}
+			ImGui::EndDisabled();
 			if (hasMeasurement)
 			{
 				ImGui::TextWrapped("%s", m_GeometryPoolMeasurementStatus.c_str());
 				if (!canFit)
-					ImGui::TextWrapped("Auto fit unavailable: incomplete measurement or capacity exceeds the 32-bit buffer limit.");
+				{
+					ImGui::TextWrapped("Auto fit unavailable for incomplete measurements or sizes above the 32-bit buffer limit.");
+				}
 			}
-			ImGui::TextDisabled("Required = last measured scene snapshot. Measure again after editing the scene.");
-			if (hasMeasurement && (required.VertexBytes > draft.VertexCapacityBytes ||
-				required.IndexBytes > draft.IndexCapacityBytes || required.MeshletBytes > draft.MeshletCapacityBytes ||
-				required.MeshletVertexReferenceBytes > draft.MeshletVertexReferenceCapacityBytes ||
-				required.MeshletLocalTriangleBytes > draft.MeshletLocalTriangleCapacityBytes))
-			{
-				ImGui::TextWrapped("Draft is smaller than the measured geometry payload. Some mesh sources may fail to register.");
-			}
+			ImGui::TextWrapped("Used and Required include all LODs. Rasterization uses level zero. Measure again after editing.");
 
 			if (ImGui::BeginTable("GeometryPoolCapacities", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
 			{
@@ -635,37 +662,49 @@ namespace cerberus
 				const auto drawBytes = [](uint64_t bytes, bool available)
 				{
 					if (available)
+					{
 						ImGui::Text("%.2f", static_cast<double>(bytes) / MiB);
+						if (ImGui::IsItemHovered())
+						{
+							ImGui::SetTooltip("%llu bytes", static_cast<unsigned long long>(bytes));
+						}
+					}
 					else
+					{
 						ImGui::TextUnformatted("--");
+					}
 				};
-				const auto row = [&](const char* label, uint64_t used, uint64_t active, uint64_t needed, uint32_t& bytes)
+				for (const CapacityRow& row : rows)
 				{
 					ImGui::TableNextRow();
-					ImGui::TableNextColumn(); ImGui::TextUnformatted(label);
-					ImGui::TableNextColumn(); drawBytes(used, hasActivePool);
-					ImGui::TableNextColumn(); drawBytes(active, hasActivePool);
-					ImGui::TableNextColumn(); drawBytes(needed, hasMeasurement);
+					ImGui::TableNextColumn(); ImGui::TextUnformatted(row.Label);
+					ImGui::TableNextColumn(); drawBytes(row.Used, hasActivePool);
+					ImGui::TableNextColumn(); drawBytes(row.Active, hasActivePool);
+					ImGui::TableNextColumn(); drawBytes(row.Required, hasMeasurement);
 					ImGui::TableNextColumn();
-					ImGui::PushID(label);
+					ImGui::PushID(row.Label);
 					ImGui::SetNextItemWidth(-1.0f);
-					int value = static_cast<int>(bytes / MiB);
+					int value = static_cast<int>(row.Draft / MiB);
 					if (ImGui::InputInt("##capacity", &value, 0, 0))
-						bytes = static_cast<uint32_t>(std::clamp(value, 1, static_cast<int>(maxMiB))) * MiB;
+					{
+						row.Draft = static_cast<uint32_t>(std::clamp(value, 1, static_cast<int>(maxMiB))) * MiB;
+					}
 					ImGui::PopID();
-				};
-				row("Vertices", stats.UsedVertexBytes, stats.CapacityVertexBytes, required.VertexBytes, draft.VertexCapacityBytes);
-				row("Indices", stats.UsedIndexBytes, stats.CapacityIndexBytes, required.IndexBytes, draft.IndexCapacityBytes);
-				row("Meshlet metadata", stats.UsedMeshletBytes, stats.CapacityMeshletBytes, required.MeshletBytes, draft.MeshletCapacityBytes);
-				row("Vertex references", stats.UsedMeshletVertexReferenceBytes, stats.CapacityMeshletVertexReferenceBytes, required.MeshletVertexReferenceBytes, draft.MeshletVertexReferenceCapacityBytes);
-				row("Local triangles", stats.UsedMeshletLocalTriangleBytes, stats.CapacityMeshletLocalTriangleBytes, required.MeshletLocalTriangleBytes, draft.MeshletLocalTriangleCapacityBytes);
+				}
 				ImGui::TableNextRow();
 				ImGui::TableNextColumn(); ImGui::TextUnformatted("Total");
-				ImGui::TableNextColumn(); drawBytes(stats.UsedVertexBytes + stats.UsedIndexBytes + stats.UsedMeshletBytes + stats.UsedMeshletVertexReferenceBytes + stats.UsedMeshletLocalTriangleBytes, hasActivePool);
-				ImGui::TableNextColumn(); drawBytes(stats.CapacityVertexBytes + stats.CapacityIndexBytes + stats.CapacityMeshletBytes + stats.CapacityMeshletVertexReferenceBytes + stats.CapacityMeshletLocalTriangleBytes, hasActivePool);
-				ImGui::TableNextColumn(); drawBytes(required.VertexBytes + required.IndexBytes + required.MeshletBytes + required.MeshletVertexReferenceBytes + required.MeshletLocalTriangleBytes, hasMeasurement);
-				ImGui::TableNextColumn(); drawBytes(uint64_t(draft.VertexCapacityBytes) + draft.IndexCapacityBytes + draft.MeshletCapacityBytes + draft.MeshletVertexReferenceCapacityBytes + draft.MeshletLocalTriangleCapacityBytes, true);
+				ImGui::TableNextColumn(); drawBytes(usedBytes, hasActivePool);
+				ImGui::TableNextColumn(); drawBytes(activeBytes, hasActivePool);
+				ImGui::TableNextColumn(); drawBytes(required.TotalBytes(), hasMeasurement);
+				ImGui::TableNextColumn(); drawBytes(draft.TotalBytes(), true);
 				ImGui::EndTable();
+			}
+			for (const CapacityRow& row : rows)
+			{
+				if (hasMeasurement && row.Required > row.Draft)
+				{
+					ImGui::TextWrapped("Draft capacity for %s is below the measured all-LOD requirement.", row.Label);
+				}
 			}
 			ImGui::TextWrapped("Geometry only. Excludes instances, textures, acceleration structures and transient buffers. Not a VRAM availability check.");
 		}
@@ -741,11 +780,7 @@ namespace cerberus
 		}
 		ImGui::SameLine();
 		const auto& active = m_GeometryPoolSpecification;
-		const bool hasChanges = draft.VertexCapacityBytes != active.VertexCapacityBytes ||
-			draft.IndexCapacityBytes != active.IndexCapacityBytes ||
-			draft.MeshletCapacityBytes != active.MeshletCapacityBytes ||
-			draft.MeshletVertexReferenceCapacityBytes != active.MeshletVertexReferenceCapacityBytes ||
-			draft.MeshletLocalTriangleCapacityBytes != active.MeshletLocalTriangleCapacityBytes ||
+		const bool hasChanges = draft != active ||
 			m_PendingVisibilitySpecification.MaxVisibleMeshletsPerView != m_VisibilitySpecification.MaxVisibleMeshletsPerView ||
 			m_PendingVisibilitySpecification.MaxRetestWorkItems != m_VisibilitySpecification.MaxRetestWorkItems;
 		ImGui::BeginDisabled(!canRebuild || !hasChanges);

@@ -1,0 +1,271 @@
+#version 450
+#extension GL_EXT_buffer_reference2 : require
+
+#include "../Common/MeshletData.glsl"
+#include "../Common/ClusterHierarchy.glsl"
+
+layout(local_size_x = 64) in;
+
+// Matches ValidationJob. Only Result is written by the GPU.
+struct ValidationJob
+{
+    GPUClusterHierarchy Expected;
+    uint DescriptorIndex;
+    uint VertexCount;
+    uint ReferenceBase;
+    uint ReferenceOffset;
+    uint ReferenceCount;
+    uint TriangleBase;
+    uint TriangleOffset;
+    uint TriangleByteCount;
+    uint FirstIndex;
+    uint FirstCoarseIndex;
+    uint LevelZeroIndexCount;
+    uint Result;
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 16) buffer ValidationJobs { ValidationJob Values[]; };
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer HierarchyBuffer { GPUClusterHierarchy Values[]; };
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer GroupBuffer { GPUClusterGroup Values[]; };
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer NodeBuffer { GPUClusterBVHNode Values[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) readonly buffer LinkBuffer { GPUClusterLink Values[]; };
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer IndexBuffer { uint Values[]; };
+
+layout(push_constant, std430) uniform ValidationConstants
+{
+    ValidationJobs Jobs;
+    HierarchyBuffer Hierarchies;
+    GroupBuffer Groups;
+    NodeBuffer Nodes;
+    LinkBuffer Links;
+    MeshletBoundsBuffer Bounds;
+    ClusterIndexRangeBuffer IndexRanges;
+    ClusterLocalGeometryRangeBuffer LocalRanges;
+    MeshletVertexReferenceBuffer References;
+    MeshletLocalTriangleBuffer Triangles;
+    IndexBuffer Indices;
+    uint FirstJob;
+    uint Padding;
+} Check;
+
+const uint DescriptorError = 1u;
+const uint GroupError = 2u;
+const uint LinkError = 4u;
+const uint NodeError = 8u;
+const uint RangeError = 16u;
+const uint VertexError = 32u;
+const uint TriangleError = 64u;
+const uint IndexMismatch = 128u;
+const uint BoundsError = 256u;
+shared uint Failures;
+shared ValidationJob CurrentJob;
+
+bool ValidBounds(vec4 sphere, float error)
+{
+    return !any(isnan(sphere)) && !any(isinf(sphere)) && sphere.w >= 0.0 && error >= 0.0 && !isinf(error);
+}
+
+bool Fits(uint offset, uint count, uint size)
+{
+    return offset <= size && count <= size - offset;
+}
+
+uint CheckGroup(GPUClusterHierarchy h, uint i)
+{
+    GPUClusterGroup group = Check.Groups.Values[h.GroupOffset + i];
+    if (group.ClusterCount == 0u || !Fits(group.FirstCluster, group.ClusterCount, h.ClusterCount) ||
+        group.Level >= h.RootCount || !ValidBounds(group.BoundingSphere, group.GeometricError))
+    {
+        return GroupError;
+    }
+    uint end = h.ClusterCount;
+    if (i + 1u < h.GroupCount)
+    {
+        end = Check.Groups.Values[h.GroupOffset + i + 1u].FirstCluster;
+    }
+    return (i == 0u && group.FirstCluster != 0u) || group.FirstCluster + group.ClusterCount != end ? GroupError : 0u;
+}
+
+uint CheckLink(GPUClusterHierarchy h, uint i)
+{
+    GPUClusterLink link = Check.Links.Values[h.ClusterOffset + i];
+    if (link.GroupIndex >= h.GroupCount)
+    {
+        return LinkError;
+    }
+    GPUClusterGroup group = Check.Groups.Values[h.GroupOffset + link.GroupIndex];
+    if (i < group.FirstCluster || i - group.FirstCluster >= group.ClusterCount)
+    {
+        return LinkError;
+    }
+    if (i < h.LevelZeroClusterCount)
+    {
+        return group.Level == 0u && link.RefinedGroupIndex == -1 ? 0u : LinkError;
+    }
+    if (link.RefinedGroupIndex < 0 || uint(link.RefinedGroupIndex) >= link.GroupIndex || group.Level == 0u)
+    {
+        return LinkError;
+    }
+    GPUClusterGroup finer = Check.Groups.Values[h.GroupOffset + uint(link.RefinedGroupIndex)];
+    return finer.Level == group.Level - 1u ? 0u : LinkError;
+}
+
+uint CheckNode(GPUClusterHierarchy h, uint i)
+{
+    GPUClusterBVHNode node = Check.Nodes.Values[h.NodeOffset + i];
+    if (!ValidBounds(node.BoundingSphere, node.GeometricError))
+    {
+        return NodeError;
+    }
+    if (node.GroupIndex >= 0)
+    {
+        if (uint(node.GroupIndex) >= h.GroupCount || node.ChildCount != 0u)
+        {
+            return NodeError;
+        }
+        GPUClusterGroup group = Check.Groups.Values[h.GroupOffset + uint(node.GroupIndex)];
+        return node.BoundingSphere == group.BoundingSphere && node.GeometricError == group.GeometricError ? 0u : NodeError;
+    }
+    // Roots precede all descendants. Other internal nodes follow their children.
+    uint limit = i < h.RootCount ? h.NodeCount : i;
+    if (node.GroupIndex != -1 || node.FirstChild < h.RootCount || node.ChildCount == 0u ||
+        node.ChildCount > 8u || !Fits(node.FirstChild, node.ChildCount, limit))
+    {
+        return NodeError;
+    }
+    for (uint c = 0u; c < node.ChildCount; ++c)
+    {
+        GPUClusterBVHNode child = Check.Nodes.Values[h.NodeOffset + node.FirstChild + c];
+        // CPU containment uses doubles. Allow rounding in the GPU distance and sum.
+        float radius = node.BoundingSphere.w;
+        float required = distance(node.BoundingSphere.xyz, child.BoundingSphere.xyz) + child.BoundingSphere.w;
+        if (child.GeometricError > node.GeometricError || required > radius + max(1.0, radius) * 1e-6)
+        {
+            return NodeError;
+        }
+    }
+    return 0u;
+}
+
+uint CheckGeometry(ValidationJob job, uint i)
+{
+    uint cluster = job.Expected.ClusterOffset + i;
+    ClusterLocalGeometryRange local = Check.LocalRanges.Values[cluster];
+    ClusterIndexRange indices = Check.IndexRanges.Values[cluster];
+    if (local.VertexCount == 0u || local.VertexCount > MAX_MESHLET_VERTICES ||
+        indices.TriangleCount == 0u || indices.TriangleCount > MAX_MESHLET_TRIANGLES ||
+        local.VertexReferenceOffset < job.ReferenceOffset || local.LocalTriangleByteOffset < job.TriangleOffset)
+    {
+        return RangeError;
+    }
+
+    uint firstVertex = local.VertexReferenceOffset - job.ReferenceOffset;
+    uint firstCorner = local.LocalTriangleByteOffset - job.TriangleOffset;
+    uint corners = indices.TriangleCount * 3u;
+    if (!Fits(firstVertex, local.VertexCount, job.ReferenceCount) || !Fits(firstCorner, corners, job.TriangleByteCount) ||
+        (i == 0u && (firstVertex != 0u || firstCorner != 0u)))
+    {
+        return RangeError;
+    }
+    uint vertexEnd = job.ReferenceOffset + job.ReferenceCount;
+    uint cornerEnd = job.TriangleOffset + job.TriangleByteCount;
+    if (i + 1u < job.Expected.ClusterCount)
+    {
+        ClusterLocalGeometryRange next = Check.LocalRanges.Values[cluster + 1u];
+        vertexEnd = next.VertexReferenceOffset;
+        cornerEnd = next.LocalTriangleByteOffset;
+    }
+    if (local.VertexReferenceOffset + local.VertexCount != vertexEnd || local.LocalTriangleByteOffset + corners != cornerEnd)
+    {
+        return RangeError;
+    }
+
+    // Coarse indices are appended after the entire source's original index stream.
+    uint firstIndex;
+    if (i < job.Expected.LevelZeroClusterCount)
+    {
+        if (!Fits(firstCorner, corners, job.LevelZeroIndexCount))
+        {
+            return RangeError;
+        }
+        firstIndex = job.FirstIndex + firstCorner;
+    }
+    else
+    {
+        if (firstCorner < job.LevelZeroIndexCount)
+        {
+            return RangeError;
+        }
+        firstIndex = job.FirstCoarseIndex + (firstCorner - job.LevelZeroIndexCount);
+    }
+    if (indices.FirstIndex != firstIndex - job.FirstIndex)
+    {
+        return RangeError;
+    }
+
+    uint errors = 0u;
+    uint references = job.ReferenceBase + local.VertexReferenceOffset;
+    for (uint v = 0u; v < local.VertexCount; ++v)
+    {
+        if (Check.References.Values[references + v] >= job.VertexCount)
+        {
+            errors |= VertexError;
+        }
+    }
+    uint triangles = job.TriangleBase + local.LocalTriangleByteOffset;
+    for (uint c = 0u; c < corners; ++c)
+    {
+        uint vertex = ReadMeshletLocalTriangleByte(Check.Triangles, triangles + c);
+        if (vertex >= local.VertexCount)
+        {
+            errors |= TriangleError;
+        }
+        else if (Check.References.Values[references + vertex] != Check.Indices.Values[firstIndex + c])
+        {
+            errors |= IndexMismatch;
+        }
+    }
+    return errors;
+}
+
+void main()
+{
+    uint lane = gl_LocalInvocationIndex;
+    uint jobIndex = Check.FirstJob + gl_WorkGroupID.x;
+    if (lane == 0u)
+    {
+        CurrentJob = Check.Jobs.Values[jobIndex];
+        Failures = Check.Hierarchies.Values[CurrentJob.DescriptorIndex] == CurrentJob.Expected ? 0u : DescriptorError;
+    }
+    barrier();
+
+    // Never use an unverified resident descriptor to address another buffer.
+    GPUClusterHierarchy h = CurrentJob.Expected;
+    uint errors = 0u;
+    for (uint i = lane; i < h.GroupCount; i += gl_WorkGroupSize.x)
+    {
+        errors |= CheckGroup(h, i);
+    }
+    for (uint i = lane; i < h.NodeCount; i += gl_WorkGroupSize.x)
+    {
+        errors |= CheckNode(h, i);
+    }
+    for (uint i = lane; i < h.ClusterCount; i += gl_WorkGroupSize.x)
+    {
+        errors |= CheckLink(h, i);
+        errors |= CheckGeometry(CurrentJob, i);
+        if (!ValidBounds(Check.Bounds.Values[h.ClusterOffset + i].BoundingSphere, 0.0))
+        {
+            errors |= BoundsError;
+        }
+    }
+    if (errors != 0u)
+    {
+        atomicOr(Failures, errors);
+    }
+    barrier();
+    if (lane == 0u)
+    {
+        Check.Jobs.Values[jobIndex].Result = Failures;
+    }
+}

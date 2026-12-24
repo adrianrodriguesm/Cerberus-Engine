@@ -6,6 +6,7 @@
 #include "../Common/InstanceData.glsl"
 #include "../Common/IndirectDrawCommand.glsl"
 #include "../Common/MeshletData.glsl"
+#include "../Common/ClusterHierarchy.glsl"
 #include "../Common/CullView.glsl"
 #include "../Common/HZBTest.glsl"
 #include "../Common/DispatchIndirectCommand.glsl"
@@ -34,7 +35,7 @@ layout(push_constant) uniform u_MeshletCull
 {
     InstanceDataBuffer Instances;
     MeshletWorkItemBuffer InputWorkItems;
-    MeshletRangeBuffer MeshletRanges;
+    ClusterIndexRangeBuffer ClusterIndexRanges;
     MeshletBoundsBuffer MeshletBounds;
     IndirectDrawCommandBuffer OutputDrawCommands;
     // Written only by the Initial dispatch, where this already is the accumulated buffer.
@@ -184,9 +185,9 @@ void main()
                     uint debugSlot = ReserveVisibleSlots(Cull.DebugOutputCount, 0u, 1u, Cull.DebugCapacity, admitted);
                     if (admitted != 0u)
                     {
-                        MeshletRange meshletRange = Cull.MeshletRanges.Values[geometry.MeshletOffset + meshletIndex];
-                        drawCommand.IndexCount = meshletRange.TriangleCount * 3u;
-                        drawCommand.FirstIndex = geometry.FirstIndex + meshletRange.FirstIndex;
+                        ClusterIndexRange clusterIndexRange = Cull.ClusterIndexRanges.Values[geometry.MeshletOffset + meshletIndex];
+                        drawCommand.IndexCount = clusterIndexRange.TriangleCount * 3u;
+                        drawCommand.FirstIndex = geometry.FirstIndex + clusterIndexRange.FirstIndex;
                         drawCommand.FirstInstance = debugSlot;
                         VisibleMeshlet debugVisibleMeshlet;
                         debugVisibleMeshlet.InstanceIndex = workItem.InstanceIndex;
@@ -199,9 +200,9 @@ void main()
             }
         }
 
-        MeshletRange meshletRange = Cull.MeshletRanges.Values[geometry.MeshletOffset + meshletIndex];
-        drawCommand.IndexCount = meshletRange.TriangleCount * 3u;
-        drawCommand.FirstIndex = geometry.FirstIndex + meshletRange.FirstIndex;
+        ClusterIndexRange clusterIndexRange = Cull.ClusterIndexRanges.Values[geometry.MeshletOffset + meshletIndex];
+        drawCommand.IndexCount = clusterIndexRange.TriangleCount * 3u;
+        drawCommand.FirstIndex = geometry.FirstIndex + clusterIndexRange.FirstIndex;
     }
 
     bool accumulateAccepted = (Cull.Flags & FLAG_ACCUMULATE_ACCEPTED) != 0u;

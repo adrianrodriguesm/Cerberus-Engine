@@ -25,10 +25,10 @@ namespace cerberus
 		double ComputeClusterSurfaceArea(const ClusterHierarchy& hierarchy, const Cluster& cluster,
 										 std::span<const MeshVertex> submeshVertices)
 		{
-			const MeshletLocalRange& range = cluster.LocalRange;
+			const ClusterLocalGeometryRange& range = cluster.LocalGeometryRange;
 
 			const uint32_t* vertexReferences = hierarchy.VertexReferences.data() + range.VertexReferenceOffset;
-			const uint8_t* localTriangles = hierarchy.LocalTriangles.data() + range.LocalTriangleOffset;
+			const uint8_t* localTriangles = hierarchy.LocalTriangles.data() + range.LocalTriangleByteOffset;
 
 			double surfaceArea = 0.0;
 
@@ -240,9 +240,9 @@ namespace cerberus
 			HashUint32(hash, static_cast<uint32_t>(cluster.RefinedGroupIndex));
 			HashUint32(hash, cluster.TriangleCount);
 
-			HashUint32(hash, cluster.LocalRange.VertexReferenceOffset);
-			HashUint32(hash, cluster.LocalRange.VertexCount);
-			HashUint32(hash, cluster.LocalRange.LocalTriangleOffset);
+			HashUint32(hash, cluster.LocalGeometryRange.VertexReferenceOffset);
+			HashUint32(hash, cluster.LocalGeometryRange.VertexCount);
+			HashUint32(hash, cluster.LocalGeometryRange.LocalTriangleByteOffset);
 
 			HashSphere(hash, cluster.CullingBounds.BoundingSphere);
 
@@ -358,7 +358,7 @@ namespace cerberus
 
 				++level.ClusterCount;
 				level.TriangleCount += cluster.TriangleCount;
-				level.VertexReferenceCount += cluster.LocalRange.VertexCount;
+				level.VertexReferenceCount += cluster.LocalGeometryRange.VertexCount;
 				level.SurfaceArea += surfaceArea;
 
 				if (terminalGroup)

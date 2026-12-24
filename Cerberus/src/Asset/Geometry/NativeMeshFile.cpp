@@ -30,8 +30,8 @@ namespace cerberus
 			static_assert(std::is_trivially_copyable_v<MeshVertex>);
 			static_assert(std::is_trivially_copyable_v<MeshTriangleIndices>);
 			static_assert(std::is_trivially_copyable_v<GPUMeshletBounds>);
-			static_assert(std::is_trivially_copyable_v<MeshletRange>);
-			static_assert(std::is_trivially_copyable_v<MeshletLocalRange>);
+			static_assert(std::is_trivially_copyable_v<ClusterIndexRange>);
+			static_assert(std::is_trivially_copyable_v<ClusterLocalGeometryRange>);
 
 			struct FilePrefix
 			{
@@ -51,10 +51,10 @@ namespace cerberus
 				uint32_t TriangleCount = 0;
 				uint32_t SubmeshCount = 0;
 				uint32_t MeshletBoundsCount = 0;
-				uint32_t MeshletRangeCount = 0;
+				uint32_t ClusterIndexRangeCount = 0;
 				uint32_t MeshletVertexReferenceCount = 0;
 				uint32_t MeshletLocalTriangleCount = 0;
-				uint32_t MeshletLocalRangeCount = 0;
+				uint32_t ClusterLocalGeometryRangeCount = 0;
 				uint32_t MaterialSlotCount = 0;
 				uint32_t Reserved = 0;
 			};
@@ -566,10 +566,10 @@ namespace cerberus
 						for (const Cluster& cluster : hierarchy.Clusters)
 						{
 							const auto& bounds = cluster.CullingBounds;
-							const auto& range = cluster.LocalRange;
+							const auto& range = cluster.LocalGeometryRange;
 							writer.WriteValue(V2::NativeCluster{ cluster.GroupIndex, cluster.RefinedGroupIndex,
 								PackSphere(bounds.BoundingSphere), PackVector(bounds.ConeAxis), bounds.ConeCutoff,
-								range.VertexReferenceOffset, range.VertexCount, range.LocalTriangleOffset, cluster.TriangleCount });
+								range.VertexReferenceOffset, range.VertexCount, range.LocalTriangleByteOffset, cluster.TriangleCount });
 						}
 						break;
 					case V2::GeometryPageType::Groups:
@@ -667,7 +667,7 @@ namespace cerberus
 							cluster.CullingBounds.BoundingSphere = glm::make_vec4(record.BoundingSphere.data());
 							cluster.CullingBounds.ConeAxis = glm::make_vec3(record.ConeAxis.data());
 							cluster.CullingBounds.ConeCutoff = record.ConeCutoff;
-							cluster.LocalRange = { record.VertexReferenceOffset, record.VertexCount, record.LocalTriangleOffset };
+							cluster.LocalGeometryRange = { record.VertexReferenceOffset, record.VertexCount, record.LocalTriangleByteOffset };
 							cluster.TriangleCount = record.TriangleCount;
 						}
 						break;
@@ -939,11 +939,11 @@ namespace cerberus
 				}
 				// Old meshlet tables may use different limits. Check their footprint and discard them.
 				const uint64_t tableSize = uint64_t(header.MeshletBoundsCount) * sizeof(GPUMeshletBounds) +
-					uint64_t(header.MeshletRangeCount) * sizeof(MeshletRange) +
+					uint64_t(header.ClusterIndexRangeCount) * sizeof(ClusterIndexRange) +
 					uint64_t(header.MeshletVertexReferenceCount) * sizeof(uint32_t) +
-					uint64_t(header.MeshletLocalTriangleCount) + uint64_t(header.MeshletLocalRangeCount) * sizeof(MeshletLocalRange);
+					uint64_t(header.MeshletLocalTriangleCount) + uint64_t(header.ClusterLocalGeometryRangeCount) * sizeof(ClusterLocalGeometryRange);
 				if (!valid || header.Reserved != 0 || header.MaterialSlotCount > payloadSize ||
-					header.MeshletBoundsCount != header.MeshletRangeCount || header.MeshletBoundsCount != header.MeshletLocalRangeCount ||
+					header.MeshletBoundsCount != header.ClusterIndexRangeCount || header.MeshletBoundsCount != header.ClusterLocalGeometryRangeCount ||
 					tableSize != payloadSize - reader.GetOffset())
 				{
 					errorMessage = "payload does not match its header";
@@ -1079,8 +1079,8 @@ namespace cerberus
 			{
 				if (!SamePackedArray<MeshTriangleIndices>(built.Indices, loaded.Indices) ||
 					!SamePackedArray<GPUMeshletBounds>(built.MeshletBounds, loaded.MeshletBounds) ||
-					!SamePackedArray<MeshletRange>(built.MeshletRanges, loaded.MeshletRanges) ||
-					!SamePackedArray<MeshletLocalRange>(built.MeshletLocalRanges, loaded.MeshletLocalRanges) ||
+					!SamePackedArray<ClusterIndexRange>(built.ClusterIndexRanges, loaded.ClusterIndexRanges) ||
+					!SamePackedArray<ClusterLocalGeometryRange>(built.ClusterLocalGeometryRanges, loaded.ClusterLocalGeometryRanges) ||
 					!SamePackedArray<uint32_t>(built.MeshletVertexReferences, loaded.MeshletVertexReferences) ||
 					!SamePackedArray<uint8_t>(built.MeshletLocalTriangles, loaded.MeshletLocalTriangles) ||
 					built.ClusterHierarchies.size() != loaded.ClusterHierarchies.size())

@@ -21,8 +21,8 @@ layout(push_constant) uniform u_Renderer
     PackedVertexBuffer VertexBuffer;
     InstanceDataBuffer Instances;
     VisibleMeshletBuffer VisibleMeshlets;
-    MeshletRangeBuffer MeshletRanges;
-    MeshletLocalRangeBuffer MeshletLocalRanges;
+    ClusterIndexRangeBuffer ClusterIndexRanges;
+    ClusterLocalGeometryRangeBuffer ClusterLocalGeometryRanges;
     MeshletVertexReferenceBuffer MeshletVertexReferences;
     MeshletLocalTriangleBuffer MeshletLocalTriangles;
     MeshTaskIndirectCommandBuffer MeshTaskArgs;
@@ -72,15 +72,15 @@ void main()
     mat4 worldTransform = UnpackWorldTransform(instance.WorldTransformRows);
     uint globalMeshletIndex = geometry.MeshletOffset + visibleMeshlet.MeshletIndex;
 
-    MeshletRange meshletRange = Draw.MeshletRanges.Values[globalMeshletIndex];
-    MeshletLocalRange localRange = Draw.MeshletLocalRanges.Values[globalMeshletIndex];
-    uint vertexCount = localRange.VertexCount;
-    uint triangleCount = meshletRange.TriangleCount;
+    ClusterIndexRange clusterIndexRange = Draw.ClusterIndexRanges.Values[globalMeshletIndex];
+    ClusterLocalGeometryRange localGeometryRange = Draw.ClusterLocalGeometryRanges.Values[globalMeshletIndex];
+    uint vertexCount = localGeometryRange.VertexCount;
+    uint triangleCount = clusterIndexRange.TriangleCount;
 
     SetMeshOutputsEXT(vertexCount, triangleCount);
 
-    uint vertexReferenceBase = geometry.MeshletVertexReferenceOffset + localRange.VertexReferenceOffset;
-    uint localTriangleByteBase = geometry.MeshletLocalTriangleByteOffset + localRange.LocalTriangleOffset;
+    uint vertexReferenceBase = geometry.MeshletVertexReferenceOffset + localGeometryRange.VertexReferenceOffset;
+    uint localTriangleByteBase = geometry.MeshletLocalTriangleByteOffset + localGeometryRange.LocalTriangleByteOffset;
 
     for (uint vertex = gl_LocalInvocationIndex; vertex < vertexCount; vertex += gl_WorkGroupSize.x)
     {
